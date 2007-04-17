@@ -1,0 +1,169 @@
+class Ramp: Obstacle ( 
+      ramptype,
+        coords,
+    color_ramp,
+    render_set,
+          minx,
+          maxx,
+          minz,
+          maxz,
+          miny,
+          maxy,
+             x,
+             y,
+             z,
+         width,
+        height,
+        length,
+          type
+                      )
+
+method render(render_level)
+
+   if type=1 then {
+      WAttrib("dim=3")
+      WAttrib("texmode=on")
+      WAttrib("texture=dat/textures/blue_tile.gif") |
+	 write("texture=blue_tile.gif failed")
+      Fg(color_ramp)
+      DrawPolygon(x-length,y,z, x-length,y+height,z+width,
+		  x,y+height,z+width, x,y,z)
+      FillPolygon(x-length,y,z,x-length,y+height,z+width,
+		  x,y+height,z+width,x,y,z)
+      DrawPolygon(x-length,y+height,z+width,x,y+height,z+width,
+		  x,y,z+width,x-length,y,z+width)
+      FillPolygon(x-length,y+height,z+width,x,y+height,z+width,
+		  x,y,z+width,x-length,y,z+width)
+      DrawPolygon(x-length,y+height,z+width,x-length,y,z+width,
+		  x-length,y,z,x-length,y,z)
+      FillPolygon(x-length,y+height,z+width,x-length,y,z+width,
+		  x-length,y,z,x-length,y,z)
+      DrawPolygon(x,y+height,z+width,x,y,z+width,x,y,z,x,y,z)
+      FillPolygon(x,y+height,z+width,x,y,z+width,x,y,z,x,y,z)
+      }
+   else if type=2 then {
+      WAttrib("dim=3")
+      WAttrib("texmode=on")
+      WAttrib("texture=dat/textures/blue_tile.gif") |
+	 write("texture=blue_tile.gif failed")
+      Fg(color_ramp)
+
+      # main ramp walking area
+      FillPolygon(x,y,z-length, x+width,y+height,z-length,
+		  x+width,y+height,z ,x,y,z)
+
+      # flat square, back of ramp
+      if height > 0 then xback := x + width else xback := x
+      FillPolygon(xback,y+height,z-length, xback,y+height,z,
+		  xback,y,z, xback,y,z-length)
+
+      if height > 0 then {
+	 FillPolygon(x,y,z, x+width,y+height,z, x+width,y,z)
+	 FillPolygon(x,y,z-length,  x+width,y+height,z-length,
+		     x+width,y,z-length, x,y,z-length)
+	 }
+      else {
+	  FillPolygon(x,y,z, x+width,y+height,z, x,y+height,z)
+	  FillPolygon(x,y,z-length,  x+width,y+height,z-length,
+		      x,y+height,z-length)
+	  }
+      }
+   else if type=3 then {
+      WAttrib("dim=3")
+      WAttrib("texmode=on")
+      WAttrib("texture=dat/textures/floor.gif") |
+	 write("texture=floor.gif failed")
+      Fg(color_ramp)
+
+      #top
+      DrawPolygon(x,y+height,z-width, x+length,y+height,z-width,
+		  x+length,y+height,z, x,y+height,z)
+      FillPolygon(x,y+height,z-width, x+length,y+height,z-width,
+		  x+length,y+height,z ,x,y+height,z)
+
+      WAttrib("texture=dat/textures/wood9.gif") |
+	 write("texture=wood9.gif failed")
+
+      #back
+      DrawPolygon(x+length,y+height,z-width, x+length,y+height,z,
+		  x+length,y,z, x+length,y,z-width)
+      FillPolygon(x+length,y+height,z-width, x+length,y+height,z,
+		  x+length,y,z, x+length,y,z-width)
+
+      #front
+      DrawPolygon(x,y+height,z-width, x,y+height,z, x,y,z, x,y,z-width)
+      FillPolygon(x,y+height,z-width, x,y+height,z, x,y,z, x,y,z-width)
+
+      #left
+      DrawPolygon(x,y,z-width, x,y+height,z-width,
+		  x+length,y+height,z-width, x+length,y,z-width)
+      FillPolygon(x,y,z-width, x,y+height,z-width, x+length,y+height,z-width,
+		  x+length,y,z-width)
+
+      #right
+      DrawPolygon(x,y,z, x,y+height,z, x+length,y+height,z, x+length,y,z)
+      FillPolygon(x,y,z, x,y+height,z, x+length,y+height,z, x+length,y,z)
+      }
+   else if type=4 then {
+      WAttrib("dim=3")
+      WAttrib("texmode=on")
+      WAttrib("texture=dat/textures/blue_tile.gif") |
+	  write("texture=blue_tile.gif failed")
+      wstair:=width/5.0
+      hstair:=height/5.0
+      i:=0
+      j:=0
+      while (i<4 & j<3) do {
+	 FillPolygon(x,y+hstair,z, x,y+hstair,z-length,
+		     x+wstair,y+hstair,z-length, x+wstair,y+hstair,z)
+	 FillPolygon(x,y,z, x,y,z-length, x,y+hstair,z-length, x,y+hstair,z)
+	 x:=x+wstair
+	 y:=y+hstair
+	 i:=i+1
+	 j:=j+1
+	 }
+      FillPolygon(x,y+hstair,z, x,y+hstair,z-length,
+		  x+wstair+0.8,y+hstair,z-length, x+wstair+0.8,y+hstair,z)
+      FillPolygon(x,y,z, x,y,z-length, x,y+hstair,z-length, x,y+hstair,z)
+      }
+   return render_set
+end
+ 
+
+method disallows(x,y,z)
+   if ((minx<=x<=maxx) & (minz<=z<=maxz)  & (miny<=y<=maxy))  then {
+      return [type, width, height]
+      }
+   fail
+end
+
+initially(coords,col,typ,w,h,l)
+  /width:=w
+  /height:=h
+  /x:=coords[1]
+  /y:=coords[2]
+  /z:=coords[3]
+  color_ramp:=col
+  /type:=typ
+  /length:=l
+ if type=1 then {
+  /minx:=x-length
+  /maxx:=x+0.1
+  /minz:=z-0.7
+  /maxz:=z+width }
+ if type = (2|4) then {
+  /minx:=x-0.7
+  /maxx:=x+width
+  /minz:=z-length
+  /maxz:=z+0.1 }
+  #TYPE 3 IS PLATFORM
+ if type=3 then {
+   /minx:=x-0.1
+   /maxx:=x+length
+   /minz:=z-width-1
+   /maxz:=z+0.1
+ }  
+  /miny:=y
+  /maxy:=y+height
+  /render_set := set()
+end

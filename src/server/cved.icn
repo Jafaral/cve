@@ -1,0 +1,39 @@
+#
+# unicrond.icn - the Unicron server daemon
+# Author: Laurel Cutting
+# Contributors: Clinton Jeffery, Mike Kemp
+#
+$include "../defaults.icn"
+
+link server
+global server
+
+procedure main(av)
+   local cwd, i
+
+   trap("SIGINT", SIGINT_handler)
+
+   cwd := chdir()
+   if cwd[-3:0]=="bin" then chdir("..")
+   else if cwd[-10:0] == ("src" || PS || "server") then {
+       chdir(".."); chdir("..")
+   }
+   else write("didn't see where I was to chdir to; staying put in ", cwd)
+
+   server := Server()
+    
+   if av[i := 1 to *av] == ("-port" | "-p") then
+      server.port := integer(av[i+1])
+
+   server.open_TCP_listener()
+   #server.open_UDP_listener()
+   server.run()
+end 
+
+#
+# SIGINT_handler: handles CTRL-Cs to this process
+#
+procedure SIGINT_handler(s)
+   server.shutdown()
+end
+   

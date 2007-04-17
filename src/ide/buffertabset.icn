@@ -1,0 +1,64 @@
+import gui
+link graphics
+$include "guih.icn"
+
+class BufferTabSet : TabSet()
+   method get_tabitem(lab)
+   local c
+   if (c := !children).label == lab then return c
+   end
+
+   method display(buffer_flag)
+      local last_on_a_line, cw
+
+      #
+      # Erase all and display outline of tabbed pane area.
+      #
+      EraseRectangle(self.cbwin, self.x, self.y, self.w, self.h)
+      DrawRaisedRectangle(self.cbwin, self.x, self.y, self.w, self.h, 2)
+      #
+      # Display all tabs.
+      #
+      every (!!self.line_break).display_tab()
+      last_on_a_line := (!self.line_break)[-1] === self.which_one
+
+      #
+      # Display line under tabs.
+      #
+      cw := Clone(self.cbwin, "drawop=reverse")
+      Fg(cw, "pale gray")
+      DrawLine(cw, self.x, self.y + self.tab_h - 2, self.which_one.label_x, self.y + self.tab_h - 2)
+
+      if /last_on_a_line then
+         DrawLine(cw, self.which_one.label_x + self.which_one.label_w, self.y + self.tab_h - 2, self.x + self.w - 1, self.y + self.tab_h - 2)
+
+      Fg(cw, "black")
+      DrawLine(cw, self.x, self.y + self.tab_h - 1, self.which_one.label_x, self.y + self.tab_h - 1)
+
+      if /last_on_a_line then
+         DrawLine(cw, self.which_one.label_x + self.which_one.label_w, self.y + self.tab_h - 1, self.x + self.w - 2, self.y + self.tab_h - 1)
+
+      Uncouple(cw)
+
+      #
+      # Display contents of current tab into buffer
+      #
+      which_one.display(1)
+      self.do_shading(self.cbwin)
+
+      if /buffer_flag then
+         CopyArea(self.cbwin, self.cwin, self.x, self.y, self.w, self.h, self.x, self.y)
+   end
+
+   method tab_right(c)
+      local i
+      if *components = 1 then fail
+      every i := 1 to *components do if components[i] === c then break
+      if (i > *components) | (components[i] ~=== c) then fail
+      set_which_one( components[ (i % *components) +1 ] )
+   end
+
+   initially
+      self$TabSet.initially()
+
+end

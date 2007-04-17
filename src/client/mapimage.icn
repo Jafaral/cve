@@ -1,0 +1,169 @@
+import gui
+$include "keysyms.icn"
+
+#
+# mapimage class is used to create arrow for each user.
+# mapimage class is a subclass Image class
+# This class contains two Methods
+# method DrawAvatar
+# 	  This method calls DrawArrow for every avatar who are logged in.
+# method handle_event
+#	  This method handles the events while in 2D map.
+# method DrawArrow
+#         This method gets x,y and angle  values of the arrow from avatar.x,avatar.z and avatar.angle
+#         Converts x,y (meters) to co-ordinates of 2D.
+#         Draws Arrow by using FillPolygon Method.
+# method display
+#         This method was inherited from image.icn
+#         When map tab is pressed DrawAvatar() is called.
+#
+
+class MapImage : Image(
+   ar,
+   onePixelFt,
+   onePixelMt,
+   oldx,oldy
+)
+
+   #For each avatar calling DrawArrow()
+   method DrawAvatar()
+      local avat
+      every avat:=!world.TAvatars do
+         DrawArrow(avat.uid,avat.x,avat.z,avat.scolor,avat.angle)
+   end #method DrawAvatar
+
+   #Handles events when user is in map tab
+   method handle_event(e)
+      CopyArea(cbwin,cwin,self.x,self.y,self.w,self.h,self.x,self.y)
+      case e of {
+         Key_Up: {
+            EraseArea(cbwin)
+            display(1)
+	    world.nsh_dialog.avatar.actions("move_forward", 0.15)
+	    DrawAvatar()
+	}
+	 Key_Down: {
+	    EraseArea(cbwin)
+	    display(1)
+	    world.nsh_dialog.avatar.actions("move_backward", -0.15)
+	    DrawAvatar()
+	 }
+	 Key_Right: {
+	    EraseArea(cbwin)
+	    display(1)
+	    world.nsh_dialog.avatar.actions("turn_right", 0.15)
+	    DrawAvatar()
+	 }
+	 Key_Left: {
+	    EraseArea(cbwin)
+	    display(1)
+	    world.nsh_dialog.avatar.actions("turn_left", 0.15)
+	    DrawAvatar()
+	 }
+	 "n": {
+	    if /ar then ar:=1
+	    if ar === 1 then ar:=0
+	    else ar:=1
+	    EraseArea(cbwin)
+	    display(1)
+	  }
+      }
+      CopyArea(cbwin,cwin,self.x,self.y,self.w,self.h,self.x,self.y)
+   end #method handle_event
+
+   # To show the position of avatar in map tab (arrow format)
+   # conversion from fhn coordinates to 2 D coordinates
+   # Optional name tag followed by arrow
+   # Each arrow has assigned a color (avatar shirt color).
+   method DrawArrow(uid,x,y,color,angle)
+      local p1x,p1y,p2x,p2y,p3x,p3y,p4x,p4y # Arrow Co-ordinates
+      local imwin,img_w,img_h               # for original image
+      local originx,originy                 # origin point
+      local orgx,orgy,deltax,deltay
+      #
+      # Resizing the image (Next 19 lines is taken from image.icn)
+      #
+      imwin := image_cache[filename]             # actual image
+      img_w := WAttrib(imwin, "width")           # actual image width
+      img_h := WAttrib(imwin, "height")          # actual image height
+      aspr := real(img_w) / real(img_h)          # Aspect ratio of original image
+      aspmax := real(self.w) / real(self.h)      # Aspect ratio of resized image
+
+      # if co-ordinates of original image are less than or equal to resized image
+      # No change in co-ordinates
+      # else
+      # Change as per Aspect ratio
+
+      if /self.scale_up_flag & (img_w <= self.w) & (img_h <= self.h) then {
+         zoom_w := img_w
+	 zoom_h := img_h
+      }
+      else {
+	 if aspr > aspmax then {
+	    zoom_w := self.w
+	    zoom_h := integer(self.w / aspr)
+	 }
+	 else {
+	    zoom_w := integer(self.h * aspr)
+	    zoom_h := self.h
+	 }
+      }
+      # calculating deltax and deltay
+      deltax:=real(zoom_w)/real(oldx) # newx by oldx #432
+      deltay:=real(zoom_h)/real(oldy) # newy by oldy #412
+      #
+      #removing leftside gap
+      #
+      orgx:=real(self.w-zoom_w)/real(2.0)
+      orgy:=real(self.h-zoom_h)/real(2.0)
+      #
+      # calculating originx and originy
+      #
+      originx:=self.x+orgx+real(32*deltax)
+      originy:=self.y+orgy+real(16*deltay)
+      #
+      #showing origin
+      #
+      #Fg(cbwin,"red")
+      #FillCircle(cbwin,originx,originy,4)
+      x:=x/onePixelMt
+      y:=y/onePixelMt
+      x:=real(x*deltax)+originx
+      y:=real(y*deltay)+originy
+      # (p1x,p1y) (p2x,p2y) (p3x,p3y) (p4x,p4y) are 4 cordinates to map Arrow
+      p1x:=x
+      p1y:=y
+      p2x:=10*sin(angle+dtor(140))+x
+      p2y:=10*cos(angle+dtor(140))+y
+      p3x:=10*sin(angle+dtor(0))+x
+      p3y:=10*cos(angle+dtor(0))+y
+      p4x:=10*sin(angle+dtor(220))+x
+      p4y:=10*cos(angle+dtor(220))+y
+      Fg(cbwin,color)
+      FillPolygon(cbwin,p1x,p1y,p2x,p2y,p3x,p3y,p4x,p4y)
+      # For user name
+      if ar === 1 then {
+         Font(cbwin, "sans, 12")
+	 Fg(cbwin,"white")
+	 FillRectangle(cbwin,x+10,y-12,TextWidth(cbwin,uid),12)
+	 Fg(cbwin,color)
+	 DrawString(cbwin,x+10,y,uid)
+      }
+      end #method DrawArrow
+
+   # display method is first called when map tab is pressed
+   # It calls DrawAvatar()
+   method display(bflag)
+      self$Image.display(bflag)
+      DrawAvatar()
+   end #method display       	
+
+   # initial values
+   initially()
+      self.Image.initially()
+      onePixelFt:= 0.82
+      onePixelMt:= onePixelFt/3.281
+      oldx:=428.0
+      oldy:=418.0
+end
+

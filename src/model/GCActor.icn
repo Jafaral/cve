@@ -1,0 +1,26 @@
+class GCActor : Actor()
+
+    method heartbeat()
+       local u
+       local numusers := *(server.Tuser_sock)
+       static count := 0
+
+       if numusers > 0 then {
+          # What are their names?
+          every u := key(server.Tuser_sock) do {
+             if /(u.name) | (u.name == "watchdog") then numusers := numusers - 1
+          }
+       }
+
+       if numusers <= 2 then {
+          count := count + 1
+          if count > 2 then {
+             count := 0
+             collect()
+          }
+       }
+    end
+
+    initially(sceneGraph, server)
+       self$Actor.initially(sceneGraph, server)
+end

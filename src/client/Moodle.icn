@@ -1,0 +1,68 @@
+link regexp
+
+#
+# class Moodle manages a client Moodle connection.
+#
+class Moodle (moodle_db,uid,pwd,dsn)
+
+   method  initialize_moodle(uID,Pwd)
+      moodle_db := open(dsn, "o", "moodle", \uID, \Pwd) | &null
+    end
+
+   # succeed if the db connection is open
+   method isUp()
+      if \moodle_db then return
+   end
+
+   # return a dereferenced connection handle
+   method return_moodle_conn()
+      return . \ moodle_db
+   end
+
+   method write_odbcini(f)
+      write(f, "\n[cve]\nDescription = MySQL database moodle\n",
+	    "Driver = MySQL\nSERVER = virtual.cs.nmsu.edu\n",
+	    "DATABASE = moodle\nPORT = 3306\nSocket =\nOption =\n",
+	    "Stmt =\nUSER = ", uid, "\npassword = ", pwd, "\n",
+	    "Trace = 1\nTraceFile = error.log")
+   end
+
+initially(uID,Pwd,srv)
+local home, f
+   flag := 0
+   uid := \uID
+   pwd := \Pwd
+   dsn := \srv | "cve"
+$ifdef _UNIX
+   if not (home := getenv("HOME")) then {
+      write(&errout, "please set your HOME variable to enable Moodle support.")
+      fail
+      }
+   if (f := open( home || "/.odbc.ini", "r")) then {
+      while line := read(f) do {
+	 if line === "[cve]" then
+	    flag := 1
+	 }
+      close(f)
+      if flag ~= 1 then {
+	 if not (f := open(home || "/.odbc.ini","a")) then {
+	    write(&errout, "can't append your HOME .odbc.ini, ",
+		  "please configure your ODBC manually")
+	    return
+	    }
+	 write_odbcini(f)
+	 close(f)
+	 }
+      }
+   else {
+      if not (f := open(home || "/.odbc.ini","w")) then {
+	 write(&errout, "can't write your HOME .odbc.ini, ",
+	       "please configure your ODBC manually")
+	 return
+	 }
+      write_odbcini(f)
+      close(f)
+      }
+$endif
+   initialize_moodle(uID, Pwd)
+end

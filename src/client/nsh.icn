@@ -1,0 +1,91 @@
+# nsh.icn - the NMSU New Science Hall virtual environment
+
+link "nsh-world"
+link nshdlg, texture, cmdhelp
+$include "../defaults.icn"
+
+global  SH, DAT
+global vmem
+
+#
+# The main() procedure launches a splash screen, creates the world,
+# and turns over control to it.
+#
+procedure main( args )
+   local  rc, plink, cwd, tex, w2, dw, dh
+
+   DAT := "dat"
+   cwd := chdir()
+   if cwd[-3:0]=="bin" then chdir("..")
+   else if cwd[-10:0] == ("src" || PS || "client") then {
+      chdir(".."); chdir("..")
+   }
+#   probably already in the right directory due to unicron chdir'ing us
+#   else write("didn't see where I was to chdir to; staying put in ", cwd)
+
+   # open up a splash screen
+   if &window := open("NMSU CS", "g", "canvas=hidden",
+		      "image=dat/images/splash2.gif") then {
+      dw := WAttrib("displaywidth")
+      dh := WAttrib("displayheight")
+      if w2 := open("NMSU CS", "g", "size=100,100", "pos=0,0") then {
+	 WAttrib(w2, "width="||(dw-8), "height="||(dh-80))
+         Zoom(&window,w2,0,0,WAttrib("width"),WAttrib("height"),0,0,dw-8,dh-80)
+	 close(&window)
+	 &window := w2
+	 }
+      else {
+	 stop("can't open splash screen canvas=maximal")
+	 }
+      }
+   else {
+      write("couldn't open splash2.gif")
+      write(chdir())
+      }
+
+$ifdef PLINK
+   # ssh tunneling; broken at present
+   # todo: make this Linux-compatible also
+   plink :="bin\\plink.exe"
+   if stat(plink) then {
+      rc := system(plink ||"  -l winkler -pw unicron " ||
+		   "  -N -L 4500:tachtevrenidis.homelinux.com:22 " ||
+		   "  tachtevrenidis.homelinux.com " , , , ,"nowait")
+      write( " tunnel rc ",rc )
+      }
+   else {
+      write ("can't find plink")
+      exit(-1)
+      }
+$endif
+
+   GotoRC(&window,9,1)
+   write(&window, "  creating virtual world...")
+   SH := World()
+
+   if vmem := vgamem() then {
+      SH.write_chat("Graphics memory: ", vmem, " bytes")
+      }
+   else {
+      SH.write_chat("Graphics memory: unknown!")
+      }
+
+   SH.process_cmd_line(args) # Sets the necessary values in session
+   
+   # do a  moodle login here using the SH.userID an SH.password
+   #SH.moodle_db := open("mydsn", "o", "moodle", SH.userId, SH.password)
+   # write("userid",userId)
+   # write("password",password)
+   SH.setMoodle(SH.userId,SH.password)
+   
+   write(&window,"  scenegraph...")
+ 
+   #
+   # Authentication also done here....
+   # Populate the dynamic data sent by the server, if possible,
+   # then render and wait for events.
+   #
+   SH.event_loop() 
+   
+   SH.close_cve(" closed from proc main" )
+end

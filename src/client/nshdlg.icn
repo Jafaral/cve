@@ -1,0 +1,2810 @@
+import gui
+$include "guih.icn"
+link "CourseTabItem"
+link lists
+link graphics
+link getpaths
+link basename  #used for HTTP 
+$include "../defaults.icn"
+
+link subwin3d
+link dehtml #code for HTML tag remove
+link "dispatch"
+link "../ide/IDE"
+link "../ide/classbrowser"
+link "../ide/buffertabset"
+link "../ide/buffertabitem"
+link "../ide/templates"
+link "../ide/definitions"
+link "../ide/utags"
+link "../ide/imgs"
+link "../ide/ConfigureOptions"
+link "../ide/newCProject"   #new C++ project class
+link "../ide/CProjEditor"   #new C++ project editor class
+link "../ide/newJProject"   #new Java project class
+link "../ide/newUProject"   #new Unicon project class
+link "../ide/hfiledialog"   #filedialog wizard class
+link "../ide/collaborativeEditableTextList"
+link "session"
+link "ProjectMenubar"
+link "voip"
+
+#
+# Class NSHDialog is the overall user interface that provides a "view"
+# into the CVE.  As such, it serves the role of "camera" and "user" classes.
+# We may need to encapsulate this functionality further in order to embed
+# a CVE view as a tab in a larger IDE window.
+#
+
+global idesession,ide, maxtime, projectCreated, projectOpened, fileOpened, view
+
+class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, ide_session_tree, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, courseslist, forumlist, courselist, coursedesc, courseL, opened_file, user, clientIP, userID_mdl, tablist, usersDisplayList, file_contents, tabItem, url_field, projMenu, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag)
+
+   method SetContentTab(ev,file_contents,file1_contents,label2)
+      tabItem.SetContent(ev,file_contents,file1_contents,label2)
+      tabItem.filelist.connect(self,"on_lect_notelist",SELECTION_CHANGED_EVENT)
+      tabItem.text_button_1.connect(self, "on_text_button_1", ACTION_EVENT)
+      tabItem.label_grades.connect(self, "on_label_1", MOUSE_PRESS_EVENT)
+      tabItem.assignmentlist.connect(self, "on_assignmentlist",
+				     SELECTION_CHANGED_EVENT)
+   end
+
+   method eye(i:0)
+   static oldx, oldy, oldz, oldlx, oldly, oldlz, tm
+   local t1  
+   initial { tm := [0,0]; maxtime := 0 }
+
+      if WAttrib(self.subwin.cwin,"canvas") == "hidden" then fail
+      world.set_window(self.subwin.cwin)
+      if (i < 2) & (x = \oldx) & (y = \oldy) & (z = \oldz) &
+	 (lookx = \oldlx) & (looky = \oldly) & (lookz = \oldlz) then {
+	 # write("skipping redundant call to Eye()")
+	 fail
+	 }
+      oldx := x; oldy := y; oldz := z
+      oldlx := lookx; oldly :=looky; oldlz := lookz
+#      write("eye ",oldx,",", oldy,",", oldz," ", oldlx,",", oldly,",",oldlz)
+      t1 := &time
+      Eye(oldx, oldy, oldz, oldlx, oldly, oldlz) | write("Eye() failed")
+      tm[2] +:= &time - t1
+      tm[1] +:= 1
+      maxtime <:= &time - t1
+#      if &time - t1 > 33 then
+#	 write_to_chat_win("Redraw: ", &time - t1, "ms, avg ",
+#			   tm[2]/tm[1], "(",
+#			   *WindowContents(), " items, ",*Pending()," pending")
+   end
+
+   # cycle through view_modes 2 and 3; re-add 1 as a privilege later
+   method toggle_viewmode()
+   static been_here_before
+      /avatar := world.TAvatars[world.userId]
+      if \avatar then {
+	 if /been_here_before := 1 then avatar.render()
+         if view_mode = 3 then view_mode := 2
+	 else if view_mode = 2 then view_mode := 3
+         avatar.actions("move_forward", 0.01)
+         }
+      # write ("view mode is ", view_mode)
+   end
+   method reset()
+      view_mode := 3
+   end
+   method teleport(ex,wye,zee)
+      oldroom := world.curr_room
+
+      world.setPos(ex,wye+1.5,zee)
+      lx := 0
+      lz := -1
+      set_label()
+      write_to_chat_win("teleported to (",\ex,",",\wye,",",\zee,"), (",
+			\lookx,",",\looky,",",\lookz,")")
+      if oldroom ~=== world.curr_room then oldroom.changeroom(world.curr_room)
+   end
+
+   method teleport_home()
+      angle := 0
+      teleport(58,0,21)
+   end
+
+   # teleport to the middle of a room, should allow by name or room obj
+   method teleport_toroom(r)
+      if string(r) then {
+	 if not (r := (\ (world.RoomsTable)[r])) then {
+	    write("couldn't find ", r, " in roomstable")
+	    fail
+	    }
+	 }
+      rx := r.x + r.w/2
+      rz := r.z + r.l/2
+      teleport(rx,r.y,rz)
+   end
+
+   method move(dummy, step)
+      local deltax, deltaz, lx, lz
+      # write("move ", image(dummy,",",image(step), " viewmode ", /*view*/_mode))
+      return
+#   case view_mode of {
+#      1: {   # independent
+#	 lx :=  sin(angle)
+#	 lz := -cos(angle)
+#	 deltax := step * lx
+#	 deltaz := step * lz
+
+#	 if test_new_pos( self, step ) then {  # test on camera position
+#	    #calculate new position
+#	    x +:= deltax
+#	    z +:= deltaz
+
+#	    #update look at spot
+#	    lookx := x + lx
+#	    lookz := z + lz
+#	    }
+
+#	 # no need to send to other users since this does not move the
+#	 #   avatar, and we dont want to control their camera
+#	 return
+#	 }
+#  }
+end
+
+
+   method WritetoDB( sqlstmt )
+      if \world.moodle.return_moodle_conn() then {
+	 sql(world.moodle.return_moodle_conn(), sqlstmt) |
+	    write("Error in nshdlg.icn,176 ", sqlstmt)
+	 }
+   end
+
+   method DisplayUsername()
+      local sqlstmt,row1
+      sqlstmt := "select id,firstname,lastname from mdl_user " ||
+	         " where username='" || world.moodle.uid || "'"
+      WritetoDB(sqlstmt)
+      userID_mdl := 0
+      while row1 := fetch(world.moodle.return_moodle_conn()) do {
+	 userID_mdl := row1.id
+	 username.set_label(row1.firstname || " " || row1.lastname)
+	 }
+   end
+
+   method ClientUserActivity()
+      local sqlstmt
+      sqlstmt := "insert into mdl_log (userid, ip, time,action) values(" ||
+	      userID_mdl || ",'" || clientIP || "'," || &now || ",'Logged in')"
+      WritetoDB(sqlstmt)
+      courseslist.set_size("0","0")
+   end
+
+   method component_setup()
+      self.setup()
+      if \world.moodle.return_moodle_conn() then {
+	 DisplayUsername()
+	 #-------------
+	 #for IP
+	 #-------------
+	 session.Write("\\fetchip " || world.userId)
+	 on_courses_btn()
+	 }
+   end
+
+   method set_label(s)
+      /s := (\ (world.curr_room)).name | "nowhere"
+      if not (session.isUp()) then s ||:= " (offline)"
+      return WAttrib(\win, "label="||\s)
+   end
+
+   method reset_input_bufs()
+      chat_input.set_contents("")
+   end
+
+   method write_to_chat_win(ss[])
+      local s := ""
+      every s ||:= !ss
+      /pending_chatoutput := []
+      #
+      # if there is no output window yet, queue it up
+      #
+      if /chat_output | /win then { put(pending_chatoutput, \s); fail }
+      else if *pending_chatoutput > 0 then {
+         if \ (chat_output.get_contents()) then {
+	    pending_chatoutput :=
+	       chat_output.get_contents() ||| pending_chatoutput
+	    }
+	 chat_output.set_contents(pending_chatoutput)
+	 chat_output.set_selections([*(chat_output.get_contents())])
+         chat_output.ensure_row_visible(*(chat_output.get_contents()))
+         chat_output.display()
+	 pending_chatoutput := []
+      }
+
+      if *\s > 0 then {
+         chat_output.set_contents(put(chat_output.get_contents(), \s))
+         chat_output.set_selections([*(chat_output.get_contents())])
+         chat_output.ensure_row_visible(*(chat_output.get_contents()))
+	 chat_output.display()
+         }
+   end
+
+   method end_dialog()
+      FileBrowser.nodereplace(tab_label)
+      FileBrowser.set_contents[""]
+      FileBrowser.filltree()
+      FileBrowser.hhandle_press()
+      resize()
+   end
+
+   method init_dialog()
+      local dw, dh, ww, wh,root
+      view_3d := VCSC_tab.children[1]
+      View_3D_overlay_item :=Science_Hall_overlay.children[1]
+      projectCreated :="FALSE"
+      projectOpened  :="FALSE"
+      view := world.nsh_dialog
+      projMenu.Menu_Bar() #call to generate the main menubar
+      # new VoIP things
+      Voice.VoIP_toolbar()
+      Voice.VoIP_PhoneOverlay()
+      Voice.VoIP_LocalOverlay()
+      VoicePhone_overlay_item :=Science_Hall_overlay.children[2]
+      VoiceLocal_overlay_item :=Science_Hall_overlay.children[3]
+
+      write_to_chat_win()
+      restore_3DView()
+      opened_files_list:=[]
+      tabs_num:=0
+      users_guide_file:=0
+      commands_file:=0
+
+      ww := WAttrib(win, "width")
+      wh := WAttrib(win, "height")
+      dw := WAttrib(win, "displaywidth")
+      dh := WAttrib(win, "displayheight")
+      WAttrib(win, "pos=" || (dw-ww)/2 ||","||(dh-wh)/2)
+
+      ui_initialize()
+      who_users()
+
+      if (world.userId == "guest") & / (world.password) then {
+	  gui::dispatcher.do_netline("\\dynstate NOUPDATE")
+      }
+#Initialize Session Tree
+      root:=Node("label=IDE Session")
+      ide_session_tree.set_root_node(root)
+   end
+
+   method on_br(ev)
+   end
+
+   method on_kp(ev)
+write("did we even get here?")
+     gui::dispatcher.do_cve_event()
+   end
+
+   method on_mr(ev)
+   end
+
+   method on_subwin(ev)
+   end
+
+   method on_chat(ev)
+   local input_line, parse, fheight, fwidth, userarglist, message, tmp, usr,sqlstmt,row1,chatID,groupID
+   local pw,t1
+      input_line := chat_input.get_contents()
+      chat_output.set_contents(put(chat_output.get_contents(), input_line))
+      chat_output.set_selections([*(chat_output.get_contents())])
+      chat_output.ensure_row_visible(*(chat_output.get_contents()))
+      chat_input.set_contents("")
+
+      # parse input line - do basic validity check
+      if parse := cmds.ParseCommand( input_line ) then {
+	 usercmd  := parse[1] | "say"
+	 userargs := parse[2]
+	 }
+   else if input_line[1] ~== "\\" then {
+      userargs := input_line
+      /usercmd := "say"
+      input_line := "\\" || usercmd || " " || input_line
+      }
+   else {
+      write_to_chat_win("[Invalid message not sent to server.]")
+   }
+
+   # local commands which affect only client can go here
+
+   case usercmd of {
+   "redraw": {
+      t1 := &time
+      eye()
+      write_to_chat_win("Redraw: ", &time - t1, "ms (",*WindowContents(), " items)")
+      return
+      }
+   "upload": {
+      write_to_chat_win("Invalid Command" )
+      #session.fileXferInitiate(userargs)
+      reset_input_bufs()
+      return
+      }
+   "whiteboard": {
+      whiteboard1.connect()
+      return
+      }
+      }
+
+   if usercmd === "set" then {
+      userarglist := cmds.SplitArgs( userargs )
+
+      if *userarglist = 1 then {   #  query parm
+         if userarglist[1] == "avat_step_move" then {
+	    message := image( world.avat_step_move )
+	    write_to_chat_win( message )
+	    }
+	 if userarglist[1] == "avat_step_rotate" then {
+	    message := image( world.avat_step_rotate )
+	    write_to_chat_win( message )
+	    }
+         if userarglist[1] == "cam_step_move" then {
+	    message := image( world.cam_step_move )
+	    write_to_chat_win( message )
+	    }
+	 if userarglist[1] == "cam_step_rotate" then {
+	    message := image( world.cam_step_rotate )
+	    write_to_chat_win( message )
+	    }
+	 reset_input_bufs()
+	 return
+	 }
+
+      if userarglist[1] == "avat_step_move" then { # set parms
+	 world.avat_step_move         := numeric( userarglist[2] )
+	 world.cam.avat_step_move     := numeric( userarglist[2] )
+	 }
+      if userarglist[1] == "avat_step_rotate" then {
+               world.avat_step_rotate       := numeric( userarglist[2] )
+               world.cam.avat_step_rotate   := numeric( userarglist[2] )
+            }
+         if userarglist[1] == "cam_step_move" then {  # set parms
+               world.cam_step_move          := numeric( userarglist[2] )
+               world.cam.cam_step_move      := numeric( userarglist[2] )
+            }
+         if userarglist[1] == "cam_step_rotate" then {
+               world.cam_step_rotate        := numeric( userarglist[2] )
+               world.cam.cam_step_rotate    := numeric( userarglist[2] )
+            }
+
+         reset_input_bufs()
+         return
+      }
+
+   if usercmd === "server" then {
+      if userargs === "" then {
+	 write_to_chat_win( "Server: " || session.server ||
+			   ":" || session.port)
+	 }
+      else {
+	 if session.isUp() then {
+	    write_to_chat_win( "You must logout before changing server. ")
+	    }
+	 else {
+	    tmp := find(":", userargs)
+	    session.server := userargs[1:tmp]
+	    session.port   := userargs[(tmp+1):0]
+	    write_to_chat_win( "Server: " || session.server ||
+			      ":"|| session.port)
+	    }
+	 }
+      reset_input_bufs()
+      return
+      }
+
+   if usercmd === "avatar" then {
+      # create user's own avatar
+      # nothing seems to use the window here
+      if \userargs then {
+         # write("creating the local avatar")
+         world.avatar_create( [userargs, 0.0, 0.0, 0.0, 0.0],1 )
+         }
+      else {
+	 write_to_chat_win( "Usage: \"\\avatar <user-id>\"")
+      }
+      reset_input_bufs()
+      return
+      }
+
+   if usercmd === "delavatar" then {
+      # write( " handle local cmd delavatar  userargs ", image(userargs ))
+      # if userargs == "" then userargs := "self"
+      world.avatar_delete( userargs )
+      reset_input_bufs()
+      return
+      }
+
+   if usercmd === "quit!" then 
+   { 
+      ### fix this to do a clean logout
+      world.close_cve("closed from quit! command")
+   }
+
+   #  end local commands
+
+   #open up connection to server if user requests \login
+   #  all login stuff should be gathered here, duh...
+   if session.NotLogged(usercmd) then {
+      if find (" ", userargs) then {
+	  userargs ? {
+	      usr := tab(find(" "))
+	      tab(many(' \t'))
+	      pw := trim(tab(0))
+	  }
+      } else { usr := world.userId; pw := trim(userargs) }
+      session.connect_server( usr, pw)
+      reset_input_bufs()
+      return
+   }
+
+   #check for net connection and send message to server
+   if not (session.isUp()) then {
+      write_to_chat_win( "Not connected to server")
+      reset_input_bufs()
+      return
+      }
+
+   #deny login if already connected to server
+   if usercmd === "login" then {
+      message:="Already logged into server as: " ||  session.uid
+      write_to_chat_win( message)
+      reset_input_bufs()
+      return
+      }
+
+   if usercmd === "logout" then {
+      session.Write(input_line)
+      WSync()
+
+      #### maybe server should just broadcast the \logout and let clients
+      #### generate the \delavatar command locally
+
+      #   server will broadcast a \delavatar command to delete this users
+      #    avatar as seen on remote terminals and then send back a
+      #    server \logout message which is processed by handle_network_input()
+      #    below, and will execute final local cleanup commands
+      #    see user_logout() called via handle_network_input()
+      #    local delete actions must wait for return server msg
+      reset_input_bufs()
+      return
+      }
+
+   # FINALLY - send input_line to server
+
+   # write("sending:::" || input_line || ":::" )
+   if \world.moodle.return_moodle_conn() then {
+      sqlstmt := "select chatid,groupid from mdl_chat_users where userid=" ||
+		    userID_mdl
+      WritetoDB(sqlstmt)
+      while row1 := fetch(world.moodle.return_moodle_conn()) do {
+	 chatID := row1.chatid
+	 groupID := row1.groupid   
+	 sqlstmt :="insert into mdl_chat_messages " ||
+		    "(chatid,groupid,userid,message,timestamp)values("||
+		      chatID ||","||groupID||","||userID_mdl||",'"||
+		      input_line||"'," || &now ||")"
+	 WritetoDB(sqlstmt)
+	 }
+      }
+   session.Write(input_line)
+   # write("done sending command")
+   reset_input_bufs()
+   return
+
+   end
+
+ method on_x(ev)
+   static lastx, lasty
+    
+  while Pending(win)[1] === &ldrag do Event(win)
+      if(&x >=210 & &y >=230 & &x <=(self.w *0.5) & &y <=(self.h *0.5)) then {
+      # determine how much to move everything over by
+      if (deltax := &x - \current_x) & (deltay := &y - \current_y) then {
+	 origx := x_button.get_x_reference()
+	 origy := x_button.get_y_reference()
+	 x_button.set_pos(origx+deltax, origy+deltay)
+	 origx := editarea.get_x_reference()
+	 origy := editarea.get_y_reference()
+	 origw := editarea.get_w_reference()
+	 origh := editarea.get_h_reference()
+	 editarea.set_pos(origx+deltax, origy+deltay)
+	 editarea.set_size("100%-"||(origx+deltax),
+			   "100%-"||(origy+deltay))
+	 origx := chatarea.get_x_reference()
+	 origy := chatarea.get_y_reference()
+	 origw := chatarea.get_w_reference()
+	 origh := chatarea.get_h_reference()   
+	 chatarea.set_pos(origx+deltax, origy)
+	 chatarea.set_size("100%-"||(origx+deltax),
+	 		  (origh+deltay))
+	 origx := browser.get_x_reference()
+	 origy := browser.get_y_reference()
+	 origw := browser.get_w_reference()
+	 origh := browser.get_h_reference()
+	 browser.set_pos(origx, origy+deltay)
+	 browser.set_size((origw+deltax),"100%-"||
+	 		 (origy+deltay))
+	 origx := toolbox.get_x_reference()
+	 origy := toolbox.get_y_reference()
+	 origw := toolbox.get_w_reference()
+	 origh := toolbox.get_h_reference()
+	 toolbox.set_size(origw+deltax, origh+deltay)
+	 resize()
+         display()
+         }
+      current_x := &x
+      current_y := &y
+      if (VCSC_tab.get_which_one()).label ==="Science Hall" then {
+	 restore_3DView()
+	 }
+      }
+  end
+
+   method on_press(ev)
+      current_x := &x
+      current_y := &y
+   end
+
+   method on_release(ev)
+      current_x := current_y := &null
+   end
+
+#-----------------------------------------------------------------------#
+#---------------------# Begin Collabortive IDE  #-----------------------#
+#-----------------------------------------------------------------------#
+#----------------------       IDE      ---------------------------------#
+
+#
+#Received lock request to the owner from a user
+#
+  method Received_IDE_Lock_Request(args)
+       local index,user,pos,file_name,oldwindow
+
+       pos:=find(" ",args)
+       user:=args[1:pos]
+       index:=integer(args[pos+1:0])
+       file_name:=idesession.Tidesession[index].IDEFile
+       oldwindow := &window
+       &window := &null
+       if TextDialog("User " || user ||
+			" ask to start editing the "||file_name||" collaborative file.")=="Okay" then {
+            idesession.Change_IDE_Owner(user,index)
+            session.Write("\\CETLLockTransfer "||user||" "||index)
+          }
+       else { 
+           session.Write("\\tell "||user||" sorry, i'm still working on that file ") 
+            }
+       &window := oldwindow
+  end
+#
+#Get Lock button
+#
+  method on_get_lock_btn(ev)
+       local edit_box_attribute,found:=1,counter:=1,attrib,file_name
+
+       if ((VCSC_tab.get_which_one()).label == 
+	 		        "Science Hall")|(VCSC_tab.get_which_one()).label ==                 "Map" then {
+             view.write_to_chat_win("Please Choose a file tab")
+         }
+       else{# It is file Tab 
+             edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
+      	     attrib:=edit_box_attribute[1]
+             file_name:=VCSC_tab.get_which_one().label     
+      	     if find("light blue",attrib) then{#exit only if it is collaborative file
+                 while (found=1)&(counter <= idesession.Table_Index) do{
+            	    if \idesession.Tidesession[counter] then {
+                        if (idesession.Tidesession[counter].IDEFile==file_name)                                             then{
+                               #it maybe &null for some field for some users
+                               found:=0
+                             }
+                          }
+                         counter:=counter+1
+                     }#end while
+                  if (found=0) then{
+                      if user_me==idesession.Tidesession[counter-1].IDEOwner then{
+                          view.write_to_chat_win(                                                      "You are the owner of the file")
+                        }
+                      else{
+
+		           session.Write("\\CETLLock "||
+                                idesession.Tidesession[counter-1].IDEOwner||             " "||user_me||" "||counter-1)
+                          }
+                   }
+                 }
+             else{
+                 view.write_to_chat_win(                                                              "This file is not currently in collaboration")
+                }
+          }
+  end
+#
+#User exit IDE collaborative session
+#
+  method on_exit_session_btn(ev)
+       local counter:=1,found:=1,attrib,edit_box_attribute,file_name
+
+       if ((VCSC_tab.get_which_one()).label == 
+	 		        "Science Hall")|(VCSC_tab.get_which_one()).label ==                 "Map" then {
+             view.write_to_chat_win("Please Choose a file tab")
+         }
+       else{# It is file Tab 
+             edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
+      	     attrib:=edit_box_attribute[1]
+             file_name:=VCSC_tab.get_which_one().label     
+      	     if find("light blue",attrib) then{#exit only if it is collaborative file
+                  while (found=1)&(counter <= idesession.Table_Index) do{
+            	      if \idesession.Tidesession[counter] then {
+                          if (idesession.Tidesession[counter].IDEFile==file_name) then{
+                          #it maybe &null for some field for some users
+                              found:=0
+                           }
+                       }
+                       counter:=counter+1
+                    }#end while
+             if (found=0) then{
+		  idesession.White_Background_And_Unlock(                                                                idesession.Tidesession[counter-1])
+                  idesession.Delete_File_IDESession(counter-1,user_me,1)
+        	  session.Write("\\CETLDeletefile " || user_me||" "||file_name||" "||counter-1)
+               }
+              }
+             else{
+                 view.write_to_chat_win(                                                              "This file is not currently in collaboration")
+                }
+          }
+  end
+
+#delete_user_usertab
+#delete users logged out from the usersDisplayList
+#
+method delete_user_usertab(user)
+ 	local i,found
+       
+        i:=0
+        found:=0
+        while (i<= *session.usersList) &(found=0) do{
+           if session.usersList[i]==user then{
+              found:=1
+                }
+           i:=i+1
+           }
+        delete(session.usersList,i-1)
+        usersDisplayList.set_contents(session.usersList)
+end
+#add_user_usertab
+#add new users logged in to the usersDisplayList
+#
+method add_user_usertab(user)
+ 	put(session.usersList,user)
+if / (session.WhoIsUpList) then {
+    write("null whoisuplist in ", image(session))
+    stop()
+}
+	usersDisplayList.set_contents(session.WhoIsUpList)
+	Voice.Voice_users_list.set_selection_list(session.WhoIsUpList)
+end
+
+#
+#return this user name
+#
+method Whoami(user)
+   user_me:=user
+end
+
+#on_ide_user_invitation_btn
+#Send CETL Command to the server
+#
+method on_user_invitation_btn(ev)
+     
+     local user_name, index,file_name,found,edit_box_attribute,attrib,is_owner
+     
+     index := usersDisplayList.get_selections()
+     if \index & *index > 0 then {   		#index is not empty
+     	user_name := session.usersList[index[1]]	
+	if (\user_name)&(user_name~==user_me) then{ #user didn't choose himself
+      	    if ((VCSC_tab.get_which_one()).label == 
+			"Science Hall")|(VCSC_tab.get_which_one()).label == "Map" then {
+            	view.write_to_chat_win("Please Choose a file tab")
+                 }
+             else{# It is file Tab 
+      	       edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
+      	       attrib:=edit_box_attribute[1]
+               file_name:=VCSC_tab.get_which_one().label     
+               found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
+               #if found=2 then{ #has file with the same name
+                #           view.write_to_chat_win(" You have a file with the name "||file_name||" in collaboration session")
+                 #      }
+                #if (found~=2) then {
+      		if find("light blue",attrib) then{#send events only to the blue
+		    is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)      
+                    #check if session already exist between these users
+                    if (found=0) &(is_owner=1) then {
+                   	idesession.Invite_to_IDE(user_name,file_name)  
+              	     }# end if
+                    if found=1 then{
+                        view.write_to_chat_win(" You already have IDE session with " || user_name )
+                      }
+                    if is_owner=0 then{
+                        view.write_to_chat_win(" Sorry you are not the owner of the file " || file_name )
+                      }
+                     }
+                  else{#white backround send invite without check ,also will save the EditBox
+                     idesession.Invite_to_IDE(user_name,file_name)  
+                    }
+                   #}
+                  }# end else 
+            } # end if
+            else{
+                view.write_to_chat_win(" Please select user other than yourself " )
+             }
+        }	
+        else{
+            view.write_to_chat_win(" Please select user from users list " )
+          }
+end
+#
+#Remove * from the owner, because he is not the owner anymore
+#
+method Remove_Owner_In_Tree(file_name,OldOwner)
+
+   root:=ide_session_tree.get_root_node()
+   r:=Search_Tree(file_name,root)          
+   node:=Search_Tree(OldOwner||" *",r)          
+   node.label:=OldOwner
+   ide_session_tree.expand()
+
+end
+#
+#When Give Turn button pressed we transfer the * in the tree (which shows who can edit
+# 						the file currently)
+method Swap_User_Owner_In_Tree(file_name,NewOwner)
+
+   root:=ide_session_tree.get_root_node()
+   r:=Search_Tree(file_name,root)          
+   node:=Search_Tree(NewOwner,r)          
+   node.label:=node.label||" *"
+   ide_session_tree.expand()
+    
+end
+#
+#Search IDE tree for specific node label
+#
+method Search_Tree(file_name,root)          
+   local found:=0,j:=1
+
+   while (j<=*root.subnodes) &(found=0) do{
+        if root.subnodes[j].label ==file_name then{
+                found:=1}
+        j:=j+1
+     }#end while
+     return root.subnodes[j-1]
+end
+#
+#Create IDE session subtree for new invited user
+#
+method Create_Session_SubTree(index,root,user)          
+     local j:=1,child
+
+     if \idesession.Tidesession[index] then{
+     	while (j<=*idesession.Tidesession[index].Lusers)  do{
+          if idesession.Tidesession[index].Lusers[j]~==user_me then{
+              child:=Node("label="||idesession.Tidesession[index].Lusers[j])
+              root.add(child)
+            }
+           j:=j+1
+       	}#end while
+     	child:=Node("label="||user)
+     	root.add(child)
+     }
+
+end
+#
+#Create IDE session tree
+#
+method Create_Session_Tree(master,slave,user_me,file_name,found)
+     local root,child1,user,r,flag:=0,r2
+
+     r:=ide_session_tree.get_root_node()
+     if user_me == master then{
+         user:=slave}
+     else{
+         user:=master||" *"}
+     if (found=1) then{
+         root:=Node("label="||file_name)
+         r.add(root)
+         }
+     else if(found>1)&(user_me == master) then{#tree already exist
+         r2:=ide_session_tree.get_root_node()
+         root:=Search_Tree(file_name,r2)          
+         }
+     else if(found>1)&(user_me ~== master) then{#add all users to the tree
+      	 root:=Node("label="||file_name)
+         r.add(root)
+         Create_Session_SubTree(found-10,root,user)          
+         flag:=1
+            }
+     if flag=0 then {
+      	child1:=Node("label="||user)
+      	root.add(child1)
+         }
+     ide_session_tree.expand()
+end
+
+#
+#Remove $ from recieved user string
+#
+method Generate_Users_List(str_users)
+   local i, L:=[], k:=2, j
+
+   every i:=2 to *str_users do {
+       if str_users[i]=="$" then {
+           put(L,str_users[k:i])
+           k := i+1
+           }
+     }
+   put(L,str_users[k:0])
+   return L
+end
+
+#
+#Send new invited user to all users in the IDE session
+#
+method Send_user_to_all_IDE(user_me,index_counter,Luser)
+    local i
+
+    every i:=1 to *Luser do{
+    	session.Write("\\CETLSendUser " || Luser[i]||" "||user_me||" "||index_counter) 
+             }
+end
+#
+#add the new invited user to the tree
+#
+method Add_Node_To_Tree(file_name,user)
+     local root,child,r
+
+     r:=ide_session_tree.get_root_node()
+     root:=Search_Tree(file_name,r)          
+     child:=Node("label="||user)
+     root.add(child)
+     ide_session_tree.expand()
+end
+#
+#Delete the user who closed the file from the tree
+#
+method Delete_Node_From_Tree(file_name,user,file_or_user)
+     local root,child,r,r2
+
+     r:=ide_session_tree.get_root_node()
+     if file_or_user=1 then{#Remove the file from the tree
+       	root:=Search_Tree(file_name,r)          
+       	r.delete_node(root)
+         }
+     else{#Remove the user from the tree
+       	root:=Search_Tree(file_name,r)          
+       	r2:=Search_Tree(user,root)          
+       	root.delete_node(r2)
+         }
+     ide_session_tree.expand()
+end
+# Check_Gender(user)
+#Check user gender
+#
+ method Check_Gender(user)
+      local line, file, i, nm, val, file_path
+
+      file:= open(world.avatar_path||user||".avt") | stop("Can't open ",file_path)
+      while line := trim(read(file)) do {
+         if line[1]~=="#" then {
+            if not (i := find("=", line) + 1) then {
+	       write("avt file format error in ", image(line))
+	       break
+	       }
+	    nm := map(line[1:i-1])
+	    if *(val := line[i:0]) = 0 then break
+	    case nm of {
+	       "gender": sex := val
+	       default : self[nm] := val
+	       }
+            }
+         }
+      close(file)
+      if \sex=="f" then return "her"
+      else return "his"
+
+   end
+
+# CETL_New 
+#Create a new tab in the reciever client
+#but ask user before openning the tab
+method CETL_New(args)
+      local pos,user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
+	    Addcounter,found,str_users,Luser,gender,msg
+
+      pos:=find(" ",args)
+      user:=args[1:pos]
+      temp:=args[pos+1:0]
+      pos:=find(" ",temp)
+      index_counter:=integer(temp[1:pos])
+      temp:=temp[pos+1:0]
+      pos:=find(" ",temp)
+      slave:=temp[1:pos]
+      temp:=temp[pos+1:0]
+      pos:=find("|",temp)
+      file_name:=temp[1:pos]
+      temp:=temp[pos+1:0]
+      pos:=find(&ascii[32],temp)
+      file_contents:=&ascii[31]||temp[1:pos]
+      temp:=temp[pos+1:0]
+      pos:=find(" ",temp)
+      Addcounter:=integer(temp[1:pos])
+      str_users := temp[pos+1:0]
+      idesession.CETL_SetFileContents(file_contents)
+      oldwindow := &window
+      &window := &null
+      gender:=Check_Gender(user)
+      if gender == "his" then msg:="him" else msg:="her"
+      if TextDialog(user ||
+		     " would like you to look at "||gender||" "||file_name||" with "||msg)=="Okay" then {
+          found:=idesession.Check_Session(slave,file_name,index_counter,2)
+          if found~=0 then{
+                  view.write_to_chat_win(" You have a file with the name "||file_name||" in collaboration session")
+		  session.Write("\\tell "||user||" You have file with the same name "|| file_name) 
+          	  if Addcounter=1 then{ #session is new one
+             		session.Write("\\RejectIDE "||index_counter-1) #reduce global counter
+                      }
+                  
+               }
+          else{
+         
+          if idesession.ide_file_contents ==="Empty" then
+             ide.new_tabitem(,1,file_name,"") 
+          else
+             ide.new_tabitem(,1,file_name,idesession.ide_file_contents) 
+        # If we have list of users already in the collaboration...
+          if str_users ~== "No" then {
+             Luser:=Generate_Users_List(str_users)
+             Send_user_to_all_IDE(user_me,index_counter,Luser)
+             }
+          found:=idesession.Create_New_IDESession(index_counter,user,slave,
+					ide.EditBox1,file_name,"off",user_me,Luser)
+          Create_Session_Tree(user,slave,user_me,file_name,found)
+          session.Write("\\CETLaccept " || user||" "||index_counter||" "||file_name||" "||slave) 
+          session.Write("\\tell "||user || " is accepted to start the collaborative IDE")
+           }
+           }
+      else { 
+          session.Write("\\tell "||user||" sorry, i'm busy ") 
+          if Addcounter=1 then{ #session is new one
+             session.Write("\\RejectIDE "||index_counter-1) #reduce global counter
+            }
+          }
+        &window := oldwindow
+end
+#--------------------------------------------------------------------#
+#---------------------# End Collabortive IDE #-----------------------#
+#--------------------------------------------------------------------#
+#----------------------      IDE     -------------------------------#
+
+
+   method on_tab_selection(ev)
+      if (VCSC_tab.get_which_one()).label === "Science Hall" then {
+	 winflag := 0 
+	 restore_3DView()
+         world.nsh_dialog.avatar.actions("move_forward", 0.01)
+	 eye(2)
+	 }
+      else {
+	 winflag := 1
+	 resize_3DView()
+	 }
+   end
+
+   method is_subwin_hidden()
+      if view_3d.label==="Science Hall" then {
+	 resize_3DView()
+	 }
+      else {
+	 resize_3DView()
+	 }
+   end
+
+   method on_courseslist(ev, file_contents)
+   local f,line,L,db3,row,sqlstmt
+	
+      if \world.moodle.return_moodle_conn() then {
+	 sqlstmt := "select * from mdl_course "
+	 WritetoDB(sqlstmt)
+	 if f := open("coursesfile3.txt","w") then {
+	    L := []
+	    while row := fetch(world.moodle.return_moodle_conn()) do {
+	       write(f, row.summary)
+	       put(L, row.summary)
+	       }
+	    }
+	    close(f)
+	 }
+      #VCSC_tab.tab_item_newh.
+      coursedesc.set_contents(L)
+   end  
+
+   method new_Class_tabitem1(ev,file_contents)
+   local tab_item_newh
+   tab_item_newh := BufferTabItem()
+   tab_item_newh.set_label("Courses")
+
+# courseslist := List()
+# courseslist.set_pos("17", "17")
+# courseslist.set_size("100", )
+# courseslist.connect(self, "on_courseslist", ACTION_EVENT)
+# courseslist.set_selection_list(courseL)
+# tab_item_newh.add(courseslist)
+
+      coursedesc := TextList()
+      coursedesc.set_pos("50%+2", "2")
+      coursedesc.set_size("50%-4", "100%-4")
+      coursedesc.set_attribs("bg=white","font=sans,14")
+      coursedesc.set_contents("")#file_contents)
+      tab_item_newh.add(coursedesc) 
+
+      VCSC_tab.add(tab_item_newh)
+      #write_to_chat_win("New File ...")
+      tab_item_newh.init()
+      resize()
+      VCSC_tab.set_which_one(tab_item_newh)
+      is_subwin_hidden()
+      #FileBrowser.nodereplace(tab_label)	
+      #tab_label:="Untitled"
+   end
+
+   method on_text_button_1(ev)
+      local s, sqlstmt,row,preventlate,timedue,s3,resubmit
+      s := view.uide.CurrentTabItem().assignmentlist.get_contents()
+      if s ~=== "" then {
+	 sqlstmt:="select * from mdl_assignment where name='"|| s || "'"
+	 WritetoDB(sqlstmt)
+	 while row := fetch(world.moodle.return_moodle_conn()) do {
+	    preventlate := row.preventlate
+	    timedue := row.timedue
+	    s3 := row.id
+	    resubmit := row.resubmit
+	    }
+	 if preventlate === 1 then {
+	    if &now > timedue then
+	       return
+	    }
+	 handle_openfile1(ev)
+	 }
+   end
+
+   method handle_openfile1(ev, filename)
+   local line, L, nchars, fd, file, found, which_tab,fs
+
+   if /filename then {
+      $ifdef _UNIX
+      fd := HFileDialog()
+      fd.show_modal(self)
+      filename := fd.get_result() | fail
+      if filename ~=== "" then {
+	 fs := stat(filename)
+	 if fs.mode[1] ~== 'd' then {
+	    upload_file(filename)
+	    #write("fd",fd.get_result())
+	    }
+	 }
+      $else
+      filename := WinOpenDialog(self.win, "Open File ...", "", 50) | fail
+      $endif
+      }
+
+   tab_label :=  file_name(filename)
+   found := 1
+   end
+
+   method upload_file(filename)
+   local sqlstmt,f,s,s2,s3,row2,s1,row1,fs,row3,numfiles
+      fs := stat(filename)
+      f := open(filename,"u")| stop("sqlpatch can't open ")
+      s := reads(f, fs.size)
+      *s = fs.size | stop("sizes don't match: ", *s, " vs. ", fs.size)
+      close(f)
+	
+      if \world.moodle.return_moodle_conn() then {
+	 s := hstr(s)
+	 }
+
+      s1 := view.uide.CurrentTabItem().assignmentlist.get_contents()
+      if s1 === "" then
+	 return
+
+      if \world.moodle.return_moodle_conn() then {
+	 sqlstmt := "select id from mdl_user where username='"||
+	     world.moodle.uid||"' and password=MD5('"|| world.moodle.pwd ||"')"
+	 WritetoDB(sqlstmt)
+	 if row1 := fetch(world.moodle.return_moodle_conn()) then {
+	    s2 := row1.id
+	    sqlstmt := "select * from mdl_assignment where name='"||s1||"'"
+	    WritetoDB(sqlstmt)
+	    if row2 := fetch(world.moodle.return_moodle_conn()) then {
+	       s3 := row2.id
+	       sqlstmt := "select * from mdl_assignment_submissions where assignment=" || s3
+	       WritetoDB(sqlstmt)
+	       numfiles := 0
+	       while row3 := fetch(world.moodle.return_moodle_conn()) do {
+		  numfiles := row3.numfiles
+		  numfiles := numfiles + 1
+		  sqlstmt := "insert into mdl_assignment_submissions _
+		(assignment, userid, filename, data1, timemodified, numfiles )_
+		values('"|| s3 ||"',"|| s2||", '"||filename||"',"||s||"," ||
+	        &now ||"," || numfiles ||");" 
+		  WritetoDB(sqlstmt) 
+		  UpdateLastSubmittedTime()
+		  }
+	       }
+	    }
+	 }
+   end      
+
+   # SQL hex string literal from binary .exe string
+   method hstr(s)
+   local outs := "0x", i
+
+      every i := ord(!s) do {
+	 outs ||:= hch(i / 16)
+	 outs ||:= hch(i % 16)
+	 }
+      return outs
+   end
+
+method hch(c)
+if c < 0 | c > 15 then stop("c is ", image(c))
+case c of {
+10: return "a"
+11: return "b"
+12: return "c"
+13: return "d"
+14: return "e"
+15: return "f"
+default: return string(c)
+}
+end
+
+
+method on_label_1(ev)
+system("firefox "|| "www.moodle.org")
+end
+
+method on_lect_notelist()
+local m:=[],f,line,L,db3,row,crsdir,refdir,FILEPATH,f1,L_local,s,sqlstmt,row_temp
+
+	
+   s:= view.uide.CurrentTabItem().filelist_get_content()
+   if \world.moodle.return_moodle_conn() then {
+
+      sqlstmt := "select mdl_resource.alltext from mdl_resource, mdl_course _
+                  where mdl_resource.name='"||s ||
+		  "' and mdl_course.shortname='"||view.uide.CurrentTabItem().label||"'"
+
+      WritetoDB(sqlstmt)
+
+      while row_temp := fetch(world.moodle.return_moodle_conn()) do {
+
+#if row_temp.alltext == "fileuploaded" then
+#{
+#   
+#	FILEPATH := "/srv/www/htdocs/moodledata/"
+#	
+#       sqlstmt := "select course from mdl_resource where name='" ||s || "'" 
+#	WritetoDB(sqlstmt)
+#       row_temp := fetch(world.moodle.return_moodle_conn())
+#      crsdir := row_temp.course
+#     sqlstmt :="select reference from mdl_resource where name='" ||s || "'"
+#     WritetoDB(sqlstmt) 
+#     row_temp := fetch(world.moodle.return_moodle_conn())
+#     refdir := row_temp.reference	 
+#     FILEPATH := FILEPATH || crsdir || "/"  || refdir
+	
+	#f1 := open(FILEPATH,"r") | write("file not found")
+	#L_local := []
+	#while line := read(f1) do
+	#{
+	#  put(L_local,line)
+	# }
+#CurrentTabItem().notelist.set_contents(L_local)
+#}
+#else  {
+	 sqlstmt:="select summary from mdl_resource where name='" ||s || "'"
+	 WritetoDB(sqlstmt)
+
+	 f := open("note.txt","w") 
+	 L := []
+	 while row := fetch(world.moodle.return_moodle_conn()) do {
+	    #put(L,row.summary)
+	    write(f,row.summary)
+	    }
+	 close(f)
+	 f := open("note.txt","r")
+	 while line := read(f) do {
+	    put(L,line)
+	    }
+	 view.uide.CurrentTabItem().notelist.set_contents(L)
+	 close(f)
+#}
+	 }
+      }
+end
+
+method on_assignmentlist()
+local m:=[],f,line,L,db2,row,s,sqlstmt,timemodified,timeavailable,timedue,tm
+
+   s := view.uide.CurrentTabItem().assignmentlist.get_contents()
+
+      if \world.moodle.return_moodle_conn() then {
+	 sqlstmt:="select * from mdl_assignment where name='"|| s || "'"
+	 WritetoDB(sqlstmt)
+	 f := open("assign1.txt","w") 
+	 L := []
+	 while row := fetch(world.moodle.return_moodle_conn()) do {
+	    write(f,row.description)
+	    timemodified := row.timemodified
+	    timeavailable := row.timeavailable
+	    timedue := row.timedue
+	    if timedue === 0 then {
+	       view.uide.CurrentTabItem().label_2.set_label("--------------------")
+	       view.uide.CurrentTabItem().label_3.set_label("--------------------")
+	       }
+	    else {
+	       view.uide.CurrentTabItem().label_2.set_label(ctime(timedue)[5:17] || " "||
+						  ctime(timemodified)[21:25])
+	       view.uide.CurrentTabItem().label_3.set_label(ctime(timemodified)[5:17] ||
+					     " " || ctime(timemodified)[21:25])
+	       }
+	    }
+	 tm := UpdateLastSubmittedTime()
+	 CalculateTimeLeft(tm, timedue)
+	 #if tm ~=== "" then {
+	 #	put ( L, "Last Submitted :: " || ctime(tm)[5:17] || " " || ctime(tm)[21:25] )
+	 #	put ( L, " ")
+	 #	put ( L, "*************************************************")
+	 #}
+	 f := open("assign1.txt","r")
+	 while line := read(f) do {
+	    put(L,line)
+	    }
+	 view.uide.CurrentTabItem().gradelist.set_contents(L)
+      }
+   end  
+
+   # Not yet implemented 
+   method CalculateTimeLeft(tm, timedue)
+   end
+
+   method UpdateLastSubmittedTime()
+      local sqlstmt,s1,row1,s2,s3,row2,row21,timemodified
+      timemodified := ""
+      s1 := view.uide.CurrentTabItem().assignmentlist.get_contents()
+      if s1 === "" then
+	 return
+      if \world.moodle.return_moodle_conn() then {
+	 sqlstmt := "select id from mdl_user where username='"||
+	     world.moodle.uid||"' and password=MD5('"|| world.moodle.pwd ||"')"
+	 WritetoDB(sqlstmt)
+	 row1 := fetch(world.moodle.return_moodle_conn())
+	 s2 := row1.id
+
+	 sqlstmt := "select * from mdl_assignment where name='"||s1||"'"
+	 WritetoDB(sqlstmt)
+	 row2 := fetch(world.moodle.return_moodle_conn()) |
+	    write("fetch failed1") 
+	 s3 := row2.id
+	 sqlstmt := "select * from mdl_assignment_submissions where assignment=" || s3 || " and userid=" || s2 || " order by timemodified DESC"; 
+	 WritetoDB(sqlstmt)
+	 #write("sqlstmt ", sqlstmt)
+	 if row21 := fetch(world.moodle.return_moodle_conn()) then {
+	    view.uide.CurrentTabItem().label_13.set_label(ctime(row21.timemodified)[5:17] || " " ||ctime(row21.timemodified)[21:25])
+	    timemodified := row21.timemodified
+	    }
+	 else {
+	    view.uide.CurrentTabItem().label_13.set_label("--------------------")
+	    timemodified := ""
+	    }		
+	 }
+      return timemodified
+end
+#
+#
+#------------Web browsing code
+#Method on_send_url: on button click get the http web page
+#
+#
+method on_send_url()
+   local url, url_process, url_name, html_file, pos, j, fname
+   local html_contents:=[]
+   url:=url_field.get_contents() #get the textbox contents
+   # write("web mode",web_mode)
+   if web_mode == 1 then {
+      url_process:="http://"||url
+      url_name:=url_process  #global variable
+      #write("on_send_url  "||url_name)
+      Get_Http_Page(url_name) 
+    }
+   else { # local html file
+      html_file := file_name(url)
+      #write( "html: ",html_file," url: ",url )
+      html_contents:=localHTMLfiles(url)
+      dehtml(html_contents) #send web contents into dehtml.icn
+      EditBox.set_contents(web_result) #web_result
+#      c:= view.VCSC_tab.get_tabitem(view.VCSC_tab.get_which_one().label)
+#      view.VCSC_tab.set_which_one(c)
+      view.VCSC_tab.set_which_one(view.VCSC_tab.which_one)
+      view.resize()
+    }
+end
+
+method localHTMLfiles(filename)
+   local line, nchars, file, found, which_tab
+   local tab_id, c
+
+   if  filename[-2:0]==(".*") then filename := filename[1:-2] 
+   file := open(filename, "ru") | {
+	 view.write_to_chat_win("Could not open file: " || filename)
+         return
+   }
+
+   tab_label :=  file_name(filename)
+   found := 1
+
+   file_contents := []
+   while line := read(file) do {
+      if line[-1] == "\^m" then line := line[1:-1]
+      put(file_contents, line)
+     }
+
+   put(opened_files_list, tab_label)
+   view.resize()
+   view.is_subwin_hidden()
+   opened_file := filename
+   return file_contents
+end
+
+#
+#Method Get_Http_Page: Putting the web page in the list w
+#and then in the editable textbox
+#
+method Get_Http_Page(url_text)    
+       local w:=[],target:=0,f_read:="s",get_page,f2
+        # write("Get_Http_Page  "||url_text)
+      	get_page:=open(url_text,"m")
+        f2:=open(basename(url_text,"w")) 
+        while (f_read ~== "1") & (target=0) do {
+             f_read:=read(get_page) |  {target:=1
+                      }
+             if (f_read ~== "1") then put(w,f_read)
+           }
+          dehtml(w) #send web contents into dehtml.icn
+          EditBox.set_contents(web_result) #web_result is global list in dehtml.icn
+  end
+#
+#Creating a new Web Browsing Tab.
+#
+  method new_browsing_tabitem(ev,url_txt,mode)
+      
+      local tab_item_new,send_url,http_label
+
+      web_mode:=mode
+      tab_item_new := BufferTabItem()  
+      tab_item_new.set_label("Web Browser")
+
+      url_field := TextField()
+      url_field.set_pos("27%", "4%")
+      url_field.set_size("314", "20")
+      url_field.set_draw_border()
+      url_field.set_contents(url_txt)
+      url_field.set_draw_border()
+      self.set_focus(url_field)
+      tab_item_new.add(url_field)
+
+      send_url := TextButton()
+      send_url.set_pos("85%", "4%")
+      send_url.clear_toggles()
+      send_url.set_label("View web site")
+      send_url.set_internal_alignment("c")
+      send_url.connect(self, "on_send_url", ACTION_EVENT) 
+      tab_item_new.add(send_url)
+
+      EditBox := TextList()
+      EditBox.set_pos("2", "15%")
+      EditBox.set_size("100%-4", "85%")
+      EditBox.set_attribs("bg=white","font=sans,14")
+      EditBox.set_contents([""])
+      tab_item_new.add(EditBox) 
+
+      http_label := Label()
+      http_label.set_pos("2", "4%")
+      http_label.set_size("185", "20")
+      http_label.set_internal_alignment("l")
+      http_label.set_label("Please Enter HTTP address")
+      tab_item_new.add(http_label)
+
+      VCSC_tab.add(tab_item_new)  
+      tab_item_new.init()
+      resize()
+      VCSC_tab.set_which_one(tab_item_new)
+      is_subwin_hidden()
+  end
+
+
+#method Recieved_Url : recieved url in the other party
+#
+method Recieved_Url(args)
+   	local pos,url,url_text
+
+	pos := find(" ",args)      #find first space to get url
+	url:= args[pos+1: 0] #length of string, save file name in global variable
+	write_to_chat_win(args)   
+     	new_browsing_tabitem(,url)
+     	Get_Http_Page(url)
+end
+#
+#
+#
+method restore_3DView()
+      subwin.set_pos(5, 6)
+      subwin.set_size("100%-12", "100%-12")
+      subwin_x:=self.parent_dialog.view_border.x+5
+      subwin_y:=self.parent_dialog.view_border.y+5 
+      subwin_w:=self.parent_dialog.view_border.w-10
+      subwin_h:=self.parent_dialog.view_border.h-10  
+      WAttrib(subwin.cwin, "pos="||subwin_x||","||subwin_y)
+      WAttrib(subwin.cwin, "size="||subwin_w||","||subwin_h)
+end
+#
+#
+#
+method resize_3DView()
+	oldpos := WAttrib(subwin.cwin, "pos")
+	oldsize := WAttrib(subwin.cwin, "pos=0,32", "size=1,1")
+	WAttrib(subwin.cwin, "pos=0,32", "size=1,1")
+	subwin.set_pos(5, 6)
+	subwin.set_size(1, 1)
+end
+#
+#
+#
+method editor_tab()
+   local editor:="yes"     
+   if (VCSC_tab.get_which_one()).label===("Science Hall")then{
+         write_to_chat_win("operation not allowed during the Science Hall mode.")
+         editor:="no"
+         
+    }
+   else if (VCSC_tab.get_which_one()).label===("Voice")then{
+         write_to_chat_win("operation not allowed during the Voice mode.")
+         editor:="no"
+    } 
+  return editor
+ end
+
+
+#method UpdateUserList: update who is in the system at the users tab
+#
+   method UpdateUserList(WhoIsUp)
+	local oldpos:=1, newpos, name, i
+	every  newpos := find("\n",WhoIsUp) do {
+		name := WhoIsUp[oldpos:newpos]
+		put(session.usersList,name)
+		oldpos := newpos+1
+	}
+	name := WhoIsUp[oldpos:0]
+	put(session.usersList,name)
+	usersDisplayList.set_contents(session.usersList)
+#        usersDisplayList2.set_contents(session.usersList)
+	#-- new voip
+	#session.WhoIsUpList := copy(session.usersList)
+        session.WhoIsUpList := session.usersList
+	if find("User",session.WhoIsUpList[1]) then 
+		delete(session.WhoIsUpList,1)
+
+	every i := 1 to *session.WhoIsUpList do
+		if session.WhoIsUpList[i][-1]=="," then 
+			session.WhoIsUpList[i][-1] := ""
+	Voice.Display_list.set_contents(session.WhoIsUpList)
+	Voice.Voice_users_list.set_selection_list(session.WhoIsUpList)
+end
+
+method on_ClassTabSet(ev)
+   if(ClassTabSet.get_which_one()).label === ("Users"|"IDE Users") then
+      who_users()
+end
+
+
+
+method who_users()
+	#if \session.IDESession then {
+		session.usersList:=[]
+		usersDisplayList.set_selections([*session.usersList])
+#		usersDisplayList2.set_selections([*session.usersList])
+		session.Write("\\users") 	
+		return [file_contents,opened_file];
+	#}
+end
+
+
+method GetLocalIP()
+   local fin, str, pos0, pos1, ip:="", substr:=""
+
+$ifdef _UNIX
+   #system("/sbin/ifconfig > ipconfig.txt")
+   fin := open("/sbin/ifconfig","p")
+   while str := read(fin) do{
+      if find("addr:", str) then {
+         pos0 := find(":",str)
+         substr := str[pos0+1:(*str)]
+         pos1 := find(" ",substr)
+         ip := substr[1:pos1]
+         close(fin)
+         session.Write("\\setip " || ip )
+         return 
+      }
+   }
+$else
+   #system("ipconfig > ipconfig.txt")
+   fin := open("ipconfig", "p")
+   while str := read(fin) do{
+      if find("IP Address", str) then {
+         pos0 := find(":",str)
+         #pos1 := find("\r",str[pos0:(*str)])
+         ip := str[pos0:(*str)]
+         close(fin)
+         #system("rm -f ipconfig.txt")
+         session.Write("\\setip " || ip )
+         return 
+      }
+   }
+$endif
+end
+
+   method InstructorInfo(s)
+   local teachername1,teacheremailid,teacherid,s1,row,sqlstmt
+
+      if \world.moodle.return_moodle_conn() then {
+
+	 s := VCSC_tab.get_which_one().label
+	 sqlstmt := "select * from mdl_course where shortname='" || s || "'"
+	 WritetoDB(sqlstmt)
+
+	 if row := fetch(world.moodle.return_moodle_conn()) then {
+	    s1 := row.id
+	    FetchForums(s1)
+	    }
+
+	 s := VCSC_tab.get_which_one().label
+	 sqlstmt := "select * from mdl_course where shortname='" || s || "'"
+	 WritetoDB(sqlstmt)
+	 while row := fetch(world.moodle.return_moodle_conn()) do {
+	    s := row.id
+	    sqlstmt := "select * from mdl_user_teachers where course=" || s
+	    WritetoDB(sqlstmt)
+	    teachername1 := ""
+	    teacheremailid := ""
+	    while row := fetch(world.moodle.return_moodle_conn()) do {
+	       teacherid := row.userid
+	       sqlstmt := "select * from mdl_user where id=" || teacherid
+	       #db2 := open("cve", "o", "moodle", world.moodle.uid, world.moodle.pwd) | stop("can't open mydsn")
+	       #sql( db2, sqlstmt)
+	       WritetoDB(sqlstmt)
+
+	       while row := fetch(world.moodle.return_moodle_conn()) do {
+		  teachername1 ||:= row.firstname || " " || row.lastname || ","
+		  teacheremailid ||:= row.email || ","
+		  }
+	       }
+	    teachername1[*teachername1] := " "
+	    teacheremailid[*teacheremailid] := " "
+	    teachername.set_label(teachername1)
+	    teacheremail.set_label(teacheremailid)
+	    }
+	 }
+end
+
+method on_courselist()
+local f,line,L,L1,L2,s,flag:=0,i,row,sqlstmt,s1,row1,msg
+static klmnop := 0
+VCSC_tab.set_which_one(view.uide.CurrentTabItem())
+#$ifdef SQL
+	if \world.moodle.return_moodle_conn() then{
+		L1:=[]
+		L2:=[]
+		i := 0
+		every i:=1 to *tablist do{
+			if tablist[i] === courseslist.get_contents() then {
+				flag:= 1
+			}
+		}
+	
+		if courseslist.get_contents() === "" then
+			return
+		#db2 := open("mydsn", "o", "moodle", "moodleuser", "moodle") | stop("can't open mydsn")
+		s:=courseslist.get_contents()
+		#   world.moodle.coursename := s
+		
+		sqlstmt:="select * from mdl_course where shortname='" || s || "'"
+		WritetoDB(sqlstmt)
+		
+		row := fetch(world.moodle.return_moodle_conn()) | write("fetch failed")
+		s := row.id
+		
+		if flag == 0 then {
+			sqlstmt:="select distinct name from mdl_assignment where course='" || s || "'"
+			WritetoDB(sqlstmt)
+			f := open("assign.txt","w") 
+			L := []
+			# write(f,"id" || "       " || "course" || "           " || "name" || "           " || "description")
+			while row := fetch(world.moodle.return_moodle_conn()) do {
+				write(f,row.name)	
+			}
+			f := open("assign.txt","r")
+			while line := read(f) do{
+				put(L,line)
+			}
+			# new_Class_tabitem2(,L,L1,"CS370")
+			sqlstmt:="select distinct name from mdl_resource where course='" || s || "'"
+			WritetoDB(sqlstmt)
+			f := open("assign2.txt","w") 
+			L1:= []
+			while row := fetch(world.moodle.return_moodle_conn()) do {
+				write(f,row.name)
+			}
+			f := open("assign2.txt","r")
+			while line := read(f) do{
+				put(L1,line)
+			}
+			# new_Class_tabitem2(,L,L1,"CS370")
+			FetchForums(s)
+			
+			tabItem := CourseTabItem()
+			SetContentTab(,L,L1,courseslist.get_contents())
+			VCSC_tab.add(tabItem)
+			tabItem.init()
+			VCSC_tab.resize()
+			#write_to_chat_win("New File ...")
+			VCSC_tab.set_which_one(tabItem)
+			is_subwin_hidden()
+			#new_Class_tabitem2(,L,L1,L2,courseslist.get_contents())
+			put(tablist,courseslist.get_contents())
+			flag := 1
+		}
+		else{
+			write("")
+		}
+	}
+	s:=courseslist.get_contents()
+	if \world.moodle.return_moodle_conn() then {
+		sqlstmt:="select id from mdl_course where shortname='" || s || "'"
+		WritetoDB(sqlstmt)
+		#write("iam here",s)
+		row := fetch(world.moodle.return_moodle_conn()) | write("fetch failed")
+		s := row.id
+		msg := "Courselist"
+		sqlstmt:="select id from mdl_user where username='"||world.moodle.uid||"' and password=MD5('"|| world.moodle.pwd ||"')"
+		WritetoDB(sqlstmt)
+		row1 := fetch(world.moodle.return_moodle_conn()) | write("fetch failed1")
+		s1 := row1.id
+		sqlstmt:="insert into mdl_log(userid,course,ip,action,time) values(" || s1 || "," || s || ",'" || clientIP || "','"|| msg ||"',"|| &now||");"
+		WritetoDB(sqlstmt)
+	}
+	#$else
+		#write("SQL is not defined")
+	#$endif
+	#filelist.set_selection_list(L1)
+	s:=courseslist.get_contents()
+	InstructorInfo(s)
+end
+
+method FetchForums( s )
+local sqlstmt,f,L2,row,line
+
+	sqlstmt:="select name from mdl_forum where course='" || s || "'"
+	WritetoDB(sqlstmt)
+	f := open("forum.txt","w") 
+	L2 := []
+	while row := fetch(world.moodle.return_moodle_conn()) do {
+		write(f,row.name)
+	}
+	f := open("forum.txt","r")
+	while line := read(f) do{
+		put(L2,line)
+	}
+	forumlist.set_contents(L2)
+end
+
+method fetchIP(IP)
+	clientIP := IP
+	#write("ClientIP " , clientIP)
+	# late updation of the client IP 
+	# login info is updated into the database here rather than 
+	# near setup()
+	#
+	ClientUserActivity()
+	#write("fetchIP function")
+end
+
+
+   method on_courses_btn(ev)
+   local f,line,L,s,row,row1,n,i,name1,sqlstmt
+
+      courseslist.set_size("125","27" )
+      L := []
+      if \world.moodle.return_moodle_conn() then {
+	 sqlstmt := "select id from mdl_user where username='" ||
+		    world.userId || "'"
+	 WritetoDB(sqlstmt)
+	 row := fetch(world.moodle.return_moodle_conn())
+
+	 n := row.id
+
+	 sqlstmt := "select course from mdl_user_students where userid = '" ||
+		    n || "'"
+	 WritetoDB(sqlstmt)
+	 while row1 := fetch(world.moodle.return_moodle_conn()) do {
+	    put(L, row1.course)     
+	    }
+	 courseL := []
+	 i := 1    
+	 while i <= *L do {	  
+	    sqlstmt := "select shortname from mdl_course where id='"||
+		       L[i] || "'"
+	    WritetoDB(sqlstmt)
+	    row := fetch(world.moodle.return_moodle_conn())
+	    name1 := row.shortname 
+	    put(courseL,name1)
+	    i +:= 1
+	    }
+	 courseslist.set_selection_list(courseL)
+	 }
+end
+
+method on_Desc(ev)
+end
+
+   method on_grades_cs370(ev)
+   local f,line,L,db2,row,sqlstmt
+
+      if \world.moodle.return_moodle_conn() then {
+	 sqlstmt := "select description from mdl_assignment where course=3"
+	 WritetoDB(sqlstmt)
+	 f := open("assign.txt","w") 
+	 L := []
+	 while row := fetch(world.moodle.return_moodle_conn()) do {
+	    write(f, row.description)
+	    }
+	 close(f)
+	 f := open("assign.txt","r")
+	 while line := read(f) do {
+	    put(L, line)
+	    }
+	 close(f)
+	 # new_Class_tabitem2(,L,"CS370")
+	 view.uide.CurrentTabItem().gradelist.set_contents(L)
+	 # was: gradelist.set_contents(L)
+	 }
+   end
+
+
+   method on_class_cs370(ev)
+   local f,line,L,db2,row,sqlstmt
+
+      if \world.moodle.return_moodle_conn() then {
+	 sqlstmt := "select name from mdl_resource"
+	 WritetoDB(sqlstmt)
+	 f := open("resource.txt","w") 
+	 L := []
+	 while row := fetch(world.moodle.return_moodle_conn()) do {
+	    write(f, row.name)
+	    }
+	 close(f)
+	 f := open("resource.txt","r")
+	 while line := read(f) do {
+	    put(L,line)
+	    }
+	 # new_Class_tabitem2(,L,"CS370")
+	 }
+   end
+
+method on_text_button_30(ev)
+end
+
+method on_username(ev)
+end
+
+method on_users_btn(ev)
+end
+
+method on_username_1(ev)
+end
+
+method on_courselist_1(ev)
+end
+
+method on_open_web(ev)
+   new_browsing_tabitem(,"",1)
+end
+
+method on_user_invitation_btn2(ev)
+end
+
+method on_filebrowser_click(ev)
+      FileBrowser.hhandle_press(ev)
+end
+
+  method on_text_button_33(ev)
+  end
+
+
+  method setup()
+    local View_3D_overlay_item, border_14, class_browser_tab_item, users_tab_item, view_3d
+    self.set_attribs("size=950,700", "resize=on", "label=NMSU Science Hall", "bg=very light whitish gray")
+    self.set_min_size(700, 515)
+    chatarea := Border()
+    chatarea.set_pos("23.1%", "4.6%")
+    chatarea.set_size("76.9%", "27.6%")
+    chatarea.set_attribs("resize=on")
+    chatarea.set_internal_alignment("l")
+    chat_input := TextField()
+    chat_input.set_pos("1.4%", "77.8%")
+    chat_input.set_size("97.2%", "17%")
+    chat_input.set_draw_border()
+    chat_input.set_attribs("bg=very light whitish green", "resize=on")
+    chat_input.connect(self, "on_chat", ACTION_EVENT)
+    chat_input.set_contents("")
+    chatarea.add(chat_input)
+    chat_output := TextList()
+    chat_output.set_pos("1.5%", "3%")
+    chat_output.set_size("97.2%", "71.3%")
+    chat_output.set_draw_border()
+    chat_output.set_attribs("bg=very light whitish yellow", "resize=on")
+    chat_output.set_contents([""])
+    chatarea.add(chat_output)
+    self.add(chatarea)
+    browser := Border()
+    browser.set_pos("0", "33.95%")
+    browser.set_size("22%", "65.45%")
+    browser.set_attribs("resize=on")
+    browser.set_internal_alignment("l")
+    ClassTabSet := BufferTabSet()
+    ClassTabSet.set_pos("2", "2")
+    ClassTabSet.set_size("100%-4", "100%-4")
+    ClassTabSet.set_attribs("font=serif, bold,15", "fg=#630000")
+    ClassTabSet.connect(self, "on_ClassTabSet", ACTION_EVENT)
+    class_browser_tab_item := TabItem()
+    class_browser_tab_item.set_label("Class Browser")
+    FileBrowser := ClassBrowser()
+    FileBrowser.set_pos("2%", "8%")
+    FileBrowser.set_size("96%", "90%")
+    FileBrowser.set_draw_border()
+    FileBrowser.set_attribs("bg=white", "font=serif,15")
+    FileBrowser.connect(self, "on_filebrowser_click", SELECTION_CHANGED_EVENT)
+    FileBrowser.set_select_one()
+    class_browser_tab_item.add(FileBrowser)
+    ClassTabSet.add(class_browser_tab_item)
+    users_tab_item := TabItem()
+    users_tab_item.set_label("Users")
+    usersDisplayList := TextList()
+    usersDisplayList.set_pos("2%", "52%")
+    usersDisplayList.set_size("96%", "30%")
+    usersDisplayList.set_draw_border()
+    usersDisplayList.set_attribs("bg=white")
+    usersDisplayList.set_select_one()
+    usersDisplayList.set_contents([""])
+    users_tab_item.add(usersDisplayList)
+    user_invitation_btn := TextButton()
+    user_invitation_btn.set_pos("2%", "85%")
+    user_invitation_btn.set_size("45%", "7%")
+    user_invitation_btn.connect(self, "on_user_invitation_btn", ACTION_EVENT)
+    user_invitation_btn.clear_toggles()
+    user_invitation_btn.set_label("Invite User")
+    user_invitation_btn.set_internal_alignment("c")
+    users_tab_item.add(user_invitation_btn)
+    users_label := Label()
+    users_label.set_pos(72, 188)
+    users_label.set_internal_alignment("l")
+    users_label.set_label("Users")
+    users_tab_item.add(users_label)
+    ide_session_tree := Tree()
+    ide_session_tree.set_pos("2%", "2%")
+    ide_session_tree.set_size("96%", "45%")
+    ide_session_tree.set_draw_border()
+    ide_session_tree.set_attribs("bg=white")
+    ide_session_tree.set_select_one()
+    users_tab_item.add(ide_session_tree)
+    exit_session_btn := TextButton()
+    exit_session_btn.set_pos("50%", "85%")
+    exit_session_btn.set_size("45%", "7%")
+    exit_session_btn.connect(self, "on_exit_session_btn", ACTION_EVENT)
+    exit_session_btn.clear_toggles()
+    exit_session_btn.set_label("Exit Session")
+    exit_session_btn.set_internal_alignment("c")
+    users_tab_item.add(exit_session_btn)
+    get_lock_btn := TextButton()
+    get_lock_btn.set_pos("30%", "92%")
+    get_lock_btn.set_size("45%", "7%")
+    get_lock_btn.connect(self, "on_get_lock_btn", ACTION_EVENT)
+    get_lock_btn.clear_toggles()
+    get_lock_btn.set_label("Take Turn")
+    get_lock_btn.set_internal_alignment("c")
+    users_tab_item.add(get_lock_btn)
+    ClassTabSet.add(users_tab_item)
+    online_courses := TabItem()
+    online_courses.set_label("Courses")
+    label_16 := Label()
+    label_16.set_pos("44", "10")
+    label_16.set_attribs("fg=#630000", "font=serif,14,bold")
+    label_16.set_internal_alignment("l")
+    label_16.set_label("NMVCSC classes")
+    online_courses.add(label_16)
+    label_17 := Label()
+    label_17.set_pos(66, 210)
+    label_17.set_attribs("fg=#630000", "font=serif,14,bold")
+    label_17.set_internal_alignment("l")
+    label_17.set_label("Instructor")
+    online_courses.add(label_17)
+    courseslist := EditList()
+    courseslist.set_pos(41, 159)
+    courseslist.set_size("125", )
+    courseslist.set_attribs("fg=#630000")
+    courseslist.set_tooltip("Please Click on Course button to refresh contents")
+    courseslist.connect(self, "on_courselist", SELECTION_CHANGED_EVENT)
+    courseslist.set_selection_list([""])
+    online_courses.add(courseslist)
+    label_13 := Label()
+    label_13.set_pos("63", 35)
+    label_13.set_attribs("fg=#630000", "font=serif,14,bold")
+    label_13.set_internal_alignment("l")
+    label_13.set_label("Fall 2006")
+    online_courses.add(label_13)
+    teachername := Label()
+    teachername.set_pos("9", "241")
+    teachername.set_size("175", )
+    teachername.set_align("l", "c")
+    teachername.set_attribs("fg=black", "font=serif,14,bold")
+    teachername.connect(self, "on_username_1", ACTION_EVENT)
+    teachername.set_internal_alignment("c")
+    teachername.set_label("teacher")
+    online_courses.add(teachername)
+    line_1 := Line()
+    line_1.set_pos("3", 55)
+    line_1.set_size("200", )
+    online_courses.add(line_1)
+    line_2 := Line()
+    line_2.set_pos(4, 114)
+    line_2.set_size("200", )
+    online_courses.add(line_2)
+    username := Label()
+    username.set_pos("16", "89")
+    username.set_size("175", )
+    username.set_attribs("fg=black", "font=serif,14,bold")
+    username.connect(self, "on_username_1", ACTION_EVENT)
+    username.set_internal_alignment("c")
+    username.set_label("username")
+    online_courses.add(username)
+    teacheremail := Label()
+    teacheremail.set_pos("11", "259")
+    teacheremail.set_size("175", )
+    teacheremail.set_attribs("fg=black", "font=serif,14,bold")
+    teacheremail.set_internal_alignment("c")
+    teacheremail.set_label("teacher@institue.edu")
+    online_courses.add(teacheremail)
+    line_3 := Line()
+    line_3.set_pos("3", 198)
+    line_3.set_size("200", )
+    online_courses.add(line_3)
+    label_15 := Label()
+    label_15.set_pos("15", 65)
+    label_15.set_size("175", )
+    label_15.set_attribs("fg=#630000", "font=serif,14,bold")
+    label_15.set_internal_alignment("c")
+    label_15.set_label("You have logged in as ")
+    online_courses.add(label_15)
+    forumlist := TextList()
+    forumlist.set_pos("103", "349")
+    forumlist.set_size("175", "70")
+    forumlist.set_align("c", "c")
+    forumlist.set_draw_border()
+    forumlist.set_attribs("bg=white", "font=serif,14", "fg=black")
+    forumlist.set_contents([""])
+    online_courses.add(forumlist)
+    line_4 := Line()
+    line_4.set_pos(3, 280)
+    line_4.set_size(200, )
+    online_courses.add(line_4)
+    label_21 := Label()
+    label_21.set_pos(101, 139)
+    label_21.set_size("175", )
+    label_21.set_align("c", "c")
+    label_21.set_internal_alignment("c")
+    label_21.set_label("Courses")
+    online_courses.add(label_21)
+    label_20 := Label()
+    label_20.set_pos(102, 296)
+    label_20.set_size(196, 17)
+    label_20.set_align("c", "c")
+    label_20.set_attribs("font=serif,14,bold", "fg=#630000")
+    label_20.set_internal_alignment("c")
+    label_20.set_label("Forum")
+    online_courses.add(label_20)
+    ClassTabSet.add(online_courses)
+    ClassTabSet.set_which_one(users_tab_item)
+    browser.add(ClassTabSet)
+    self.add(browser)
+    editarea := Border()
+    editarea.set_pos("23.1%", "33.95%")
+    editarea.set_size("76.9%", "65.45%")
+    editarea.set_attribs("resize=on")
+    editarea.set_internal_alignment("l")
+    VCSC_tab := BufferTabSet()
+    VCSC_tab.set_pos("1%", "1%")
+    VCSC_tab.set_size("99%", "98%")
+    VCSC_tab.set_attribs("resize=on", "font=serif,bold,14")
+    VCSC_tab.connect(self, "on_tab_selection", SELECTION_CHANGED_EVENT)
+    view_3d := TabItem()
+    view_3d.set_label("Science Hall")
+    view_border := Border()
+    view_border.set_pos("1%", "1%")
+    view_border.set_size("99%", "99%")
+    view_border.set_attribs("resize=on")
+    view_border.set_internal_alignment("l")
+    Science_Hall_overlay := OverlaySet()
+    Science_Hall_overlay.set_pos("4", "4")
+    Science_Hall_overlay.set_size("100%-8", "100%-8")
+    View_3D_overlay_item := OverlayItem()
+    border_14 := Border()
+    border_14.set_pos("1%", "1%")
+    border_14.set_size("98%", "98%")
+    border_14.set_internal_alignment("l")
+    subwin := Subwindow3D()
+    subwin.set_pos("5", "12")
+    subwin.set_size("100%-12", "100%-12")
+    subwin.set_draw_border()
+    subwin.set_attribs("resize=on")
+    subwin.connect(self, "on_subwin", ACTION_EVENT)
+    subwin.connect(self, "on_br", BUTTON_RELEASE_EVENT)
+    subwin.connect(self, "on_mr", MOUSE_RELEASE_EVENT)
+    subwin.connect(self, "on_kp", KEY_PRESS_EVENT)
+    border_14.add(subwin)
+    View_3D_overlay_item.add(border_14)
+    Science_Hall_overlay.add(View_3D_overlay_item)
+    Science_Hall_overlay.set_which_one(View_3D_overlay_item)
+    view_border.add(Science_Hall_overlay)
+    view_3d.add(view_border)
+    VCSC_tab.add(view_3d)
+    view_map := TabItem()
+    view_map.set_label("Map")
+    image_5 := MapImage()
+    image_5.set_pos("2%", "2%")
+    image_5.set_size("96%", "96%")
+    image_5.set_filename("dat/images/map.gif")
+    image_5.set_internal_alignment("c", "c")
+    image_5.set_scale_up()
+    view_map.add(image_5)
+    VCSC_tab.add(view_map)
+    VCSC_tab.set_which_one(view_3d)
+    editarea.add(VCSC_tab)
+    self.add(editarea)
+    toolbox := Border()
+    toolbox.set_pos("0", "32")
+    toolbox.set_size("22%", "27.6%")
+    toolbox.set_attribs("resize=on")
+    toolbox.set_internal_alignment("l")
+    image_2 := Image()
+    image_2.set_pos("50%", 10)
+    image_2.set_size("80", "80")
+    image_2.set_align("c", "t")
+    image_2.set_attribs("resize=on", "bg=very medium gray")
+    image_2.set_filename("dat/nmsulogo.gif")
+    image_2.set_internal_alignment("c", "c")
+    image_2.set_scale_up()
+    toolbox.add(image_2)
+    label_3 := Label()
+    label_3.set_pos("12%", 95)
+    label_3.set_size("80%", "12%")
+    label_3.set_attribs("font=serif, bold, italic,18", "fg=very dark red")
+    label_3.set_internal_alignment("c")
+    label_3.set_label("Computer Science")
+    toolbox.add(label_3)
+    self.add(toolbox)
+    x_button := Image()
+    x_button.set_pos("22%", "32.5%")
+    x_button.set_size("1.1%", "1.45%")
+    x_button.connect(self, "on_press", MOUSE_PRESS_EVENT)
+    x_button.connect(self, "on_x", MOUSE_DRAG_EVENT)
+    x_button.connect(self, "on_release", MOUSE_RELEASE_EVENT)
+    x_button.set_filename("dat/xbtn.gif")
+    x_button.set_internal_alignment("c", "c")
+    x_button.set_scale_up()
+    self.add(x_button)
+  end
+
+initially
+   self.Dialog.initially()
+   cmds := Commands()
+   uide:=IDE(view_3d)
+   #CProjEditor   :=CProjEditor()
+   newCppProject :=CProject()
+   newJavaProject:=JProject()
+   newUProject   :=UProject()
+   projMenu:=ProjectMenubar(newJavaProject, newCppProject, newUProject)
+   Voice := VoIP()
+   reset()
+   teleport_home()
+   flag :=0
+   tablist:=["Science Hall"]
+   idesession:=IDESession()
+   idesession.dialog:=self
+   ide:=IDE()
+end
+
+link avatar
+link "nsh-world"
+
+$ifndef NSH
+procedure main()
+local d
+world := World()
+#
+# overwrite the system dispatcher with one that knows about subwindows
+#
+gui::dispatcher := N3Dispatcher()
+d := NSHDialog()
+d.show_modal()
+end
+
+$endif
+
+global world
+
+#CONTROLS:
+#up arrow - move foward
+#down arrow - move backward
+#left arrow - rotate camera left
+#right arrow - rotate camera right
+# ' w ' key - look up
+# ' s ' key - look down
+# ' d ' key - toggle door open/closed
+
+#GLOBAL variables
+global xdelta, ydelta, lookdelta
+
+global Rooms
+
+#
+# This method will not simply render everthing... we would make it more 
+# intelligent by passing it the room and avatar list that would render it 
+# only if they are not automatically rendered
+#
+procedure please(d,TroomsToBeRendered, TavatarsToBeRendered)
+   local r, nodeName, node, avatarName, avat, dist, render_dist
+   local xroom, yroom, zroom, xx, y, z
+   
+   &window := d
+   WAttrib("texmode=on")
+
+   #
+   # First do derendering
+   #
+   cltSceneGraph.deRenderNodes(world.curr_room.name,
+			       TroomsToBeRendered,TavatarsToBeRendered)
+
+   world.write_chat("Rendering...")  
+
+   # render graphics
+   #
+   # This call will only render unrendered rooms as each room has an internal 
+   # check whether it is rendered. Mind well this is to be done only for 
+   # static objects. For dynamic objects we need additional check whether the 
+   # object has changed state.
+   #
+
+   avat := view.avatar  
+
+   xx := avat.x
+   y := avat.y
+   z := avat.z
+   every node := !TroomsToBeRendered do {
+      world.write_chat("   ", node.name)
+      xroom := node.x       #xroom := (node.x + node.l) / 2
+      zroom := node.z       #zroom := (node.z + node.w) / 2
+      yroom := node.y
+      dist := find_distance(xx,y,z,xroom,yroom,zroom)
+      render_dist := 10
+      if dist <= render_dist then {
+		# maximum render_level
+		if \maxtime > 200 then node.render_level := 1
+		else if \maxtime > 100 then node.render_level := 2
+		else node.render_level := 3
+	        }
+             else
+             if dist > render_dist & dist <= (render_dist + 10) then {
+		 if \maxtime > 150 then node.render_level := 1
+                node.render_level := 2
+	        }
+             else
+             if dist > (render_dist + 10) & dist <= (render_dist + 20) then
+                node.render_level := 1
+             else
+             if dist > (render_dist + 20) then
+                node.render_level := 0 
+       if  node.name == world.curr_room.name then {
+        #    write("name",world.curr_room.name)  
+            world.curr_room.render_level := 3 }
+   # write("ENTERED HERE")   
+        node.render(world)
+#  write("render_level: ", node.render_level)      
+ }
+
+   #write("********Finished********")
+   world.write_chat("Active Node Count: ",cltSceneGraph.printRenderedNodes(2))
+   #
+   # Here the server may send the avatars that may not be logged in and/or may
+   # send a subset of avatars that are logged in. The user always have the set 
+   # of avatars that are logged in but they are selectively rendered according 
+   # to the graph model
+   #
+   #every (\world.TAvatars[key(TavatarsToBeRendered)]).render()
+   every avatarName := key(TavatarsToBeRendered) do {
+	   if (avatarName ~== world.userId) then
+	   		(\world.TAvatars[avatarName]).render()
+   }
+   gui::dispatcher.cam_move(0.01)
+
+   # ready for event processing loop
+end
+
+procedure find_distance(x1,y1,z1,x2,y2,z2)
+   local x,y,z,dist
+   x := (x2 - x1) * (x2 - x1)
+   y := (y2 - y1) * (y2 - y1)
+   z := (z2 - z1) * (z2 - z1)
+   dist := sqrt(x + y + z) 
+  return dist
+end
+#
+# Set Doc Path Proc:
+#
+procedure set_docpath()
+match("Binaries at ", docpath := &features) |
+Notice("What, no binaries?" ||
+	"Have you added Unicon's bin directory to your path?")
+docpath ?:= (="Binaries at " & tab(0))
+if map(docpath[-4:0])==("bin/"|"bin\\") then docpath[-4:0] := ""
+else write("did not find expected Unicon binaries in a bin/ directory")
+end
+#
+# main initialization procedure
+#
+procedure ui_initialize()
+local f, line
+ui_ini := getenv("UNICONINI") | "ui.ini"
+height := 400
+width := 600
+msglines := 7
+font := "sans,15"
+linebreak := "LF"                      # default to UNIX mode
+if f := open(ui_ini) then {
+while line := read(f) do {
+	line ? {
+	if ="msglines" then {
+	tab(upto(&digits))
+	msglines := integer(tab(many(&digits)))
+	}
+	else if ="height" then {
+	tab(upto(&digits))
+	height := integer(tab(many(&digits)))
+	}
+	else if ="width" then {
+	tab(upto(&digits))
+	width := integer(tab(many(&digits)))
+	}
+	else if ="font" then {
+	tab(many('= \t'))
+	font := tab(0)
+	}
+	else if ="linebreak" then {
+	tab(many('= \t'))
+	linebreak := tab(0)
+	}
+	}
+	}
+close(f)
+}
+wiconlog := tempname("ui",,(getenv("TEMP") | "/tmp"),5)
+if not setenv("WICONLOG", wiconlog) then write("can't set WICONLOG")
+xargs := ""
+$ifdef _UNIX
+every browser := getenv("BROWSER") | "netscape" | "mozilla"| "opera" do {
+if stat(getpaths() || browser) then {
+	write("found browser ", browser)
+	break
+	}
+else browser := &null
+}
+$else
+(browser := "\"" || WinAssociate("HTM") || "\"" ) |
+write(
+	"What, no browser?  Unicon's online help won't be readable until you\n_
+	associate an HTML reader application with the HTM file extension.\n")
+$endif
+set_docpath()
+end
+
+#
+# newer(): is t1 newer than t2?
+#
+procedure newer(s1, s2)
+local t1, t2
+t1 := stat(s1).mtime | fail
+t2 := stat(s2).mtime | fail
+return t1 - t2 > 0 # or something like that
+end
+
+#
+#
+#
+procedure FileTransfer() 
+
+local portnum,ser,fn,flen,chunk,handle1
+#ser := args[1] 
+#portnum := args[2] 
+ser := "unicon.cs.nmsu.edu"
+portnum := 8900
+fn      :=tab_label 
+flen :=stat(fn).size
+handle := "<" || fn || ">" || flen || "?"  | write ("problem in reading file and length ")
+#sending filename and filelength #
+sendto := connectTo(ser, portnum) | fail 
+writes(sendto, handle)  | write("unable to send file nameand file length")
+close(sendto)
+
+delay(2000)
+handle1 := open(fn,"ru") | write("failed to open the file") 
+
+buffer :=reads(handle1,flen)
+close(handle1)
+#sending acutal contents #
+i:= 0           
+j:= chunk := 1024*6
+if flen/chunk == 0 then{
+	j := chunk := flen
+}
+else{
+	remainder := flen % chunk
+	write("the remainder is :" || remainder )
+}
+
+sendto := connectTo(ser, portnum) | fail 
+while j <= flen   do {
+	#select(sendto,5) 
+	delay(3)
+	writes(sendto, buffer[i+1:j+1])  | write("unable to send file contents")
+	i +:= chunk
+	if i >= flen then 
+	break
+	j +:= chunk
+	if j>flen then 
+	j := j-chunk + remainder
+}
+#sendto := connectTo(ser, portnum) | fail 
+#   writes(sendto,buffer)
+close(sendto)
+end 
+
+
+
+procedure connectTo(sernm,pnum)
+
+connection:= open( (sernm || ":" || pnum), "n" ) | fail 
+return(connection)
+
+end
+
+### Ivib-v2 layout ##
+#class|Canvas|17|Name Table|table|integer|0|81|string|CurrentActiveRoom
+#_list|integer|1|string|CurrentRoom_label|integer|1|string|Dial_btn|int
+#eger|1|string|Local_Off_btn|integer|1|string|Off_btn|integer|1|string|
+#VoiceDisabled_btn|integer|2|string|border|integer|14|string|check_box|
+#integer|3|string|check_box_group|integer|1|string|class_btn|integer|1|
+#string|copy_btn|integer|1|string|courseslist|integer|1|string|custom|i
+#nteger|5|string|cut_btn|integer|1|string|delete_btn|integer|1|string|e
+#dit_list|integer|1|string|editable_text_list|integer|3|string|find_btn
+#|integer|1|string|htoolbar|integer|1|string|icon|integer|5|string|icon
+#_button|integer|12|string|image|integer|5|string|label|integer|25|stri
+#ng|line|integer|4|string|list|integer|2|string|makeexe_btn|integer|1|s
+#tring|menu|integer|16|string|menu_bar|integer|2|string|menu_separator|
+#integer|1|string|method_btn|integer|1|string|new_btn|integer|2|string|
+#on_Dial_btn|integer|1|string|on_Off_btn|integer|1|string|on_class_btn|
+#integer|1|string|on_copy_btn|integer|1|string|on_courselist|integer|1|
+#string|on_cut_btn|integer|1|string|on_delete_btn|integer|1|string|on_f
+#ind_btn|integer|1|string|on_makeexe_btn|integer|1|string|on_method_btn
+#|integer|1|string|on_new_btn|integer|2|string|on_open_btn|integer|1|st
+#ring|on_paste_btn|integer|4|string|on_phone_btn|integer|1|string|on_pr
+#ocedure_btn|integer|1|string|on_run_btn|integer|1|string|on_save_btn|i
+#nteger|1|string|on_saveas_btn|integer|1|string|on_sound_btn|integer|2|
+#string|on_undo_btn|integer|1|string|on_username|integer|1|string|on_vi
+#ewall_btn|integer|9|string|on_viewfiles_btn|integer|1|string|on_viewfi
+#lesmsgs_btn|integer|1|string|open_btn|integer|1|string|overlay_item|in
+#teger|4|string|overlay_set|integer|2|string|panel|integer|4|string|pas
+#te_btn|integer|4|string|phone_btn|integer|1|string|procedure_btn|integ
+#er|1|string|run_btn|integer|1|string|save_btn|integer|1|string|saveas_
+#btn|integer|1|string|sizer|integer|1|string|sound_btn|integer|2|string
+#|tab_item|integer|10|string|tab_set|integer|2|string|table|integer|1|s
+#tring|text_button|integer|35|string|text_field|integer|1|string|text_l
+#ist|integer|10|string|text_menu_item|integer|45|string|toolbox|integer
+#|2|string|tree|integer|4|string|undo_btn|integer|1|string|username|int
+#eger|1|string|viewall_btn|integer|9|string|viewfiles_btn|integer|1|str
+#ing|viewfilesmsgs_btn|integer|1|SuperClass Name|string|Dialog|Import N
+#ame|string|gui|Button Groups|class|ButtonGroupSet|2|Parent Canvas|1|Bo
+#xes|list|0|Checkbox Groups|class|CheckBoxGroupSet|2|Parent Canvas|1|Bo
+#xes|list|1|class|CanvasCheckBoxGroup|6|Name|string|check_box_group_1|N
+#umber|integer|1|Class Name|string|CheckBoxGroup|Import Name|string|gui
+#|Class Variable|integer|1|Which One|null|Gen Indent|integer|2|Gen Main
+#|integer|1|Gen Component Setup|integer|1|Gen Init Dialog|integer|1|Gen
+# Initially|integer|1|Dialog Struct|class|CDialog|4|Min Width|integer|7
+#00|Min Height|integer|515|Ticker Rate|null|Attribs|list|3|string|resiz
+#e=on|string|label=NMSU Science Hall|string|bg=very light whitish gray|
+#Name|string|NSHDialog|Width|integer|950|Height|integer|700|Items|list|
+#5|class|CanvasBorder|28|Parent Canvas|1|Name|string|chatarea|Class Nam
+#e|string|Border|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|nul
+#l|H Fix|null|W Default|null|H Default|null|X Spec|string|23.1%|Y Spec|
+#string|4.6%|W Spec|string|76.9%|H Spec|string|27.6%|X Align|string|l|Y
+# Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|nul
+#l|Attribs|list|1|string|resize=on|Tooltip|null|Accel|null|Event Handle
+#rs|list|0|Class Variable|integer|1|Parent Component|1|Internal Alignme
+#nt|string|l|Children|list|2|class|CanvasTextField|27|Parent Canvas|1|N
+#ame|string|chat_input|Class Name|string|TextField|Import Name|string|g
+#ui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defaul
+#t|null|X Spec|string|1.4%|Y Spec|string|77.8%|W Spec|string|97.2%|H Sp
+#ec|string|17%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
+#on Subclass|null|Draw Border|integer|1|Attribs|list|2|string|bg=very l
+#ight whitish green|string|resize=on|Tooltip|null|Accel|null|Event Hand
+#lers|list|1|list|2|string|ACTION_EVENT|string|on_chat|Class Variable|i
+#nteger|1|Parent Component|11|Contents|string||Filter String|string||cl
+#ass|CanvasTextList|29|Parent Canvas|1|Name|string|chat_output|Class Na
+#me|string|TextList|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|
+#null|H Fix|null|W Default|null|H Default|null|X Spec|string|1.5%|Y Spe
+#c|string|3%|W Spec|string|97.2%|H Spec|string|71.3%|X Align|string|l|Y
+# Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|int
+#eger|1|Attribs|list|2|string|bg=very light whitish yellow|string|resiz
+#e=on|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|inte
+#ger|1|Parent Component|11|Select One|null|Select Many|null|Checked|lis
+#t|1|null|Contents|list|1|string||Title Obj|null|class|CanvasBorder|28|
+#Parent Canvas|1|Name|string|browser|Class Name|string|Border|Import Na
+#me|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nu
+#ll|H Default|null|X Spec|string|0|Y Spec|string|33.95%|W Spec|string|2
+#2%|H Spec|string|65.45%|X Align|string|l|Y Align|string|t|Is shaded|nu
+#ll|Is Button Subclass|null|Draw Border|null|Attribs|list|1|string|resi
+#ze=on|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|int
+#eger|1|Parent Component|1|Internal Alignment|string|l|Children|list|1|
+#class|CanvasTabSet|27|Parent Canvas|1|Name|string|ClassTabSet|Class Na
+#me|string|BufferTabSet|Import Name|string|gui|X Fix|null|Y Fix|null|W 
+#Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2|Y Sp
+#ec|string|2|W Spec|string|100%-4|H Spec|string|100%-4|X Align|string|l
+#|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|n
+#ull|Attribs|list|2|string|font=serif, bold,15|string|fg=#630000|Toolti
+#p|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|str
+#ing|on_ClassTabSet|Class Variable|integer|1|Parent Component|24|Childr
+#en|list|3|class|CanvasTabItem|28|Parent Canvas|1|Name|string|class_bro
+#wser_tab_item|Class Name|string|TabItem|Import Name|string|gui|X Fix|n
+#ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
+#pec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X
+# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
+#l|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handle
+#rs|null|Class Variable|null|Parent Component|28|Label|string|Class Bro
+#wser|Parent TabSet|28|Children|list|1|class|CanvasTree|29|Parent Canva
+#s|1|Name|string|FileBrowser|Class Name|string|ClassBrowser|Import Name
+#|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null
+#|H Default|null|X Spec|string|2%|Y Spec|string|8%|W Spec|string|96%|H 
+#Spec|string|90%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Bu
+#tton Subclass|null|Draw Border|integer|1|Attribs|list|2|string|bg=whit
+#e|string|font=serif,15|Tooltip|null|Accel|null|Event Handlers|list|1|l
+#ist|2|string|SELECTION_CHANGED_EVENT|string|on_filebrowser_click|Class
+# Variable|integer|1|Parent Component|33|Select One|integer|1|Select Ma
+#ny|null|Show Root Handles|integer|1|Show Root|integer|1|class|CanvasTa
+#bItem|28|Parent Canvas|1|Name|string|users_tab_item|Class Name|string|
+#TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|
+#null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W
+# Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t
+#|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|
+#0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|null|Pare
+#nt Component|28|Label|string|Users|Parent TabSet|28|Children|list|6|cl
+#ass|CanvasTextList|29|Parent Canvas|1|Name|string|usersDisplayList|Cla
+#ss Name|string|TextList|Import Name|string|gui|X Fix|null|Y Fix|null|W
+# Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2%|Y 
+#Spec|string|52%|W Spec|string|96%|H Spec|string|30%|X Align|string|l|Y
+# Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|int
+#eger|1|Attribs|list|1|string|bg=white|Tooltip|null|Accel|null|Event Ha
+#ndlers|list|0|Class Variable|integer|1|Parent Component|40|Select One|
+#integer|1|Select Many|null|Checked|list|1|null|Contents|list|1|string|
+#|class|CanvasTextButton|36|Parent Canvas|1|Name|string|user_invitation
+#_btn|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|Y 
+#Fix|null|W Fix|integer|1|H Fix|integer|1|W Default|null|H Default|null
+#|X Spec|string|2%|Y Spec|string|85%|W Spec|string|45%|H Spec|string|7%
+#|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|i
+#nteger|1|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event
+# Handlers|list|1|list|2|string|ACTION_EVENT|string|on_user_invitation_
+#btn|Class Variable|integer|1|Parent Component|40|Label|string|Invite U
+#ser|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Heig
+#ht|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGrou
+#p|null|Parent Button Group|null|Internal Align|string|c|class|CanvasLa
+#bel|27|Parent Canvas|1|Name|string|users_label|Class Name|string|Label
+#|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W 
+#Default|integer|1|H Default|integer|1|X Spec|integer|72|Y Spec|integer
+#|188|W Spec|integer|39|H Spec|integer|15|X Align|string|l|Y Align|stri
+#ng|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|l
+#ist|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|int
+#eger|1|Parent Component|40|Label|string|Users|Internal Align|string|l|
+#class|CanvasTree|29|Parent Canvas|1|Name|string|ide_session_tree|Class
+# Name|string|Tree|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|n
+#ull|H Fix|null|W Default|null|H Default|null|X Spec|string|2%|Y Spec|s
+#tring|2%|W Spec|string|96%|H Spec|string|45%|X Align|string|l|Y Align|
+#string|t|Is shaded|null|Is Button Subclass|null|Draw Border|integer|1|
+#Attribs|list|1|string|bg=white|Tooltip|null|Accel|null|Event Handlers|
+#list|0|Class Variable|integer|1|Parent Component|40|Select One|integer
+#|1|Select Many|null|Show Root Handles|integer|1|Show Root|integer|1|cl
+#ass|CanvasTextButton|36|Parent Canvas|1|Name|string|exit_session_btn|C
+#lass Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|nu
+#ll|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|5
+#0%|Y Spec|string|85%|W Spec|string|45%|H Spec|string|7%|X Align|string
+#|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Draw B
+#order|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|
+#1|list|2|string|ACTION_EVENT|string|on_exit_session_btn|Class Variable
+#|integer|1|Parent Component|40|Label|string|Exit Session|No Keyboard|n
+#ull|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Checke
+#d Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent But
+#ton Group|null|Internal Align|string|c|class|CanvasTextButton|36|Paren
+#t Canvas|1|Name|string|get_lock_btn|Class Name|string|TextButton|Impor
+#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
+#t|null|H Default|null|X Spec|string|30%|Y Spec|string|92%|W Spec|strin
+#g|45%|H Spec|string|7%|X Align|string|l|Y Align|string|t|Is shaded|nul
+#l|Is Button Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip
+#|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|stri
+#ng|on_get_lock_btn|Class Variable|integer|1|Parent Component|40|Label|
+#string|Take Turn|No Keyboard|null|Img Up|null|Img Down|null|Img Width|
+#null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent
+# CheckBoxGroup|null|Parent Button Group|null|Internal Align|string|c|c
+#lass|CanvasTabItem|28|Parent Canvas|1|Name|string|online_courses|Class
+# Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fi
+#x|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Spe
+#c|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y A
+#lign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|
+#Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class Varia
+#ble|integer|1|Parent Component|28|Label|string|Courses|Parent TabSet|2
+#8|Children|list|15|class|CanvasLabel|27|Parent Canvas|1|Name|string|la
+#bel_16|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix
+#|null|W Fix|null|H Fix|null|W Default|integer|1|H Default|integer|1|X 
+#Spec|string|44|Y Spec|string|10|W Spec|integer|110|H Spec|integer|15|X
+# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
+#l|Draw Border|null|Attribs|list|2|string|fg=#630000|string|font=serif,
+#14,bold|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|i
+#nteger|1|Parent Component|66|Label|string|NMVCSC classes|Internal Alig
+#n|string|l|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_17|C
+#lass Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W 
+#Fix|null|H Fix|null|W Default|integer|1|H Default|integer|1|X Spec|int
+#eger|66|Y Spec|integer|210|W Spec|integer|63|H Spec|integer|15|X Align
+#|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw
+# Border|null|Attribs|list|2|string|fg=#630000|string|font=serif,14,bol
+#d|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer
+#|1|Parent Component|66|Label|string|Instructor|Internal Align|string|l
+#|class|CanvasEditList|29|Parent Canvas|1|Name|string|courseslist|Class
+# Name|string|EditList|Import Name|string|gui|X Fix|null|Y Fix|null|W F
+#ix|null|H Fix|null|W Default|null|H Default|integer|1|X Spec|integer|4
+#1|Y Spec|integer|159|W Spec|string|125|H Spec|integer|25|X Align|strin
+#g|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Borde
+#r|null|Attribs|list|1|string|fg=#630000|Tooltip|string|Please Click on
+# Course button to refresh contents|Accel|null|Event Handlers|list|1|li
+#st|2|string|SELECTION_CHANGED_EVENT|string|on_courselist|Class Variabl
+#e|integer|1|Parent Component|66|Contents|string||Selection|integer|1|S
+#election List|list|1|string||Filter String|string||class|CanvasLabel|2
+#7|Parent Canvas|1|Name|string|label_13|Class Name|string|Label|Import 
+#Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|
+#integer|1|H Default|integer|1|X Spec|string|63|Y Spec|integer|35|W Spe
+#c|integer|59|H Spec|integer|15|X Align|string|l|Y Align|string|t|Is sh
+#aded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|2|stri
+#ng|fg=#630000|string|font=serif,14,bold|Tooltip|null|Accel|null|Event 
+#Handlers|list|0|Class Variable|integer|1|Parent Component|66|Label|str
+#ing|Fall 2006|Internal Align|string|l|class|CanvasLabel|27|Parent Canv
+#as|1|Name|string|teachername|Class Name|string|Label|Import Name|strin
+#g|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Def
+#ault|integer|1|X Spec|string|9|Y Spec|string|241|W Spec|string|175|H S
+#pec|integer|15|X Align|string|l|Y Align|string|c|Is shaded|null|Is But
+#ton Subclass|null|Draw Border|null|Attribs|list|2|string|fg=black|stri
+#ng|font=serif,14,bold|Tooltip|null|Accel|null|Event Handlers|list|1|li
+#st|2|string|ACTION_EVENT|string|on_username_1|Class Variable|integer|1
+#|Parent Component|66|Label|string|teacher|Internal Align|string|c|clas
+#s|CanvasLine|26|Parent Canvas|1|Name|string|line_1|Class Name|string|L
+#ine|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null
+#|W Default|null|H Default|integer|1|X Spec|string|3|Y Spec|integer|55|
+#W Spec|string|200|H Spec|integer|3|X Align|string|l|Y Align|string|t|I
+#s shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|
+#Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1
+#|Parent Component|66|Is vertical flag|null|class|CanvasLine|26|Parent 
+#Canvas|1|Name|string|line_2|Class Name|string|Line|Import Name|string|
+#gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defau
+#lt|integer|1|X Spec|integer|4|Y Spec|integer|114|W Spec|string|200|H S
+#pec|integer|3|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
+#on Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|nu
+#ll|Event Handlers|list|0|Class Variable|integer|1|Parent Component|66|
+#Is vertical flag|null|class|CanvasLabel|27|Parent Canvas|1|Name|string
+#|username|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y 
+#Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X Sp
+#ec|string|16|Y Spec|string|89|W Spec|string|175|H Spec|integer|15|X Al
+#ign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|D
+#raw Border|null|Attribs|list|2|string|fg=black|string|font=serif,14,bo
+#ld|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_
+#EVENT|string|on_username_1|Class Variable|integer|1|Parent Component|6
+#6|Label|string|username|Internal Align|string|c|class|CanvasLabel|27|P
+#arent Canvas|1|Name|string|teacheremail|Class Name|string|Label|Import
+# Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default
+#|null|H Default|integer|1|X Spec|string|11|Y Spec|string|259|W Spec|st
+#ring|175|H Spec|integer|15|X Align|string|l|Y Align|string|t|Is shaded
+#|null|Is Button Subclass|null|Draw Border|null|Attribs|list|2|string|f
+#g=black|string|font=serif,14,bold|Tooltip|null|Accel|null|Event Handle
+#rs|list|0|Class Variable|integer|1|Parent Component|66|Label|string|te
+#acher@institue.edu|Internal Align|string|c|class|CanvasLine|26|Parent 
+#Canvas|1|Name|string|line_3|Class Name|string|Line|Import Name|string|
+#gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defau
+#lt|integer|1|X Spec|string|3|Y Spec|integer|198|W Spec|string|200|H Sp
+#ec|integer|3|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butto
+#n Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|nul
+#l|Event Handlers|list|0|Class Variable|integer|1|Parent Component|66|I
+#s vertical flag|null|class|CanvasLabel|27|Parent Canvas|1|Name|string|
+#label_15|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y F
+#ix|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X Spe
+#c|string|15|Y Spec|integer|65|W Spec|string|175|H Spec|integer|15|X Al
+#ign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|D
+#raw Border|null|Attribs|list|2|string|fg=#630000|string|font=serif,14,
+#bold|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|inte
+#ger|1|Parent Component|66|Label|string|You have logged in as |Internal
+# Align|string|c|class|CanvasTextList|29|Parent Canvas|1|Name|string|fo
+#rumlist|Class Name|string|TextList|Import Name|string|gui|X Fix|null|Y
+# Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|s
+#tring|103|Y Spec|string|349|W Spec|string|175|H Spec|string|70|X Align
+#|string|c|Y Align|string|c|Is shaded|null|Is Button Subclass|null|Draw
+# Border|integer|1|Attribs|list|3|string|bg=white|string|font=serif,14|
+#string|fg=black|Tooltip|null|Accel|null|Event Handlers|list|0|Class Va
+#riable|integer|1|Parent Component|66|Select One|null|Select Many|null|
+#Checked|list|1|null|Contents|list|1|string||class|CanvasLine|26|Parent
+# Canvas|1|Name|string|line_4|Class Name|string|Line|Import Name|string
+#|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
+#ult|integer|1|X Spec|integer|3|Y Spec|integer|280|W Spec|integer|200|H
+# Spec|integer|3|X Align|string|l|Y Align|string|t|Is shaded|null|Is Bu
+#tton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|
+#null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|6
+#6|Is vertical flag|null|class|CanvasLabel|27|Parent Canvas|1|Name|stri
+#ng|label_21|Class Name|string|Label|Import Name|string|gui|X Fix|null|
+#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X 
+#Spec|integer|101|Y Spec|integer|139|W Spec|string|175|H Spec|integer|1
+#5|X Align|string|c|Y Align|string|c|Is shaded|null|Is Button Subclass|
+#null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Han
+#dlers|list|0|Class Variable|integer|1|Parent Component|66|Label|string
+#|Courses|Internal Align|string|c|class|CanvasLabel|27|Parent Canvas|1|
+#Name|string|label_20|Class Name|string|Label|Import Name|string|gui|X 
+#Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|nul
+#l|X Spec|integer|102|Y Spec|integer|296|W Spec|integer|196|H Spec|inte
+#ger|17|X Align|string|c|Y Align|string|c|Is shaded|null|Is Button Subc
+#lass|null|Draw Border|null|Attribs|list|2|string|font=serif,14,bold|st
+#ring|fg=#630000|Tooltip|null|Accel|null|Event Handlers|list|0|Class Va
+#riable|integer|1|Parent Component|66|Label|string|Forum|Internal Align
+#|string|c|Which One|40|Title Obj|null|class|CanvasBorder|28|Parent Can
+#vas|1|Name|string|editarea|Class Name|string|Border|Import Name|string
+#|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
+#ult|null|X Spec|string|23.1%|Y Spec|string|33.95%|W Spec|string|76.9%|
+#H Spec|string|65.45%|X Align|string|l|Y Align|string|t|Is shaded|null|
+#Is Button Subclass|null|Draw Border|null|Attribs|list|1|string|resize=
+#on|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|intege
+#r|1|Parent Component|1|Internal Alignment|string|l|Children|list|1|cla
+#ss|CanvasTabSet|27|Parent Canvas|1|Name|string|VCSC_tab|Class Name|str
+#ing|BufferTabSet|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|nu
+#ll|H Fix|null|W Default|null|H Default|null|X Spec|string|1%|Y Spec|st
+#ring|1%|W Spec|string|99%|H Spec|string|98%|X Align|string|l|Y Align|s
+#tring|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attrib
+#s|list|2|string|resize=on|string|font=serif,bold,14|Tooltip|null|Accel
+#|null|Event Handlers|list|1|list|2|string|SELECTION_CHANGED_EVENT|stri
+#ng|on_tab_selection|Class Variable|integer|1|Parent Component|120|Chil
+#dren|list|2|class|CanvasTabItem|28|Parent Canvas|1|Name|string|view_3d
+#|Class Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|nul
+#l|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0
+#|Y Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string
+#|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border
+#|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class
+# Variable|null|Parent Component|124|Label|string|Science Hall|Parent T
+#abSet|124|Children|list|1|class|CanvasBorder|28|Parent Canvas|1|Name|s
+#tring|view_border|Class Name|string|Border|Import Name|string|gui|X Fi
+#x|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|
+#X Spec|string|1%|Y Spec|string|1%|W Spec|string|99%|H Spec|string|99%|
+#X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nu
+#ll|Draw Border|null|Attribs|list|1|string|resize=on|Tooltip|null|Accel
+#|null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|
+#129|Internal Alignment|string|l|Children|list|1|class|CanvasOverlaySet
+#|27|Parent Canvas|1|Name|string|Science_Hall_overlay|Class Name|string
+#|OverlaySet|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H 
+#Fix|null|W Default|null|H Default|null|X Spec|string|4|Y Spec|string|4
+#|W Spec|string|100%-8|H Spec|string|100%-8|X Align|string|l|Y Align|st
+#ring|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs
+#|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|i
+#nteger|1|Parent Component|132|Children|list|1|class|CanvasOverlayItem|
+#27|Parent Canvas|1|Name|string|View_3D_overlay_item|Class Name|string|
+#OverlayItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H 
+#Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer
+#|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|stri
+#ng|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|l
+#ist|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|null|
+#Parent Component|136|Children|list|1|class|CanvasBorder|28|Parent Canv
+#as|1|Name|string|border_14|Class Name|string|Border|Import Name|string
+#|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
+#ult|null|X Spec|string|1%|Y Spec|string|1%|W Spec|string|98%|H Spec|st
+#ring|98%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Su
+#bclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Ev
+#ent Handlers|list|0|Class Variable|null|Parent Component|140|Internal 
+#Alignment|string|l|Children|list|1|class|CanvasCustom|25|Parent Canvas
+#|1|Name|string|subwin|Class Name|string|Subwindow3D|Import Name|string
+#|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
+#ult|null|X Spec|string|5|Y Spec|string|12|W Spec|string|100%-12|H Spec
+#|string|100%-12|X Align|string|l|Y Align|string|t|Is shaded|null|Is Bu
+#tton Subclass|null|Draw Border|integer|1|Attribs|list|1|string|resize=
+#on|Tooltip|null|Accel|null|Event Handlers|list|4|list|2|string|ACTION_
+#EVENT|string|on_subwin|list|2|string|BUTTON_RELEASE_EVENT|string|on_br
+#|list|2|string|MOUSE_RELEASE_EVENT|string|on_mr|list|2|string|KEY_PRES
+#S_EVENT|string|on_kp|Class Variable|integer|1|Parent Component|143|Tit
+#le Obj|null|Parent OverlaySet|136|Which One|140|Title Obj|null|class|C
+#anvasTabItem|28|Parent Canvas|1|Name|string|view_map|Class Name|string
+#|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix
+#|null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|
+#W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|
+#t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list
+#|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer|
+#1|Parent Component|124|Label|string|Map|Parent TabSet|124|Children|lis
+#t|1|class|CanvasImage|29|Parent Canvas|1|Name|string|image_5|Class Nam
+#e|string|MapImage|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|n
+#ull|H Fix|null|W Default|null|H Default|null|X Spec|string|2%|Y Spec|s
+#tring|2%|W Spec|string|96%|H Spec|string|96%|X Align|string|l|Y Align|
+#string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attri
+#bs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable
+#|integer|1|Parent Component|154|File name|string|dat/images/map.gif|X 
+#Internal Alignment|string|c|Y Internal Alignment|string|c|Scale Up Fla
+#g|integer|1|Which One|129|Title Obj|null|class|CanvasBorder|28|Parent 
+#Canvas|1|Name|string|toolbox|Class Name|string|Border|Import Name|stri
+#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
+#fault|null|X Spec|string|0|Y Spec|string|32|W Spec|string|22%|H Spec|s
+#tring|27.6%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button
+# Subclass|null|Draw Border|null|Attribs|list|1|string|resize=on|Toolti
+#p|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Paren
+#t Component|1|Internal Alignment|string|l|Children|list|2|class|Canvas
+#Image|29|Parent Canvas|1|Name|string|image_2|Class Name|string|Image|I
+#mport Name|string|gui|X Fix|integer|1|Y Fix|null|W Fix|null|H Fix|null
+#|W Default|null|H Default|null|X Spec|string|50%|Y Spec|integer|10|W S
+#pec|string|80|H Spec|string|80|X Align|string|c|Y Align|string|t|Is sh
+#aded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|2|stri
+#ng|resize=on|string|bg=very medium gray|Tooltip|null|Accel|null|Event 
+#Handlers|list|0|Class Variable|integer|1|Parent Component|160|File nam
+#e|string|dat/nmsulogo.gif|X Internal Alignment|string|c|Y Internal Ali
+#gnment|string|c|Scale Up Flag|integer|1|class|CanvasLabel|27|Parent Ca
+#nvas|1|Name|string|label_3|Class Name|string|Label|Import Name|string|
+#gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defau
+#lt|null|X Spec|string|12%|Y Spec|integer|95|W Spec|string|80%|H Spec|s
+#tring|12%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button S
+#ubclass|null|Draw Border|null|Attribs|list|2|string|font=serif, bold, 
+#italic,18|string|fg=very dark red|Tooltip|null|Accel|null|Event Handle
+#rs|list|0|Class Variable|integer|1|Parent Component|160|Label|string|C
+#omputer Science|Internal Align|string|c|Title Obj|null|class|CanvasIma
+#ge|29|Parent Canvas|1|Name|string|x_button|Class Name|string|Image|Imp
+#ort Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defa
+#ult|null|H Default|null|X Spec|string|22%|Y Spec|string|32.5%|W Spec|s
+#tring|1.1%|H Spec|string|1.45%|X Align|string|l|Y Align|string|t|Is sh
+#aded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tool
+#tip|null|Accel|null|Event Handlers|list|3|list|2|string|MOUSE_PRESS_EV
+#ENT|string|on_press|list|2|string|MOUSE_DRAG_EVENT|string|on_x|list|2|
+#string|MOUSE_RELEASE_EVENT|string|on_release|Class Variable|integer|1|
+#Parent Component|1|File name|string|dat/xbtn.gif|X Internal Alignment|
+#string|c|Y Internal Alignment|string|c|Scale Up Flag|integer|1|Initial
+# Focus|null|Event Handlers|list|0|

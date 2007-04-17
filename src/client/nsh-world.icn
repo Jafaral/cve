@@ -1,0 +1,543 @@
+# SH-world.icn - the NMSU Science Hall virtual environment
+$include "../defaults.icn"
+
+link printf
+
+#link "../model/CVEBuilder"
+link "avatar"
+link "dog"
+link "penguin"
+link "session"
+link "ClientSceneGraph"
+link "dispatch"
+link "subwin3d"
+link "Moodle"
+
+#
+# This is a singleton class (for now) and it is used everywhere.
+# By mandate of Dr. J you are to accept that it is Good to make
+# singletons that are used everywhere into globals.  Passing it
+# as a parameter into everything is not going to "fix" the fundamental
+# design flaw of being an example of the "Blob class" antipattern.
+# If/when we get to where there are multiple worlds used in a single
+# client session, I will recant.
+#
+global world, cltSceneGraph, TexSmall
+
+class World(
+   Rooms, RoomsTable, curr_room, cam, TAvatars,
+   framefactor,
+   avat_step_move, avat_step_rotate,
+   cam_step_move, cam_step_rotate,
+   g_priority,
+   collide,
+   texture_path,
+   avatar_path,
+   texture_dir,
+   current_texture,
+   d_floor_tex ,
+   d_wall_tex,
+   d_ceil_tex,
+   userId,
+   DoorsTable,
+   password,
+   nsh_dialog,
+   chat,
+   refresh_flag,
+   moodle,
+   ip
+   )
+
+   # convenience method; globally one can write world.write_chat(s)
+   method write_chat(ss[])
+   local s
+      s := ""
+      every s ||:= !ss
+      (\ chat).write_to_chat_win(s)
+   end
+
+   method NeedsRefresh()
+      refresh_flag := 1
+   end
+
+   method Refresh()
+   static real_Refresh
+   initial real_Refresh := proc("Refresh",0)
+      if \refresh_flag then {
+         real_Refresh(!gui::dispatcher.subwins)
+         refresh_flag := &null
+         }
+   end
+
+   # parse cmd line and set parms here
+   method process_cmd_line( args )
+      local i := 1
+      while i < *args do {
+         case args[i] of {
+            "-port": {session.port := integer(args[i+1]);i+:= 1}
+            "-server":  {
+               session.server := args[i+1]
+               i+:= 1
+               if i := find(":", session.server) then {
+                  session.port := session.server[i+1:0]
+                  session.server[i:0] := ""
+               }
+            }
+            "-user": { userId:= args[i+1]; i +:= 1 }
+            "-password": { password := args[i+1]; i +:= 1 }
+            "-texsmall": { TexSmall := 1 }
+         }
+         i +:= 1
+      }
+   end
+
+   method set_curr_room(room)
+      curr_room := room
+      set_label()
+   end
+
+   method set_label()
+      local s
+      s := (\curr_room).name|""
+      nsh_dialog.set_label(s)
+   end
+
+   method createLinkName(door)
+    return ("edge"||door.id)
+     # return ("edge"||door.x||door.y||door.z)
+   end
+
+   method sendDoorTableToServer(doorTable)
+      local doorName := "",strDoorTable := "", message := ""
+      every doorName := key(doorTable) do
+	 strDoorTable ||:= doorName || "|"
+      message := "\\doorTable"|| " " || strDoorTable[1:*strDoorTable]
+      #write("DEBUG:doorTable::message: ",message)
+      session.Write(message)
+   end
+
+   # create avatar in local mode -
+   #  broadcast/replication on other logged terminals is done later at login
+   #  it seems this should be in avatar class, but we don't have an avatar
+   #   object to call it with until its been created here... called from
+   #   chat_window.handle_keyboard_input() in response to \avatar cmd
+   #
+   method avatar_create( avatArgs, isFirst ) # aky
+      local avat, msg, init_x, init_y, init_z, init_angle, uid, r, avtfil,shape
+      uid := avatArgs[1]
+
+      if (not (session.isUp())) & ( *TAvatars > 0 ) then {
+	 msg := "Your avatar already exists. You can have only 1 avatar."
+	 chat.write_to_chat_win( msg )
+	 return
+         }
+
+      if \TAvatars[ uid ] & (isFirst = 1) then {
+	 chat.write_to_chat_win( " Avatar already exists." )
+	 return
+         }
+
+      avtfil := avatar_path || uid || ".avt"
+      if not stat( avtfil ) then {
+	 msg := " no " || avtfil || " file exists. Use amaker to create."
+	 chat.write_to_chat_win( msg )
+	 return
+         }
+
+      # user's avatar will have the same uid in both local and
+      #                   network mode and that uid must have
+      #                   a file "uid.avt" in the avatars subdir
+      #
+      #This code for the isFirst call may be removed later.. but
+      # is kept for the moment for customization if necessary
+      if isFirst = 1 then {
+	 init_x := cam.x # + 3 * cam.lx #avatArgs[2]
+	 init_y := 0.0 #avatArgs[3]
+	 init_z := cam.z # + 3 * cam.lz#avatArgs[4]
+	 init_angle := 0.0
+
+     #                   a file "uid.avt" in the avatars subdir
+
+         }
+      # Unnecessary code to handle bad database data
+      else if avatArgs[2] = 0.0 & avatArgs[3] = 0.0 & avatArgs[4] = 0.0 then {
+	 init_x := cam.x + 3 * cam.lx #avatArgs[2]
+	 init_y := 0.0 #avatArgs[3]
+	 init_z := cam.z + 3 * cam.lz#avatArgs[4]
+	 init_angle := avatArgs[5]
+         }
+      else {
+	 init_x := avatArgs[2]
+	 init_y := avatArgs[3]
+	 init_z := avatArgs[4]
+	 init_angle := avatArgs[5]
+         }
+
+      if not setPos(init_x, 1.5, init_z) then {
+     	 write("couldn't set position")
+         }
+
+      #avat := avatron(uid, nsh_dialog.x, init_y, nsh_dialog.z, init_angle,self)
+      #avat.initialize( ) # 0.0, 1.5, 0.0 )
+      shape := parser( world.avatar_path || uid || ".avt")
+      
+      # default is human 
+      case shape of {
+	"dog": {
+                 avat := dog(uid, nsh_dialog.x, init_y, nsh_dialog.z, init_angle,self)
+             }
+	"penguin":{
+                 avat := penguinj(uid, nsh_dialog.x, init_y, nsh_dialog.z, init_angle,self)
+                    }
+        "human": {
+                 avat := avatron(uid, nsh_dialog.x, init_y, nsh_dialog.z, init_angle,self)
+		    }	      
+             }
+
+      avat.initialize( ) # 0.0, 1.5, 0.0 )
+      TAvatars[avat.uid] := avat
+
+      #   if session.name ~=== "" then {
+      # connect users avatar to camera, but not foreign avatars
+      # this should only happen at first creation
+#         cam.avatar_id  :=   avat.uid
+      cam.avatar     :=   TAvatars[avat.uid]
+      cam.reset()
+      #      }
+
+      #sendDoorTableToServer(DoorsTable)
+      # Deliberately sending doorstable at the end so that there is no delay
+      # when setting up the environment
+      #      set_label()
+   end # method avatar_create
+
+
+   method parser(file_name)
+      local line, file, i, nm, val, shape
+      file:= open(file_name) | stop("Can't open ", file_name)
+      while line := trim(read(file)) do {
+         if line[1]~=="#" then {
+            if not (i := find("=", line) + 1) then {
+	       write("avt file format error in ", image(line))
+	       break
+	       }
+	    nm := map(line[1:i-1])
+	    if *(val := line[i:0]) = 0 then break
+	    if nm =="shape" then shape := val
+	       
+            }
+         }
+      close(file)
+      if /shape then{ shape:="human" }
+      return shape
+   end
+
+   # create avatar on other logged users
+   #  this should be built into server - users should have persistent
+   #   avatar on server
+   #  sends server msg which is broadcast to others and creates
+   #   remote instances of avatar
+   method avatar_create_remote(argList)
+      local msg, avat
+      #write("avatar create remote")
+      #      every write("\t", image(!argList))
+
+      avat := TAvatars[session.uid]
+      
+
+      # initially(uid_in ,  x_in, y_in, z_in , world)
+      #  world must refer to user on other end's world -
+      #     it is added at that point
+
+      ### should include angle here
+      #   msg := "\\avatar " || avat.uid || " " ||
+      #    avat.x   || " " || avat.y || " " || avat.z
+
+#      avat.x := argList[2]
+#      avat.y := argList[3]
+#      avat.z := argList[4]
+#      avat.angle := argList[5]
+      avat.actions(1, .001)
+
+      msg := "\\avatar " || avat.uid || " " || argList[2] || " " ||
+	  argList[3] || " " || argList[4] || " " || argList[5]
+     session.Write(msg)
+
+      WSync()
+   end
+
+   #
+   #   called in response to \delavatar
+   #          from chat_window.handle_keyboard_input() in local mode
+   #          it deletes users own avatar
+   #   called in response to \delavatar from network
+   #          it deletes other users avatars
+   method avatar_delete( uid )
+      local msg
+
+      if uid == "" then {
+	 msg := "You must specify the uid to delete. \\delavatar <uid>  "
+	 chat.write_to_chat_win( msg )
+	 return
+         }
+
+      if session.isUp() then {
+	 if uid == session.uid then {
+	    msg := "Cannot delete own avatar while logged in."
+	    chat.write_to_chat_win( msg )
+	    return
+	    }
+         }
+
+      if \TAvatars[ uid ] then { TAvatars[ uid ].derender() }
+      TAvatars[ uid ] := &null
+      delete(TAvatars, uid )
+      #  cam.view_mode := 1   # cannot attach camera to non-existent avatar
+   end # method avatar_delete
+
+   method get_avatar(uid)  # called from chat network_input move
+      local avat
+      avat := TAvatars[ uid ]
+      if \avat then
+	 return avat
+      else
+	 fail
+   end # method get_avatar
+
+   method set_window(win)
+      if \win then
+	 &window := win
+      else
+	 fail
+   end
+
+   method get_window()
+      return &window
+   end
+
+   method render()
+      every (!Rooms).render(self)
+      every (!TAvatars).render()
+
+      cam.move(0.00, 0.00)
+      cam.eye()
+   end
+
+   # search texture_path for texture tex - follows usual path
+   #  semantics and returns tex from first directory in the path
+   #  which contains it.
+   #  maybe should allow tex to include its own path for force
+   #   only one directory to be searched
+   method find_texture(tex)
+
+      local path, fname, s
+      if \tex then {
+	 every path := !texture_path do {
+	    fname := path || tex
+	    s := stat( fname ) | next
+	    return fname
+	    }
+         }
+      write( " texture: ", tex, " not found on texture_path " )
+   end
+
+   method close_cve( msg )
+
+      #if \msg then write ( msg )
+      # do any cleanup here
+
+      if session.isUp() then {
+	 # see notes on handle_keyboard_input() usercmd == "logout"
+	 session.Write("\\logout")
+	 delay(500)
+	 WSync()
+	 session.disconnect()
+	 }
+
+      nsh_dialog.dispose()
+      exit( 0 )
+   end
+
+   #
+   # This is in World, since it handles events from all windows.
+   # Open up our GUI, open a net connection if possible, then
+   # render and accept input.
+   #
+   method event_loop()
+      local L, x, s, r, LupdatedNodes := [], LupdatedAvatars := []
+
+      #
+      # This will setup the loop for accepting network output. So it can take
+      # additional commands from the server immediately at the time of login.
+      #
+      gui::dispatcher := N3Dispatcher()
+      cam := chat := nsh_dialog := NSHDialog()
+      # Intialize the Client Scene graph here....
+      initSceneGraph()
+
+      #
+      # if we have an avatar, server, and password, go ahead
+      # and issue a login
+      if \session.server & \session.port & \password &
+	 session.connect_server(userId, password) then {
+	 setMoodle(userId, password)
+	 }
+      else {
+	 # we are not connecting, initiate standalone mode
+         nsh_dialog.x := 92.0
+         nsh_dialog.z := 25.9
+         nsh_dialog.angle := 4.6
+	 avatar_create( ["guest", 0.0, 0.0, 0.0, 4.6], 1)
+         userId := "guest"
+      }
+      
+      #
+      # This is the right place to initialize graphics .... after getting
+      # dynamic data from the server
+      #
+      cltSceneGraph.determineCurrRoom(\ (nsh_dialog.x),
+				      \ (nsh_dialog.z), \ (nsh_dialog.y))
+
+      # close the splash screen
+      close(&window)
+      &window := &null
+
+      #
+      # Dynamic data received, populated and rendered. Now show the 3D graphics
+      #
+      nsh_dialog.show_modal()
+      set_window(nsh_dialog.subwin.cwin.parent) # set back to 2D window
+
+   end # method event_loop
+
+   #
+   # set the (user's) coordinates
+   #
+   method setPos(init_x, init_y, init_z)
+      local new_room, r, avat,dx,dy,dz
+      new_room := []
+
+      #
+      # set the curr_room to the one in which the avatar is.
+      #
+      every r := !Rooms do {
+	 if r.isinside(init_x, init_z, init_y) then {
+	    put(new_room, r)
+	    }
+         }
+
+      if (*new_room = 0) & *Rooms > 0 then {
+	 write("failed to find a room containing ", init_x, ",", init_z)
+	 fail
+         }
+      else if *new_room > 1 then {
+	 write("system error, ", *new_room," rooms contain ",init_x,",",init_z)
+	 every r := !new_room do write("\t", r.name)
+	 fail
+         }
+      else {
+	 world.curr_room := new_room[1]
+         }
+
+      if /nsh_dialog then fail
+
+      dx := ((\ (nsh_dialog.x) - \ (nsh_dialog.lookx)) | 7)
+      dy := ((\ (nsh_dialog.y) - \ (nsh_dialog.looky)) | 0)
+      dz := ((\ (nsh_dialog.z) - \ (nsh_dialog.lookz)) | 3)
+
+      nsh_dialog.x     := init_x
+      nsh_dialog.y     := init_y
+      nsh_dialog.z     := init_z
+      nsh_dialog.lookx := init_x - dx # current look x position and so on
+      nsh_dialog.looky := init_y - dy
+      nsh_dialog.lookz := init_z - dz
+      if avat := \ (TAvatars[userId]) & cam.view_mode > 1 then {
+	 avat.x := nsh_dialog.x
+	 avat.y := nsh_dialog.y - 1.5
+	 avat.z := nsh_dialog.z
+         }
+      return
+   end
+
+   # Intialize the Client Scene graph here....
+   method initSceneGraph()
+      cltSceneGraph := ClientSceneGraph(0)
+   end
+ 
+   method setMoodle(uid,pwd)
+      moodle := Moodle(uid,pwd)
+      #write("Username Password", uid, pwd, image(moodle))
+   end
+
+initially
+   local root
+   Rooms     := [ ]      #  prolly should be a table keyed on room name
+   RoomsTable:= table()  #  a table keyed on room name
+
+   DoorsTable:= table()  #  a table keyed on door name
+   curr_room := &null
+   cam       := &null    # the camera
+   chat      := &null    # the chat window
+   TAvatars  := table()  # table of avatars -  key = uid, val = avatar
+   #  first is ALWAYS the console user, the rest are
+   #  from the network -  uid of console user set when
+   #  \login uid  is given from chat_window and can change
+
+   # These parms are intended to gather all the global variables and parameters
+   # in one place for consistent management. Their initial values should be
+   # set by editing here.
+
+   framefactor  :=    30.0    # attempt to control movement speed
+   #  larger framefactor ==> slower movement
+
+   avat_step_move    :=    0.15    # default step size when moving avatar-
+   #  slower movement may need smaller steps to
+   #  avoid looking jumpy
+
+   avat_step_rotate  :=    0.15    # default step size on rotate
+
+   cam_step_move     :=    0.10    # default step size when moving camera -
+   #  slower movement may need smaller steps to
+   #  avoid looking jumpy
+
+   cam_step_rotate   :=    0.01    # default step size on rotate
+
+   collide := 0.8        # bounding box offset to avoid pixellation & collision
+
+   g_priority   :=    10      # number of graphics events processed before
+   #  looking for others
+
+
+   # the ../dat reference is for running from unicron/bin, while the
+   # ../../dat reference is for running from unicron/src/client
+   texture_path  := []
+   every root := ("" | (".."||PS||".."||PS) | (".."||PS)) do {
+      # if TexSmall global variable is turned on by config or command line
+      # option, then try texsmall\ before trying textures\ everywhere.
+      if \ TexSmall then
+	 put(texture_path,
+	     root || "dat" || PS || "texsmall" || PS)
+      put(texture_path,
+	  root || "dat" || PS || "textures" || PS,
+          root || "dat"||PS||"textures"||PS||"sh107"||PS)
+      }
+
+   every root := ("" | (".."||PS||".."||PS) | (".."||PS)) do
+      if stat(root || "dat" || PS || "avatars" || PS || "jeffery.avt") then
+     avatar_path     :=  root ||"dat"||PS||"avatars"||PS
+
+   current_texture :=  &null
+
+   # default textures for floor, ceiling, walls
+   d_floor_tex :=  find_texture("floor.gif")
+   d_wall_tex  :=  find_texture("walltest.gif")
+   #d_ceil_tex  :=  d_wall_tex
+   d_ceil_tex  :=  find_texture("walltestold.gif")
+
+   write(&window,"  session...")
+
+   session := LoginSession()
+
+   world := self
+   
+end # class World

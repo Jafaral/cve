@@ -1,0 +1,173 @@
+#
+# This file handles the Unicron protocol.  It is used by both client
+# and server.
+#
+# global handle_char # a client procedure; leave null for server
+
+link strings
+
+class Commands( 
+               commands,   # list of valid commands
+               wchar )     # set of valid chars in a command string
+   
+   ######  CLIENT + SERVER COMMANDS
+   
+   # extract & validate user command from user input
+   # returns list of 2 strings
+   #    1 command
+   #    2 args ( everything after first blank
+   # fail if invalid command format
+   
+   method ParseCommand( datagram )
+      local pos, dgram, parsed
+      dgram := trim(datagram,'\n\r') || " "
+      pos := find( " ", dgram ) 
+      parsed := [ trim(dgram[ 2:pos ],' ',0) ,
+		 trim(datagram[ pos:0 ],' \n\r',0) ]
+      
+      if dgram[1] == "\\"  &  member(commands, parsed[1]) then
+         return parsed
+      else {
+     	 #stop("Command Parse Error: Your software seems to be out of date. _
+     	 #		Can't recognize this command:",parsed[1])    
+         #fail
+	  }
+   end 
+
+   # This is similar to ParseCommand, but is a generator instead, to handle multiple
+   # commands in the same datagram. Each time it suspends a list of two items:
+   #  1. Command  (minus the initial backslash)
+   #  2. Args  (one string -- the data following the first space until end of string
+   #     or the next commadn)   
+   method newParseCommand( datagram )
+      local position := 1         
+      local space_pos, dtg
+      local parsed := list()
+      
+      datagram := trim(datagram,'\n\r')
+      if datagram == "" then return "" 
+      repeat {
+         position := find("\\", datagram[2:0]) | *datagram
+         dtg := trim(datagram[2:position+1], ' ', 0) || " "
+
+         space_pos := find(" ", dtg)
+         parsed := [trim(dtg[1:space_pos+1], ' ',0),
+		    trim(dtg[space_pos+1:0], ' \n\r', 0)]
+         suspend parsed
+         
+         datagram := datagram[position+1:0]
+         if datagram === "" then fail
+      }
+   end  
+
+   method commandIs( buffer, target_command )
+      local parsed
+
+      if not ( parsed := ParseCommand( buffer ) ) then fail  
+      if not ( parsed[1] == target_command ) then fail
+
+      return SplitArgs(parsed[2])     
+   end
+
+   method SplitArgs( string )
+      local  L, arg
+      
+      L := []
+      string ? while tab(upto(wchar)) do {
+	 if ="\"" then {  # quoted arg
+	     # go to closing quote
+	     put(L, tab(find("\"")))
+	     move(1) # throw away closing quote
+	 }
+	 else {
+	     put(L, tab(many(wchar)))
+	 }
+      }
+      
+      return L   
+   end
+   
+   method LoginCommand( datagram )
+      local parsed
+
+      if not ( parsed := ParseCommand( datagram ) ) then fail  
+      if not ( parsed[1] == "login" ) then fail
+      #if find( " ", parsed[2] ) then fail      # no blanks in user id
+      
+      return parsed
+   end
+      
+   method wasSuccessfull( datagram )
+      local parsed
+      
+      if not ( parsed := ParseCommand( datagram ) ) then fail  
+      if not ( parsed[1] == "success" ) then fail
+      return parsed[2]
+   end
+
+   method wasUnSuccessfull( datagram )
+      local parsed
+      
+      if not ( parsed := ParseCommand( datagram ) ) then fail  
+      if not ( parsed[1] == "failure" ) then fail
+      
+      return parsed[2]
+   end
+	
+   ######  END CLIENT + SERVER COMMANDS
+   
+   initially() 
+
+      # bpalmer: I added : to the list of acceptable wchar; what
+      # implications does this have? Benefits are that it'd let us
+      # specify times without the : being replaced by whitespace
+      
+      wchar := &letters ++ &digits ++ ':.-_/^' ++ '\\' ++ '\'' ++ '\"' ++ '!@$%&*()' ++ '~+=?<>#[]{}|;,' # valid chars 
+      
+      commands :=
+	 set("admin:list", "admin:add", "admin:remove", "admin:quit",
+	     "admin:change", "afk", "allow", "attrib", "avatar", "avtroom",
+	     "back",
+	     "cmd", "color", "course", "close",
+	     "delavatar","disband", "door", "doorMotion", "draw",
+	     "dynstate","possess","unpossess","switchobjectup","switchobjectdown",
+	     "emote","enroll","erase","exit", "failure", "follow",
+	     "getip", "give", "group", "groups", "gvstate", "hand",
+	     "ignore", "inform", "invite","join","kill",
+	     "loc", "lock", "log", "logwatch", "login", "logout",
+	     "move", "moveavatar", "movedoor", "newuser", "nodechange",
+	     "passwd", "pen", "quit!", "redraw", "request","changereg",
+	     "say","server","set","sound","stop", "stoplogwatch", "success","setip",
+	     "take","tell", "transfer",
+	     "update", "uptime","users",
+	     "vaccept", "vchroom", "vhold", "video",
+	     "vlocal","vlend","voice", "vpend", "vphone",
+	     "vreject", "vrequest", "vroom", "vstate", "vuhold", "vwho",
+	     "who","vrtalk","vtalk","vend","vgetip",
+             "IDErequest","WEBopen","fetchip", "version",
+             "CETLevent","CETLmouse","CETLkey","CETLscrol","CETLaccept","Addusers","CETLOpen","DeleteUser","CETLCompile","RejectIDE","Whoami",,"CETLDeletefile","CETLDeleteEntry","CETLSendUser","CETLLock","CETLLockTransfer","CETLRemoveUser"
+	     )
+
+      #
+      #  Descriptions of Commands:
+      #
+      #  "avatar" - color - creates the users avatar
+      #  "delavatar" deletes an avatar
+      #  "attrib" - change window attributes - colors fonts - done
+      #  "close" - closes chat window / if logged out - graphics stays open
+      #  "color" - changes color on users avatar to [color] # obsolete
+      #  "logout" - close net conection but keep window open
+      #  "move"  - uid x y z angle    moves uid's avatar to point specified
+      #                 will be sent automatically when avatar moves
+      #                 can also be sent from command window
+      #  "update" - causes all logged in users to re-broadcast their avatar 
+      #            this is done when a new user logs in to give them a complete
+      #             set of avatars
+      #  "quit!" - quick kill everything - net kill is not real clean
+      #   "server" - query server:port, or set server:port if not logged in
+
+      #  todo:
+      #   re-work \say  -  stays in mode till changed
+      #           modes  \say room  \say all  \say group \say class  \say uid
+      #  "whoami"               
+end  # class Commands

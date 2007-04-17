@@ -1,0 +1,51 @@
+$include "../defaults.icn"
+
+class portHandler ( port_range, first_port, port_list, avatar_port_udp )
+
+   method getAvatarPort()
+      return avatar_port_udp
+   end
+
+   method getNextPort()
+      local i
+      
+      every i := 1 to port_range do
+      {
+         # if the port is available and within range
+         if port_list[first_port + i] == 0  & i <= (first_port + port_range) then
+         {
+            # make it unavailable and return it
+            port_list[first_port + i] := 1
+            return (first_port + i)
+         }
+      }
+
+      # if no ports were found available then fail
+      fail
+   end
+
+   method releasePort(num)
+      # if the port to be released is within range then release it
+      if first_port < num <= first_port+port_range then
+      {
+         port_list[num] := 0
+         return num
+      }
+
+      fail
+   end
+
+   method init_ports()
+      local newport
+
+      every newport := 1 to port_range do
+         port_list[first_port + newport] := 0
+   end
+
+   initially
+      avatar_port_udp := AVATAR_MOVE_UDP
+      port_range := PORT_RANGE
+      first_port := FIRST_PORT
+      port_list := table(port_range)
+      init_ports()
+end

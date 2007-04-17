@@ -1,0 +1,119 @@
+$include "../defaults.icn"
+
+link commands, logger
+
+global logHandler
+
+procedure main()
+   local sleeptime := 5000
+
+   trap("SIGINT", SIGINT_handler)
+   
+   logHandler := Logger()
+
+   logHandler.logit("watchdog: unicrond watchdog monitoring initiated")
+
+   change_dir()
+
+   repeat {
+      # if the unicrond server on localhost
+      # is showing signs of life then leave
+      # it alone
+      if heartbeat() then {
+         logHandler.logit("watchdog: unicrond is running and healthy")
+      }
+      else {
+         logHandler.logit("watchdog: unicrond is not responding")
+         logHandler.logit("watchdog: attempting to kill it")
+         system("sh stop-unicrond")
+         
+         logHandler.logit("watchdog: attempting to restart it")
+         system("sh start-unicrond")
+      }
+
+      logHandler.logit("watchdog: going to sleep for " ||
+		       sleeptime/1000 || " secs")
+      delay(sleeptime)
+   }
+end
+
+procedure heartbeat()
+   local connID, uptime
+   
+   if connID := open( "localhost:" || DEFAULT_PORT, "n" ) then {
+      logHandler.logit("heartbeat(): some network entity responded")
+
+      logHandler.logit("heartbeat(): probing to find out if it is unicrond")
+      if uptime := login(connID, SYSTEM_ID, SYSTEM_PASS) then {
+         logHandler.logit("heartbeat(): unicrond identity confirmed; _
+			  uptime follows")
+         logHandler.logit("heartbeat(): " || uptime)
+         return
+      }     
+   }
+
+   fail
+end
+
+procedure login(connID, userid, passwd)
+   local message, f
+   \userid | runerr(501, userid)
+   \passwd | runerr(501, passwd)
+   
+   if \connID then {
+      write(connID, "\\login " || userid || " " || passwd) |
+         logHandler.logit("login(): write to connID failed")
+
+      message := read(connID) | {
+         logHandler.logit("login(): login read failed")
+         fail
+      }
+
+      if message == "Valid" then {
+         logHandler.logit("login(): login successfull")
+         write(connID, "\\uptime ") | 
+            logHandler.logit("login(): write to unicrond failed")
+
+         uptime := read(connID)
+         if logout(connID) then
+            return uptime
+      }
+   }
+
+   fail
+end
+
+procedure logout(connID)
+
+   if \connID then {
+      write(connID, "\\logout ")
+      close(connID)
+      logHandler.logit("logout(): logout successfull")
+      return
+   }
+   else
+      fail
+end
+
+procedure change_dir()
+   local server, cwd
+
+   cwd := chdir()
+   if cwd[-3:0]=="bin" then 
+      chdir("..")
+   else if cwd[-10:0] == ("src" || PS || "server") then {
+      chdir(".."); chdir("..")
+    }
+   else write("didn't see where I was to chdir to; staying put in ", cwd)
+
+   chdir("bin/")
+end
+
+#
+# SIGINT_handler: handles CTRL-Cs to this process
+#
+procedure SIGINT_handler(s)
+   logHandler.logit("watchdog: process monitoring stops here")
+   logHandler.terminate()
+   stop()
+end

@@ -1,0 +1,558 @@
+#
+# ClientGraphModel.icn - classes for static stuff
+#                     openings, doors, wall, box, room
+#                     which creates the 3D architecture
+#
+
+#   plane = 1   x plane has all x coords equal and thus is parallel to yz plane
+#                 and perpendicular to x axigs
+#   plane = 2   y plane has all y coords equal and thus is parallel to xz plane
+#                 and perpendicular to y axis - typically floor and ceiling
+#   plane = 3   z plane has all z coords equal and thus is parallel to xy plane
+#                 and perpendicular to z axis
+
+
+
+link printf
+link "../utilities"
+link "../model/Windowblinds"
+link "../model/Computer"
+link "../model/Printer"
+link "../model/Actor"
+link "../model/Attach"
+link "../model/Ramp"
+
+$include "linkDefs.icn"
+
+$include "../defaults.icn"
+
+global operationMode
+
+
+class CVEBuilder(opMode,sceneGraph,world,dispatcher,utils)
+#
+# parse a tiny subset of Adobe SVG for whiteboards
+#
+method parsesvgfields()
+local fieldname, chars, t, val
+   t := table()
+   tab(many(' \t'))
+   chars := &letters ++ &digits
+   while fieldname := tab(many(chars)) do {
+      ="=\""
+      val := tab(find("\"")|0)
+      t[fieldname] := if numeric(val) then utils.truncReal(val) else val
+      move(1)
+      tab(many(' \t'))
+      }
+   return t
+end
+
+
+method parsebox(s, f)
+local b, w
+#write("parsebox")
+   b := Box(self.opMode,self.world)
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+   while not (s ? (tab(many(' \t')) & ="}" & *tab(0)=0)) do {
+       s ? {
+       tab(many(' \t'))
+       if ="Wall" then {
+           w := parsewall(tab(0), f)
+           put(b.walls, w)
+       }
+       }
+       s := readlin(f)
+   }
+   return b
+end
+
+method parselelems(L, s, f)
+local elem
+#write("parselelem ", image(s))
+  s ? {
+      tab(many(' \t'))
+      if ="Box" then {
+      elem := parsebox(tab(0), f)
+      put(L, elem)
+      }
+      else if ="Wall" then {
+      elem := parsewall(tab(0), f)
+      put(L, elem)
+      }
+      else if ="WhiteBoard" then {
+      elem := parsewall(tab(0), f)
+      elem := WhiteBoard ! (push(elem.coords, elem.texture,self.dispatcher,self, self.opMode))
+      put(L, elem)
+      }
+      else if ="Windowblinds" then {
+      elem := parsewindowblinds(tab(0), f)
+      #write("parsewinblinds is calling")
+      put(L, elem)
+      }
+      else if ="Chair" then {
+      elem := parsechair(tab(0), f)
+      put(L, elem)
+      }
+      else if ="Table" then {
+      elem := parsetable(tab(0), f)
+      #write("parsetable called")
+      put(L, elem)
+      }
+      else if ="Pen" then {
+      #write("parsepen is calling")
+      elem := parsepen(tab(0), f)
+      put(L, elem)
+      }
+      else if ="Book" then {
+      #write("parsebook is calling")
+      elem := parsebook(tab(0), f)
+      put(L, elem)
+      }
+      else if ="Computer" then {
+      elem := parsecomputer(tab(0), f)
+      #write("parsecomputer is calling")
+      put(L, elem)
+      }
+      else if ="Printer" then {
+      elem := parseprinter(tab(0), f)
+      #write("parseprinter is calling")
+      put(L, elem)
+      }
+      else if ="Ramp" then {
+      elem := parseramp(tab(0), f)
+      #write("parseramp is calling")
+      put(L, elem)
+      }
+      else {
+      while elem := trim(tab(find(","))) do {
+          put(L, elem)
+          =","
+          tab(many(' \t'))
+      }
+      elem := trim(tab(0))
+      if *elem>0 then put(L, elem)
+      }
+  }
+end
+method parselist(s,f)
+local L
+#write("parselist ", image(s))
+    L := []
+    while (*s=0) | (s[-1] ~== "]") do s ? {
+    parselelems(L, s, f)
+    s := readlin(f)
+    }
+   if s ~== "]" then parselelems(L, s[1:-1], f)
+   return L
+end
+
+#### TILED WALL CHANGES ####
+method parsetiledwall(s,f)
+   return parselist(s,f) 
+end
+
+method parsewall(s,f)
+   local w, field_s, t := table()
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Wall ! ([self.opMode]||| [self.world] ||| [t["texture"]] ||| (\ (t["coords"]) | []))
+   return w
+end
+
+method parsewindowblinds(s,f)
+   local w, field_s, t := table()
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Windowblinds ( (\ (t["coords"]) | []), t["angle"], t["crod"], t["cblinds"],t["height"], t["width"])
+   return w
+end
+
+method parsechair(s,f)
+   local w, field_s, t := table()
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Chair ((\ (t["coords"]) | []), t["position"], t["color"], t["type"], t["movable"])
+   if (\ t["action"]) then
+       w.action := t["action"]
+   return w
+end
+
+
+method parsetable(s,f)
+   local w, field_s, t := table()
+   #write("parsetable entered")
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Table ( self.opMode, (\ (t["coords"]) | []), t["position"], t["color"],t["type"])
+   if (\ t["action"]) then
+       w.action := t["action"]
+   return w
+end
+
+method parsepen(s,f)
+   local w, field_s, t := table()
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Pen (self.opMode, t["Id"], (\ (t["coords"]) | []) ,t["color"], t["Angle"])
+   return w
+end
+
+method parsebook(s,f)
+   local w, field_s, t := table()
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Book (self.opMode, (\ (t["coords"]) | []), t["color"], t["Angle"])
+   return w
+end
+
+method parseramp(s,f)
+   local w, field_s, t := table()
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w:= Ramp ( (\ (t["coords"]) | []), t["color"], t["type"], t["width"], t["height"], t["length"] )
+   return w
+end
+
+
+method parsecomputer(s,f)
+   local w, field_s, t := table()
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Computer ( (\ (t["coords_mntr"]) | []),(\ (t["coords_cpu"]) | []),(\ (t["coords_kb"]) | []), t["color"], t["angle"])
+   return w
+end
+
+method parseprinter(s,f)
+   local w, field_s, t := table()
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Printer ( (\ (t["coords"]) | []), t["color"], t["angle"])
+   return w
+end
+
+method parsefield(x,s,f)
+local field, val
+   s ? {
+    tab(many(' \t'))
+    (field := tab(upto(' \t'))) | stop("fieldname expected: ", image(tab(0)))
+    tab(many(' \t'))
+    val := parseval(tab(0),f)
+    if self.opMode == ("c"|"C") then {
+      if field=="texture" then val := self.world.find_texture(val)
+    }
+    
+    if (field == "action") then {
+       /(x["actors"]) := []
+       put(x["actors"], 1)
+    }
+    x [field] := val
+  }
+end
+
+method parseval(s,f)
+local val
+   s ? {
+      tab(many(' \t'))
+      if val := numeric(tab(many(&digits++"."))) then
+	  return utils.truncReal(val) 
+      else if ="Wall" then return parsewall(tab(0), f)
+      else if ="[" then return parselist(tab(0), f)
+      else return trim(tab(0))
+      }
+end
+
+method parseplace(s,f)
+  local t, line
+  t := table()
+  while line := readlin(f) do line ? {
+    tab(many(' \t'))
+    if ="}" then break
+    if &pos = *&subject+1 then next
+    parsefield(t, tab(0), f)
+  }
+  return t
+end
+
+method parseAttach(s,f)
+   local line, port, handler, name
+   write("in pA, s is "||image(s))
+
+   while line := readlin(f) do line ? {
+      tab(many(' \t'))
+      if ="}" then break
+      ="port" & tab(many(' \t')) & port := tab(many(&digits++&letters))
+      ="handler" & tab(many(' \t')) & write("Got a line with handler in it ") & handler := tab(many(&digits++&letters++'_'))
+      ="name" & tab(many(' \t')) & write("Got a line with name in it ") & name := tab(many(&digits++&letters++'_'))
+   }
+   write("port2 is now "||image(port))
+   write("handler is now "||handler)
+   return Attach(name, port, handler)
+end
+
+method parseroom(s,f)
+   local t, r, actor, obstacle
+   local temp
+
+   local name, pattern, action
+#write("parseroom")
+   t := parseplace(s,f)
+   r := Room(self.opMode,self.world,self.dispatcher,t["name"], t["x"], t["y"], t["z"],
+          t["w"], t["h"], t["l"], t["texture"])
+   if \ (t["floor"]) then {
+      t["floor"].coords := [r.x,r.y,r.z,         r.x,r.y,r.z+r.l,
+                r.x+r.w,r.y,r.z+r.l, r.x+r.w,r.y,r.z]
+      t["floor"].set_plane()
+      r.floor := t["floor"]
+      }
+      if \ (t["floor_tiled"]) then {
+      r.floor := TiledWall()
+      every r.floor.addwall(!\ (t["floor_tiled"]))
+      }
+      
+      if \ (t["front_wall_tiled"]) then {
+
+      put(r.walls,TiledWall(r.x,r.y,r.z,r.x,r.y+r.h,r.z,
+                            r.x+r.w,r.y+r.h,r.z,r.x+r.w,r.y,r.z))
+
+      every r.walls[*r.walls].addwall(!\ (t["front_wall_tiled"]))
+      } 
+      else
+          r.make_default_front_wall()
+      
+      if \ (t["left_wall_tiled"]) then {
+         put(r.walls,TiledWall(r.x,r.y,r.z,r.x,r.y+r.h,r.z,
+                               r.x,r.y+r.h,r.z+r.l,r.x,r.y,r.z+r.l))
+         every r.walls[*r.walls].addwall(!\ (t["left_wall_tiled"]))
+      }
+      else
+          r.make_default_left_wall()
+
+      if \ (t["right_wall_tiled"]) then {
+         put(r.walls,TiledWall(r.x+r.w,r.y,r.z,r.x+r.w,r.y+r.h,r.z,
+                               r.x+r.w,r.y+r.h,r.z+r.l,r.x+r.w,r.y,r.z+r.l))
+         every r.walls[*r.walls].addwall(!\ (t["right_wall_tiled"]))
+      }
+      else
+
+          r.make_default_right_wall()
+
+   if \ (t["back_wall_tiled"]) then {
+      put(r.walls,TiledWall(r.x,r.y,r.z+r.l,r.x,r.y+r.h,r.z+r.l,
+                            r.x+r.w,r.y+r.h,r.z+r.l,r.x+r.w,r.y,r.z+r.l))
+      every r.walls[*r.walls].addwall(!\ (t["back_wall_tiled"]))
+   }
+   else
+       r.make_default_back_wall()
+  
+  every r.add_obstacle(!\ (t["obstacles"]))
+  every r.add_decoration(!\ (t["decorations"]))
+  every r.add_tool(!\ (t["tools"]))
+
+   # Actions can be embedded into rooms, or into obstacles... we need
+   # to lift the actions from the obstacles into the rooms at this
+   # point. TODO: we actually don't support room-located actors yet.
+   #  -- brian
+   /r.actors := []
+   every write("The room has actor " || image(!r.actors))
+
+
+   if \(t["attach"]) then {
+     t["attach"] ? {
+        write("subject is "||image(&subject))
+        tab(many(' \t\r'))& name := tab(many(&letters)) & tab(many(' \t\r')) & pattern := tab(&subject[&pos:0])
+        write("Foo is "||image(name)||" and bar is "||image(pattern))
+        (\(self.sceneGraph.services)).associate(name, pattern, self)
+     }
+     write("There was an attachment to " ||image(t["attach"]))
+   }
+
+   every obstacle := !\t["obstacles"] do {
+      \obstacle.action ? { # Only puts it if obstacle.action is non-nil 
+         name := tab(upto(' \r\t'))
+         tab(many(' \r\t'))
+         action := &subject[&pos:0]
+         put(r.actors, Actor(name, action,self.sceneGraph))    
+       } 
+   }
+     
+  return r
+end
+
+method readlin(f)
+   local line
+
+   if line := read(f) then {                 # Strip out comments
+      line[find("#", line):0] := ""
+      return line
+   }
+end
+
+method parsedoor(s,f)
+   local t, d, r, rn
+   t := parseplace(s,f)
+   d := Door(self.opMode,self.world,self.dispatcher,
+	     t["x"], t["y"], t["z"], t["collide_in"], t["texture"], t["h"])
+   d.plane := \ (t["plane"])
+   if not (d.id := \t["id"]) then
+      write(&errout, "bad static.dat, parsedoor null id!")
+
+   every rn := !t["rooms"] do {
+      if \ (r := sceneGraph.nodesTable[rn]) then r.add_opening(d)
+      else write("parsedoor: no room named ", image(rn))
+      }
+  return d
+end
+
+method parseopening(s,f)
+   local t, d, r
+   t := parseplace(s,f)
+   d := Opening(self.opMode,t["x"], t["y"], t["z"], t["collide_in"], t["w"])
+   d.height := \ (t["height"])
+   d.plane := \ (t["plane"])
+   if not (d.id := \t["id"]) then
+      write(&errout, "bad static.dat, parseopening null id!")
+   every r := !t["rooms"] do {
+      sceneGraph.nodesTable[r].add_opening(d)
+      }
+   return d
+end
+
+initially(opMode,sceneGraph,world,dispatcher)
+   self.opMode := opMode
+   self.sceneGraph := sceneGraph
+   self.dispatcher := dispatcher
+   self.world  := world
+   self.utils := Utilities()
+end
