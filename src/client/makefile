@@ -1,6 +1,6 @@
 include ../../makedefs
 
-# makefile for nsh, the NMSU New Science Hall
+# makefile for the CVE client
 
 UFILES= nsh.u nsh-world.u amaker.u avatar.u session.u commands.u voip.u \
 	nshdlg.u logger.u fileTransfer.u texture.u portHandler.u \
@@ -106,7 +106,7 @@ utilities.u: ../utilities.icn
 	$(UC) -c -u ../utilities
 	$(COPY) utilities.u ..
 
-CVESceneGraph.u: ../CVESceneGraph.icn
+CVESceneGraph.u: ../CVESceneGraph.icn ../defaults.icn
 	$(UC) -c -u ../CVESceneGraph
 	$(COPY) CVESceneGraph.u .. # Copy this to the source file location for linking in nsh.cmd
 

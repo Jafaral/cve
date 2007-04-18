@@ -1,10 +1,10 @@
-# nsh.icn - the NMSU New Science Hall virtual environment
+# cve.icn - the collaborative virtual environment client
 
 link "nsh-world"
 link nshdlg, texture, cmdhelp
 $include "../defaults.icn"
 
-global  SH, DAT
+global  SH, DAT, CONFIG
 global vmem
 
 #
@@ -14,7 +14,11 @@ global vmem
 procedure main( args )
    local  rc, plink, cwd, tex, w2, dw, dh
 
-   DAT := "dat"
+   DAT := "dat/nmsu"
+   CONFIG := "dat/config.cve"
+   # read config.cve, override defaults after selecting either
+   # standalone or get config information from selected server
+
    cwd := chdir()
    if cwd[-3:0]=="bin" then chdir("..")
    else if cwd[-10:0] == ("src" || PS || "client") then {
@@ -25,7 +29,7 @@ procedure main( args )
 
    # open up a splash screen
    if &window := open("NMSU CS", "g", "canvas=hidden",
-		      "image=dat/images/splash2.gif") then {
+		      "image=" || DAT || "/images/splash.gif") then {
       dw := WAttrib("displaywidth")
       dh := WAttrib("displayheight")
       if w2 := open("NMSU CS", "g", "size=100,100", "pos=0,0") then {
@@ -39,7 +43,7 @@ procedure main( args )
 	 }
       }
    else {
-      write("couldn't open splash2.gif")
+      write("couldn't open ", DAT ,"/images/splash.gif")
       write(chdir())
       }
 
