@@ -1,17 +1,17 @@
 include ../../makedefs
 
-# makefile for unicrond, the Unicron Server
+# makefile for cved, the CVE Server
 SRC=    server.icn group.icn user.icn general.icn \
 	commands.icn defaults.icn portHandler.icn  \
 	StateHandler.icn fileTransfer.icn logger.u  \
-	sessionConn.icn unicrond.icn cmdhelp.icn ServerCVESceneGraph.icn \
+	sessionConn.icn cved.icn cmdhelp.icn sSceneGr.icn \
 	CVESceneGraph.icn utilities.icn services.icn \
 	AgentHandler.icn
 
 UFILES= server.u group.u user.u general.u \
 	commands.u defaults.u portHandler.u \
 	StateHandler.u fileTransfer.u logger.u \
-	sessionConn.u unicrond.u cmdhelp.u ServerCVESceneGraph.u \
+	sessionConn.u cved.u cmdhelp.u sSceneGr.u \
 	CVESceneGraph.u utilities.u version.u services.u \
 	AgentHandler.u
 
@@ -20,7 +20,7 @@ UFILES= server.u group.u user.u general.u \
 .icn.u:
 	$(UC) $(UFLAGS) $<
 
-all: model account_admin create_db unicrond watchdog 
+all: model account_admin create_db cved watchdog 
 
 model: 
 	cd ../model && make
@@ -36,9 +36,9 @@ watchdog: watchdog.icn
 create_db: create_db.icn general.u
 	$(UC) -G create_db.icn general.u
 
-unicrond: $(UFILES)
-	$(UC) -B unicrond.u version.u
-	$(COPY) unicrond$(EXE) ../../bin
+cved: $(UFILES)
+	$(UC) -B cved.u version.u sSceneGr.u
+	$(COPY) cved$(EXE) ../../bin
 #	cd service && make
 
 commands.u: ../commands.icn
@@ -62,11 +62,11 @@ utilities.u: ../utilities.icn
 
 CVESceneGraph.u: ../CVESceneGraph.icn
 	$(UC) -c -u ../CVESceneGraph
-	$(COPY) CVESceneGraph.u .. # Copy this to the source file location for linking in unicrond
+	$(COPY) CVESceneGraph.u .. # Copy this to the source file location for linking in cved
 
 services.u: ../services.icn
 	$(UC) -c -u ../services
-	$(COPY) services.u .. # Copy this to the source file location for linking in unicrond
+	$(COPY) services.u .. # Copy this to the source file location for linking in cved
 
 user.u: user.icn
 	$(UC) -c -u user
@@ -86,8 +86,8 @@ cmdhelp.u: ../cmdhelp.icn
 server.u: server.icn
 	$(UC) -c -u server
 
-unicrond.u: unicrond.icn
-	$(UC) -c -u unicrond
+cved.u: cved.icn
+	$(UC) -c -u cved
 
 portHandler.u: ../portHandler.icn
 	$(UC) -c -u ../portHandler
@@ -95,17 +95,17 @@ portHandler.u: ../portHandler.icn
 StateHandler.u: StateHandler.icn
 	$(UC) -c -u StateHandler
 
-ServerCVESceneGraph.u: ServerCVESceneGraph.icn CVESceneGraph.u
-	$(UC) -c -u ServerCVESceneGraph
+sSceneGr.u: sSceneGr.icn CVESceneGraph.u
+	$(UC) -c -u sSceneGr
 
 AgentHandler.u: AgentHandler.icn
 	$(UC) -c -u AgentHandler
 
 
 zip: $(COMMON) $(SVR) makefile
-	zip unicrond.zip $(COMMON) $(SVR) makefile
+	zip cved.zip $(COMMON) $(SVR) makefile
 
 clean: 
-	$(DEL) $(UFILES) unicrond watchdog create_db account_admin uniclass.dir uniclass.pag ../../bin/unicrond ../uniclass.dir ../uniclass.pag tmp.log
+	$(DEL) $(UFILES) cved watchdog create_db account_admin uniclass.dir uniclass.pag ../../bin/cved ../uniclass.dir ../uniclass.pag tmp.log
 	cd service && make clean
 	cd ../model && make clean	
