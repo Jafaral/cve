@@ -1,5 +1,5 @@
 #
-# ClientGraphModel.icn - classes for static stuff
+# CVEBuilder.icn - classes for static stuff
 #                     openings, doors, wall, box, room
 #                     which creates the 3D architecture
 #
@@ -511,12 +511,34 @@ method parseroom(s,f)
 end
 
 method readlin(f)
-   local line
+static tincludes
 
-   if line := read(f) then {                 # Strip out comments
-      line[find("#", line):0] := ""
+   local line, currentf
+
+   /tincludes[f] := [f]
+
+   currentf := tincludes[f][1]
+
+   if line := read(currentf) then {
+      line[find("#", line):0] := ""                 # Strip out comments
+      if match("include ", line) then {
+	  fn := trim(line[9:0], ' \t')
+	  if f2 := open(fn) then {
+	      push(tincludes[f], f2)
+	      return readlin(f)
+	  } else {
+	      write(&errout, "can't open include in ", image(line))
+	  }
+      }
       return line
-   }
+      }
+   else {
+      close(currentf)
+      if * (tincludes[f]) > 1 then {
+	 pop(tincludes[f])
+	 return readlin(f)
+         }
+      }
 end
 
 method parsedoor(s,f)

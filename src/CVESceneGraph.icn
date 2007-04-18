@@ -1,10 +1,8 @@
 ##############################################################################
 #
-#   Project:  Unicron Collaborative Virtual Environment (uCVE)
-#
 #   File:     ClientCVESceneGraph.icn
 #
-#   Subject:  This file is shared and used by the ServerCVESceneGraph.icn and
+#   Subject:  This file is shared and used by the server/sSceneGr.icn and
 #             ClientCVESceneGraph.icn files.
 #
 #   Author:   Akshay V. Dabholkar (adabholk@cs.nmsu.edu)
@@ -105,7 +103,7 @@ class CVESceneGraph(
    method constructStaticNodeData()
       local modelFilePath, fin, s, r, roomDirHandle
       local attachment
-      modelFilePath := self.nodeRPath||PS||"model.dat"
+      modelFilePath := DAT||PS||"model.dat"
       #
       # STATIC DATA
       #
@@ -146,7 +144,7 @@ class CVESceneGraph(
 
    }
    close(fin)
-        if &progname == "unicrond" then write("... done.")
+        if &progname[-1] == "d" then write("... done.")
    end
    
    method constructStaticEdgeData()
@@ -154,14 +152,13 @@ class CVESceneGraph(
       #
       #STATIC DATA
       #
-      if &progname === "unicrond" then writes("Edges ")
+      if &progname[-1] === "d" then writes("Edges ")
 
-      fin := open(self.edgeRPath||PS||"static.dat","r") |
-      stop("CVESceneGraph():can't open "||self.edgeRPath||PS||
-         "static.dat")
+      fin := open(DAT || PS || "model.dat") |
+      stop("EdgeData():can't open " || DAT || PS || "model.dat")
 
       while s := cveBuilder.readlin(fin) do s ? {
-	 if &progname === "unicrond" then if ?5=1 then writes(".")
+	 if &progname[-1] === "d" then if ?5=1 then writes(".")
 
 	 if ="#" then
 	    next
@@ -180,7 +177,7 @@ class CVESceneGraph(
 	    }
 	 }
       close(fin)
-      if &progname === "unicrond" then write(" done.")
+      if &progname[-1] === "d" then write(" done.")
    end
     
    method constructDynamicData()
