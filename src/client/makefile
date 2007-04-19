@@ -29,7 +29,7 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	cmdhelp.icn utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn
 
-exes: model ide nsh.cmd view 
+exes: model ide nsh.cmd cve
 
 model: 
 	cd ../model && make
@@ -56,12 +56,12 @@ nsh.cmd: $(UFILES) $(MODEL) $(IDE)
 	$(UC) -Z -G -o nsh.cmd nsh.u mapimage.u
 	$(COPY) nsh.cmd ../../bin
 
-view: view.u logindlg.u amaker.u commands.u logger.u portHandler.u session.u CourseTabItem.u Moodle.u version.u
-	$(UC) -G view.u logindlg.u amaker.u commands.u session.u Moodle.u CourseTabItem.u version.u
-	-$(COPY) view$(EXE) ../../bin
+cve: cve.u logindlg.u amaker.u commands.u logger.u portHandler.u session.u CourseTabItem.u Moodle.u version.u
+	$(UC) -G cve.u logindlg.u amaker.u commands.u session.u Moodle.u CourseTabItem.u version.u
+	-$(COPY) cve$(EXE) ../../bin
 
-view.u: view.icn
-	$(UC) -c -u view
+cve.u: cve.icn
+	$(UC) -c -u cve
 
 voip.u: voip.icn
 	$(UC) -c -u voip.icn
@@ -154,10 +154,10 @@ penguin.icn:
 	cvs update penguin.icn
 
 zip:
-	zip view-client.zip $(SRC) makefile view.icn
+	zip cve-client.zip $(SRC) makefile cve.icn
 
 clean:
-	$(DEL) $(UFILES) nsh.cmd uniclass.dir uniclass.pag ../../bin/nsh.cmd ../uniclass.dir ../uniclass.pag view view.u logindlg.u amaker.u portHandler.u Moodle.u CourseTabItem.u  ProjectMenubar.u
+	$(DEL) $(UFILES) nsh.cmd uniclass.dir uniclass.pag ../../bin/nsh.cmd ../uniclass.dir ../uniclass.pag cve cve.u logindlg.u amaker.u portHandler.u Moodle.u CourseTabItem.u  ProjectMenubar.u
 	cd ../model && make clean
 
 #amaker.u: amaker.icn
