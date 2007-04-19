@@ -21,28 +21,24 @@ class Ramp: Obstacle (
                       )
 
 method render(render_level)
+local i, j, wstair, hstair, xback, x2, y2
 
+   # type 1 appears to be north-south
    if type=1 then {
       WAttrib("dim=3")
       WAttrib("texmode=on")
       WAttrib("texture=" || DAT || "/" || toptexture) |
 	 write("texture=" || DAT || "/" || toptexture || " failed")
       Fg(color_ramp)
-      DrawPolygon(x-length,y,z, x-length,y+height,z+width,
-		  x,y+height,z+width, x,y,z)
       FillPolygon(x-length,y,z,x-length,y+height,z+width,
 		  x,y+height,z+width,x,y,z)
-      DrawPolygon(x-length,y+height,z+width,x,y+height,z+width,
-		  x,y,z+width,x-length,y,z+width)
       FillPolygon(x-length,y+height,z+width,x,y+height,z+width,
 		  x,y,z+width,x-length,y,z+width)
-      DrawPolygon(x-length,y+height,z+width,x-length,y,z+width,
-		  x-length,y,z,x-length,y,z)
       FillPolygon(x-length,y+height,z+width,x-length,y,z+width,
 		  x-length,y,z,x-length,y,z)
-      DrawPolygon(x,y+height,z+width,x,y,z+width,x,y,z,x,y,z)
       FillPolygon(x,y+height,z+width,x,y,z+width,x,y,z,x,y,z)
       }
+   # type 2 appears to be east-west
    else if type=2 then {
       WAttrib("dim=3")
       WAttrib("texmode=on")
@@ -70,6 +66,7 @@ method render(render_level)
 		      x,y+height,z-length)
 	  }
       }
+   # type 3, flat ramp = a raised platform
    else if type=3 then {
       WAttrib("dim=3")
       WAttrib("texmode=on")
@@ -106,35 +103,53 @@ method render(render_level)
       DrawPolygon(x,y,z, x,y+height,z, x+length,y+height,z, x+length,y,z)
       FillPolygon(x,y,z, x,y+height,z, x+length,y+height,z, x+length,y,z)
       }
+   # type 4 = a (eastwest) stair
    else if type=4 then {
       WAttrib("dim=3")
       WAttrib("texmode=on")
       WAttrib("texture="||DAT||"/"||toptexture) |
 	  write("texture="||DAT||"/"||toptexture||" failed")
-      wstair:=width/5.0
-      hstair:=height/5.0
-      i:=0
-      j:=0
+      wstair := width/5.0
+      hstair := height/5.0
+      i := 0
+      j := 0
+      x2 := x
+      y2 := y
       while (i<4 & j<3) do {
-	 FillPolygon(x,y+hstair,z, x,y+hstair,z-length,
-		     x+wstair,y+hstair,z-length, x+wstair,y+hstair,z)
-	 FillPolygon(x,y,z, x,y,z-length, x,y+hstair,z-length, x,y+hstair,z)
-	 x:=x+wstair
-	 y:=y+hstair
-	 i:=i+1
-	 j:=j+1
+	 FillPolygon(x2,y2+hstair,z, x2,y2+hstair,z-length,
+		     x2+wstair,y2+hstair,z-length, x2+wstair,y2+hstair,z)
+	 FillPolygon(x2,y2,z, x2,y2,z-length, x2,y2+hstair,z-length,
+		     x2,y2+hstair,z)
+	 x2 +:= wstair
+	 y2 +:= hstair
+	 i +:= 1
+	 j +:= 1
 	 }
-      FillPolygon(x,y+hstair,z, x,y+hstair,z-length,
-		  x+wstair+0.8,y+hstair,z-length, x+wstair+0.8,y+hstair,z)
-      FillPolygon(x,y,z, x,y,z-length, x,y+hstair,z-length, x,y+hstair,z)
+      FillPolygon(x2,y2+hstair,z, x2,y2+hstair,z-length,
+		  x2+wstair+0.8,y2+hstair,z-length, x2+wstair+0.8,y2+hstair,z)
+      FillPolygon(x2,y2,z, x2,y2,z-length, x2,y2+hstair,z-length, x2,y2+hstair,z)
       }
    return render_set
 end
  
-
+#
+# Varma completely failed here
+#
 method disallows(x,y,z)
-   if ((minx<=x<=maxx) & (minz<=z<=maxz)  & (miny<=y<=maxy))  then {
-      return [type, width, height]
+local xpercent
+   if ((minx<=x<=maxx) & (minz<=z<=maxz)  & (miny<=y<=maxy)) then {
+      case type of {
+	 4: {
+	      # suppose height is positive, that means: rising eastward
+	      # this kind of slope calculation is more correct for ramps.
+	      # for stairs we should calculate y changes in discrete steps.
+	      xpercent := real(x-minx) / real(maxx-minx)
+	      return [type, width, self.y + height * xpercent]
+	  }
+	  default: {
+	      return [type, width, height]
+	  }
+      }
       }
    fail
 end
