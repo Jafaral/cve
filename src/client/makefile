@@ -4,7 +4,7 @@ include ../../makedefs
 
 UFILES= nsh.u nsh-world.u amaker.u avatar.u session.u commands.u voip.u \
 	nshdlg.u logger.u fileTransfer.u texture.u portHandler.u \
-	ClientSceneGraph.u dispatch.u subwin3d.u CVESceneGraph.u cmdhelp.u \
+	cSceneGr.u dispatch.u subwin3d.u CVESceneGraph.u cmdhelp.u \
 	utilities.u CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	services.u version.u mapimage.u penguin.u dog.u
 
@@ -25,7 +25,7 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	logger.icn fileTransfer.icn texture.icn portHandler.icn \
-	ClientSceneGraph.icn dispatch.icn subwin3d.icn CVESceneGraph.icn \
+	cSceneGr.icn dispatch.icn subwin3d.icn CVESceneGraph.icn \
 	cmdhelp.icn utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn
 
@@ -53,7 +53,7 @@ textest.u: textest.icn
 	$(UC) -c -u textest.icn
 
 nsh.cmd: $(UFILES) $(MODEL) $(IDE)
-	$(UC) -Z -G -o nsh.cmd nsh.u mapimage.u
+	$(UC) -Z -G -o nsh.cmd nsh.u mapimage.u cSceneGr.u
 	$(COPY) nsh.cmd ../../bin
 
 cve: cve.u logindlg.u amaker.u commands.u logger.u portHandler.u session.u CourseTabItem.u Moodle.u version.u
@@ -138,8 +138,8 @@ fileTransfer.u: ../fileTransfer.icn
 logger.u: ../logger.icn
 	$(UC) -c -u ../logger
 
-ClientSceneGraph.u: ClientSceneGraph.icn CVESceneGraph.u
-	$(UC) -c -u ClientSceneGraph
+cSceneGr.u: cSceneGr.icn CVESceneGraph.u
+	$(UC) -c -u cSceneGr
 
 dog.u: dog.icn 
 	$(UC) -c -u dog
