@@ -436,6 +436,16 @@ method parseroom(s,f)
       t["floor"].set_plane()
       r.floor := t["floor"]
       }
+
+   if \ (t["ceiling"]) then {
+      t["ceiling"].coords := [t["x"],t["y"]+t["h"],t["z"],
+			    t["x"],t["y"]+t["h"],t["z"]+t["l"],
+			    t["x"]+t["w"],t["y"]+t["h"],t["z"]+t["l"],
+			    t["x"]+t["w"],t["y"]+t["h"],t["z"]]
+      t["ceiling"].set_plane()
+      r.ceiling := t["ceiling"]
+      }
+
       if \ (t["floor_tiled"]) then {
       r.floor := TiledWall()
       every r.floor.addwall(!\ (t["floor_tiled"]))
@@ -449,7 +459,7 @@ method parseroom(s,f)
       every r.walls[*r.walls].addwall(!\ (t["front_wall_tiled"]))
       } 
       else
-          r.make_default_front_wall()
+          r.make_default_front_wall(t["texture"])
       
       if \ (t["left_wall_tiled"]) then {
          put(r.walls,TiledWall(r.x,r.y,r.z,r.x,r.y+r.h,r.z,
@@ -457,7 +467,7 @@ method parseroom(s,f)
          every r.walls[*r.walls].addwall(!\ (t["left_wall_tiled"]))
       }
       else
-          r.make_default_left_wall()
+          r.make_default_left_wall(t["texture"])
 
       if \ (t["right_wall_tiled"]) then {
          put(r.walls,TiledWall(r.x+r.w,r.y,r.z,r.x+r.w,r.y+r.h,r.z,
@@ -466,15 +476,16 @@ method parseroom(s,f)
       }
       else
 
-          r.make_default_right_wall()
+          r.make_default_right_wall(t["texture"])
 
    if \ (t["back_wall_tiled"]) then {
       put(r.walls,TiledWall(r.x,r.y,r.z+r.l,r.x,r.y+r.h,r.z+r.l,
                             r.x+r.w,r.y+r.h,r.z+r.l,r.x+r.w,r.y,r.z+r.l))
       every r.walls[*r.walls].addwall(!\ (t["back_wall_tiled"]))
    }
-   else
-       r.make_default_back_wall()
+   else {
+       r.make_default_back_wall(t["texture"])
+   }
   
   every r.add_obstacle(!\ (t["obstacles"]))
   every r.add_decoration(!\ (t["decorations"]))
@@ -547,7 +558,7 @@ method parsedoor(s,f)
    local t, d, r, rn
    t := parseplace(s,f)
    d := Door(self.opMode,self.world,self.dispatcher,
-	     t["x"], t["y"], t["z"], t["collide_in"], t["texture"], t["h"])
+	     t["x"], t["y"], t["z"], t["collide_in"], t["texture"], t["h"], t["w"])
    d.plane := \ (t["plane"])
    if not (d.id := \t["id"]) then
       write(&errout, "bad static.dat, parsedoor null id!")

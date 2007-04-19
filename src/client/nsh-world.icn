@@ -137,6 +137,7 @@ class World(
          }
 
       avtfil := avatar_path || uid || ".avt"
+
       if not stat( avtfil ) then {
 	 msg := " no " || avtfil || " file exists. Use amaker to create."
 	 chat.write_to_chat_win( msg )
@@ -151,7 +152,7 @@ class World(
       # is kept for the moment for customization if necessary
       if isFirst = 1 then {
 	 init_x := cam.x # + 3 * cam.lx #avatArgs[2]
-	 init_y := 0.0 #avatArgs[3]
+	 init_y := cam.y - 1.5 #avatArgs[3]
 	 init_z := cam.z # + 3 * cam.lz#avatArgs[4]
 	 init_angle := 0.0
 
@@ -161,7 +162,7 @@ class World(
       # Unnecessary code to handle bad database data
       else if avatArgs[2] = 0.0 & avatArgs[3] = 0.0 & avatArgs[4] = 0.0 then {
 	 init_x := cam.x + 3 * cam.lx #avatArgs[2]
-	 init_y := 0.0 #avatArgs[3]
+	 init_y := cam.y #avatArgs[3]
 	 init_z := cam.z + 3 * cam.lz#avatArgs[4]
 	 init_angle := avatArgs[5]
          }
@@ -172,7 +173,7 @@ class World(
 	 init_angle := avatArgs[5]
          }
 
-      if not setPos(init_x, 1.5, init_z) then {
+      if not setPos(init_x, init_y + 1.5, init_z) then {
      	 write("couldn't set position")
          }
 
@@ -337,7 +338,8 @@ class World(
 	    return fname
 	    }
          }
-      write( " texture: ", tex, " not found on texture_path " )
+      write( " texture: ", tex, " not found on texture_path" )
+      every write("\t", !texture_path)
    end
 
    method close_cve( msg )
@@ -373,6 +375,7 @@ class World(
       cam := chat := nsh_dialog := NSHDialog()
       # Intialize the Client Scene graph here....
       initSceneGraph()
+      nsh_dialog.teleport_home()
 
       #
       # if we have an avatar, server, and password, go ahead
@@ -383,9 +386,9 @@ class World(
 	 }
       else {
 	 # we are not connecting, initiate standalone mode
-         nsh_dialog.x := 92.0
-         nsh_dialog.z := 25.9
-         nsh_dialog.angle := 4.6
+         nsh_dialog.x := AVATAR_ORIGIN_X
+         nsh_dialog.z := AVATAR_ORIGIN_Z
+         nsh_dialog.angle := AVATAR_ANGLE
 	 avatar_create( ["guest", 0.0, 0.0, 0.0, 4.6], 1)
          userId := "guest"
       }
@@ -415,6 +418,8 @@ class World(
    method setPos(init_x, init_y, init_z)
       local new_room, r, avat,dx,dy,dz
       new_room := []
+
+      if *Rooms = 0 then fail
 
       #
       # set the curr_room to the one in which the avatar is.
@@ -450,6 +455,7 @@ class World(
       nsh_dialog.lookx := init_x - dx # current look x position and so on
       nsh_dialog.looky := init_y - dy
       nsh_dialog.lookz := init_z - dz
+
       if avat := \ (TAvatars[userId]) & cam.view_mode > 1 then {
 	 avat.x := nsh_dialog.x
 	 avat.y := nsh_dialog.y - 1.5
@@ -516,13 +522,12 @@ initially
       if \ TexSmall then
 	 put(texture_path,
 	     root || DAT || PS || "texsmall" || PS)
-      put(texture_path,
-	  root || DAT || PS || "textures" || PS,
-          root || DAT ||PS||"textures"||PS||"sh107"||PS)
+      put(texture_path, root || DAT || PS || "textures" || PS)
+#          root || DAT ||PS||"textures"||PS||"sh107"||PS)
       }
 
    every root := ("" | (".."||PS||".."||PS) | (".."||PS)) do
-      if stat(root || DAT || PS || "avatars" || PS || "jeffery.avt") then
+      if stat(root || DAT || PS || "avatars") then
      avatar_path     :=  root || DAT ||PS||"avatars"||PS
 
    current_texture :=  &null

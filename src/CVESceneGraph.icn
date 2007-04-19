@@ -63,6 +63,11 @@ link "../model/CVEBuilder"
 link "../utilities"
 link "services"
 
+# these used to be constants, but they need to be in the model.dat
+global AVATAR_ORIGIN_X,  AVATAR_ORIGIN_Y,  AVATAR_ORIGIN_Z,
+    AVATAR_ANGLE, AVATAR_ORIGIN_NODE
+global MODEL_NAME
+
 class CVESceneGraph(
 		    is_server,
 		    services,
@@ -101,8 +106,7 @@ class CVESceneGraph(
    end
 
    method constructStaticNodeData()
-      local modelFilePath, fin, s, r, roomDirHandle
-      local attachment
+      local modelFilePath, fin, s, r, roomDirHandle, attachment, t
       modelFilePath := DAT||PS||"model.dat"
       #
       # STATIC DATA
@@ -135,8 +139,20 @@ class CVESceneGraph(
           }
        if (type(roomDirHandle) == "file") then close(roomDirHandle)
 
-    } else if ="AttachPoint" then {
-       attachment := cveBuilder.parseAttach(s,fin);
+      }
+   else if ="default" then {
+       t := cveBuilder.parseplace(s, fin)
+       if t["home"] then {
+	  AVATAR_ORIGIN_X := t["home"][1]
+	  AVATAR_ORIGIN_Y := t["home"][2]
+	  AVATAR_ORIGIN_Z := t["home"][3]
+       }
+       if t["angle"] then AVATAR_ANGLE := t["angle"]
+       if t["origin_node"] then AVATAR_ORIGIN_NODE := t["origin_node"]
+       if t["name"] then MODEL_NAME := t["name"] else MODEL_NAME := "3D View"
+   }
+   else if ="AttachPoint" then {
+       attachment := cveBuilder.parseAttach(s,fin)
        if \is_server then {
 	  services.bind(attachment)
        }
@@ -1154,6 +1170,11 @@ local theta1,theta2
 end
 
 initially()
+   AVATAR_ORIGIN_X := "92.0"
+   AVATAR_ORIGIN_Y := "0.0"
+   AVATAR_ORIGIN_Z := "25.9"
+   AVATAR_ANGLE := "4.6"
+   AVATAR_ORIGIN_NODE := "foyer"
    self.nodesTable  := table()
    self.edgesTable  := table()
    self.avatarTable := table()

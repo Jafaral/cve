@@ -183,9 +183,8 @@ stop("deRender?")
       # gives "interesting" generator behavior, so if you do so,
       # it is wise to break or return out of the loop
       every jj := 1 to *walls do {
-     w := walls[jj]
-
-     c := w.coords
+	 w := walls[jj]
+	 c := w.coords
 
      if (w.plane = 1) & (d.plane=1) then { # x plane
         if /(w.minx) then w.calc_boundbox()
@@ -194,7 +193,7 @@ stop("deRender?")
         w.miny <= d.y <= w.maxy
         ) then {  # opening is in an xplane wall
             if d.z+d.width > w.maxz then {
-              write("door/opening might be too wide for ", name)
+		write("door/opening might be too wide for ", name, "\n\t z ", d.z, " width ", d.width, " z+w ", d.z+d.width, " maxz ", w.maxz)
               next
             }
             if d.y+d.height > w.maxy then {
@@ -347,22 +346,34 @@ stop("deRender?")
 #  defaults at this level...
 
 # create the default front (north) wall
-method make_default_front_wall()
+method make_default_front_wall(tex)
+   if string(tex) then
+   mkwall(tex, x, y, z, x, y+h, z  ,   x+w, y+h, z  ,   x+w, y, z  )  # front wall
+   else
    mkwall(x, y, z, x, y+h, z  ,   x+w, y+h, z  ,   x+w, y, z  )  # front wall
 end
 
 # create the default back (south) wall
-method make_default_back_wall()
-   mkwall(x, y, z+l, x, y+h, z+l, x+w, y+h, z+l, x+w, y, z+l) # back wall (3'?)
+method make_default_back_wall(tex)
+   if string(tex) then
+      mkwall (tex, x, y, z+l, x, y+h, z+l, x+w, y+h, z+l, x+w, y, z+l)
+   else
+      mkwall (x, y, z+l, x, y+h, z+l, x+w, y+h, z+l, x+w, y, z+l)
 end
 
 # create the default left (west) wall
-method make_default_left_wall()
+method make_default_left_wall(tex)
+   if string(tex) then
+   mkwall(tex, x, y, z, x, y+h, z,   x  , y+h, z+l,   x  , y, z+l)  # left wall
+   else
    mkwall(x, y, z, x, y+h, z,   x  , y+h, z+l,   x  , y, z+l)  # left wall
 end
 
 # create the default right (east) wall
-method make_default_right_wall()
+method make_default_right_wall(tex)
+   if string(tex) then
+   mkwall(tex, x+w, y, z, x+w, y+h, z, x+w, y+h, z+l,   x+w, y, z+l)  # right wall
+   else
    mkwall(x+w, y, z, x+w, y+h, z, x+w, y+h, z+l,   x+w, y, z+l)  # right wall
 end
 
