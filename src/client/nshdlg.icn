@@ -91,7 +91,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       view_mode := 3
    end
    method teleport(ex,wye,zee)
-      oldroom := world.curr_room
+   local oldroom := world.curr_room
 
       world.setPos(ex,wye+1.5,zee)
       lx := 0
@@ -109,6 +109,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    # teleport to the middle of a room, should allow by name or room obj
    method teleport_toroom(r)
+   local rx, rz
       if string(r) then {
 	 if not (r := (\ (world.RoomsTable)[r])) then {
 	    write("couldn't find ", r, " in roomstable")
@@ -745,32 +746,32 @@ method on_user_invitation_btn(ev)
             view.write_to_chat_win(" Please select user from users list " )
           }
 end
+
 #
-#Remove * from the owner, because he is not the owner anymore
+# Remove * from the owner, because he is not the owner anymore
 #
 method Remove_Owner_In_Tree(file_name,OldOwner)
-
-   root:=ide_session_tree.get_root_node()
-   r:=Search_Tree(file_name,root)          
-   node:=Search_Tree(OldOwner||" *",r)          
-   node.label:=OldOwner
+   local r, root := ide_session_tree.get_root_node()
+   r := Search_Tree(file_name, root)
+   node := Search_Tree(OldOwner||" *",r)          
+   node.label := OldOwner
    ide_session_tree.expand()
-
 end
+
 #
-#When Give Turn button pressed we transfer the * in the tree (which shows who can edit
-# 						the file currently)
+# When Give Turn button pressed we transfer the * in the tree
+#  (which shows who can edit the file currently)
+#
 method Swap_User_Owner_In_Tree(file_name,NewOwner)
-
-   root:=ide_session_tree.get_root_node()
-   r:=Search_Tree(file_name,root)          
-   node:=Search_Tree(NewOwner,r)          
-   node.label:=node.label||" *"
+   local r, root := ide_session_tree.get_root_node()
+   r := Search_Tree(file_name,root)
+   node := Search_Tree(NewOwner, r)
+   node.label ||:= " *"
    ide_session_tree.expand()
-    
 end
+
 #
-#Search IDE tree for specific node label
+# Search IDE tree for specific node label
 #
 method Search_Tree(file_name,root)          
    local found:=0,j:=1
@@ -893,11 +894,11 @@ end
 #Check user gender
 #
  method Check_Gender(user)
-      local line, file, i, nm, val, file_path
+   local line, file, i, nm, val, file_path, sex
 
-      file:= open(world.avatar_path||user||".avt") | stop("Can't open ",file_path)
-      while line := trim(read(file)) do {
-         if line[1]~=="#" then {
+   file:= open(world.avatar_path||user||".avt") | stop("Can't open ",file_path)
+   while line := trim(read(file)) do {
+      if line[1]~=="#" then {
             if not (i := find("=", line) + 1) then {
 	       write("avt file format error in ", image(line))
 	       break
@@ -913,7 +914,6 @@ end
       close(file)
       if \sex=="f" then return "her"
       else return "his"
-
    end
 
 # CETL_New 
