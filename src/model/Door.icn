@@ -127,25 +127,15 @@ class Door:Opening(x, y, z, thickness,
    end 
       
    method render()  
-      local dispList, win3d, i, item, northroom, westroom
-      #if (openness > 0.0 & delt > 0.0) then
-      #   openness := 1.0
-      #else openness := 0.0
+      local dispList, win3d, i, item, northroom, westroom, oldtexmode
 
       # If the door is already rendered then don't render it again.
-          renderedCounter +:= 1
-      #write("render ", image(id), " goes to ", renderedCounter)
+      renderedCounter +:= 1
       if renderedCounter ~= 1 then return
 
       if \dle then { dle.skip := 0; return }
 
       dle := WSection(&window, "door" || id)
-      #
-      # If the door was rendered atleast once then no need to make all
-      # the graphics calls
-      #
-
-      if (type(self))[1:-7] ~== "Door" then write("NO DOOR FOUND")
 
       set_open_angle()
       if self.opMode == ("c"|"C") then {
@@ -154,79 +144,67 @@ class Door:Opening(x, y, z, thickness,
 	    }
          }
       
-      #write("texture", image(texturec)) 
-            
+      oldtexmode := WAttrib("texmode")
       if tx := Texture(\texturec) then {
 	 Texcoord(0,0, 0,1, 1,1, 1,0)
-         #write("texture", image(texturec))   
          } 
       else {
-         WAttrib("texmode=off", "fg=very light yellow")
+         WAttrib("texmode=off","fg=very light yellow")
 	 }
 
          
-# this was the code added to change the direction of doors depending on direction north 
-# south, east or west.It compares the Z value of rooms and if z value of one room is  
-# greater and if its the cordioor then the its south or else it is north in the same way  
-# depending on X value it decides the east ot west
+      # this was the code added to change the direction of doors depending
+      # on direction north south, east or west.It compares the Z value of
+      # rooms and if z value of one room is greater and if its the corridor
+      # then the its south or else it is north in the same way  
+      # depending on X value it decides the east to west
     
-      if plane = 3 then  #  zplane - code renders ok
-          {
+      if plane = 3 then {  #  zplane - code renders ok
 
-            if rooms[1].minz < rooms[2].minz then {
-               northroom := rooms[1]
-               #write("  ", northroom.name) 
-               }       
-            else { 
-               northroom := rooms[2]
-               }
- 
-            if find ("cooridoor"|"corridor", northroom.name) then {  
-               dirnum := 2 
-               #write(" ",plane)   
-               }
-            else { 
-               dirnum := 3
-               }
-           } 
-      if plane = 1 then
-         {  
-            if rooms[1].minx < rooms[2].minx then { 
-               westroom:= rooms[1]
-               #write(" ", westroom.name)
-               } 
-           else  {
-               westroom:= rooms[2]
-               }
-
-           if find( "cooridoor"|"corridor", westroom.name) then { 
-              dirnum := 4
-              }
-           else {
-              dirnum := 1
-              }
-          }
-         if dirnum = 3 then    
-            render_zn()
-         else if dirnum = 2 then
-            render_zs()         
-         else if dirnum = 1 then
-            render_xw() 
-         else if dirnum = 4 then { 
-            render_xe()
-            #write("setting openness", image(openness))
-            #set_openness(openness)
-            }
+         if rooms[1].minz < rooms[2].minz then
+	    northroom := rooms[1]
          else
-            stop(" door rendering fails " )
+            northroom := rooms[2]
+ 
+         if find ("cooridoor"|"corridor", northroom.name) then
+            dirnum := 2 
+         else
+            dirnum := 3
+         } 
+      if plane = 1 then {  
+         if rooms[1].minx < rooms[2].minx then
+            westroom := rooms[1]
+         else
+            westroom := rooms[2]
 
+         if find( "cooridoor"|"corridor", westroom.name) then
+            dirnum := 4
+         else
+            dirnum := 1
+         }
+      if dirnum = 3 then    
+	 render_zn()
+      else if dirnum = 2 then
+	 render_zs()         
+      else if dirnum = 1 then
+	 render_xw() 
+      else if dirnum = 4 then { 
+	 render_xe()
+         }
+      else
+	 stop(" door rendering fails " )
+
+      if oldtexmode===(0|"off") then WAttrib("texmode=off")
+      else WAttrib("texmode=on")
       WSection(&window)
 
-            return
+      return
    end  # method render()
+
 # this is code for rendering  if its north
 
    method  render_zn()  ## Door
+   local turnon
 
       PushMatrix()
       Translate(x,y,z)
@@ -240,13 +218,8 @@ class Door:Opening(x, y, z, thickness,
         if \hinge_left then {
             PushMatrix()
             Translate( -width/2.0,  -height/2.0,  -thickness/2.0)
-            #Scale(width,height,thickness)
             Translate( width , height/2.0 , thickness/2.0 )
 
-            #WAttrib("texmode=off" )# this is not very general  ###
-            #Fg("brown")
-            WAttrib("texmode=on", "texcoord=0,0,1,0,1,1,0,1",
-		    "texture=" || DAT || "/textures/elevator.gif")  
             FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
 			width/2.0, -height/2.0,   -thickness/2.0,
 			width/2.0, height/2.0, -thickness/2.0,
@@ -255,34 +228,40 @@ class Door:Opening(x, y, z, thickness,
 			width/2.0, -height/2.0,   thickness/2.0,
 			width/2.0, height/2.0, thickness/2.0,
 			-width/2.0, height/2.0, thickness/2.0)
-            #WAttrib("texmode=on")   
-            DrawCube(0,0,0,1)
             PopMatrix()
-            WAttrib("texmode=off" )# this is not very general  ###
-            Fg("brown")
+	    if WAttrib("texmode") == "on" then {
+		WAttrib("texmode=off" )# this is not very general  ###
+		turnon := 1
+		Fg("brown")
+	    } else turnon := &null
             DrawSphere(width*0.92, height/2.0, 0.08, 0.04)
             DrawSphere(width*0.92, height/2.0, -0.08-thickness,0.04)
-            WAttrib("texmode=on")
+	    if \turnon then
+	       WAttrib("texmode=on")
            }
         else { # normal door = hinge right
             PushMatrix()
             Translate( -width/2.0,  height/2.0,  -thickness/2.0)
-            #write("got intoooooooooooooo north hinge left............")
             
-            WAttrib("texmode=on", "texcoord=0,0,1,0,1,1,0,1",
-		    "texture=" || DAT || "/textures/elevator.gif")  
-            FillPolygon(-width/2.0,-height/2.0,thickness/2.0, width/2.0, -height/2.0,   thickness/2.0, width/2.0, height/2.0, thickness/2.0, -width/2.0, height/2.0,
-            thickness/2.0)
-            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0, width/2.0, -height/2.0,   -thickness/2.0, width/2.0, height/2.0, -thickness/2.0, -width/2.0, height/2.0,
-            -thickness/2.0) 
+            FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
+			width/2.0, -height/2.0,   thickness/2.0,
+			width/2.0, height/2.0, thickness/2.0,
+			-width/2.0, height/2.0, thickness/2.0)
+            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
+			width/2.0, -height/2.0,   -thickness/2.0,
+			width/2.0, height/2.0, -thickness/2.0,
+			-width/2.0, height/2.0, -thickness/2.0) 
             
             PopMatrix()
-            WAttrib("texmode=off")# this is not very general  ####
-            Fg("brown")
+	    if WAttrib("texmode") == "on" then {
+		WAttrib("texmode=off" )# this is not very general  ###
+		turnon := 1
+		Fg("brown")
+	    } else turnon := &null
             DrawSphere(-width*0.92, height/2.0, 0.08, 0.04)
             DrawSphere(-width*0.92, height/2.0,-0.08-thickness,0.04)
-            WAttrib("texmode=on")
-    
+	    if \turnon then
+	       WAttrib("texmode=on")
             }
         PopMatrix()
 
@@ -290,6 +269,7 @@ class Door:Opening(x, y, z, thickness,
 
 # this is code for rendering if direction is south
   method  render_zs()  ## Door
+   local turnon
 
       PushMatrix()
       Translate(x,y,z)
@@ -308,51 +288,58 @@ class Door:Opening(x, y, z, thickness,
         if \hinge_left then {
             PushMatrix()
             Translate( -width/2.0,  -height/2.0,  -thickness/2.0)
-            #Scale(width,height,thickness)
             Translate( width , height/2.0 , thickness/2.0 )
-            #write("got intoooooooooooooo south hinge right............") 
             
-            WAttrib("texmode=on", "texcoord=0,0,1,0,1,1,0,1",
-		    "texture=" || DAT || "/textures/elevator.gif") 
-            FillPolygon(-width/2.0,-height/2.0,thickness/2.0, width/2.0, -height/2.0,   thickness/2.0, width/2.0, height/2.0, thickness/2.0, -width/2.0, height/2.0,
-            thickness/2.0)              
-            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0, width/2.0, -height/2.0,   -thickness/2.0, width/2.0, height/2.0, -thickness/2.0, -width/2.0, height/2.0,
-            -thickness/2.0)
-            Scale(width,height,thickness)           
-            DrawCube(0,0,0,1)
+            FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
+			width/2.0, -height/2.0,   thickness/2.0,
+			width/2.0, height/2.0, thickness/2.0,
+			-width/2.0, height/2.0, thickness/2.0)
+            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
+			width/2.0, -height/2.0,   -thickness/2.0,
+			width/2.0, height/2.0, -thickness/2.0,
+			-width/2.0, height/2.0, -thickness/2.0)
             PopMatrix()
-            WAttrib("texmode=off" )# this is not very general  ###
-            Fg("brown")
+	    if WAttrib("texmode") == "on" then {
+		WAttrib("texmode=off" )# this is not very general  ###
+		turnon := 1
+		Fg("brown")
+	    } else turnon := &null
             DrawSphere(width*0.92, height/2.0, 0.08, 0.04)
             DrawSphere(width*0.92, height/2.0, -0.08-thickness,0.04)
-            WAttrib("texmode=on")
+	    if \turnon then
+	       WAttrib("texmode=on")
             }
         else { # normal door = hinge right
             PushMatrix()
             Translate( -width/2.0,  height/2.0,  -thickness/2.0)
            
-            #write("got intoooooooooooooo south hinge left............")
-            WAttrib("texmode=on", "texcoord=0,0,1,0,1,1,0,1",
-		    "texture=" || DAT || "/textures/elevator.gif")  
-            FillPolygon(-width/2.0,-height/2.0,thickness/2.0, width/2.0, -height/2.0,   thickness/2.0, width/2.0, height/2.0, thickness/2.0, -width/2.0, height/2.0,
-            thickness/2.0)
-            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0, width/2.0, -height/2.0,   -thickness/2.0, width/2.0, height/2.0, -thickness/2.0, -width/2.0, height/2.0,
-            -thickness/2.0)
+            FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
+			width/2.0, -height/2.0,   thickness/2.0,
+			width/2.0, height/2.0, thickness/2.0,
+			-width/2.0, height/2.0, thickness/2.0)
+            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
+			width/2.0, -height/2.0,   -thickness/2.0,
+			width/2.0, height/2.0, -thickness/2.0,
+			-width/2.0, height/2.0, -thickness/2.0)
           
             PopMatrix()
-            WAttrib("texmode=off")# this is not very general  ####
-            Fg("brown")
+	    if WAttrib("texmode") == "on" then {
+		WAttrib("texmode=off" )# this is not very general  ###
+		turnon := 1
+		Fg("brown")
+	    } else turnon := &null
             DrawSphere(-width*0.92, height/2.0, 0.08, 0.04)
             DrawSphere(-width*0.92, height/2.0,-0.08-thickness,0.04)
-            WAttrib("texmode=on")
+	    if \turnon then
+	       WAttrib("texmode=on")
             }
-              PopMatrix()
-
+      PopMatrix()
    end 
 
 #this is code for renderin if direction is west
 
    method render_xw()  ## Door
+   local turnon
      PushMatrix()
      Translate(x,y,z)
      #  if /hinge_left then Translate(0.0, 0.0, width )
@@ -366,40 +353,31 @@ class Door:Opening(x, y, z, thickness,
          PushMatrix()
          Translate( -thickness/2.0,  -height/2.0, -width/2.0)
          Translate(  thickness/2.0 ,    height/2.0 , width   )
-         #write("got intoooooooooooooo west hinge right............") 
-         WAttrib("texmode=on", "texcoord=0,0,1,0,1,1,0,1",
-		 "texture=" || DAT || "/textures/elevator.gif")
-         FillPolygon(-thickness/2.0,-height/2.0,-width/2.0, -thickness/2.0, -height/2.0,   width/2.0, -thickness/2.0, height/2.0, width/2.0, -thickness/2.0, height/2.0,
-         -width/2.0)
-         FillPolygon(thickness/2.0,-height/2.0,-width/2.0, thickness/2.0, -height/2.0,   width/2.0, thickness/2.0, height/2.0, width/2.0, -thickness/2.0, height/2.0,
-         -width/2.0)
-         Scale(thickness,height,width)
-         #DrawCube(0,0,0,1)
+         FillPolygon(-thickness/2.0,-height/2.0,-width/2.0,
+		     -thickness/2.0, -height/2.0,   width/2.0,
+		     -thickness/2.0, height/2.0, width/2.0,
+		     -thickness/2.0, height/2.0, -width/2.0)
+         FillPolygon(thickness/2.0,-height/2.0,-width/2.0,
+		     thickness/2.0, -height/2.0,   width/2.0,
+		     thickness/2.0, height/2.0, width/2.0,
+		     -thickness/2.0, height/2.0, -width/2.0)
          PopMatrix()
-         WAttrib("texmode=off") # this is not very general  #######
-         Fg("brown")
-         DrawSphere( 0.08          , height/2.0, (width*0.92), 0.04)
-         DrawSphere(-0.08-thickness, height/2.0, (width*0.92), 0.04)
-         WAttrib("texmode=on")
+	 render_knob()
          }
      else {
          PushMatrix()
          Translate( -thickness/2.0,  height/2.0, -width/2.0)
          Translate( 0 , 0 , width )
-         #write("got intoooooooooooooo west hinge left............")
-         WAttrib("texmode=on","texcoord= 0,0,1,0,1,1,0,1",
-		 "texture=" || DAT || "/textures/elevator.gif") 
-         FillPolygon(-thickness/2.0,-height/2.0,-width/2.0, -thickness/2.0, -height/2.0,   width/2.0, -thickness/2.0, height/2.0, width/2.0, -thickness/2.0, height/2.0,
-         -width/2.0)
-         FillPolygon(thickness/2.0,-height/2.0,-width/2.0, thickness/2.0, -height/2.0,   width/2.0, thickness/2.0, height/2.0, width/2.0, -thickness/2.0, height/2.0,
-         -width/2.0) 
-         #DrawCube(0,0,0,1)         
+         FillPolygon(-thickness/2.0,-height/2.0,-width/2.0,
+		     -thickness/2.0, -height/2.0,   width/2.0,
+		     -thickness/2.0, height/2.0, width/2.0,
+		     -thickness/2.0, height/2.0, -width/2.0)
+         FillPolygon(thickness/2.0,-height/2.0,-width/2.0,
+		     thickness/2.0, -height/2.0,   width/2.0,
+		     thickness/2.0, height/2.0, width/2.0,
+		     -thickness/2.0, height/2.0, -width/2.0) 
          PopMatrix()
-         WAttrib("texmode=off") # this is not very general  #######
-         Fg("brown")
-         DrawSphere( 0.08          , height/2.0, width*0.92, 0.04)
-         DrawSphere(-0.08-thickness, height/2.0, width*0.92, 0.04)
-         WAttrib("texmode=on")
+	 render_knob()
          }
      PopMatrix()
    end
@@ -408,6 +386,7 @@ class Door:Opening(x, y, z, thickness,
 #this is code for renderin if direction is east
 
    method render_xe()  ## Door
+   local turnon
      PushMatrix()
      Translate(x,y,z)
      #  if /hinge_left then Translate(0.0, 0.0, width )
@@ -426,50 +405,50 @@ class Door:Opening(x, y, z, thickness,
          PushMatrix()
          Translate( -thickness/2.0,  -height/2.0, -width/2.0)
          Translate(  thickness/2.0 ,    height/2.0 , width   )
-         #write("got intoooooooooooooo east hinge right............")
-         WAttrib("texmode=on","texcoord=0,0,1,0,1,1,0,1",
-		 "texture=" || DAT || "/textures/elevator.gif") 
-         FillPolygon(thickness/2.0,-height/2.0,-width/2.0, thickness/2.0, -height/2.0,   width/2.0, thickness/2.0, height/2.0, width/2.0, thickness/2.0, height/2.0,
-         -width/2.0)
-         FillPolygon(-thickness/2.0,-height/2.0,-width/2.0, -thickness/2.0, -height/2.0,   width/2.0, -thickness/2.0, height/2.0, width/2.0, -thickness/2.0, height/2.0,
-         -width/2.0)
+         FillPolygon(thickness/2.0,-height/2.0,-width/2.0,
+		     thickness/2.0, -height/2.0,   width/2.0,
+		     thickness/2.0, height/2.0, width/2.0,
+		     thickness/2.0, height/2.0,  -width/2.0)
+         FillPolygon(-thickness/2.0,-height/2.0,-width/2.0,
+		     -thickness/2.0, -height/2.0,   width/2.0,
+		     -thickness/2.0, height/2.0, width/2.0,
+		     -thickness/2.0, height/2.0, -width/2.0)
         
-         Scale(thickness,height,width)
-         DrawCube(0,0,0,1)   
          PopMatrix()
-         WAttrib("texmode=off") # this is not very general  #######
-         Fg("brown")
-         DrawSphere( 0.08          , height/2.0, (width*0.92), 0.04)
-         DrawSphere(-0.08-thickness, height/2.0, (width*0.92), 0.04)
-         WAttrib("texmode=on")
+	 render_knob()
          }        
 	else {
          PushMatrix()
          Translate( -thickness/2.0,  height/2.0, -width/2.0)
-         #Scale(thickness,height,width)
          Translate( 0 , 0 , width )
-         #write("got intoooooooooooooo east hinge left............") 
-         WAttrib("texmode=on","texcoord=0,0,1,0,1,1,0,1",
-		 "texture=" || DAT || "/textures/elevator.gif")
-         FillPolygon(thickness/2.0,-height/2.0,-width/2.0, thickness/2.0, -height/2.0,   width/2.0, thickness/2.0, height/2.0, width/2.0, thickness/2.0, height/2.0,
-         -width/2.0)
-         FillPolygon(-thickness/2.0,-height/2.0,-width/2.0, -thickness/2.0, -height/2.0,   width/2.0, -thickness/2.0, height/2.0, width/2.0, -thickness/2.0, height/2.0,
-         -width/2.0)
+         FillPolygon(thickness/2.0,-height/2.0,-width/2.0,
+		     thickness/2.0, -height/2.0,   width/2.0,
+		     thickness/2.0, height/2.0, width/2.0,
+		     thickness/2.0, height/2.0, -width/2.0)
+         FillPolygon(-thickness/2.0,-height/2.0,-width/2.0,
+		     -thickness/2.0, -height/2.0,   width/2.0,
+		     -thickness/2.0, height/2.0, width/2.0,
+		     -thickness/2.0, height/2.0, -width/2.0)
          
-         Scale(thickness,height,width)
-         DrawCube(0,0,0,1)
-        
          PopMatrix()
-         WAttrib("texmode=off") # this is not very general  #######
-         Fg("brown")
-         DrawSphere( 0.08          , height/2.0, width*0.92, 0.04)
-         DrawSphere(-0.08-thickness, height/2.0, width*0.92, 0.04)
-         WAttrib("texmode=on")
-     
+	 render_knob()
          }
      PopMatrix()
    end
 
+   method render_knob()
+   local turnon
+      if WAttrib("texmode") == "on" then {
+	 WAttrib("texmode=off" )# this is not very general  ###
+	 turnon := 1
+	 Fg("brown")
+         }
+      else turnon := &null
+      DrawSphere( 0.08          , height/2.0, width*0.92, 0.04)
+      DrawSphere(-0.08-thickness, height/2.0, width*0.92, 0.04)
+      if \turnon then
+	 WAttrib("texmode=on")
+   end
 
    method print_door()  
       local rm
