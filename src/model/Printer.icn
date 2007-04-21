@@ -60,21 +60,24 @@ WAttrib("texmode=on")
 end
 
 method draw_label(tx,ty,tz, r,a1, s,lac, texname)
-local x_trans,z_trans
- x_trans := r * sin(dtor(a1))
- z_trans := r * cos(dtor(a1))
-PushMatrix()
-    Translate(x,y,z)
-     Translate(tx+x_trans,  ty,  tz+z_trans)
-    Rotate(a1,0,1,0)
-    write("entered")
-    WAttrib("texmode=on")
-    WAttrib("texcoord=0,0,0,1,1,1,1,0") |  write("texcoord failed")
-    WAttrib("texture="||DAT||"/textures/" || \texname || ".gif") |
-       write("texture=name2.gif failed")
-    FillPolygon(-0.1,-0.025,0, -0.1,0.025,0,   0,0.025,0,  0,-0.025,0)
-    WAttrib("texmode=off")
- PopMatrix()
+local x_trans,z_trans,labelpath
+   if /texname then fail
+
+   x_trans := r * sin(dtor(a1))
+   z_trans := r * cos(dtor(a1))
+   PushMatrix()
+      Translate(x,y,z)
+      Translate(tx+x_trans,  ty,  tz+z_trans)
+      Rotate(a1,0,1,0)
+
+      WAttrib("texmode=on")
+      WAttrib("texcoord=0,0,0,1,1,1,1,0") |  write("texcoord failed")
+      labelpath := world.find_texture(texname || ".gif")
+      WAttrib("texture="||labelpath) |
+         write("texture ", texname, " -> ", image(labelpath), " failed")
+      FillPolygon(-0.1,-0.025,0, -0.1,0.025,0,   0,0.025,0,  0,-0.025,0)
+      WAttrib("texmode=off")
+   PopMatrix()
 end
 
 
