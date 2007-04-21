@@ -17,7 +17,7 @@ IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 	../ide/utags.u ../ide/fontdialog.u
 
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
-	../model/Room.u ../model/Computer.u \
+	../model/Room.u ../model/Computer.u ../model/Printer.u \
 	../model/Pen.u ../model/Door.u ../model/Book.u ../model/Box.u \
 	../model/Obstacle.u ../model/Table.u ../model/Wall.u \
 	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
