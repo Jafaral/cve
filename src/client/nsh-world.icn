@@ -512,23 +512,18 @@ initially
    g_priority   :=    10      # number of graphics events processed before
    #  looking for others
 
-
-   # the ../dat reference is for running from unicron/bin, while the
-   # ../../dat reference is for running from unicron/src/client
+   # used to look in .. and ../.. but now we chdir up beforehand
    texture_path  := []
-   every root := ("" | (".."||PS||".."||PS) | (".."||PS)) do {
-      # if TexSmall global variable is turned on by config or command line
-      # option, then try texsmall\ before trying textures\ everywhere.
-      if \ TexSmall then
-	 put(texture_path,
-	     root || DAT || PS || "texsmall" || PS)
-      put(texture_path, root || DAT || PS || "textures" || PS)
-#          root || DAT ||PS||"textures"||PS||"sh107"||PS)
-      }
 
-   every root := ("" | (".."||PS||".."||PS) | (".."||PS)) do
-      if stat(root || DAT || PS || "avatars") then
-     avatar_path     :=  root || DAT ||PS||"avatars"||PS
+   # if TexSmall global variable is turned on by config or command line
+   # option, then try texsmall\ before trying textures\ everywhere.
+   if \ TexSmall then
+      put(texture_path, DAT || PS || "texsmall" || PS)
+   put(texture_path, DAT || PS || "textures" || PS)
+   put(texture_path, "dat" || PS || "textures" || PS)
+
+   if stat(DAT || PS || "avatars") then
+     avatar_path     :=  DAT || PS || "avatars" || PS
 
    current_texture :=  &null
 
