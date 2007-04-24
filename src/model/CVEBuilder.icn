@@ -75,20 +75,20 @@ end
 method parselelems(L, s, f)
 local elem
 #write("parselelem ", image(s))
-  s ? {
+   s ? {
       tab(many(' \t'))
       if ="Box" then {
-      elem := parsebox(tab(0), f)
-      put(L, elem)
+	 elem := parsebox(tab(0), f)
+	 put(L, elem)
       }
       else if ="Wall" then {
-      elem := parsewall(tab(0), f)
-      put(L, elem)
+	 elem := parsewall(tab(0), f)
+	 put(L, elem)
       }
       else if ="WhiteBoard" then {
-      elem := parsewall(tab(0), f)
-      elem := WhiteBoard ! (push(elem.coords, elem.texture,self.dispatcher,self, self.opMode))
-      put(L, elem)
+	 elem := parsewall(tab(0), f)
+	 elem := WhiteBoard ! (push(elem.coords, elem.texture,self.dispatcher,self, self.opMode))
+	 put(L, elem)
       }
       else if ="Windowblinds" then {
       elem := parsewindowblinds(tab(0), f)
@@ -160,18 +160,23 @@ end
 method parsewall(s,f)
    local w, field_s, t := table()
    s ? {
-       tab(many(' \t'))
-       ="{"
-       tab(many(' \t'))
-       s := tab(0)
-   }
+      repeat {
+	 tab(many(' \t'))
+	 if ="{" then break
+	 tab(many(' \t'))
+	 if &pos = *&subject + 1 then &subject := readlin(f)
+         }
+      tab(many(' \t'))
+      s := tab(0)
+      }
 
+   s := trim(s,' \t')
    while (*s=0) | (s[-1] ~== "}") do s ? {
-       field_s := tab(find("}")|0)
+       field_s := trim(tab(find("}")|0), ' \t')
        if *field_s>0 then {
        parsefield(t, field_s, f)
        }
-       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+       if (*s=0) | (s[-1] ~== "}") then s := trim(readlin(f), ' \t')
    }
    s ?:= (tab(many(' \t')) & tab(0))
    if s ~== "}" then parsefield(t, s[1:-1], f)
@@ -313,7 +318,7 @@ method parseramp(s,f)
    }
    s ?:= (tab(many(' \t')) & tab(0))
    if s ~== "}" then parsefield(t, s[1:-1], f)
-   w:= Ramp ( (\ (t["coords"]) | []), t["color"], t["type"], t["width"], t["height"], t["length"] )
+   w:= Ramp ( (\ (t["coords"]) | []), t["color"], t["type"], t["width"], t["height"], t["length"], t["numsteps"] )
    return w
 end
 
@@ -559,9 +564,12 @@ method parsedoor(s,f)
    t := parseplace(s,f)
    d := Door(self.opMode,self.world,self.dispatcher,
 	     t["x"], t["y"], t["z"], t["collide_in"], t["texture"], t["h"], t["w"])
-   d.plane := \ (t["plane"])
+   if not (d.plane := \t["plane"]) then {
+      write(&errout, "bad model.dat, no plane in door ",image(t["id"]))
+      fail
+      }
    if not (d.id := \t["id"]) then
-      write(&errout, "bad static.dat, parsedoor null id!")
+      write(&errout, "bad model.dat, parsedoor null id!")
 
    every rn := !t["rooms"] do {
       if \ (r := sceneGraph.nodesTable[rn]) then r.add_opening(d)
@@ -575,7 +583,8 @@ method parseopening(s,f)
    t := parseplace(s,f)
    d := Opening(self.opMode,t["x"], t["y"], t["z"], t["collide_in"], t["w"])
    d.height := \ (t["height"])
-   d.plane := \ (t["plane"])
+   if not (d.plane := \t["plane"]) then
+      write(&errout, "bad model.dat, no plane in opening ",image(t["id"]))
    if not (d.id := \t["id"]) then
       write(&errout, "bad static.dat, parseopening null id!")
    every r := !t["rooms"] do {
