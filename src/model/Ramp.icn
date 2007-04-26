@@ -17,7 +17,8 @@ class Ramp: Obstacle (
         length,
           type,
 	  toptexture,
-	  sidetexture
+	  sidetexture,
+	  numsteps # at present this is for type 4 only
                       )
 
 method render(render_level)
@@ -27,8 +28,8 @@ local i, j, wstair, hstair, xback, x2, y2
    if type=1 then {
       WAttrib("dim=3")
       WAttrib("texmode=on")
-      WAttrib("texture=" || DAT || "/" || toptexture) |
-	 write("texture=" || DAT || "/" || toptexture || " failed")
+      WAttrib("texture=" || toptexture) |
+	 write("texture=" || toptexture || " failed")
       Fg(color_ramp)
       FillPolygon(x-length,y,z,x-length,y+height,z+width,
 		  x,y+height,z+width,x,y,z)
@@ -42,8 +43,8 @@ local i, j, wstair, hstair, xback, x2, y2
    else if type=2 then {
       WAttrib("dim=3")
       WAttrib("texmode=on")
-      WAttrib("texture=" || DAT || "/textures/blue_tile.gif") |
-	 write("texture="|| DAT || "/textures/blue_tile.gif failed")
+      WAttrib("texture=" || toptexture) |
+	 write("texture="|| toptexture ||" failed")
       Fg(color_ramp)
 
       # main ramp walking area
@@ -107,15 +108,15 @@ local i, j, wstair, hstair, xback, x2, y2
    else if type=4 then {
       WAttrib("dim=3")
       WAttrib("texmode=on")
-      WAttrib("texture="||DAT||"/"||toptexture) |
-	  write("texture="||DAT||"/"||toptexture||" failed")
-      wstair := width/5.0
-      hstair := height/5.0
+      WAttrib("texture=" || toptexture) |
+	  write("texture=" || toptexture||" failed")
+      wstair := width/real(numsteps)
+      hstair := height/real(numsteps)
       i := 0
       j := 0
       x2 := x
       y2 := y
-      while (i<4 & j<3) do {
+      while (i<numsteps-1 & j<numsteps-2) do {
 	 FillPolygon(x2,y2+hstair,z, x2,y2+hstair,z-length,
 		     x2+wstair,y2+hstair,z-length, x2+wstair,y2+hstair,z)
 	 FillPolygon(x2,y2,z, x2,y2,z-length, x2,y2+hstair,z-length,
@@ -154,8 +155,9 @@ local xpercent
    fail
 end
 
-initially(coords,col,typ,w,h,l)
-  toptexture := "textures/blue_tile.gif"
+initially(coords,col,typ,w,h,l, ns, tex)
+  /tex := world.find_texture("blue_tile.gif")
+  toptexture := tex
   /width:=w
   /height:=h
   /x:=coords[1]
@@ -164,6 +166,8 @@ initially(coords,col,typ,w,h,l)
   color_ramp:=col
   /type:=typ
   /length:=l
+  /ns := 5
+  numsteps := ns
  if type=1 then {
   /minx:=x-length
   /maxx:=x+0.1
