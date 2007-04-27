@@ -188,16 +188,18 @@ stop("deRender?")
 
      if (w.plane = 1) & (d.plane=1) then { # x plane
         if /(w.minx) then w.calc_boundbox()
-        if ( abs(d.x - c[1]) < 0.08                 &
+        if ( abs(d.x - c[1]) < 0.08 &
         w.minz  <=   d.z  <= w.maxz &
         w.miny <= d.y <= w.maxy
         ) then {  # opening is in an xplane wall
             if d.z+d.width > w.maxz then {
-		write("door/opening might be too wide for ", name, "\n\t z ", d.z, " width ", d.width, " z+w ", d.z+d.width, " maxz ", w.maxz)
+		write("door/opening might be too wide for ", name, "\n\t z ",
+		     d.z," width ",d.width," z+w ",d.z+d.width," maxz ",w.maxz)
               next
             }
             if d.y+d.height > w.maxy then {
-              write("door/opening might be too high for ", name)
+              write("door/opening might be too high for ", name, "\n\t y ",
+		    d.y," height ", d.height, " y+h ", d.y+d.height," maxy ",w.maxy)
               next
             }
             # write("opening is on an xplane wall?")
@@ -214,8 +216,7 @@ stop("deRender?")
            #                                        " ",d.height)
            every i := 1 to *w.coords by 3 do {
 	      w.coords[ i+1] <:= d.y + d.height
-	      w2.coords[i+1] >:= d.y + d.height
-	      w3.coords[i+1] >:= d.y + d.height
+	      w.coords [i+2] <:= d.z; w.coords[i] >:= d.z + d.width
 	      w2.coords[i+2]   >:= d.z
 	      w3.coords[i+2]   <:= d.z + d.width
               }
@@ -272,9 +273,8 @@ stop("deRender?")
              # write( "room add_door x,y,w,h ",d.x," ",d.y," ",
 	     #        d.width," ",d.height)
              every i := 1 to *w.coords by 3 do {
+		w.coords [i] <:= d.x; w.coords[i] >:= d.x + d.width
 		w.coords[ i+1] <:= d.y + d.height
-		w2.coords[i+1] >:= d.y + d.height
-		w3.coords[i+1] >:= d.y + d.height
 		w2.coords[i]   >:= d.x
 		w3.coords[i]   <:= d.x + d.width
                 }
@@ -297,11 +297,15 @@ stop("deRender?")
           }
        }
     }
-      write(&errout, "no wall found for Door/Opening ", d.id,
-	    " from room ", name, " to ", (d.other(self).name) | "?")
 
-    #  if \debug then
-    d.print_door()
+   write(&errout, "no wall found for Door/Opening ", d.id,
+	 " from room ", name, " to ", (d.other(self).name) | "?")
+
+   #  if \debug then
+   d.print_door()
+   every w := !walls do
+      if w.plane === d.plane then w.printwall()
+
    end  # method add_opening  ## Room
 
    # obj is cam or avatar
