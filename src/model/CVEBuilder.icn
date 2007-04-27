@@ -318,7 +318,7 @@ method parseramp(s,f)
    }
    s ?:= (tab(many(' \t')) & tab(0))
    if s ~== "}" then parsefield(t, s[1:-1], f)
-   w:= Ramp ( (\ (t["coords"]) | []), t["color"], t["type"], t["width"], t["height"], t["length"], t["numsteps"] )
+   w:= Ramp ( (\ (t["coords"]) | []), t["color"], t["type"], t["width"], t["height"], t["length"], t["numsteps"], t["texture"] )
    return w
 end
 
@@ -563,13 +563,17 @@ method parsedoor(s,f)
    local t, d, r, rn
    t := parseplace(s,f)
    d := Door(self.opMode,self.world,self.dispatcher,
-	     t["x"], t["y"], t["z"], t["collide_in"], t["texture"], t["h"], t["w"])
+	     t["x"], t["y"], t["z"], t["collide_in"], t["texture"],
+	     ((\ (t["h"]))|t["height"]), ((\ (t["w"]))|t["width"]))
    if not (d.plane := \t["plane"]) then {
       write(&errout, "bad model.dat, no plane in door ",image(t["id"]))
       fail
       }
-   if not (d.id := \t["id"]) then
-      write(&errout, "bad model.dat, parsedoor null id!")
+   if not (d.id := \t["id"]) then {
+      writes(&errout, "bad model.dat, parsedoor null id connecting ")
+      every writes(&errout, image(!t["rooms"]), " ")
+      write(&errout)
+      }
 
    every rn := !t["rooms"] do {
       if \ (r := sceneGraph.nodesTable[rn]) then r.add_opening(d)
@@ -585,10 +589,15 @@ method parseopening(s,f)
    d.height := \ (t["height"])
    if not (d.plane := \t["plane"]) then
       write(&errout, "bad model.dat, no plane in opening ",image(t["id"]))
-   if not (d.id := \t["id"]) then
-      write(&errout, "bad static.dat, parseopening null id!")
+   if not (d.id := \t["id"]) then {
+      writes(&errout, "bad model.dat, parseopening null id connecting ")
+      every writes(&errout, image(!t["rooms"]), " ")
+      write(&errout)
+      }
    every r := !t["rooms"] do {
-      sceneGraph.nodesTable[r].add_opening(d)
+      if \ ( sceneGraph.nodesTable[r] ) then
+        sceneGraph.nodesTable[r].add_opening(d)
+      else write(image(r), " is not in the nodes table.")
       }
    return d
 end
