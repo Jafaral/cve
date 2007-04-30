@@ -9,12 +9,11 @@ link amaker
 global d, dl,damaker
 global world # world not used in unicron, this just avoids warning message
 global displayw, displayh
-global DAT
+global DAT, CONFIG, MODEL_NAME
 
 procedure main(av)
-local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername
+local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
 
-   DAT := "dat/nmsu"
    #
    # calculate the display width, so initial windows can open in the middle
    #
@@ -42,6 +41,14 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername
       chdir(".."); chdir("..")
       }
    else write("didn't see where I was to chdir to; staying put in ", cwd)
+
+   DAT := "dat/nmsu"
+   CONFIG := "dat/config.cve"
+   MODEL_NAME := "Science Hall"
+   if fin := open(CONFIG) then {
+       DAT := "dat/" || (read(fin) ? (="model " & tab(0)))
+       close(fin)
+   }
 
    # if any new-* files are left around from a previous patchrun,
    # try to rename them here.
