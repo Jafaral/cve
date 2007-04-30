@@ -4,7 +4,7 @@
 # This GUI application guides users through an avatar-creating process.
 #
 # OUTPUT of this program is an avatar property file (.avt).  Currently,
-# the output is stored in the ...dat.../avatars directory.
+# the output is stored in the ...dat.../users directory.
 #
 # Executable is stored in the ../bin/ directory.
 #
@@ -41,17 +41,15 @@ procedure newuser()
    cmds := Commands()
    
    servername  ? {
-    if \(srv := tab(find(":")) ) then
-    {
-      move(1)
-      port := tab(0) 
-    }
-      else
-    {
-      srv := servername
-      port := DEFAULT_PORT
-    }
-   }
+      if \(srv := tab(find(":")) ) then {
+	 move(1)
+	 port := tab(0) 
+         }
+      else {
+         srv := servername
+         port := DEFAULT_PORT
+         }
+      }
 
    #
    # need to check for errors at every step through the communication
@@ -60,7 +58,8 @@ procedure newuser()
    connection := LoginSession(srv, port)
    connection.connect()
    result := connection.systemlogin()
-   connection.Write("\\newuser " || username || " " || password ||" "|| firstname||" " || lastname||" " || emailid||" " || affiliation)
+   connection.Write("\\newuser " || username || " " || password ||" "||
+       firstname||" " || lastname||" " || emailid||" " || affiliation)
    result := connection.Read()
 
    transmit.setConnection(connection) # setting the connection to user
@@ -77,7 +76,8 @@ procedure newuser()
    result := &null
 
    # FILE1: CHECK FOR EXISTENCE OF uid.avt AND GET ITS SIZE
-   avatar_definition := DAT || "/avatars/" || username || ".avt"   
+   avatar_definition := DAT || PS || "users" || PS || username || PS ||
+       username || ".avt"   
 
    transmit.sendTransfer( avatar_definition,srv ) # send \transfer filename filesize   
    result := connection.Read() # hopefully a \request...
@@ -137,16 +137,19 @@ class UnValid : Dialog()
    local l, bn 
 
    if( unvalidf = 1 )then{
-      l := Label("label=You need to provide a first name","pos=50%,33%","align=c,c")  
+      l := Label("label=You need to provide a first name",
+		 "pos=50%,33%","align=c,c")  
    }
 
-   if ( unvalidl = 1 ) then{
-      l := Label("label= You need to provide a Last name ","pos=50%,33%","align=c,c")
+   if unvalidl = 1 then{
+      l := Label("label= You need to provide a Last name ",
+		 "pos=50%,33%","align=c,c")
    }
 
-   if ( unvalida = 1 ) then{
-      l := Label("label=You need to provide an Affiliation ","pos=50%,33%","align=c,c")
-   }
+   if unvalida = 1 then {
+      l := Label("label=You need to provide an Affiliation ",
+		 "pos=50%,33%","align=c,c")
+      }
 
    add(l)
    bn := TextButton("label=OK", "pos=50%,66%", "align=c,c")
@@ -160,19 +163,21 @@ class UserValid : Dialog()
    method component_setup()
       local l, bn
 
-      if( unvalidu = 1 )then {
-         l := Label("label= Username exists already,Please choose another username","pos=50%,33%","align=c,c")  
+      if unvalidu = 1 then {
+         l := Label("label= Username exists already; choose another username",
+		    "pos=50%,33%","align=c,c")  
          }
 
-         if ( unvalidu = 2 )then{
-            l := Label("label=You need to provide a login name","pos=50%,33%","align=c,c")
-	    }
-            add(l)
+      else if unvalidu = 2 then {
+         l := Label("label=You need to provide a login name",
+		    "pos=50%,33%","align=c,c")
+	 }
+      add(l)
 
-	    bn := TextButton("label=OK", "pos=50%,66%", "align=c,c")
-	    bn.connect(self, "dispose", ACTION_EVENT)
-	    add(bn)
-	    attrib("size=500,150", "bg=light gray", "font=serif","resize=on")
+      bn := TextButton("label=OK", "pos=50%,66%", "align=c,c")
+      bn.connect(self, "dispose", ACTION_EVENT)
+      add(bn)
+      attrib("size=500,150", "bg=light gray", "font=serif","resize=on")
   end
 end
 
@@ -267,56 +272,8 @@ class amaker : Dialog(quit_button,
       angle:=angle+0.05
       rerender()
    end
-   #method handle_un_field(ev)
-      #write("Username entered was ", ntext.get_contents())
-     # username:=ntext.get_contents()
-    #  rerender()
-   #end
-   #method handle_pw_field(ev)
-      #write("Password entered was ", ptext.get_contents())
-    #  password:=ptext.get_contents()
-   #end
-   #method handle_h_field(ev)
-   #   local ht
-      
-   #   height:=htext.get_contents() |""
 
-   #   if height == ""  then {
-   #     hcounter := 0 
-   #   ht := heightValid()
-   #   ht.show_modal()
-   #   set_focus(htext)    
-   #   }
-
-   #  else if \numeric(height) then{
-   #      if height >= 180 & height <= 185 then {
-   #      height:=0.7 }
-   #   else if height >= 175 & height <= 179 then {
-   #      height:=0.675 }
-   #   else if height >= 170 & height <= 174 then {
-   #      height:=0.65 }
-   #   else if height >= 165 & height <= 169 then {
-   #      height:=0.625 }
-   #   else if height <= 164 then {
-   #      height:=0.6 }
-   #   else {
-   #      height:=0.8 }    
-   #   rerender()
-   #   return 0
-
-   #   }
-
-   #    else {
-   #   hcounter := 2 
-   #   ht := heightValid()
-   #   ht.show_modal()
-   #   set_focus(htext) 
-   #   }
-
-   #end
-
-
- method handle_h_fieldfeet(ev)
+   method handle_h_fieldfeet(ev)
      local heighf,heighti,ht
   
       heightf := htextf.get_contents() | ""
@@ -396,42 +353,6 @@ class amaker : Dialog(quit_button,
    method handle_back2square(ev)
       os$set_which_one(overlay1)
    end
-   #method handle_body_tex_field(ev)
-   #   local browser
-   #   #write("Body picture entered was ", bctext.get_contents())
-   #   browser:=FileDialog()
-   #   browser.show_modal()
-   #   bctext.set_contents(browser.get_result())
-   #   primarycolor:=browser.get_result()
-   #   #rerender()
-   #end
-   #method handle_shirt_tex_field(ev)
-   #  local browser
-     #write("Shirt picture entered was ", shirttext.get_contents())
-   #  browser:=FileDialog()
-   #  browser.show_modal()
-   #  shirttext.set_contents(browser.get_result())
-   #  shirtcolor:=browser.get_result()
-   #  rerender()
-   #end
-   #method handle_pants_tex_field(ev)
-   #  local browser
-     #write("Pants picture entered was ", pantstext.get_contents())
-   #  browser:=FileDialog()
-   #  browser.show_modal()
-   #  pantstext.set_contents(browser.get_result())
-   #  pantscolor:=browser.get_result()
-    # rerender()
-   #end
-   #method handle_shoes_tex_field(ev)
-   #   local browser
-   #   #write("Shoes picture entered was ", shoestext.get_contents())
-   #   browser:=FileDialog()
-   #   browser.show_modal()
-   #   shoestext.set_contents(browser.get_result())
-   #   shoescolor:=browser.get_result()
-   #   rerender()
-#   end
 
    method handle_gender()
       if glist_.get_selection() == "1" then {
@@ -616,127 +537,117 @@ method handle_check2(ev)
  end
 
 
-  method handle_next1(ev)
-  local uid,udt,emdt,pos1,pos2,dt,unvd
-  unvalidf := 0
-  unvalidl := 0
-  unvalida := 0
-  unvalidu := 0
-  unvalidp := 0
-  unvalide := 0
+   method handle_next1(ev)
+   local uid,udt,emdt,pos1,pos2,dt,unvd
+   unvalidf := unvalidl := unvalida := unvalidu := unvalidp := unvalide := 0
 
-  firstname := ntext.get_contents() | ""
-  if firstname == "" then{
-  unvalidf := 1
-  unvd := UnValid()
-  unvd.show_modal()
-  overlay_set$set_which_one(overlay_second)
-  set_focus(ntext)
-    }
-  else{
-   unvalidf := 0  
-  }
-
-  lastname := ntext1.get_contents()  | ""
-  if lastname == "" then{
-  unvalidl := 1
-  overlay_set$set_which_one(overlay_second)
-  unvd := UnValid()
-  unvd.show_modal()
-  set_focus(ntext1)
-  }
-  else {
-  unvalidl := 0 
-  
-  } 
-  uid := ntext2.get_contents() | ""
-  username := uid
-    if (uid == "") then
-    {
-            unvalidu := 2
-            udt := UserValid()
-            udt.show_modal()
-    	    set_focus(ntext2)
-    }
-  else {
- 	 txt := DAT || "/avatars/" || uid || ".avt"
-     	 if stat(txt) then {
-	    unvalidu := 1
-            udt := UserValid()
-            udt.show_modal()
-    	    set_focus(ntext2)
-	}
-         else 
-         { 
-            unvalidu := 0
-            
-            rerender()
-    	   
-           }
+   firstname := ntext.get_contents() | ""
+   if firstname == "" then {
+      unvalidf := 1
+      unvd := UnValid()
+      unvd.show_modal()
+      overlay_set$set_which_one(overlay_second)
+      set_focus(ntext)
+      fail
+      }
+   else{
+      unvalidf := 0  
       }
 
+   lastname := ntext1.get_contents()  | ""
+   if lastname == "" then {
+      unvalidl := 1
+      overlay_set$set_which_one(overlay_second)
+      unvd := UnValid()
+      unvd.show_modal()
+      set_focus(ntext1)
+      fail
+      }
+   else {
+      unvalidl := 0 
+      } 
 
-  password := ntext3.get_contents() | ""
-  password1 := ntext4.get_contents() | ""
+   uid := ntext2.get_contents() | ""
+   username := uid
+   if uid == "" then {
+      unvalidu := 2
+      udt := UserValid()
+      udt.show_modal()
+      set_focus(ntext2)
+      fail
+      }
+   else {
+      txt := DAT || "/users/" || uid || "/" || uid || ".avt"
+      if stat(txt) then {
+write("yes, I statted ", txt)
+	 unvalidu := 1
+	 udt := UserValid()
+	 udt.show_modal()
+	 set_focus(ntext2)
+	 fail
+	 }
+      else { 
+	 unvalidu := 0
+	 rerender()
+         }
+      }
+
+   password := ntext3.get_contents() | ""
+   password1 := ntext4.get_contents() | ""
   
-  
-   if password == ""   then
-   {
-    unvalidp := 1
-    dt := PassValid()
-    dt.show_modal()
-    set_focus(ntext3)
-   } 
-
-   else if password1 == "" then
-   {
-    unvalidp := 1
-    dt := PassValid()
-    dt.show_modal()
-    set_focus(ntext4)
-
-   }
-   else if password ~== password1 then
-   {
-    unvalidp := 2
-    dt := PassValid()
-    dt.show_modal()
-    set_focus(ntext4)
-   } 
-   else
-   { unvalidp := 0
-    
-   }
+   if password == "" then {
+      unvalidp := 1
+      dt := PassValid()
+      dt.show_modal()
+      set_focus(ntext3)
+	 fail
+      } 
+   else if password1 == "" then {
+      unvalidp := 1
+      dt := PassValid()
+      dt.show_modal()
+      set_focus(ntext4)
+	 fail
+      }
+   else if password ~== password1 then {
+      unvalidp := 2
+      dt := PassValid()
+      dt.show_modal()
+      set_focus(ntext4)
+	 fail
+      } 
+   else {
+      unvalidp := 0
+      }
 
    emailid := ntext5.get_contents()| " "  
-   #write("emailid is ",emailid)
+
    pos1 := \find("@",emailid) | " "
    pos2 := \find(".",emailid) | " "
-     if  pos1 == " " | pos2 == " " | pos2<pos1  then
-    {
-            unvalide := 1
-       	    emdt := emailValid()
-            emdt.show_modal()
-    	    set_focus(ntext5)
-    }
 
-    else {
-     unvalide := 0
-     
-   }
-  affiliation := ntext6.get_contents() | ""
+   if not (find("@",emailid) < find(".",emailid)) then {
+      unvalide := 1
+      emdt := emailValid()
+      emdt.show_modal()
+      set_focus(ntext5)
+	 fail
+      }
+   else {
+      unvalide := 0
+      }
+   affiliation := ntext6.get_contents() | ""
 
-  if affiliation == "" then{
-  unvalida := 1
-  udt := UnValid()
-  udt.show_modal()
-  set_focus(ntext6)
-  }
-  else {
-  unvalida := 0
-  }
+   if affiliation == "" then {
+      unvalida := 1
+      udt := UnValid()
+      udt.show_modal()
+      set_focus(ntext6)
+	 fail
+      }
+   else
+      unvalida := 0
   
-  gender := handle_gender()
+   gender := handle_gender()
 
   if (unvalidf = 1 | unvalidl = 1 | unvalidu ~=0 | unvalidp ~= 0 | 
     unvalide = 1 | unvalida = 1 ) then
@@ -762,11 +673,6 @@ method handle_check2(ev)
 
   end
 
-   #method handle_next2(ev)
-      #write("Re-do...")
-     # overlay_set$set_which_one(overlay_fourth)
-  # end
-
    method handle_previous(ev)
       #write("Re-do...")
       overlay_set$set_which_one(overlay_second)
@@ -780,7 +686,7 @@ method handle_check2(ev)
    dispose()
    exit(0)
    end
-  method on_subwin(ev)
+   method on_subwin(ev)
       #write("subwin")
    end
    method on_br()
@@ -791,20 +697,20 @@ method handle_check2(ev)
    end
    method handle_done(ev)
       local pr, auth_f, fd,facefile,facecontent,facefile1,facedestination
-      #pr := open(output_path||username||".avt", "w") |  stop("Can't open ", output_path||username||".avt")
-      if height >= 180 & height <= 185 then {
-         height:=0.7 }
-      else if height >= 175 & height <= 179 then {
-         height:=0.675 }
-      else if height >= 170 & height <= 174 then {
-         height:=0.65 }
-      else if height >= 165 & height <= 169 then {F
-         height:=0.625 }
-      else if height <= 164 then {
-         height:=0.6 }
-      else {
-         height:=0.8 }    
-      txt := DAT || "/avatars/" || username || ".avt"
+      if height >= 180 & height <= 185 then
+         height:=0.7
+      else if height >= 175 & height <= 179 then
+         height:=0.675
+      else if height >= 170 & height <= 174 then
+         height:=0.65
+      else if height >= 165 & height <= 169 then
+         height:=0.625
+      else if height <= 164 then
+         height:=0.6
+      else
+         height:=0.8
+      mkdir (DAT || "/users/" || username)
+      txt := DAT || "/users/" || username || "/" || username || ".avt"
            
       f := open(txt, "w") | stop("can't write to ", txt)
 
@@ -834,7 +740,7 @@ method handle_check2(ev)
      facecontent := reads(facefile,stat(face).size)
      close(facefile)
  
-     facedestination := DAT || "/avatars/" || username || ".gif"
+     facedestination := DAT || "/users/" || username || ".gif"
      facefile1 := open(facedestination,"w")
      write(facefile1,facecontent)
      close(facefile1)
@@ -863,31 +769,8 @@ method handle_check2(ev)
       overlay_set := OverlaySet()
       overlay_set$set_pos("0", "0")
       overlay_set$set_size("600", "600")
-      #
-      #  FIRST PAGE
-      #
-      overlay_first := OverlayItem()
-      page1:=Panel("pos=0,0", "size=600,600", "bg=white")
-      pic0:=Image()
-      pic0$set_pos("20%","15%")
-      pic0$set_size(360,360)
-      pic0$set_filename(pic_path||"amaker_main.gif")
-      page1.add(pic0)
-      #overlay_first$add(pic0)
-      page1$set_attribs("bg=white")
-      next1:= TextButton("label=Start Building an Avatar", "font=serif,18,bold" ,"fg=blue","pos=30%,80%")
-      next1.connect(self, "handle_build", ACTION_EVENT)
-      connect(self, "handle_build", ACTION_EVENT)
-      page1$add(next1)
 
-      #next2:= TextButton("label=Edit an Existing Avatar","font=serif,12,bold" ,"fg=Green","pos=40%,90%")
-      #next2.connect(self, "handle_edit", ACTION_EVENT)
-      #connect(self, "handle_edit", ACTION_EVENT)
-      #page1$add(next2)
-
-      overlay_first$add(page1)
-      overlay_set$add(overlay_first)
-      overlay_set$set_which_one(overlay_first)
+      # A former title page was deleted.
    
       #
       #  Page number : 2  First pane 
@@ -987,7 +870,7 @@ method handle_check2(ev)
       text_list_1.set_size("530", "150")
       text_list_1.set_draw_border()
       text_list_1.set_attribs("font=mono,12,italics,bold")
-      text_list_1.set_contents(["License:"," ", "   * This is free software distributed under the GNU Public License(GPL).", "   * I understand the Unicron system is experimental research software.", "   * I understand it may crash at any time! :-)", "   * I will not hold NMSU or the Unicron project liable for problems.", "   * I will behave professionally and not expect a commercial game", "      experience from my free Unicron educational software.", "   * I will report problems and be patient with the staff!"])
+      text_list_1.set_contents(["License:"," ", "   * This is free software distributed under the GNU Public License(GPL).", "   * I understand the Unicron system is experimental research software.", "   * I understand it may crash at any time! :-)", "   * I will not hold the CVE project liable for problems.", "   * I will behave professionally and not expect a commercial game", "      experience from my free Unicron educational software.", "   * I will report problems and be patient with the staff!"])
       npanel.add(text_list_1)
       
       bl:= TextButton("label=Next", "pos=240,500")
@@ -1002,6 +885,7 @@ method handle_check2(ev)
       #set_initial_focus(ntext)
       overlay_second$add(page2)
       overlay_set$add(overlay_second)
+      overlay_set$set_which_one(overlay_second)
 
 #
       # Third Page -------------Second panel of Page 2
@@ -1361,7 +1245,7 @@ initially(a[])
    $else
       ps := "\\"
    $endif
-   output_path := DAT ||ps||"avatars"||ps
+   output_path := DAT ||ps||"users"||ps
    pic_path :=    DAT ||ps||"textures"||ps
    pass_path :=   DAT ||ps||"users"
 
@@ -1398,20 +1282,6 @@ initially(a[])
    shapelist_:=["dog", "penguin", "human"]
   
 end
-
-
-#class amakerWrapper()
-#
-#method invoke()
-#   local a
-#   gui::dispatcher := N3Dispatcher()
-#   count:=0
-#   a:=amaker()
-#   a.show_modal()
-#end
-#initially(a[])
-#   self.Dialog.initially()
-#end
 
 procedure rerender()
    local body_pic:=0
@@ -1718,8 +1588,8 @@ class gif2avt : Dialog(quit_button,
         
       win3:=WOpen("size=512,512")
       CopyArea(win2,win3,0,0,WAttrib(win2,"width"),WAttrib(win2,"height"),xoffset,yoffset)
-      WriteImage(win3,output_path||username||".GIF")|stop("failed")
-      imagename:=output_path||username||".GIF"
+      WriteImage(win3,output_path||username||".gif")|stop("failed")
+      imagename := output_path || username || ".gif"
       WClose(win2)
       WClose(win3)
       WClose(img)    
