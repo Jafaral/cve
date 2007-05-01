@@ -167,7 +167,6 @@ class UserValid : Dialog()
          l := Label("label= Username exists already; choose another username",
 		    "pos=50%,33%","align=c,c")  
          }
-
       else if unvalidu = 2 then {
          l := Label("label=You need to provide a login name",
 		    "pos=50%,33%","align=c,c")
@@ -554,19 +553,18 @@ method handle_check2(ev)
       unvalidf := 0  
       }
 
-   lastname := ntext1.get_contents()  | ""
-   if lastname == "" then {
-      unvalidl := 1
-      overlay_set$set_which_one(overlay_second)
-      unvd := UnValid()
-      unvd.show_modal()
-      set_focus(ntext1)
-      fail
-      }
+  lastname := ntext1.get_contents()  | ""
+  if lastname == "" then {
+     unvalidl := 1
+     overlay_set$set_which_one(overlay_second)
+     unvd := UnValid()
+     unvd.show_modal()
+     set_focus(ntext1)
+     fail
+     }
    else {
       unvalidl := 0 
       } 
-
    uid := ntext2.get_contents() | ""
    username := uid
    if uid == "" then {
@@ -575,7 +573,7 @@ method handle_check2(ev)
       udt.show_modal()
       set_focus(ntext2)
       fail
-      }
+    }
    else {
       txt := DAT || "/users/" || uid || "/" || uid || ".avt"
       if stat(txt) then {
@@ -734,15 +732,25 @@ write("yes, I statted ", txt)
       close(f)
             write("wrote local avatar file ", image(txt))
                
+      if /face | (trim(face)=="") then face := "dat/textures/smily.gif"
+      if not stat(face) then {
+	 write(&errout, "can't stat ", image(face), ", reverting to smily.gif")
+	 face := "dat/textures/smily.gif"
+	 }
 
-     facefile :=open(face,"ur")
-     write("length of gif file is ",stat(face).size)
-     facecontent := reads(facefile,stat(face).size)
-     close(facefile)
+     if facefile :=open(face,"ur") then {
+	 write("length of gif file is ",stat(face).size)
+	 facecontent := reads(facefile,stat(face).size)
+	 close(facefile)
+	 }
+     else {
+	 write(&errout, "uh oh, no face file")
+	 facecontent := "There was no face."
+	 }
  
      facedestination := DAT || "/users/" || username || ".gif"
      facefile1 := open(facedestination,"w")
-     write(facefile1,facecontent)
+     writes(facefile1,facecontent)
      close(facefile1)
      write("gif file created successfully")
 

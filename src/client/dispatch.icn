@@ -112,15 +112,15 @@ method createavatarfile(ravatarname)
    write(fd, "FACE PICTURE=", ravatarname|| ".gif")
    close(fd)
 
-   giffile := world.avatar_path || ravatarname || ".gif"
+   giffile := world.avatar_path || ravatarname || PS || ravatarname|| ".gif"
 
-   f1 := open(world.avatar_path || "smily.gif","ru")
-   gifcontent := reads(f1,1430)
-   close(f1)
-   fd := open(giffile,"w") | stop("can't write to ", giffile)
-   writes(fd,gifcontent)
-   close(fd)
-
+   if f1 := open("dat/textures/smily.gif","ru") then {
+      gifcontent := reads(f1,1430)
+      close(f1)
+      fd := open(giffile,"w") | stop("can't write to ", giffile)
+      writes(fd,gifcontent)
+      close(fd)
+      }
    return 1
 end
 
@@ -172,7 +172,7 @@ method do_netline(buffer)
          # sysop is 'mute' user. No avatar needed.
          if u[1] == "sysop" then
             fail
-	shape:=world.parser( world.avatar_path || u[1] || ".avt")
+	shape:=world.parser( world.avatar_path || u[1] || PS || u[1] || ".avt")
          # should this use world.avatar_create????
          if /(world.TAvatars[ u[1] ])  then {
             if not stat( world.avatar_path || u[1] || ".avt" ) then 
