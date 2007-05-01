@@ -217,8 +217,10 @@ class CVESceneGraph(
 	 #
 	 # dat/nodes
 	 #
-	 nodeDirHandle := open(self.nodeRPath) | 
+	 nodeDirHandle := open(self.nodeRPath) | {
+            (mkdir(self.nodeRPath) & nodeDirHandle := open(self.nodeRPath)) |
 	    stop("constructDynamicData()::can't open "||self.nodeRPath)
+	 }
 
 	 every dirName := !nodeDirHandle do { # dat/nodes/room
 
@@ -289,8 +291,10 @@ class CVESceneGraph(
       local TavtInfo := table(), usrDirName
       
       if self.genDyn = 1 then {
-	 usrRDirHandle := open(USER_RPATH) |
-	    stop("CVESceneGraph:can't open ",USER_RPATH)
+	 usrRDirHandle := open(USER_RPATH) | {
+            (mkdir(USER_RPATH) & usrRDirHandle := open(USER_RPATH)) |
+             stop("CVESceneGraph:can't open ",USER_RPATH)
+	 }
 
 	 every avtName := !usrRDirHandle do { # dat/users/username
 
@@ -314,7 +318,9 @@ class CVESceneGraph(
 	       #
 	       if not (fin := open(NODERPATH||PS||TavtInfo["node"]||PS||
 				   TavtInfo["name"]||".state", "c")) then {
-		  write("can't create state file")
+		  write("can't create state file ",
+			NODERPATH||PS||TavtInfo["node"]||PS||
+			TavtInfo["name"]||".state")
 		  fail
 	          }
 
@@ -370,8 +376,10 @@ class CVESceneGraph(
                   if not (fin := open(doorPath,"r")) then
                       stop("CVESceneGraph():can't open "||doorPath)
 	       }
-               else
+               else {
+	# rewrite this to do a mkdir on edges/
                    stop("CVESceneGraph():can't open "||doorPath)
+		}
 	    }
             
             while s := cveBuilder.readlin(fin) do s ? {
