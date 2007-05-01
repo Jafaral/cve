@@ -177,12 +177,10 @@ class Server(listen_UDP_sock,
       # handle duplicate logins. since the new one is a
       # valid login, logout the old session.  might want
       # more subtlety here.
-      if x:=getUser(user_id) then {
-         sendtoOne(user_id,
-                   "You are logging in on another machine!",
+      if x := getUser(user_id) then {
+         sendtoOne(user_id, "You are logging in on another machine!",
                    "inform", user_id)
-         writes(Tuser_sock[x],
-                Tsocket_drivers[Tuser_sock[x]].pending_output)
+         writes(Tuser_sock[x], Tsocket_drivers[Tuser_sock[x]].pending_output)
          removeUser(Tuser_sock[x], "noconfirm")
       }
       
@@ -193,6 +191,7 @@ class Server(listen_UDP_sock,
          # Administrative users are ones who have logged in using the
          # command line
          write(driver.socket, "Valid")
+         addUser(driver, "system")
          driver.type := "admin"
       } else {
          addUser(driver, user_id)
@@ -204,18 +203,20 @@ class Server(listen_UDP_sock,
          # users are online.
 
          write(driver.socket, "Valid")
-         sendtoOne(driver.user.name, "Login Completed.", "inform", driver.user.name)
+         sendtoOne(driver.user.name, "Login Completed.",
+		   "inform", driver.user.name)
          sendtoMany(driver.socket, "User " || driver.user.name ||
                     " has logged in. ", "inform", 1)
          sendtoMany(driver.socket, "There are " || *Tuser_sock ||
                     " user(s) online.", "inform", 0)
          sendtoMany( driver.socket,driver.user.name, "Addusers", 1)
-         sendtoOne(driver.user.name, driver.user.name, "Whoami", driver.user.name)
+         sendtoOne(driver.user.name, driver.user.name,
+		   "Whoami", driver.user.name)
          sendtoMany(driver.socket,driver.user.name, "c", 1)
          
          #-----------------------------------------------------new IP strategy
-         # get the real IP from the machine itself using ifconfig/ipconfig
-         # and store it in user.IP field, this will solve the undef problem forever
+         # get the real IP from the machine itself using ifconfig/ipconfig and
+         # store it in user.IP field, this will solve the undef problem forever
          sendtoOne(driver.user.name, " ", "vgetip", driver.user.name)
 
          #
@@ -230,7 +231,8 @@ class Server(listen_UDP_sock,
          #
          # Create the new user's avatar on everyone's client
          #
-         savedPosition := dynStHandler.loadAvatarState(driver.socket,driver.user)
+         savedPosition := dynStHandler.loadAvatarState(driver.socket,
+						       driver.user)
          if savedPosition[4] < 1.5 then
              savedPosition[4] := 1.5
 
@@ -259,12 +261,11 @@ class Server(listen_UDP_sock,
             sendtoOne(driver.user.name, message, "avatar", u.name)
          }
 
-
          # Now, to handle the agents' avatars.
          every avatar := !agents.avatars do {
             # TODO: We need to send an avatar command for each agent avatar
-         }
-         
+	    }
+
          #
          # DYNAMIC STATE HANDLING CODE
          #
@@ -277,7 +278,7 @@ class Server(listen_UDP_sock,
          # previous saved node already
          #
          currNodeName := dynStHandler.getAvatarNodeInfo(user_id,
-                                                        savedPosition[1], savedPosition[3], savedPosition[2])
+                        savedPosition[1], savedPosition[3], savedPosition[2])
          
          
          #
@@ -285,7 +286,8 @@ class Server(listen_UDP_sock,
          #
          if \currNodeName then {
             # save the temporary position in the user object to the Scene Graph
-            dynStHandler.saveSafeAvtState(savedPosition,driver.user,&null,driver.socket)
+            dynStHandler.saveSafeAvtState(savedPosition,driver.user,
+					  &null,driver.socket)
             
             dynStHandler.srvSceneGraph.updateAvatarState(
                                                          user_id, savedPosition[1], savedPosition[2],
@@ -312,10 +314,7 @@ class Server(listen_UDP_sock,
          sendtoOne(driver.user.name,message,"dynstate",driver.user.name)
       }                     
       return
-      
-
    end
-   
 
    #
    # run(): the main loop to service client requests
@@ -2137,8 +2136,9 @@ end
 
    
    #
-   # addUser: enrolls a user to the system. A driver for it should already be placed in the Tsocket_drivers --
-   # this method will modify the driver's user field
+   # addUser: enrolls a user to the system. A driver for it should already be
+   # placed in the Tsocket_drivers -- this method will modify the driver's
+   # user field
    #
    method addUser(driver, uid)
       local new_user
@@ -2374,9 +2374,9 @@ end
       }
 
       (\agents).shutdown()
-      
 
-      logHandler.logit("shutdown(): Unicron Network Server " || version() || " Shutdown Sequence")
+      logHandler.logit("shutdown(): CVE Network Server " ||
+		       version() || " Shutdown Sequence")
 
       logHandler.terminate()
       dynStHandler.terminate()
@@ -2389,7 +2389,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the Unicron CVE $Revision: 1.1.1.1 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.2 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -2469,18 +2469,18 @@ end
       Lusers_to_send:=[]
 
       # the main data structures
-      Tsocket_drivers := table()
-      socket_list := []
-      Tuser_sock  := table() # - same data in both tables, keyed for
-      Tname_group := table() # the group name as key and the group obj as value
-      Tide := table()        # all users in IDE session
+   Tsocket_drivers := table()
+   socket_list := []
+   Tuser_sock  := table() # - same data in both tables, keyed for
+   Tname_group := table() # the group name as key and the group obj as value
+   Tide := table()        # all users in IDE session
 
-      Cmds         := Commands() # server commands table & methods
-      dynStHandler := StateHandler(logHandler) # Dynamic State Handler
-      fileHandler  := fileTransfer(logHandler) # Handling file transfers
-      utils       := Utilities() 
+   Cmds         := Commands() # server commands table & methods
+   dynStHandler := StateHandler(logHandler) # Dynamic State Handler
+   fileHandler  := fileTransfer(logHandler) # Handling file transfers
+   utils       := Utilities() 
 
-      agents := AgentHandler(self)
+   agents := AgentHandler(self)
 end # class Server
 
 #
