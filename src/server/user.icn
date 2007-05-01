@@ -38,7 +38,7 @@ class User(name, position, filename,
       if ftmp := open(avatar_def) then {
          while (line := read(ftmp)) & (not find(".gif", line))
          if find("FACE PICTURE", line) then
-	     avatar_face := "dat/avatars/" || line[14:0]
+	     avatar_face := "dat/users/" || line[14:0]
          close(ftmp)
 
          return avatar_face
@@ -143,36 +143,23 @@ class User(name, position, filename,
          }
   end
 
-method setReginfo(fn,ln,emd,aff)
+   method setReginfo(fn,ln,emd,aff)
       local fd_db, fd
 
-      #if \exists() then {
-      #   fd_db := open(user_db, "db")
-      #   insert(fd_db, name, newpass)
-      #   close_db(fd_db)
-      #   }
-      #if \regexists() then {
-         fd := open(reg_f, "w")
+      if fd := open(reg_f, "w") then {
          write(fd, fn)
 	 write(fd, ln)
 	 write(fd, emd)
 	 write(fd, aff)
          close(fd)
-      #   }
-  end
+         }
+   end
 
    #
    # exists: checks to see if this user exists
    #
    method exists()
-      local db_fd, fd, result
-
-      #if db_fd := open_db(user_db, "dr") then {
-      #   result := fetch(db_fd, name)
-      #   close_db(db_fd)
-      #   return \result
-      #   }
-write("checking exists by opening ", image(auth_f))
+      local fd, result
       if fd := open(auth_f, "r") then {
          result := read(fd)
          close(fd)
@@ -187,7 +174,7 @@ write("checking exists by opening ", image(auth_f))
          result :=  read(fd)
          close(fd)
          return \result
-      }
+	 }
    end
 
 
@@ -198,23 +185,18 @@ write("checking exists by opening ", image(auth_f))
    method create_user(new_password,firstname,lastname,emailid,affiliation)
       local db_fd, fd
 
-      #if db_fd := open_db(user_db, "db") then {
-      #   insert(db_fd, name, new_password)
-      #   close_db(db_fd)
-      #}
-      #saveState()
       mkdir(USER_RPATH||PS||name)
       if fd := open(auth_f, "w") then {
         write(fd, new_password)
         close(fd)
       }
       if fd := open(reg_f, "w") then {
-	write(fd, firstname)
-	write(fd, lastname)
-	write(fd, emailid)
-	write(fd, affiliation)		
-        close(fd)
-      }
+	 write(fd, firstname)
+	 write(fd, lastname)
+	 write(fd, emailid)
+	 write(fd, affiliation)		
+         close(fd)
+	 }
 
       saveState()
    end
@@ -223,21 +205,9 @@ write("checking exists by opening ", image(auth_f))
    # remove_user: removes this user from the user and state dbs
    #
    method remove_user()
-      local db_fd, db
-
-      #every db := (user_db | state_db) do {
-      #   if not (db_fd := open_db(db, "db")) then {
-      #      write("rmuser can't open db ", image(db))
-      #      fail
-      #      }
-      #   delete(db_fd, name)
-      #   close_db(db_fd)
-      #   }
-
       delDir(USER_RPATH||PS||name)
-      rename("dat"||PS||"avatars"||PS||name||".avt",
-	     "dat"||PS||"avatars"||PS||name||".deleted")
-
+      rename(DAT||PS||"users"||PS||name||PS||name||".avt",
+	     DAT||PS||"users"||PS||name||PS||name||".deleted")
    end
 
    method delDir(s)
@@ -249,7 +219,6 @@ write("checking exists by opening ", image(auth_f))
      close (f)
      # Delete the directory itself
      remove(s)
-
    end
 
    #
@@ -259,17 +228,8 @@ write("checking exists by opening ", image(auth_f))
    method saveState()
       local db_fd, fd, s
 
-      #db_fd := open_db(state_db, "db") |
-      #   stop("can't open state db ", image(state_db))
-      #s := position[1] || "|" || position[2] || "|" ||position[3] ||
-      #"|" || position[4]
-      #insert(db_fd, name,s) | stop("insert failed for ", name)
-      #close_db(db_fd)
-
       fd := open(state_f, "w") |
                write("ERROR: can't open state file ", image(state_f))
-      #s := position[1] || "|" || position[2] || "|" ||position[3] ||
-      #                                              "|" || position[4]
 
       s := "name "||name||"\n"||"node "||position[5]||"\n"||
 	  "x "||position[1]||"\n"||
