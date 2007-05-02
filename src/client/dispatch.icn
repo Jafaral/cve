@@ -91,7 +91,7 @@ end
  
 method createavatarfile(ravatarname)
    local f1,fd,gifcontent,attribfile,giffile
-   attribfile := world.avatar_path || ravatarname || ".avt"
+   attribfile := world.avatar_path || ravatarname || PS || ravatarname|| ".avt"
 
    fd := open(attribfile,"w") |  stop("can't write to ", attribfile)
 
@@ -172,11 +172,12 @@ method do_netline(buffer)
          # sysop is 'mute' user. No avatar needed.
          if u[1] == "sysop" then
             fail
-	shape:=world.parser( world.avatar_path || u[1] || PS || u[1] || ".avt")
+	shape:=world.parser( DAT || PS || "users" ||
+			    PS || u[1] || PS || u[1] || ".avt")
          # should this use world.avatar_create????
          if /(world.TAvatars[ u[1] ])  then {
-            if not stat( world.avatar_path || u[1] || ".avt" ) then 
-	    {
+            if not stat( DAT || PS || "users" ||
+			PS || u[1] || PS || u[1] || ".avt" ) then {
                if \createavatarfile(u[1]) then {
 		     msg := " created avatar " ||u[1]|| " from remote user."
 	       	     world.nsh_dialog.write_to_chat_win( msg ) 
