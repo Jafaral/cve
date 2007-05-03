@@ -143,10 +143,10 @@ class avatron : avatar (origx, origy, origz, sex,
       if /ro then fail
       ro.angle:=degree    # update the angle of rotation matrix (e.g. ro)
       X := posx
-      Y := origy+2*height # posy
+      Y := posy
       Z := posz
       mv.x := X
-      mv.y := Y
+      mv.y := Y + origy+2*height
       mv.z := Z
       if *object > 0 then 
 	 object[currObjID].moveAlongAvatar(mv.x,posy,mv.z,degree)
@@ -198,7 +198,10 @@ class avatron : avatar (origx, origy, origz, sex,
    method render()
      local oldwin
 
-      if \isRendered then return
+      if \isRendered then {
+	 # could check mv and ro to see if they need updating
+	 return
+	 }
       isRendered := 1
       oldwin := &window
       &window := !gui::dispatcher.subwins
@@ -213,7 +216,7 @@ class avatron : avatar (origx, origy, origz, sex,
       local S
       PushMatrix()
       height := 0.5
-      mv:=Translate(X , origy+2*height , Z ) 
+      mv:=Translate(X , Y + origy+2*height , Z ) 
       ro:=Rotate(angle,0,1,0)                    
       Scale(xsize, height, zsize)          
       h.render(face_path || face, color, hdchoice) 
