@@ -605,80 +605,52 @@ local av, cam
       }
 end
 
-  method moveDoor(door)
+   method moveDoor(door)
 
-        if \door then
-        {
-            #write("Moving Edge",door.id," ",door.openness," ",door.delt," ",door.direction)
-            if (1.0 > door.delt > 0.0) then
-            {
-                #
-                # If the openness is 0.03 this will not close the door but
-                # just make its value 1.0
-                #
-                door.delt := 0.0
-             }
-            if \(door.delt) = 0 then 
-                {
-
-             
-           		 if door.direction  <=0 then 
-            		 {
-
-              
-		               if find_Audio() then {
-			          world.nsh_dialog.write_to_chat_win("Door open sound playing !!!") 
-			          PlayAudio(SOUNDPATH ||PS||"opendoor.ogg")
-			        }
-	  		       else
-			          world.nsh_dialog.write_to_chat_win("Audio function is not available for door open")  
-
-              		       door.start_opening()
-
-            		 }
-              
-            		else
-            		{
-             
-              
-		               if find_Audio() then 
-                	       {
-			          world.nsh_dialog.write_to_chat_win("Door close sound playing !!!") 
-			          PlayAudio(SOUNDPATH ||PS||"doorsqueak.ogg")
-
-	      		       }
-	  		       else
-			          world.nsh_dialog.write_to_chat_win("Audio function is not available for door close") 
-
-                	       door.start_opening() 
-
-            		} 
-
-                 }
-           else
-              {
-             
-       	         
-       	          door.done_opening()
-        
-       	      }
-           
-       door.delta()
-       }
-    end
+      if \door then {
+	 #write("Moving Edge",door.id," ",door.openness," ",
+	 #	door.delt," ",door.direction)
+      if 1.0 > door.delt > 0.0 then {
+	 #
+	 # If the openness is 0.03 this will not close the door but
+	 # just make its value 1.0
+	 #
+	 door.delt := 0.0
+	 }
+      if \(door.delt) = 0 then {
+	 if door.direction <=0 then {
+	    world.nsh_dialog.write_to_chat_win("Door ", door.id, " is opening")
+	    if find_Audio() then {
+	       PlayAudio(SOUNDPATH ||PS||"opendoor.ogg")
+	       }
+	    door.start_opening()
+	    }
+	 else {
+	    world.nsh_dialog.write_to_chat_win("Door ", door.id, " is closing")
+	    if find_Audio() then {
+	       PlayAudio(SOUNDPATH ||PS||"doorsqueak.ogg")
+	       }
+	    door.start_opening() 
+	    } 
+	 }
+      else {
+	 door.done_opening()
+	 }
+      door.delta()
+      }
+   end
 
 
    #Checking for Audio facilities 
    #
    method find_Audio()
-    local k 
-    every  k:= &features  do 
-    {
-       #write(k)
-       if find("Audio",k) then
-       return 1   # success
-    }
-       fail
+   local k 
+   every k := &features do {
+      #write(k)
+      if find("Audio",k) then
+      return 1   # success
+      }
+      fail
    end
 
 
@@ -695,7 +667,7 @@ end
       Key_Up: {
 	 xdelta := 0.15
 	 while L[1]===(Key_Up|Key_Up_Release) & (L[1|4]===Key_Up) do {
-	    Event();
+	    Event()
 	    if L[1] === Key_Up then Event()
 	    xdelta +:= 0.15
             }
