@@ -87,7 +87,8 @@ local elem
       }
       else if ="WhiteBoard" then {
 	 elem := parsewall(tab(0), f)
-	 elem := WhiteBoard ! (push(elem.coords, elem.texture,self.dispatcher,self, self.opMode))
+	 elem := WhiteBoard ! (push(elem.coords, elem.texture,
+				    self.dispatcher,self, self.opMode))
 	 put(L, elem)
       }
       else if ="Windowblinds" then {
@@ -375,8 +376,10 @@ local field, val
     tab(many(' \t'))
     val := parseval(tab(0),f)
     if self.opMode == ("c"|"C") then {
-      if field=="texture" then val := self.world.find_texture(val)
-    }
+      if field=="texture" then {
+	 val := self.world.find_texture(val)
+         }
+      }
     
     if (field == "action") then {
        /(x["actors"]) := []
@@ -540,20 +543,25 @@ initial tincludes := table()
    if line := read(currentf) then {
       line[find("#", line):0] := ""                 # Strip out comments
       if match("include ", line) then {
-	  fn := trim(line[9:0], ' \t')
-	  if f2 := open(DAT || PS || fn) then {
-	      push(tincludes[f], f2)
-	      return readlin(f)
-	  } else {
-	      write(&errout, "can't open include in ", image(line))
-	  }
-      }
+	 fn := trim(line[9:0], ' \t')
+	 if f2 := open(DAT || PS || fn) then {
+	    push(tincludes[f], f2)
+	    push(world.texture_path, Pathname(DAT || PS || fn))
+	    return readlin(f)
+	    }
+	 else {
+	    write(&errout, "can't open include in ", image(line))
+	    }
+	 }
       return line
       }
    else {
       close(currentf)
       if * (tincludes[f]) > 1 then {
 	 pop(tincludes[f])
+	 if find(world.texture_path[1], image(currentf)) then {
+	    pop(world.texture_path)
+	    }
 	 return readlin(f)
          }
       }
@@ -608,4 +616,16 @@ initially(opMode,sceneGraph,world,dispatcher)
    self.dispatcher := dispatcher
    self.world  := world
    self.utils := Utilities()
+end
+
+procedure Pathname(s)                  #: obtain path of filename
+
+   local s2
+   # global _slash
+
+   s2 := ""
+   s ? {
+      while s2 ||:= tab(upto('\\/')+1)
+      return s2
+      }
 end
