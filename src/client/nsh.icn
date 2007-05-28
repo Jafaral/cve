@@ -19,6 +19,7 @@ procedure main( args )
    MODEL_NAME := "Science Hall"
    if fin := open(CONFIG) then {
        DAT := "dat" || PS || (read(fin) ? (="model " & tab(0)))
+       if *DAT < 5 then DAT := "dat" || PS || "uidaho"
        close(fin)
    }
    # read config.cve, override defaults after selecting either
@@ -33,11 +34,11 @@ procedure main( args )
 #   else write("didn't see where I was to chdir to; staying put in ", cwd)
 
    # open up a splash screen
-   if &window := open("NMSU CS", "g", "canvas=hidden",
-		      "image=" || DAT || "/images/splash.gif") then {
+   if &window := open("CVE", "g", "canvas=hidden",
+		      "image=" || DAT ||PS|| "images"||PS||"splash.gif") then {
       dw := WAttrib("displaywidth")
       dh := WAttrib("displayheight")
-      if w2 := open("NMSU CS", "g", "size=100,100", "pos=0,0") then {
+      if w2 := open("CVE", "g", "size=100,100", "pos=0,0") then {
 	 WAttrib(w2, "width="||(dw-8), "height="||(dh-80))
          Zoom(&window,w2,0,0,WAttrib("width"),WAttrib("height"),0,0,dw-8,dh-80)
 	 close(&window)
@@ -48,8 +49,8 @@ procedure main( args )
 	 }
       }
    else {
-      write("couldn't open ", DAT ,"/images/splash.gif")
-      write(chdir())
+      write("chdir ", chdir())
+      stop("couldn't open ", DAT ,"images", PS, "splash.gif")
       }
 
 $ifdef PLINK
