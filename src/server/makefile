@@ -20,7 +20,7 @@ UFILES= server.u group.u user.u general.u \
 .icn.u:
 	$(UC) $(UFLAGS) $<
 
-all: model account_admin create_db cved watchdog 
+all: account_admin create_db cved watchdog 
 
 model: 
 	cd ../model && make
@@ -36,7 +36,7 @@ watchdog: watchdog.icn
 create_db: create_db.icn general.u
 	$(UC) -G create_db.icn general.u
 
-cved: $(UFILES)
+cved: model $(UFILES)
 	$(UC) -B cved.u version.u sSceneGr.u
 	$(COPY) cved$(EXE) ../../bin
 #	cd service && make
