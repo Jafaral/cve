@@ -19,6 +19,21 @@ $include "../defaults.icn"
 link graphics
 link io
 link "../ide/fontdialog"
+link "../ide/IDE"
+link "../ide/matchparen"
+
+#------------------------------------------
+
+$ifdef _UNIX
+   $define PATHSEP "/"
+$else # implies Windows for now
+   $define PATHSEP "\\"
+$endif
+
+$define lpr "enscript -b \" \" -1 -Plexnormal"
+
+#------------------------------------------
+
 
 global uname,pass1,pass2
 global unamer,passr,fname,lname,aff,eid
@@ -204,7 +219,7 @@ class ProjectMenubar(new_Project,
 		     menu_1, exit_menu_item,
 		     classbrowser_100, classbrowser_50, classbrowser_normal,
 		     classbrowser_submenu, close_file, compile_only,
-		     compile_options, copy, cut, find, font, gotoline,
+		     compile_options, copy, cut, findv, font, gotoline,
 		     insert_class, insert_menu, insert_method, insert_proc,
 		     ivib, make_exe, match_parenthesis,
 		     menu_10, menu_11, menu_12, menu_2, menu_6, menu_7, menu_9,
@@ -222,7 +237,9 @@ class ProjectMenubar(new_Project,
 		     ConsoleApp, makeClean, makeCleanAll, menu_separator,
 		     menu_separator2, connect_menu, disconnect_menu,
 		     menu_act, pswd_menu, avt_menu, face_menu, reg_menu,
-                     cppProjectEditor)
+                     cppProjectEditor, first_x, second_x, replacestr, 
+		     findnext, ui_programming_envi, tutorial_overview,
+		     ivib_interface_builder)
 
 
    method on_close_file(ev)
@@ -245,6 +262,7 @@ class ProjectMenubar(new_Project,
          view.uide.handle_openfile( , tab_label)
          }
       else {
+         chdir(filedirectory)
          system("ivib " ||view.uide.CurrentTabItem().label, L) | 
 	        view.write_to_chat_win("system failed")
        }
@@ -276,7 +294,7 @@ class ProjectMenubar(new_Project,
    local f, L, line
    if view.editor_tab()==="yes" then {
       L := view.uide.CurrentEditBox().get_contents() | []
-      if f := open(view.lpr, "pw") then {
+      if f := open(lpr, "pw") then {
 	 every line := !L do {
 	 line := trim(line, '\^m')
 	 write(f, line)
@@ -315,6 +333,14 @@ class ProjectMenubar(new_Project,
 	 view.uide.handle_files()
    end
 
+   method on_find_next(ev)
+     view.uide.findstring(findstr)
+     first_x := (view.uide.CurrentEditBox().cursor_x-*dialog_value[1])
+     second_x := view.uide.CurrentEditBox().cursor_x
+     view.uide.CurrentEditBox().handle_select_str(ev, first_x, second_x, view.uide.CurrentEditBox().cursor_y)
+
+   end
+
    method on_goto_line(ev)
    local oldwindow
       if view.editor_tab()==="yes" then {
@@ -329,6 +355,15 @@ class ProjectMenubar(new_Project,
    end
 
    method on_match_parenthesis(ev)
+       local L:=[],i,pos1:=0,pos2:=1, line_contents:="", FileBuffer, mparens
+       FileBuffer := ide.CurrentEditBox().get_contents()
+       file_contents := ""
+
+       every file_contents ||:= !FileBuffer
+
+       mparens := MatchParen()
+       mparens.test(file_contents)
+
    end
 
    method on_paste(ev)
@@ -336,17 +371,54 @@ class ProjectMenubar(new_Project,
    end
 
    method on_replace(ev)
-   local oldwindow
-   /findstr := ""
-   oldwindow := &window
-   &window := view.win
-   if TextDialog("Replace what with what: ",,
-		[(\findstr | ""),""],60)=="Okay" then {
-		Notice("replace is not implemented yet")
-		# wu_replace(dialog_value[1], dialog_value[2])
-      }
-   &window := oldwindow 
+      local oldwindow
+      view.uide.CurrentEditBox().cursor_x := view.uide.CurrentEditBox().cursor_y := 1
+
+      /findstr := ""
+      /replacestr := ""
+
+      oldwindow := &window
+      &window := win
+       if TextDialog("Replace what with what: ",,
+          [(\findstr | ""),""],60)=="Okay" then {
+          findstr := dialog_value[1]
+          view.uide.findstring(findstr)
+          }
+       first_x := view.uide.CurrentEditBox().cursor_x-(*dialog_value[1])
+       second_x := view.uide.CurrentEditBox().cursor_x
+       wu_replace(ev, first_x, second_x, dialog_value[2])
+      &window := oldwindow
    end
+
+   method wu_replace(e, first_x, second_x, replace_str)
+      view.uide.CurrentEditBox().start_handle(e)
+      mark_x := first_x
+      mark_y := cursor_y := view.uide.CurrentEditBox().cursor_y
+      cursor_x := second_x
+      view.uide.CurrentEditBox().end_handle(e)
+
+      view.uide.CurrentEditBox().handle_select_str(e, first_x, second_x, view.uide.CurrentEditBox().cursor_y)
+      view.uide.CurrentEditBox().handle_cut(e)
+      InsertString(first_x, second_x, replace_str)
+   end
+
+   method InsertString(first_x, second_x, replace_str)
+      local l, oldy , m, e, p1, p2, wchar
+      l := view.uide.CurrentEditBox().get_contents() 
+      oldy := view.uide.CurrentEditBox().cursor_y
+      wchar := &letters
+
+      m := l[oldy]
+      e := *m
+      p1 := m[1:\first_x]
+      p2 := m[\first_x+1 : e+1]
+      m := [p1 || replace_str || " " ||\p2]
+
+      l := l[1: oldy] ||| m ||| l[oldy+1:0]
+      view.uide.CurrentEditBox().set_contents(l) 
+      view.uide.goto_line(oldy,1)
+  end
+
 
    method on_select_all(ev)
       if view.editor_tab()==="yes" then view.uide.CurrentEditBox().handle_select_all()
@@ -363,12 +435,9 @@ class ProjectMenubar(new_Project,
          if MsgBox.set_attribs("font=" || font) then {
 	     MsgBox.compute_and_invalidate()
 	     every c := (!(view.uide.CurrentTabItem().children)) do {
-#             if find("CollaborativeEditableTextList",\type(c)) then {
-             if \image(c) === "record CollaborativeEditableTextList__state_1(70)" then {
+             if find("CollaborativeEditableTextList", \image(c)) then {
                 c.set_attribs("font=" || font)
-		write("set font for ", image(c))
 		\c.compute_and_invalidate()
-		write("set font for ", image(c))
 	      }
              }
 	   }
@@ -639,10 +708,49 @@ class ProjectMenubar(new_Project,
    end
 
 
+method on_ui_programming_envi(ev)
+   handle_help("doc/unicon/utr7.htm",
+               "http://www.cs.arizona.edu/icon/docs/ipd271.htm")
+end
+
+method on_tutorial_overview(ev)
+   handle_help("doc/icon/ipd266.htm",
+               "http://www.cs.arizona.edu/icon/docs/ipd266.htm")
+end
+
+method on_ivib_interface_builder()
+   handle_help("doc/unicon/utr6.html",
+               "http://unicon.sourceforge.net/utr/utr6.html")
+end
+
+   method handle_help(filename, URL)
+      local URL2 := "", f
+      if \docpath then
+         URL := "file://" || map(\docpath || filename,"/",PATHSEP)
+$ifdef _UNIX
+      if find("netscape", \browser) then
+         URL2 := " -remote 'openURL(" || URL || ")'"
+      else URL2 := " " || URL
+      proc("system",0)(\browser || " " || URL2 || " &>ui.err &")
+      delay(800)
+      if f := open("ui.err") then {
+         if find("not running", read(f)) then
+            proc("system",0)(\browser || " " || URL || " &>ui.err &")
+         close(f)
+         remove("ui.err")
+      }
+$else
+         proc("system",0)(\browser || " " || URL) # || " &")
+      #      s := \browser[2:-1] || " " || URL
+      #      proc("system",0)(s,,,,1)
+$endif
+   end
+
+
 method on_users_guide(ev)
    if view.users_guide_file === 0 then {
       view.new_browsing_tabitem(,HELP_PATH||PS||"userguide.html",2)
-      view.on_send_url()
+      ##view.on_send_url()
       (view.VCSC_tab.get_which_one()).set_label("User's Guide")
       }
    view.users_guide_file +:= 1
@@ -651,7 +759,7 @@ end
 method on_command_reference(ev)
    if view.commands_file === 0 then {
       view.new_browsing_tabitem(,HELP_PATH||PS||"commands.html",2)
-      view.on_send_url()
+      #view.on_send_url()
      (view.VCSC_tab.get_which_one()).set_label("Commands Reference")
     }
    view.commands_file+:=1
@@ -1104,14 +1212,20 @@ method Menu_Bar()
     select_all.set_label("Select All")
     select_all.connect(self, "on_select_all", ACTION_EVENT)
     menu_11.add(select_all)
-    find := TextMenuItem()
-    find.set_label("Find")
-    find.connect(self, "on_find", ACTION_EVENT)
-    find.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>~~~>>>~~~~~~~>6>~~~>6>~~~~~~~>>>~~~>>>~~~~~~>>>>>~>>>>>~~~~~>6>>>~>6>>>~~~~>>>>>>>>>>>>>~~>>6>>>5>>6>>>>>~>>6>>>5>>6>>>>>~>>6>>>5>>6>>>>>~>>>>>>>~>>>>>>>~>6>>>~~~~~>6>>>~>6>>>~~~~~>6>>>~>>>>>~~~~~>>>>>~~~~~~~~~~~~~~~~")
-    menu_11.add(find)
+    findv := TextMenuItem()
+    findv.set_label("Find")
+    findv.connect(self, "on_find", ACTION_EVENT)
+    findv.set_img_left("16,c1,5554>>5554>>5555555>6V555>6V55555544>))544>))5555546<>V546<4V555554>>))>>>>)V55554665>V)>665>V55<>654>V(>554>V454>>))VVV>>))Vv)546554V555>55<>)54654>V555>55<>)54654>V555>55<>)54654>V555>554>V5>>)))V555>>>))v5555555555555555555555555555555555555555555555555")
+    menu_11.add(findv)
+    findnext := TextMenuItem()
+    findnext.set_label("Find Next")
+    findnext.connect(self, "on_find_next", ACTION_EVENT)
+    findnext.set_img_left("16,c1,554>>54>>555555555464546)555555555454446)<555555544>4>>4>>555555546<>V)6<)555555546<)v)6<)5555554>>>>v>4>>)55555>56<>5><54v55555>56<>5)(54v55555>vvvv5vvvvv5555555555555555555555555555555ii555555555555555ij>55555)5)5VV>>>V))555555555555V))555555555555>>5555")
+    menu_11.add(findnext)
     replace := TextMenuItem()
     replace.set_label("Replace")
     replace.connect(self, "on_replace", ACTION_EVENT)
+    replace.set_img_left("16,c1,55555<4<55555555555555445555555555<4<5445555555554222544<455555554532544544555555533154454455555525515445445555552221<4444555555555555555555555555555555555555555)55555522254SS'5)55)5555314S/'T55>))>553314S/555555>5525514s-'S5555555222154ST'5555555555555555")
     menu_11.add(replace)
     gotoline := TextMenuItem()
     gotoline.set_label("Go To Line ...")
@@ -1222,7 +1336,7 @@ method Menu_Bar()
     menu_12.add(menu_separator)
 
     makeCPP_compileJava := TextMenuItem()
-    makeCPP_compileJava.set_label("Make/Compile Project")
+    makeCPP_compileJava.set_label("Compile Project")
     makeCPP_compileJava.connect(self, "on_make_compile_Project", ACTION_EVENT)
     menu_12.add(makeCPP_compileJava)
     makeClean := TextMenuItem()
@@ -1285,6 +1399,18 @@ method Menu_Bar()
     command_reference_menu.set_label("Command Reference")
     command_reference_menu.connect(self, "on_command_reference", ACTION_EVENT)
     menu_2.add(command_reference_menu)
+    ui_programming_envi := TextMenuItem()
+    ui_programming_envi.set_label("UI Programming Enivironment")
+    ui_programming_envi.connect(self, "on_ui_programming_envi", ACTION_EVENT)
+    menu_2.add(ui_programming_envi)
+    tutorial_overview := TextMenuItem()
+    tutorial_overview.set_label("Tutorial Overview")
+    tutorial_overview.connect(self, "on_tutorial_overview", ACTION_EVENT)
+    menu_2.add(tutorial_overview)
+    ivib_interface_builder := TextMenuItem()
+    ivib_interface_builder.set_label("IVIB Interface Builder")
+    ivib_interface_builder.connect(self, "on_ivib_interface_builder", ACTION_EVENT)
+    menu_2.add(ivib_interface_builder)
     about_menu:= TextMenuItem()
     about_menu.set_label("About")
     about_menu.connect(self, "on_about", ACTION_EVENT)
