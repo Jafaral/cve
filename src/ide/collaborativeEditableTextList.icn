@@ -5,6 +5,7 @@
 #							       #
 #                       
 ################################################################
+import UniconPackage
 
 link graphics
 
@@ -13,6 +14,7 @@ import undo
 import lang
 
 $include "guih.icn"
+$include "ytab_h.icn"
 
 record undo_rec(undo_type, undo_list, undo_x, undo_y, undoend_x, undoend_y, redo_type, redo_list, redo_x, redo_y, redoend_x, redoend_y)
 
@@ -56,7 +58,9 @@ class CollaborativeEditableTextList : EditableTextList (
    donedrag, # Takent from old-version editabletextlist
    highlightcolor, # Takent from buffertextlist
    autoindent, # Takent from buffertextlist
-   scroll_y  # Takent from buffertextlist
+   scroll_y,  # Takent from buffertextlist
+   errorLineNumber,
+   doReparse
    )
 
    method get_view_x_padding()
@@ -729,6 +733,23 @@ class CollaborativeEditableTextList : EditableTextList (
   			# in the server send the event to all the users in the Tide table in the server		
 		}
               }
+
+
+      if \autoindent then{ 
+	 str := contents[cursor_y - 1]
+	 i := 1
+
+         while i < *str + 1  do {	    
+            case str[i] of { 
+               " "     : handle_default(" ")
+               "\t"    : handle_tab_text("\t")
+               default : i := *str +2
+               }
+            i +:= 1
+	    }
+        }
+      # Reparse code when the cursor moves in the Y axis
+      ReparseCode( )
    end
 
    method handle_default(e)
@@ -802,7 +823,7 @@ class CollaborativeEditableTextList : EditableTextList (
          fire(CONTENT_CHANGED_EVENT, e)
       }
 
-      if (cursor_x ~= old_cursor_x) | (cursor_y ~= old_cursor_y) then {
+      if (\cursor_x ~= old_cursor_x) | (\cursor_y ~= old_cursor_y) then {
          moved := 1
          if /changed then {
             self.constrain_line()
@@ -825,41 +846,125 @@ class CollaborativeEditableTextList : EditableTextList (
       }
    end
 
-   method handle_event(e)
-      (\self.vsb).handle_event(e)
-      (\self.hsb).handle_event(e)
-      
+   # Method modified by RAE    
+   #
 
-      if e === (&lpress | &rpress | &mpress) then
-         handle_press(e)
-      else if e === (&ldrag | &rdrag | &mdrag) then
-         handle_drag(e)
-      else if e === (&lrelease | &rrelease | &mrelease) then
-         handle_release(e)
-      else if \self.has_focus then {
-         case e of {
-            Key_Home : handle_key_home(e)
-            Key_End : handle_key_end(e)
-            Key_PgUp : handle_key_page_up(e)
-            Key_PgDn : handle_key_page_down(e)
-            Key_Up : handle_key_up(e)
-            Key_Down : handle_key_down(e)
-            Key_Left : handle_key_left(e)
-            Key_Right : handle_key_right(e)
-            "\b" : handle_delete_left(e)
-            "\r" | "\l": handle_return(e)
-            "\^k" : handle_delete_line(e)
-            "\^a" : handle_select_all(e)
-            "\^e" : handle_end_of_line(e)
-            "\d" | "\^d" : handle_delete_right(e)
-            "\^x" :  handle_cut(e)
-            "\^c" :  handle_copy(e)
-            "\^v" :  handle_paste(e)
-            "\^z" :  handle_undo(e)
-            "\^y" :  handle_redo(e)
-            default : handle_default(e)
+   method handle_event(e)
+      local old_contents_size, old_mw, E
+
+      if E := (\self.vsb).handle_event(e) then 
+      {
+         #
+         # Handled by VSB; amend line number and refresh contents
+         #
+         self.constrain_cursor()
+         self.refresh()
+         text_area_to_high()
+      } 
+      else if E := (\self.hsb).handle_event(e) then 
+      {
+         #
+         # Handled by HSB; amend left offset and refresh
+         #
+         self.constrain_cursor()
+         self.refresh()
+         text_area_to_high()
+      } 
+      else 
+      {
+         if e === -11 then fail # window closed, nothing to do?
+         old_contents_size := *contents
+         #old_mw := TextWidth(cwin, contents[long_line])
+         changed := moved := &null
+         if integer(e) = (&lpress ) then
+            handle_press(e)
+         else if integer(e) = (&ldrag ) then
+            handle_drag(e)
+         else if integer(e) = &mpress then
+            simulate_wheelbutton()
+         else if integer(e) = (&lrelease ) then
+            handle_release(e)
+         else if \self.has_focus then 
+         {
+
+            case e of 
+            {
+               Key_Home : handle_key_home(e)
+               Key_End : handle_key_end(e)
+               Key_PgUp : handle_key_page_up(e)
+               Key_PgDn : handle_key_page_down(e)
+               Key_Up : handle_key_up(e)
+               Key_Down : handle_key_down(e)
+               Key_Left :    handle_key_left(e)
+               Key_Right : handle_key_right(e)
+               #"\t" : handle_tab_text(e)    #not working
+               "\b" : handle_delete_left(e)
+               "\r" | "\l": handle_return(e)
+               "\^k" : handle_delete_line() #handle_nodefault()
+               "\^a" : handle_start_of_line(e)
+               "\^e" : handle_end_of_line(e)
+               "\d" | "\^d" : handle_delete_right(e)
+               "\^x" :  handle_cut(e)
+               "\^c" :  handle_copy(e)
+               "\^v" :  handle_paste(e)
+               "\^z" :  handle_undo(e)
+               "\^y" :  handle_redo(e)
+               # "\^s" :  handle_stringsearch()
+               default : handle_default(e)    #not working
+            }
+         }
+
+         if \moved then 
+         {
+            #
+            # Cursor moved.  Make sure still on screen; update scrollbars,
+            # and refresh text.
+            #
+
+    	    # Reparse code when the cursor moves in the Y axis
+	    case e of 
+            {
+              	Key_PgUp | Key_PgDn | Key_Up | Key_Down | Key_Home | Key_End : 
+		{
+			# Clear line error since the cursor moved
+			ReparseCode()
+		}	
+	    }
+
+            self.constrain_line()
+            self.refresh(1)
+            text_area_to_high()
+
+            return _Event(e, self, 0)
+
+         } 
+         else if \changed then 
+         {
+            if (*contents ~= old_contents_size) | \long_line | (old_mw ~= TextWidth(cwin, contents[long_line])) then 
+            {
+               #
+               # Contents changed.  Re-compute all internal fields, ensure on
+               # screen and re-display whole object.
+               #
+               self.set_internal_fields()
+               self.constrain_line()
+               self.display()
+
+               # Set reparse flag
+	       doReparse := 1
+
+               #text_area_to_high()
+            } 
+            else 
+            {
+               self.constrain_line()
+               self.refresh(1)
+               text_area_to_high()
+            }
+            return _Event(e, self, 0)
          }
       }
+
    end
 
 
@@ -1032,7 +1137,7 @@ class CollaborativeEditableTextList : EditableTextList (
       # Write the lines
       #
       every i := first_line to last_line do {
-         draw_line(xp+30, yp, i, rev)
+         draw_line(xp+35, yp+5, i, rev)
          yp +:= self.line_height
       }
 
@@ -1052,16 +1157,34 @@ class CollaborativeEditableTextList : EditableTextList (
       si := self.cursor_x - v.first + 1
 
       left_string(self.cbwin, xp, yp, detab(s, self.tab_width))
-      #  if \pegasus.line_no then {
-      Fg(self.cbwin, "pale greyish cyan")  #rectangle color
+ 
+      Fg(self.cbwin, "pale greyish white")  #rectangle color
       yp2 :=  yp + ((asc - desc)/2) - asc
-      FillRectangle(self.cbwin, xp - 35, yp2,
-                    TextWidth(self.cwin, *contents) + 10 , fh) #rectangle pos
-      Fg(self.cbwin, "weak greyish red")   #line_num color
-      left_string(self.cbwin, xp - 30 + TextWidth(cwin, " ") , yp, i)  #line_num pos
-      #  }
-      Fg(cbwin, "black")
+      FillRectangle(self.cbwin, xp - 35, yp2, 40, fh) #rectangle pos
+      Fg(self.cbwin, "weak greyish blue")   #line_num color
+      #left_string(self.cbwin, xp - 30 + TextWidth(cwin, " ") , yp, i)  #line_num pos
+      left_string(self.cbwin, xp - TextWidth(self.cwin, i) - 3 , yp, i)  #line_num pos
 
+      Fg(cbwin, "black")
+############################################
+
+     # Check if an error line has been set.
+      if \errorLineNumber then
+      {
+		# Check if this string belong to the error line
+		if ( i = errorLineNumber ) then
+		{
+			# Set error line color (red)
+			Fg( self.cbwin, "Red" )
+		}
+      }
+
+
+      # Added by RAE =================================
+      left_string_unicon ( self.cbwin, xp, yp, s, i )
+      #===============================================
+
+############################################
       if (v.index = \self.cursor_y) & (v.first <= \self.cursor_x <= v.last) then {
          if \self.has_focus then {
             cw := Clone(self.cbwin, "bg=red", "fg=white")
@@ -1116,6 +1239,56 @@ class CollaborativeEditableTextList : EditableTextList (
          }
       }
    end
+
+   #
+   # I am not finished with this method - nclayton
+   #
+   method handle_stringsearch(s)
+      local dlg
+      if /s then  {
+         dlg := name_dlg()
+         dlg.msg := "Enter Search String: "
+         dlg.show_modal()
+         s := dlg.get_result() | fail
+      }
+
+      write(s)
+   end
+
+   #
+   method toggle_autoindent()
+      if \autoindent then  autoindent:= &null
+      else autoindent := 1
+   end
+   #Not a very good simulation !!!
+   method simulate_wheelbutton()
+
+      if \self.has_focus then {
+         scroll_y := &y
+
+         while Event() === &mdrag do {
+            if &y > scroll_y then {
+               handle_key_down()
+               handle_key_down()
+               handle_key_down()
+            }
+
+            if &y < scroll_y  then {
+               handle_key_up()
+               handle_key_up()
+               handle_key_up()
+            }
+            self.constrain_line()
+            self.refresh(1)
+            text_area_to_high()
+         }
+      }
+   end
+
+   #like emacs hl-line-mode
+   method hl_line_mode()
+   end
+   #
 
    #
    # Return the intersection of the range f1-t1 and f2-t2, or
@@ -1329,8 +1502,8 @@ class CollaborativeEditableTextList : EditableTextList (
       local lineno_space
       lineno_space :=0
       # if \pegasus.line_no then
-      lineno_space := TextWidth(cwin,*contents) +5
-      return (lineno_space +(self.view.x - (\self.hsb).get_value())+5 | self.view.x)
+      lineno_space := TextWidth(cwin,*contents) +3
+      return (lineno_space +(self.view.x - (\self.hsb).get_value()) | self.view.x)
    end
 
    method reset_drag()
@@ -1389,9 +1562,398 @@ class CollaborativeEditableTextList : EditableTextList (
       mark_y := i
       cursor_y := i
       cursor_x := *contents[i] + 1
-      write(mark_x," ---- ",mark_y," ---- ",cursor_x," ---- ",cursor_y)
       end_handle(e)
    end
+
+   # Added by RAE =========================================================================================
+   # New left_string for the UniconTextList
+   method left_string_unicon(win, x, y, s, currentLine)
+	local i, token, last_s_Position, new_s_Position, off
+
+	y +:= (WAttrib(win, "ascent") - WAttrib(win, "descent")) / 2
+		
+	# Check if an error line has been set.
+	if \errorLineNumber then
+	{
+		# Check if this string belong to the error line
+		if ( currentLine = errorLineNumber ) then
+		{
+			# Set error line color (red)
+			Fg( win, "Red" )
+
+			# Print the string
+			DrawString( win, x, y, s )
+				
+			# Exit this method
+			return
+		}
+	}		
+		
+	# Reinitilize error counter in the yyerror function.  This is done in order to avoid
+	# the istop function being called from within the yyerror function when the merr error
+	# counter gets to 10.  This is only helpful within this syntax coloring procedure.
+	yyerror( "reinitilize merr errors" )
+
+	# Reinitilize lexical analyzer
+	yyin := s
+	yylex_reinit()
+
+	# Initialize string s position variables
+	off             := 0
+	new_s_Position  := 1
+	last_s_Position := 1
+
+if find (".java",tab_label) then {
+	# Get string s tokens
+	while ( (token := yylex()) ~=== EOFX ) do
+	{
+
+		# Set token color
+		case ( token ) of
+		{
+		#Java Keywords and Reserved-words
+
+			ASSERT						: {
+  									#Font(win,"serif,17,bold")
+									Fg(win, "Gray")
+									}
+			BOOLEAN | DOUBLE | BYTE | INT | SHORT | CHAR | 
+			FINAL | STATIC | VOID | LONG | CONST | FLOAT	: {
+									#Font(win,"serif,17")
+									Fg(win, "Dark Brown")
+									}
+			ABSTRACT | CONTINUE | FOR | NEW | SWITCH |
+			DEFAULT | GOTO | PACKAGE | SYNCHRONIZED |DO |
+			IF | PRIVATE | THIS | BREAK | IMPLEMENTS | 
+			PROTECTED | THROW | ELSE | IMPORT | PUBLIC |
+			THROWS | CASE | ENUM | INSTANCEOF | RETURN |
+			TRANSIENT | CATCH | EXTENDS | TRY | INTERFACE |
+			CLASS | FINALLY | STRICTFP | VOLATILE | NATIVE |
+			SUPER | WHILE | FALSE | NULL | TRUE | APPLET	: {
+  									#Font(win,"serif,17,bold")
+									Fg(win, "Black")
+									}
+			STRING | SYSTEM | EVENT | GRAPHICS | OBJECT |
+			RECTANGLE | BUTTON | EXCEPTION | MATH | COLOR |
+			STRINGBUFFER | IOEXCEPTION | ENUMERATION	:{ 
+									#Font(win,"serif,17,bold")
+									Fg(win, "Whitish Blue")
+									}
+
+			OUT | PRINT | PRINTLN | MAIN | INIT | CLOSE 	:{
+									#Font(win,"serif,17")
+									Fg(win, "Deep Blue")
+									}
+
+			default						: {
+									#Font(win,"serif,17")
+									Fg(win,"Black")
+									}
+
+		}
+		
+		# Get token end position in string s
+		new_s_Position := yytoken["column"] + *yytoken["s"] - 1
+
+		# Print the string
+		DrawString(win, x, y, s[ last_s_Position : ( new_s_Position + 1 ) ] )
+			
+		# Get the printed text of string s offset
+		off := TextWidth(win, s[ last_s_Position : ( new_s_Position + 1 ) ] )
+
+		# Get the new last string s starting position
+		last_s_Position := new_s_Position + 1
+			
+		# Add the offset to the x position
+		x +:= off
+		
+
+	}
+	
+
+	# Draw the rest of the string s that was not a token
+        if \find("#",s[1]) then Fg( win, "Dark Green" )
+	else Fg( win, "Dark Grey")
+	DrawString( win, x, y, s[ last_s_Position : ( *s + 1 ) ] )
+}
+else if find (".cpp",tab_label) then {
+	# Get string s tokens
+	while ( (token := yylex()) ~=== EOFX ) do
+	{
+
+		# Set token color
+		case ( token ) of
+		{
+		#C++ Keywords and Reserved-words
+
+			AUTO | BOOL | CHAR | CONST | DOUBLE | FLOAT | 
+			INT | LONG | MUTABLE | REGISTER | SHORT | 
+			SIGNED | STATIC | UNSIGNED | VOID | VOLATILE |
+			WCHAR_T						: Fg(win, "Dark Brown")
+
+			ASM | BREAK | CASE | CATCH | CLASS | 
+			CONST_CAST | CONTINUE | DEFAULT | DELETE | DO |
+			DYNAMIC_CAST | ELSE | ENUM | EXCEPT | EXPLICIT |
+			EXPORT | EXTERN | FALSE | FINALLY | FOR | FRIEND |
+			GOTO | IF | INLINE | NAMESPACE | NEW | OPERATOR |
+			PRIVATE | PROTECTED | PUBLIC | REINTERPRET_CAST |
+			RETURN | SIZEOF | STATIC | STATIC_CAST | STRUCT | 
+			SWITCH | TEMPLATE | THIS | THROW | TRUE | TRY | 
+			TYPEDEF | TYPEID | TYPENAME | UNION | USING | 
+			VIRTUAL | WHILE					: Fg(win, "Dark Blue") #Bold
+
+			ONE | TWO | THREE				: Fg(win, "Dark Blue")
+
+			default					: Fg(win, "Black")
+		}
+		
+		# Get token end position in string s
+		new_s_Position := yytoken["column"] + *yytoken["s"] - 1
+
+		# Print the string
+		DrawString(win, x, y, s[ last_s_Position : ( new_s_Position + 1 ) ] )
+			
+		# Get the printed text of string s offset
+		off := TextWidth(win, s[ last_s_Position : ( new_s_Position + 1 ) ] )
+
+		# Get the new last string s starting position
+		last_s_Position := new_s_Position + 1
+			
+		# Add the offset to the x position
+		x +:= off
+	}
+		
+	# Draw the rest of the string s that was not a token
+        if \find("#",s[1]) then Fg( win, "Dark Green" )
+	else Fg( win, "Dark Grey")
+	DrawString( win, x, y, s[ last_s_Position : ( *s + 1 ) ] )
+}
+else {
+	# Get string s tokens
+	while ( (token := yylex()) ~=== EOFX ) do
+	{
+
+		# Set token color
+		case ( token ) of
+		{
+			ABSTRACT | BREAK | BY | CASE | CLASS | CREATE | 
+			DEFAULT | DO | ELSE | END | EVERY | FAIL | 
+			GLOBAL | IF | IMPORT | INITIALLY | 
+			iconINITIAL | INVOCABLE | LINK | LOCAL | 
+			METHOD | NEXT | NOT | OF | PACKAGE | 
+			PROCEDURE | RECORD | REPEAT | RETURN | STATIC | 
+			SUSPEND | THEN | TO | UNTIL | WHILE | GLOBAL | 
+			LOCAL  						: Fg(win, "Blue")
+
+			STRINGLIT | CSETLIT				: Fg(win, "Dark Red")
+
+
+			default					: Fg(win, "Black")
+		}
+		
+		# Get token end position in string s
+		new_s_Position := yytoken["column"] + *yytoken["s"] - 1
+		
+		# Print the string
+		DrawString(win, x, y, s[ last_s_Position : ( new_s_Position + 1 ) ] )
+			
+		# Get the printed text of string s offset
+		off := TextWidth(win, s[ last_s_Position : ( new_s_Position + 1 ) ] )
+
+		# Get the new last string s starting position
+		last_s_Position := new_s_Position + 1
+			
+		# Add the offset to the x position
+		x +:= off
+	}
+		
+	# Draw the rest of the string s that was not a token
+	Fg( win, "green" ) #Green
+	DrawString( win, x, y, s[ last_s_Position : ( *s + 1 ) ] )
+	Fg( win, "light yellow" ) #Light Green
+}
+	# ==========================================================
+		
+	#if i := upto(\k, map(s)) then
+	#{
+	#	x1 := x + TextWidth( win, s[1:i] )
+	#	y1 := y + WAttrib( win, "descent" ) - 1
+	#	DrawLine( win, x1, y1, x1 + TextWidth(win, s[i]), y1 )
+	#}
+   end
+
+   method SetErrorLineNumber ( lineNumber )
+	if lineNumber > *contents then
+		errorLineNumber := *contents
+	else
+		errorLineNumber := lineNumber
+   end
+	
+   method ReparseCode ()
+	local s, rv, x, errorObject, timeElapsed, lineNumberOffset
+	
+	if doReparse == 1 then
+	{
+		# Get time spent in reparsing the code
+		timeElapsed := &time
+		
+		# Clear errors
+		SetErrorLineNumber ( 0 )
+
+		# Initialize preprocessor variables
+		uni_predefs := predefs()
+
+		# Get the line number offset and the code
+		s := []
+		x := 1
+		s |||:= GetCode()
+		write ("Reparsed code time elapsed 1 'Get Code':'" || &time - timeElapsed || "' milliseconds")
+
+		# Extract the line number offset		
+		lineNumberOffset := s[1]
+
+		# Remove the line number offset from the list
+		pop( s )
+
+		# Call the preprocessor but instead of passing a file name, we will pass a list containing the code
+		yyin := ""
+		every yyin ||:= preprocessor(s, uni_predefs) do yyin ||:= "\n"
+
+		write ("Reparsed code time elapsed 2 'Preproce':'" || &time - timeElapsed || "' milliseconds")		
+
+		# Reinitilize lexical analyzer
+		yylex_reinit()
+	
+		# Initilize variable
+		/yydebug := 0
+		parsingErrors := []
+
+		# Reparse the code
+		rv := yyparse()
+	
+		write ("Reparsed code time elapsed 3 'YYParse ':'" || &time - timeElapsed || "' milliseconds")
+
+		# Display errors	
+		if errors + yynerrs > 0 then 
+		{
+			write ("(" || *parsingErrors ||") Errors found")
+			every (errorObject := !parsingErrors) do
+			{
+				# Add error object line number the line number offset
+				errorObject.lineNumber +:= lineNumberOffset
+				SetErrorLineNumber( errorObject.lineNumber )
+				write(errorObject.lineNumber || " -> " || errorObject.errorMessage)
+			}
+		}
+		
+		doReparse := 0
+
+		write ("Reparsed code time elapsed 4 'WriteErr':'" || &time - timeElapsed || "' milliseconds")			
+	}	
+
+   end
+
+   method GetCode()
+	local codeSubStringList, originalPositionY, currentPositionY, startPositionY, endPositionY, token
+
+	# Initialize positions	
+	startPositionY := 0
+	endPositionY := 0
+
+	write("Cursor Y:" || cursor_y)
+
+	# Search up for the enclosing procedure, method or class
+	originalPositionY := currentPositionY := cursor_y
+	while currentPositionY > 0 do
+	{
+		# Reinitilize lexical analyzer
+		yyin := contents[currentPositionY]
+		yylex_reinit()
+	
+		# Get string s tokens
+		while ( (token := yylex() ) ~=== EOFX ) do
+		{
+			# Get tokens
+			case ( token ) of
+			{
+				METHOD | PROCEDURE | CLASS :
+				{
+					startPositionY := currentPositionY
+					break
+				}
+				END			   :
+				{
+					if originalPositionY ~= currentPositionY then
+					{
+						startPositionY := currentPositionY + 1
+						break
+					}
+				}
+				default			   :	break
+			}
+		
+		}
+		if startPositionY ~= 0 then break
+
+		# go up
+		currentPositionY -:= 1 
+	}
+	
+	# Search down for the enclosing end
+	currentPositionY := cursor_y
+	while currentPositionY < *contents + 1 do
+	{
+		# Reinitilize lexical analyzer
+		yyin := contents[ currentPositionY ]
+		yylex_reinit()
+	
+		# Get string s tokens
+		while ( ( token := yylex() ) ~=== EOFX ) do
+		{
+			# Get tokens
+			case ( token ) of
+			{
+				END :
+				{
+					endPositionY := currentPositionY
+					break
+				}
+				CLASS | PROCEDURE | METHOD :
+				{
+					endPositionY := currentPositionY - 1
+					break
+				}					
+				default			  :	break
+			}
+		
+		}
+		if endPositionY ~= 0 then break
+
+		# go down
+		currentPositionY +:= 1 
+	}	
+
+	write ("StartPosition: " || startPositionY)
+	write("EndPosition: " || endPositionY)
+
+	# Check if a valid enclosing end was found
+	if endPositionY = 0 then
+	{
+		# Return all code
+		codeSubStringList := [ 0 ] ||| contents 		
+		return codeSubStringList
+	}
+
+
+	# Send only the enclosing sub string list
+	if startPositionY = 0 then startPositionY := 1
+	codeSubStringList := [ startPositionY ] ||| contents[ startPositionY : endPositionY + 1 ]
+	
+	# Return the sub string list
+	return codeSubStringList
+   end
+
+   #=======================================================================================================
 
    initially(a[])
       self.EditableTextList.initially()
@@ -1411,5 +1973,13 @@ class CollaborativeEditableTextList : EditableTextList (
       redolist := []
       wordlist := []
       noedit := 0
+
+      # Added by RAE =======================
+      errorLineNumber := 0
+      doReparse := 0
+
+      # This variable comes from the unilex.icn file
+      errors := 0
+      #=====================================
 
 end
