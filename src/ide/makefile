@@ -1,8 +1,13 @@
 include ../../makedefs
 
-UFILES=IDE.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u newCProject.u newJProject.u newUProject.u CProjEditor.u collaborativeEditableTextList.u ConfigureOptions.u hfiledialog.u fontdialog.u
+UFILES=IDE.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u newCProject.u newJProject.u newUProject.u CProjEditor.u collaborativeEditableTextList.u ConfigureOptions.u hfiledialog.u fontdialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u
 
-all: IDE.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u newCProject.u newJProject.u newUProject.u CProjEditor.u collaborativeEditableTextList.u ConfigureOptions.u hfiledialog.u fontdialog.u
+all: IDE.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u newCProject.u newJProject.u newUProject.u CProjEditor.u collaborativeEditableTextList.u ConfigureOptions.u hfiledialog.u fontdialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u
+
+UNICONPACKAGE=idol.u preproce.u tree.u unicon.u unigram.u unilex.u yyerror.u
+
+collaborativeEditableTextList.u: $(UNICONPACKAGE) $(OBJ)
+	$(UC) -o collaborativeEditableTextList $(OBJ)
 
 IDE.u: IDE.icn
 	unicon -c IDE
@@ -27,6 +32,9 @@ utags.u: utags.icn
 
 imgs.u: imgs.icn
 	unicon -c imgs
+
+matchparen.u: matchparen.icn
+	unicon -c  matchparen
 
 ConfigureOptions.u: ConfigureOptions.icn
 	unicon -c ConfigureOptions
@@ -55,5 +63,32 @@ collaborativeEditableTextList.u: collaborativeEditableTextList.icn
 collaborativeEditableTextList.icn:
 	cvs update collaborativeEditableTextList.icn
 
+idol.u: idol.icn
+	unicon -c idol
+
+preproce.u: preproce.icn
+	unicon -c preproce
+
+ytab_h.u: ytab_h.icn
+	unicon -c ytab_h
+
+yyerror.u: yyerror.icn
+	unicon -c yyerror
+
+unigram.u: unigram.icn
+	unicon -c unigram
+
+unilex.u: unilex.icn
+	unicon -c unilex
+
+unix.u : unix.icn
+	unicon -c unix
+
+unicon.u: unicon.icn
+	unicon -c unicon
+
+tree.u: tree.icn
+	unicon -c tree
+
 clean:
-	$(DEL) $(UFILES) uniclass.dir uniclass.pag *~	
+	$(DEL) $(UFILES) uniclass.dir uniclass.pag *~
