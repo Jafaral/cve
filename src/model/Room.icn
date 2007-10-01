@@ -179,6 +179,8 @@ stop("deRender?")
    method add_opening(d)  ## Room
       local c, i ,w, w2, w3, jj
 
+      # write("calling add_opening to ", name)
+
       # list walls can be modified inside the loop, but doing so
       # gives "interesting" generator behavior, so if you do so,
       # it is wise to break or return out of the loop
@@ -253,14 +255,18 @@ stop("deRender?")
            # write("checking a zplane wall ", image(d.z), " vs. ", c[3])
            # write("w.miny ", image(w.miny), " w.maxy ", image(w.maxy))
            # write("d.y ", image(d.y), " d.y+ht ", d.y+d.height)
+           # write("w.minx ", image(w.minx), " w.maxx ", image(w.maxx))
+           # write("d.x ", image(d.x), " d.x+width ", d.x+d.width)
 
+           # allow .01 for floating point arithmetic errors
            if ((abs(d.z - c[3]) < 0.08)                &
-          (w.minx <= d.x)   &
-          (d.x+d.width <= w.maxx)    &
-          (w.miny <= d.y)     &
-          (d.y+d.height <= w.maxy)
+          (w.minx <= d.x + 0.01)   &
+          (d.x+d.width <= w.maxx + 0.01)    &
+          (w.miny <= d.y + 0.01)     &
+          (d.y+d.height <= w.maxy + 0.01)
           ) then {  # door is in a zplane wall
-             #  write("found door on zplane wall in room ", name)
+              # write("found door on zplane wall in room ", name)
+
              # remove this wall
              while walls[1] ~=== w do put(walls,pop(walls))
              pop(walls)
@@ -291,9 +297,17 @@ stop("deRender?")
              put(exits, d)
              d.plane := 3
              d.add_room(self)
-
+             # write("returning after we found door")
              return
-             }
+	     }
+	 else {
+	    # write("wall rejected ", 
+	    #       (if (abs(d.z - c[3]) < 0.08) then "ok," else "NO,"),
+	    #       (if (w.minx <= d.x) then "ok," else "NO,"),
+	    #       (if (d.x+d.width <= w.maxx) then "ok," else "NO,"),
+	    #       (if (w.miny <= d.y) then "ok," else "NO,"),
+	    #       (if (d.y+d.height <= w.maxy) then "ok" else "NO"))
+	    }
           }
        }
     }
@@ -302,7 +316,7 @@ stop("deRender?")
 	 " from room ", name, " to ", (d.other(self).name) | "?")
 
    #  if \debug then
-   d.print_door()
+   d.print()
    every w := !walls do
       if w.plane === d.plane then w.printwall()
 
