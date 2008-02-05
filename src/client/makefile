@@ -90,9 +90,6 @@ texture.u: texture.icn
 logindlg.u: logindlg.icn
 	$(UC) -c -u logindlg
 
-#newuser.u: newuser.icn
-#	$(UC) -c -u newuser
-
 commands.u: ../commands.icn
 	$(UC) -c -u ../commands
 
