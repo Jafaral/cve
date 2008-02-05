@@ -6,9 +6,6 @@ all: IDE.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffe
 
 UNICONPACKAGE=idol.u preproce.u tree.u unicon.u unigram.u unilex.u yyerror.u
 
-collaborativeEditableTextList.u: $(UNICONPACKAGE) $(OBJ)
-	$(UC) -o collaborativeEditableTextList $(OBJ)
-
 IDE.u: IDE.icn
 	unicon -c IDE
 
