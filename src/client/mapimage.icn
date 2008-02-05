@@ -25,8 +25,15 @@ class MapImage : Image(
    ar,
    onePixelFt,
    onePixelMt,
-   oldx,oldy
+   oldX,oldY,
+   Name,
+   Miny,Maxy,
+   Filepath
 )
+
+   method owns(x,y,z)
+      return Miny <= y < Maxy 
+   end
 
    #For each avatar calling DrawArrow()
    method DrawAvatar()
@@ -84,10 +91,24 @@ class MapImage : Image(
       local originx,originy                 # origin point
       local orgx,orgy,deltax,deltay
       local aspr, aspmax, zoom_w, zoom_h
+
+      if filename === Tfloor[1].filepath then {
+            oldX:=Tfloor[1].oldx
+            oldY:=Tfloor[1].oldy   
+      }
+      else {
+            oldX:=Tfloor[2].oldx
+            oldY:=Tfloor[2].oldy   
+      }      
+
       #
       # Resizing the image (Next 19 lines is taken from image.icn)
       #
       imwin := image_cache[filename]           # actual image
+      if /imwin then {
+	 write("no image cache entry for ", image(filename))
+	 fail
+	 }
       img_w := WAttrib(imwin, "width")         # actual image width
       img_h := WAttrib(imwin, "height")        # actual image height
       aspr := real(img_w) / real(img_h)        # Aspect ratio of original image
@@ -113,8 +134,9 @@ class MapImage : Image(
 	 }
       }
       # calculating deltax and deltay
-      deltax:=real(zoom_w)/real(oldx) # newx by oldx #432
-      deltay:=real(zoom_h)/real(oldy) # newy by oldy #412
+      deltax:=real(zoom_w)/real(oldX) # newx by oldx #432
+      deltay:=real(zoom_h)/real(oldY) # newy by oldy #412
+
       #
       #removing leftside gap
       #
@@ -163,11 +185,17 @@ class MapImage : Image(
    end #method display       	
 
    # initial values
-   initially()
+   initially(indx,nam,filepat,ox,oy,miny,maxy)
+      local t
+      /Tfloor:=table()
       self.Image.initially()
       onePixelFt:= 0.82
       onePixelMt:= onePixelFt/3.281
-      oldx:=428.0
-      oldy:=418.0
+      Miny:=miny
+      Maxy:=maxy
+      Name:=nam
+      Filepath:=filepat
+      if not (Tfloor[\indx] := Rfloor(nam,ox,oy,filepat)) then {
+	 write("no Tfloor entry for ", image(filepat))
+	 }
 end
-
