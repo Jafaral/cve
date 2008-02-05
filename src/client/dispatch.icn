@@ -65,7 +65,7 @@ end
    local buffer, buffer2
    initial { Tsock_pendingin := table("") }
    
-   if not (buffer2 := Tsock_pendingin[x] || sysread(x)) then {
+   if not (buffer2 := Tsock_pendingin[x] || ready(x)) then {
       # write("do net failed network traffic")
       world.nsh_dialog.write_to_chat_win( "failed network traffic")
       del_net(session.connID)
@@ -571,7 +571,7 @@ t1 := &time
       else {
          write("no moveabs on ", image(world.userId))
          fail
-         }
+	 }
       }
    return
 end
@@ -687,7 +687,7 @@ end
 	   av.actions("move_backward", xdelta)
         else        cam_move(xdelta)        # Move Backward
         }
-     Key_Left: {
+      Key_Left: {
          ydelta := 0.05
 	 while L[1]===(Key_Left|Key_Left_Release) & (L[1|4]===Key_Left) do {
 	    Event();
@@ -696,7 +696,7 @@ end
             }
         cam_turn(ydelta) # Turn Left
         }
-     Key_Right: {
+      Key_Right: {
         ydelta := -0.05
         while L[1]=== (Key_Right|Key_Right_Release) & L[1|4] === Key_Right do {
            Event()
@@ -705,16 +705,33 @@ end
            }
         cam_turn(ydelta)     # Turn_Right
         }
-     "\^t": {
-        # need to generalize to handle arbitrary models
-        case (\ (world.curr_room)).name of {
-	"elevator 2": world.cam.teleport_toroom("elevator 1")
-	"elevator 1": world.cam.teleport_toroom("elevator 2")
-	"ELEVATOR2": world.cam.teleport_toroom("ELEVATOR1")
-	"ELEVATOR1": world.cam.teleport_toroom("ELEVATOR2")
-	default: world.cam.teleport_home()
-	   }
-        }
+      "\^t": {
+	 # need to generalize to handle arbitrary models
+	 floor1:=Maps["floor 1"]
+	 floor2:=Maps["floor 2"]
+	 flag:=0
+	 ndlg := world.nsh_dialog
+
+	 every e1:=!Elevators do {
+	    if e1.minx <= ndlg.x < e1.maxx & e1.minz <= ndlg.z < e1.maxz then {
+	       e:=e1
+	       flag:=1
+	       }
+	    }
+
+	 if flag==1 then {
+	    if floor1.owns(ndlg.x,ndlg.y,ndlg.z) then {
+	       world.cam.teleport_toroom(e.rooms[2])
+	       world.nsh_dialog.image_5.set_filename(floor2.Filepath)
+	       }
+	    else if floor2.owns(ndlg.x, ndlg.y, ndlg.z) then {
+	       world.cam.teleport_toroom(e.rooms[1])
+	       world.nsh_dialog.image_5.set_filename(floor1.Filepath)
+	       }
+	    }
+	 else
+	    write("Cannot teleport")
+	 }
      "\^d": {
         closest_door := &null
         closest_dist := &null
