@@ -1,13 +1,16 @@
 include ../../makedefs
 
-UFILES= Obstacle.u Chair.u Table.u Box.u Room.u Opening.u Door.u ToolsUtilities.u Pen.u Book.u  Wall.u WhiteBoard.u Computer.u Printer.u  Windowblinds.u TiledWall.u linkDefs.u CVEBuilder.u utilities.u Actor.u Attach.u Ramp.u EchoActor.u GCActor.u MarkovActor.u ScheduleActor.u
+UFILES= Obstacle.u Chair.u Table.u Box.u Room.u Opening.u Door.u ToolsUtilities.u Pen.u Book.u  Wall.u WhiteBoard.u Computer.u Printer.u  Windowblinds.u TiledWall.u linkDefs.u CVEBuilder.u utilities.u Actor.u Attach.u Ramp.u EchoActor.u GCActor.u MarkovActor.u ScheduleActor.u Elevator.u
 
-SRC= Obstacle.icn Chair.icn Table.icn Box.icn Room.icn Opening.icn Door.icn ToolsUtilities.icn Pen.icn Book.icn  Wall.icn Printer.icn  Computer.icn  WhiteBoard.icn Windowblinds.icn TiledWall.icn linkDefs.icn CVEBuilder.icn  utilities.icn Actor.icn Attach.icn Ramp.icn EchoActor.icn GCActor.icn MarkovActor.icn ScheduleActor.icn
+SRC= Obstacle.icn Chair.icn Table.icn Box.icn Room.icn Opening.icn Door.icn ToolsUtilities.icn Pen.icn Book.icn  Wall.icn Printer.icn  Computer.icn  WhiteBoard.icn Windowblinds.icn TiledWall.icn linkDefs.icn CVEBuilder.icn  utilities.icn Actor.icn Attach.icn Ramp.icn EchoActor.icn GCActor.icn MarkovActor.icn ScheduleActor.icn Elevator.icn
 
 all: $(UFILES)
 
 Actor.u: Actor.icn
 	$(UC) -c -u Actor
+
+Elevator.u: Elevator.icn
+	$(UC) -c -u Elevator
 
 Attach.u: Attach.icn
 	$(UC) -c -u Attach
