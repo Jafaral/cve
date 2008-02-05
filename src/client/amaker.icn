@@ -58,13 +58,15 @@ procedure newuser()
    connection := LoginSession(srv, port)
    connection.connect()
    result := connection.systemlogin()
+   if result === "Failed" then
+      stop("Sorry, the server is not taking new users right now.")
+
    connection.Write("\\newuser " || username || " " || password ||" "||
        firstname||" " || lastname||" " || emailid||" " || affiliation)
    result := connection.Read()
+   log.logit("newuser(): result from newuser, " || result)
 
    transmit.setConnection(connection) # setting the connection to user
-
-   log.logit("newuser(): result from newuser, " || result)
 
    # IF SUCCESS PROCEED WITH FILE CHECKS
    if result := cmds.wasUnSuccessfull(result) then {
