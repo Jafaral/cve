@@ -165,8 +165,8 @@ class Server(listen_UDP_sock,
       password := params[2]
       
       if not authenticate(user_id, password) then {
-         logHandler.logit("run(): Authentication failure for user, " ||
-                          user_id)
+         logHandler.logit("run(): Authentication failure for user " ||
+                          image(user_id))
          
          write(driver.socket, "Failed")
          write(driver.socket, "Authentication Failed.")
@@ -373,7 +373,7 @@ class Server(listen_UDP_sock,
 
                "admin" | "user" : { # Read from connected, logged-in Users 
                   if buffer2 := Tsocket_drivers[sock].pending_input ||
-                      sysread( sock ) then {
+                      ready( sock ) then {
                      Tsocket_drivers[sock].pending_input := ""
                      
                      buffer2 ? {
@@ -2389,7 +2389,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.2 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.3 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
