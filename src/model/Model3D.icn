@@ -1,0 +1,430 @@
+
+record umVector3 (    # 3D coordinates
+   x, y, z
+)
+
+record umVector2 (    # 2D coordinates
+   x, y
+)
+
+record umTexVector2 (    # 2D coordinates
+   u, v
+)
+
+class umFace (
+   lsVertexIndex,               # list of vertices indecies
+   lsNormals,              # *lsVertex*3
+   texIndex,
+   lsTex                  # *lsVertex*2
+
+   )
+   initially
+      lsVertexIndex:= []
+      lsNormals := []
+      lsTex := []
+end
+
+
+class umMatrix4x4(
+   m                 # 4x4 matrix
+   )
+   initially
+     m:=list(4)
+     m[1]:=list(4,0)
+     m[2]:=list(4,0)
+     m[3]:=list(4,0)
+     m[4]:=list(4,0)
+
+end
+
+class umMaterial(
+   Name,
+   diffuse,             # RGBA
+   power,
+   specular,            # RGB
+   emissive,            # RGB
+
+   textureFileName,     # null if not available
+   textureID           # Used as an ID (texture record) when you load textures in
+   #MaterialID          # Used to index into an array of materials
+  )
+   initially
+      diffuse := list(4)            # RGBA
+      specular:= list(3)            # RGB
+      emissive:= list(3)            # RGB
+      textureFileName := &null      # null if not available
+      textureID := &null
+end
+
+
+##########################   class umMesh
+class umMesh (
+   Name,
+
+   lsVertex,            # list of vertices (3D Vectors)
+
+   #lsNormal,            # list of Normals (3D Vectors)
+
+   #lsTextureCoord,      # list of Texture coordinates  (2D Vectors)
+
+   lsTexture,
+
+   lsMaterial,          # list of materilas
+
+   lsFace,              # list of faces
+
+   #Simple Info for collision detection etc
+   Radius,
+   Center,
+   MinBoundingBox,      # 3D Vector
+   MaxBoundingBox       # 3D Vector
+
+   )
+
+   method render2()
+
+      local face, L, uv
+      write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
+
+      WAttrib("texmode=on","meshmode=triangles")
+
+      if *lsTexture > 0 then Texture(lsTexture[1])
+
+      currTex:=1
+
+
+      every face := !lsFace do
+      {
+         L := [ ]
+         Ltex := ""
+
+         every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
+
+         every uv := !face.lsTex do
+            Ltex := Ltex ||"," || utexcoord ( uv.u, uv.v )
+
+         if *Ltex > 1 then Ltex[1]:=" "
+            WAttrib("texcoord=" || Ltex )
+
+         if currTex~=face.texIndex then
+         {
+            currTex := face.texIndex
+            Texture(lsTexture[currTex])
+         }
+         FillPolygon ! L
+      }
+
+      WAttrib("texmode=off")
+
+   end
+
+
+method render()
+
+      local face, L, uv
+      write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
+
+
+      WAttrib("texmode=on","meshmode=triangles", "buffer=on")
+
+      if *lsTexture > 0 then{
+		Texture(lsTexture[1])
+		write(" texture is :", WAttrib("texmode"),"  file:",lsTexture[1])
+      }
+
+      currTex:=1
+
+      L := []
+      Ltex := []
+
+
+      every face := !lsFace do
+      {
+
+         every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
+
+         every uv := !face.lsTex do{
+            put(Ltex, uv.u )
+            put(Ltex, uv.v )
+         }
+
+     }
+         if *Ltex > 1 then
+            Texcoord ! Ltex
+
+         #if currTex~=face.texIndex then
+         #{
+         #   currTex := face.texIndex
+         #   Texture(lsTexture[currTex])
+         #}
+
+         FillPolygon ! L
+
+
+
+      WAttrib("texmode=off")
+
+   end
+
+   initially
+
+      Name:="uniconMesh"
+
+      lsVertex:=list()
+
+      lsNormal:=list()
+
+      lsTexture:=list()
+
+      lsFace:=list()
+
+      Radius := 0.0
+      Center := 0.0
+      MinBoundingBox := umVector3()
+      MaxBoundingBox := umVector3()
+end # Class Mesh
+
+
+##########################   class umFrame
+class umFrame(
+      Name,
+      matTransformation,
+
+      T,
+      Rx, Ry, Rz,
+
+      lsFrame,       # list of frames
+
+      lsMesh         # list of meshes
+   )
+
+   method render()
+
+      # should do the transformation before anything else!
+
+
+      # then render the frame -- following
+      write(" ")
+      write ( " Rendering Frame :  ", Name ,  "    Meshes: ",  *lsMesh ,"   Frames: ", *lsFrame)
+
+      PushMatrix()
+      T  := Translate(0, 0, 0)
+      Rx := Rotate(0, 1, 0, 0)
+      Ry := Rotate(0, 0, 1, 0)
+      Rz := Rotate(0, 0, 0, 1)
+
+      every mesh:=!lsMesh do
+            mesh.render()
+
+      every frame:=!lsFrame do
+            frame.render()
+
+      PopMatrix()
+   end
+
+   method getFrames()
+
+      L:=[]
+      every put(L, !lsFrame )
+      every put(L, !(!lsFrame).getFrames() )
+
+      return L
+   end
+
+   method move(Tx,Ty,Tz)
+      T.x +:= Tx
+      T.y +:= Ty
+      T.z +:= Tz
+   end
+
+   method RotX(ang)
+      Rx.angle+:=ang
+   end
+
+   method RotY(ang)
+      Ry.angle+:=ang
+   end
+
+   method RotZ(ang)
+      Rz.angle+:=ang
+   end
+
+   initially
+
+      Name := "uniconFrame"
+
+      matTransformation := umMatrix4x4()
+      lsMesh := list()
+
+      lsFrame := list()
+end # Class Frame
+
+
+##########################   class umModel
+class umModel(
+
+      Name,
+
+      T,
+      Rx, Ry, Rz,
+
+      lsFrame,
+      tAllFrames
+   )
+
+   method load( fname )
+      local face, mesh, frame, tri, s3dpart, s3dfin, i
+	s3dfin := S3DFile()
+      if s3dfin.loads3d(fname) then
+      {
+
+         every s3dpart := !s3dfin.partRecs do
+         {
+
+            mesh  := umMesh()
+            frame := umFrame()
+            if \s3dpart.partName then
+               frame.Name := s3dpart.partName
+
+            put (frame.lsMesh, mesh)
+            put (lsFrame, frame )
+
+
+
+            every fnam := !s3dfin.textureRecs do
+            {
+	       if fnam[-1] == "\r" then fnam := fnam[1:-1]
+               if map(fnam[-4:0]) ~== ".gif" then {
+                     fnam2 := map(fnam[1:-4])||".gif"
+                     put (mesh.lsTexture, fnam2)
+               }
+               else
+                     put (mesh.lsTexture, fnam)
+
+            }
+
+            # Texture(textureRecs[tri.textureIndex + 1]) |
+            #                           stop("can't set texture ",
+            #                   textureRecs[tri.textureIndex + 1])
+
+
+
+            every i:=s3dpart.firstVertexIndex+1 to (s3dpart.firstVertexIndex + s3dpart.vertexCount) do
+                put( mesh.lsVertex, umVector3( s3dfin.vertexRecs[i].x, s3dfin.vertexRecs[i].y, s3dfin.vertexRecs[i].z ))
+
+            every i := s3dpart.firstTriIndex+1 to ( s3dpart.firstTriIndex+s3dpart.triCount) do {
+                 face := umFace()
+                 tri := s3dfin.triangleRecs[i]
+                 put( face.lsVertexIndex, tri.vi1 - s3dpart.firstVertexIndex + 1  )
+                 put( face.lsVertexIndex, tri.vi2 - s3dpart.firstVertexIndex + 1   )
+                 put( face.lsVertexIndex, tri.vi3 - s3dpart.firstVertexIndex + 1   )
+
+                 put( face.lsTex, umTexVector2( tri.u1, tri.v1  ))
+                 put( face.lsTex, umTexVector2( tri.u2, tri.v2  ))
+                 put( face.lsTex, umTexVector2( tri.u3, tri.v3  ))
+
+                 face.texIndex := tri.textureIndex+1
+
+                 put ( mesh.lsFace, face )
+            } # every i
+         } #every part
+
+
+
+      }
+      else # should try other file formats in the future!
+         return fail
+
+     initFrameTable()
+
+      return
+   end
+
+   method render()
+      local frame
+
+      write(" \nRendering model...................................... ", Name )
+      PushMatrix()
+      T  := Translate(0, 0, 0)
+      Rx := Rotate(0, 1, 0, 0)
+      Ry := Rotate(0, 0, 1, 0)
+      Rz := Rotate(0, 0, 0, 1)
+
+      every frame := !lsFrame do
+            frame.render()
+
+      PopMatrix()
+
+   end
+
+   method initFrameTable()
+      local f
+      tAllFrames:=table()
+
+      every f:= !lsFrame do
+            tAllFrames[f.Name]:= f
+
+      every f:= !(!lsFrame).getFrames()  do
+            tAllFrames[f.Name]:= f
+
+   end
+
+   method hasPart(partName)
+      if member( tAllFrames, partName ) then
+         return
+      else
+         fail
+   end
+
+   method movePart(Tx,Ty,Tz, partName)
+         tAllFrames[partName].move(Tx, Ty, Tz )
+   end
+
+   method RotXPart(ang, partName)
+         tAllFrames[partName].RotX(ang)
+   end
+
+   method RotYPart(ang, partName)
+         tAllFrames[partName].RotY(ang)
+   end
+
+   method RotZPart(ang, partName)
+         tAllFrames[partName].RotZ(ang)
+   end
+
+   method printParts()
+      write( "  list of model parts... ", *tAllFrames )
+      every write( (!tAllFrames).Name )
+      write( "  end of model parts...")
+   end
+
+   method getPartsNames()
+      L:=[]
+      every put(L, key(tAllFrames))
+      return L
+   end
+
+      method move(Tx,Ty,Tz)
+         T.x +:= Tx
+         T.y +:= Ty
+         T.z +:= Tz
+      end
+
+      method RotX(ang)
+         Rx.angle+:=ang
+      end
+
+      method RotY(ang)
+         Ry.angle+:=ang
+      end
+
+      method RotZ(ang)
+         Rz.angle+:=ang
+      end
+
+
+   initially
+      /Name := "uniconModel"
+
+      lsFrame := list()
+end
