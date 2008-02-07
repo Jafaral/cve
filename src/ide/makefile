@@ -22,7 +22,7 @@ templates.u: templates.icn
 	unicon -c templates
 
 definitions.u: definitions.icn
-	unicon -c definitions	
+	unicon -c definitions
 
 utags.u: utags.icn
 	unicon -c utags
@@ -54,8 +54,8 @@ CProjEditor.u: CProjEditor.icn
 hfiledialog.u: hfiledialog.icn
 	unicon -c hfiledialog
 
-collaborativeEditableTextList.u: collaborativeEditableTextList.icn
-	unicon -c collaborativeEditableTextList
+collaborativeEditableTextList.u: collaborativeEditableTextList.icn $(UNICONPACKAGE)
+	unicon -c collaborativeEditableTextList $(UNICONPACKAGE)
 
 collaborativeEditableTextList.icn:
 	cvs update collaborativeEditableTextList.icn
