@@ -1,0 +1,258 @@
+# This is S3Dparse.icn
+
+# It might be best to write a YACC grammar for parsing
+# .s3d files but let us first consider a handwritten parse
+# and see if it is viable.  Pretend that the entire file
+# is read into one big string s and that method main()
+# reads that in and invokes a string scanning environment on it:
+
+$ifdef MAIN
+
+procedure main(av)
+   loads3d(av[1])
+   write("parsed ", *partRecs, " parts, ", *textureRecs, " textures, ",
+    *triangleRecs, " triangles, ", *vertexRecs, " vertices")
+end
+
+$endif
+
+
+# partRecord is not a class, because it has no methods.
+record partRecord(firstVertexIndex, vertexCount,
+        firstTriIndex, triCount, partName)
+record triangleRecord(textureIndex, vi1,u1,v1, vi2,u2,v2, vi3,u3,v3)
+
+record vertexRecord(x,y,z)
+
+record lightRecord(name, typ, x, y, z, r, g, b, typedata)
+
+record cameraRecord(name, x, y, z,
+          pitch, blank, heading, horizontalFieldOfViewinRadians,
+          rightX, rightY, rightZ,
+          upX, upY, upZ, fwdX, fwdY, fwdZ, ex, wye, zee)
+
+class S3DFile(
+#
+# The S3D Master File Format uses exactly these variable names
+#
+     textureCount, triCount, vertexCount,
+     frameCount, partCount, lightCount, cameraCount,
+
+     partRecs, textureRecs, triangleRecs,
+     vertexRecs, lightRecs, cameraRecs
+)
+
+method utexcoord(u,v)
+    return (u / 256.0) || "," || (1.0 - (v / 256.0))
+end
+
+method s3dtexcoord(u,v)
+    uv := []
+    put(uv, u / 256.0 )
+    put(uv, 1.0 - (v / 256.0) )
+    return uv
+end
+
+
+method loads3d(filename)
+   static foo
+   initial foo := [ ]
+   if map(filename[-4:0]) ~=== ".s3d" then filename ||:= ".s3d"
+   fin := open(filename) | stop("can't open ", filename)
+   s := reads(fin, 100000000) | stop("empty s3d file?!")
+   close(fin)
+   put(foo, s)
+   s ? {
+      S3Dparse()
+      }
+   return
+end
+
+# Principle: a Bit of Bottom Up Engineering
+
+# skip (scan past) the rest of this line
+method comment(howMany : 1) # aka skipLine
+   if not ="//" then write("warning, expected comment at ", tab(find("\n")))
+   every i := 1 to howMany do tab(find("\n")+1)
+   return
+end
+
+# parse a bunch of digits
+method d()
+   return integer(tab(many(&digits)))
+end
+
+method f()
+     static dig_e
+      initial {
+          dig_e := &digits++'.-e'
+      }
+    return real(tab(many(dig_e)))
+end
+
+method nl()
+    ="\r"
+    ="\n" | fail
+    return
+end
+
+method cm()
+    tab(many(' '))
+    ="," | fail
+    tab(many(' '))
+    return
+end
+
+
+method S3Dparse()
+
+   comment() | stop("missing version field description")
+   version() | stop("missing version number")
+   comment() | stop("missing header field descriptions")
+   (textureCount := d(), cm(), triCount := d(), cm(),
+    vertexCount := d(), cm(), partCount := d(), cm(),
+    frameCount := d(), cm(), lightCount := d(), cm(),
+    cameraCount := d()) |
+      stop("missing header field(s)")
+   ="\r"
+   nl() | stop("extra junk on header fields line ", tab(find("\n")))
+
+   write("header ", textureCount , ",", triCount, ",",
+    vertexCount, ",", frameCount , ",", partCount , ",", lightCount , ",",
+    cameraCount )
+
+   comment() | stop("missing part list field descriptions")
+   partRecords()
+   write("parsed ", *partRecs, " parts")
+   comment() | stop("missing texture list field descriptions")
+   textureRecords()
+   write("parsed ", *textureRecs, " textures")
+   comment() | stop("missing triangle list field descriptions")
+   triangleRecords()
+   write("parsed ", *triangleRecs, " triangles")
+   comment() | stop("missing vertex list field descriptions")
+   vertexRecords()
+   write("parsed ", *vertexRecs, " vertices")
+   comment() | stop("missing light list field descriptions")
+   lightRecords()
+   write("parsed ", *lightRecs, " lights")
+   comment() | stop("missing camera list field descriptions")
+   cameraRecords()
+   write("parsed ", *cameraRecs, " cameras")
+   extensions()
+end
+
+method version()
+    if not ="103" then write("warning, version number ", tab(find("\n")))
+    else tab(find("\n"))
+    move(1)
+    return
+end
+
+
+method partRecords()
+   local L
+   L := partRecs := []
+   every i := 1 to partCount do {
+      put(L,partRecord(d(), cm() & d(), cm() & d(), cm() & d(),
+         =",\"" & tab(find("\"")))) |
+         stop("bad partrecord data ", image(tab(find("\n"))))
+
+
+      ="\"" | stop("bad partrecord before ", image(tab(find("\n"))))
+      ="\r"
+      nl() | stop("bad partrecord before ", image(tab(find("\n"))))
+      }
+end
+
+method textureRecords()
+    local L
+    L := textureRecs := []
+    every 1 to textureCount do {
+   put(L, tab(find("\n")))
+   move(1)
+    }
+end
+
+method s3dutexcoord(u)
+    return (u / 256.0)
+end
+
+method s3dvtexcoord(v)
+    return (1.0 - (v / 256.0))
+end
+
+method triangleRecords()
+    local L
+    L := triangleRecs := []
+    every 1 to triCount do {
+      put(L,triangleRecord(d(),
+         cm() & d(), cm() & s3dutexcoord(f()), cm() & s3dvtexcoord(f()),
+         cm() & d(), cm() & s3dutexcoord(f()), cm() & s3dvtexcoord(f()),
+         cm() & d(), cm() & s3dutexcoord(f()), cm() & s3dvtexcoord(f()))) |
+         stop("bad trianglerecord ", image(tab(find("\n"))))
+      nl() | stop("bad trianglerecord before ", image(tab(find("\n"))))
+    }
+end
+
+method vertexRecords()
+    local L
+    L := vertexRecs := []
+    every 1 to vertexCount do {
+      put(L,vertexRecord( f(), cm() & f(), cm() & f())) |
+         stop("bad vertexrecord ", image(tab(find("\n"))))
+      nl() | stop("bad vertexrecord before ", image(tab(find("\n"))))
+    }
+    # discard extra/bogus records
+    discards := 0
+    while not match("//") do { tab(find("\n")+1); discards +:= 1 }
+    if discards > 0 then write("discarded ", discards, " extra vertices")
+end
+
+
+method lightRecords()
+    local L
+    L := lightRecs := []
+    every 1 to lightCount do {
+      put(L,lightRecord( 2(="\"", tab(find("\"")), ="\""),
+         cm() & d(),cm() & f(),cm() & f(),
+         cm() & f(),cm() & f(),cm() & f(),cm() & f()),
+         cm() & tab(find("\n"))) |
+         stop("bad lightrecord ", image(tab(find("\n"))))
+      nl() | stop("bad lightrecord before ", image(tab(find("\n"))))
+    }
+end
+
+
+
+method cameraRecords()
+    local L
+    L := cameraRecs := []
+    every 1 to cameraCount do {
+      put(L,cameraRecord( 2(="\"", tab(find("\"")), ="\""),
+         cm() & f(),cm() & f(),cm() & f(),
+         cm() & f(),cm() & f(),cm() & f(),cm() & f()),
+         tab(find("\n")),
+         nl() & f(), cm() & f(), cm() & f(),
+         nl() & f(), cm() & f(), cm() & f(),
+         nl() & f(), cm() & f(), cm() & f(),
+         nl() & f(), cm() & f(), cm() & f()) |
+         stop("bad camerarecord ", image(tab(find("\n"))))
+      nl() | stop("bad camerarecord before ", image(tab(find("\n"))))
+    }
+end
+
+method extensions()
+    while extensionName := tab(find(" ")) do {
+   =" "
+   length := d()
+        nl()
+   every 1 to length do tab(find("\n")+1)
+    }
+end
+
+initially()
+
+	textureCount:= triCount:= vertexCount:= frameCount:= partCount:= lightCount:= cameraCount:=0
+
+end
