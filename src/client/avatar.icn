@@ -219,8 +219,9 @@ class avatron : avatar (origx, origy, origz, sex,
       mv:=Translate(X , Y + origy+2*height , Z ) 
       ro:=Rotate(angle,0,1,0)                    
       Scale(xsize, height, zsize)          
-      h.render(face_path || face, color, hdchoice) 
-      b.render(a_name, scolor, sex, pcolor, face_path, ps)
+      h.render(face_path || uid || PS || face, color, hdchoice) 
+      b.render(a_name, scolor, sex, pcolor,
+	       "dat" || PS || "images" || PS || "letters", ps)
       la.render("l", color, scolor)       
       ra.render("r", color, scolor)       
       lg.render("l", pcolor, shcolor)     
@@ -246,7 +247,7 @@ class avatron : avatar (origx, origy, origz, sex,
 	 pcolor := "blue"
 	 shcolor := "white"
 	 hdchoice := "block"
-	 face := "dat/textures/smily.gif"
+	 face := "dat" || PS || "textures" || PS || "smily.gif"
 	 fail
 	 stop("Avatarparser: can't open ", file_name)
 	 }
@@ -258,7 +259,7 @@ class avatron : avatar (origx, origy, origz, sex,
 	       break
 	       }
 	    nm := map(line[1:i-1])
-	    if *(val := line[i:0]) = 0 then break
+	    if *(val := line[i:0]) = 0 then next
 	    case nm of {
 	       "name": a_name := val
 	       "gender": sex := val
@@ -267,8 +268,13 @@ class avatron : avatar (origx, origy, origz, sex,
 	       "pants color": pcolor := val
 	       "shoes color": shcolor := val
 	       "head shape": hdchoice := val
-	       "face picture": face := val
-	       default : self[nm] := val
+	       "face picture": {
+		   face := val
+		   write("facepic ", image(face))
+		   }
+	       default : {
+			self[nm] := val
+		  }
 	       }
             }
          }
@@ -1065,8 +1071,9 @@ class head : avatarParts(
          PushMatrix()
             initRMatrix()
             WAttrib("texmode=on")
-            if not WAttrib("texture="||face) then
+            if not WAttrib("texture="||face) then {
                WAttrib("texture="||DAT||"/users/guest/guest.gif")
+		}
             WAttrib("texcoord=auto")
             Rotate(270,1,0,0)
             Scale(1,1,1.2)
@@ -1105,8 +1112,9 @@ class head : avatarParts(
             # Face polygon # formerly a cube
             PushMatrix()
                Translate( -sz, -heady/2, headr )
-               every WAttrib("texmode=on", "texture="|| face , 
-                  "texcoord="||tmp)
+               WAttrib("texmode=on")
+               WAttrib("texture="|| face)
+               WAttrib("texcoord="||tmp)
                FillPolygon ! coords
                WAttrib("texmode=off")
             PopMatrix()
@@ -1472,7 +1480,7 @@ class avatarParts (ps,
    method createNameTag(name,len,x,y,z, letter_path, ps)
       local i, txcoords, tmp, interval, ls, coords, S, ch,win3d
 
-
+      letter_path := "dat" || PS || "images" || PS || "letters"
       i:=0
       ls:=len/*name
       interval:=-(x+len/2)
@@ -1488,9 +1496,9 @@ class avatarParts (ps,
                      ls, 0 , 0 ]
          PushMatrix()
             Translate(interval,y,z)
-            ch := map(name[i+1],&lcase,&ucase)
+            ch := map(name[i+1])
             every WAttrib("texmode=on","texture="||letter_path||
-				  "letters"||ps||ch||".GIF", "texcoord="||tmp)
+				  PS||ch||".gif", "texcoord="||tmp)
             FillPolygon ! coords
             WAttrib("texmode=off")
             DrawCube(ls/2,ls/2,-ls/2-0.001,ls)
