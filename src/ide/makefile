@@ -1,15 +1,15 @@
 include ../../makedefs
 
-UFILES=IDE.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u newCProject.u newJProject.u newUProject.u CProjEditor.u collaborativeEditableTextList.u ConfigureOptions.u hfiledialog.u fontdialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u
+UFILES=ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u fontdialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
 
-all: IDE.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u newCProject.u newJProject.u newUProject.u CProjEditor.u collaborativeEditableTextList.u ConfigureOptions.u hfiledialog.u fontdialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u
+all: ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u fontdialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
 
 UNICONPACKAGE=idol.u preproce.u tree.u unicon.u unigram.u unilex.u yyerror.u
 
-IDE.u: IDE.icn
-	unicon -c IDE
+ide.u: ide.icn utags.u templates.u definitions.u cetl.u buffertabitem.u buffertabset.u uproject.u cproject.u jproject.u projeditor.u hfiledialog.u tree.u classbrowser.u imgs.u shelletl.u langabstract.u syntaxetl.u scetl.u
+	unicon -c ide
 
-classbrowser.u: classbrowser.icn
+classbrowser.u: classbrowser.icn imgs.u tree.u
 	unicon -c classbrowser
 
 buffertabset.u: buffertabset.icn
@@ -33,32 +33,44 @@ imgs.u: imgs.icn
 matchparen.u: matchparen.icn
 	unicon -c  matchparen
 
-ConfigureOptions.u: ConfigureOptions.icn
-	unicon -c ConfigureOptions
+configoptions.u: configoptions.icn
+	unicon -c configoptions
 
 fontdialog.u: fontdialog.icn
 	unicon -c fontdialog
 
-newCProject.u: newCProject.icn
-	unicon -c newCProject
+cproject.u: cproject.icn
+	unicon -c cproject
 
-newJProject.u: newJProject.icn
-	unicon -c newJProject
+jproject.u: jproject.icn
+	unicon -c jproject
 
-newUProject.u: newUProject.icn
-	unicon -c newUProject
+uproject.u: uproject.icn
+	unicon -c uproject
 
-CProjEditor.u: CProjEditor.icn
-	unicon -c CProjEditor
+projeditor.u: projeditor.icn
+	unicon -c projeditor
 
 hfiledialog.u: hfiledialog.icn
 	unicon -c hfiledialog
 
-collaborativeEditableTextList.u: collaborativeEditableTextList.icn $(UNICONPACKAGE)
-	unicon -c collaborativeEditableTextList $(UNICONPACKAGE)
+shelletl.u: shelletl.icn
+	unicon -c shelletl
 
-collaborativeEditableTextList.icn:
-	cvs update collaborativeEditableTextList.icn
+syntaxetl.u: syntaxetl.icn
+	unicon -c syntaxetl
+
+scetl.u: scetl.icn
+	unicon -c scetl
+
+cetl.u: cetl.icn $(UNICONPACKAGE)
+	unicon -c cetl
+
+langabstract.u: langabstract.icn
+	unicon -c langabstract
+
+#cetl.icn:
+#	cvs update cetl.icn
 
 idol.u: idol.icn
 	unicon -c idol
