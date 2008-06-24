@@ -10,7 +10,9 @@
 #
 ##################################################################
 
+$include "guih.icn"
 import gui
+
 global line
 
 ##################################################################
@@ -51,14 +53,9 @@ procedure utags(contents, parentfile)
       line[upto("/*",line):0] := ""
       line[upto("//",line):0] := ""
 
-#      if find((".cpp"|".java"|".icn"),line) then
-#      if find(("link "|"$include "|"import"),line) then{
-#	   put(outlines, Tag("procedure", line, lineno, parentfile))
-#       }
-#      else 
    line ? {
       gword3 := getword3(line)
-### Unicon Tags ###
+      ### Unicon Tags ###
 
       if find(".icn", parentfile) then {    #Unicon and C++ Tags
          gword := getword()
@@ -94,11 +91,8 @@ procedure utags(contents, parentfile)
 
        }
 
-### C++ Tags ###
+      ### C++ Tags ###
       else if find(".cpp"|".h", parentfile) then {    #Unicon and C++ Tags
-#         gword := getword()
-
-
          gword := getword()
 
          if \gword then gword := getword3(line)
@@ -118,7 +112,6 @@ procedure utags(contents, parentfile)
                 }
             }
             g := gword[\index+2:*gword+1]
-            write("gword ====> " || g)
             gword := g
 	    put(outlines, Tag("procedure", gword, lineno, parentfile))
 
@@ -151,7 +144,7 @@ procedure utags(contents, parentfile)
 
        }
 
-### Java Tags ###
+      ### Java Tags ###
       else if find(".java", parentfile) then {    #Java Tags
 
          x := getword()
@@ -166,11 +159,9 @@ procedure utags(contents, parentfile)
 #          }
 #         if x === "class" then
 #            put(outlines, Tag("class", gword, lineno, parentfile) )
-
 #         if gword === "package" then 
 #            every  word := getword()  do
 #               put(outlines, Tag("package", gword, lineno, parentfile) )
-
 #         if gword === "public" | gword==="static" |
 #            gword === "void" | gword=== "main" then
 
@@ -217,10 +208,6 @@ end
 procedure getword3(line)
  local i, c, ch1, ch2, index, index2
 
-#
-# returns the index of the location of 
-# '(' or '{' in the method header.
-#
  ch1:=0
  every c := !line do {
     ch1+:=1
