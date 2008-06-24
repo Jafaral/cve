@@ -1,0 +1,702 @@
+################################################################
+# $Id: cetl.icn                                                #
+# Code Name: CTEL 					       #
+# This file is in the public domain.                           #
+#							       #
+#                                                              #
+################################################################
+
+import gui
+import undo
+import lang
+
+
+$include "guih.icn"
+
+record undo_rec(undo_type, undo_list, undo_x, undo_y, undoend_x, undoend_y,
+		redo_type, redo_list, redo_x, redo_y, redoend_x, redoend_y)
+
+#
+# A scrollable editable text area.
+# An CONTENT_CHANGED_EVENT is generated whenever the contents
+# are changed by the user, a CURSOR_MOVED_EVENT when the cursor moves,
+# and a SELECTION_CHANGED_EVENT whenver the selection changes.
+#
+class CETL : EditableTextList (
+   contents,
+   cursor_x,                #
+   cursor_y,                #
+   mark_x,                  #
+   mark_y,                  #
+   long_line,               #
+   old_mw,
+   view_list,
+   tab_width,
+   changed,
+   mouse_locked,
+   scroll_locked,
+   undolist,# Takent from old-version editabletextlist
+   wordlist, # Takent from old-version editabletextlist
+   noedit, # Takent from old-version editabletextlist
+   startdragx, # Takent from old-version editabletextlist
+   enddragx, # Takent from old-version editabletextlist
+   startdragy, # Takent from old-version editabletextlist
+   enddragy, # Takent from old-version editabletextlist
+   donedrag, # Takent from old-version editabletextlist
+   highlightcolor, # Takent from buffertextlist
+   autoindent, # Takent from buffertextlist
+   scroll_y,  # Takent from buffertextlist
+   pos,result,counter,found
+   )
+  #
+  #override original method
+  #set attrib
+  #will remove old attribute value and replace it with the new one
+  #
+  method set_attribs(attrval)
+     attrval ? {
+        attr := tab(many(&letters)) || ="="
+        every i := 1 to *attribs do {
+           if match(attr, attribs[i]) then
+              attribs[i] := attrval
+           return
+           }
+        }
+      return self$EditableTextList.set_attribs(attrval)
+   end
+
+   method Search_IDESession_Table()
+      local file_name,counter:=1,found:=1,edit_box_attribute:=[],attrib:=""
+
+      edit_box_attribute:=world.nsh_dialog.VCSC_tab.get_which_one().get_children()[1].attribs
+      attrib:=edit_box_attribute[1]
+
+      if find("light yellow",attrib) then{#send events only to the blue
+         file_name:=world.nsh_dialog.VCSC_tab.get_which_one().label
+         while (found=1)&(counter <= idesession.Table_Index) do{
+            if \idesession.Tidesession[counter] then {
+               if (idesession.Tidesession[counter].IDEFile==file_name) then{
+                  #it maybe &null for some field for some users
+                  found:=0
+                  }
+               }
+            counter:=counter+1
+            }#end while
+         }
+     return found||" "||counter
+   end
+
+   method create_msg()
+      result:=Search_IDESession_Table()
+      pos:=find(" ",result)
+      found:=integer(result[1:pos])
+      counter:=integer(result[pos+1:0])
+   end
+
+   method handle_cetl_messages(case_name, e, key, shortcut, shell_cmd, msg)
+      case case_name of {
+          "cut" | "copy" | "paste" | "undo" | "select_all" |
+          "redo" | "start_of_line" | "end_of_line" | "page_up" |
+          "page_up" | "delete_line" | "delete_left" | "delete_right" : {
+              if (found=0) then{
+      	         if find(key,image(e)) then{
+        	    e:= shortcut
+          	    }
+                 if (idesession.Tidesession[counter-1].CIDE == "on") then{
+		    session.Write(shell_cmd ||  msg)
+		    }
+              }
+           }
+          "vsb" | "hsb": {
+              if (found=0) then{
+                 if (idesession.Tidesession[counter-1].CIDE =="on") then{
+      		    session.Write(shell_cmd ||  msg) 
+	            }
+                 }
+              }
+          "handle_press" | "handle_drag" | "handle_release" : {
+              if (found=0) then{
+                 if (idesession.Tidesession[counter-1].CIDE == "on") then{
+		    session.Write(shell_cmd || msg)
+	            }
+                 }
+              }
+          "home" | "end" | "up" | "down" | "left" | "right" : {
+             if (found=0) then{
+                if (idesession.Tidesession[counter-1].CIDE =="on") then{
+                   if &shift then idesession.shift_pressed:=1
+                   else idesession.shift_pressed:=0
+                   session.Write(shell_cmd || msg ||" "||idesession.shift_pressed)
+		   }
+                }
+            }
+         "default" :{
+            if (found=0) then{
+               if (idesession.Tidesession[counter-1].CIDE =="on") then {
+                  if (\e ~== "-10") then { # exclude maximize/minimize window events
+  		     if (e == " ") then e:="^^"  #handle space
+		     session.Write(shell_cmd || msg)
+                     }
+		  }
+               }
+            }
+         }
+   end
+
+   method handle_cut(e)
+      self.EditableTextList.handle_cut(e)
+      create_msg()
+      handle_cetl_messages("cut", e, "record", "\^x", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method handle_copy(e)
+      self.EditableTextList.handle_copy(e)
+      create_msg()
+      handle_cetl_messages("copy", e, "record", "\^c", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method handle_paste(e)
+      self.EditableTextList.handle_paste(e)
+      create_msg()
+      handle_cetl_messages("paste", e, "record", "\^v", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method on_vsb(ev,y_coor,enter_here)
+      local m
+      if /enter_here & \scroll_locked then fail #lock scrollbar
+      self.EditableTextList.on_vsb(ev)
+      create_msg()
+      if \enter_here=1 then{
+	 if \self.vsb then {
+	    self.vsb.set_value(y_coor)
+	    enter_here:=0
+	    }
+	 }
+      m :=  counter-1 ||" "||self.get_areay()||" "||ev.type||" "||image(ev.param)||" "||"v"
+      handle_cetl_messages("vsb", ev, "on_vsb", " ", "\\CETLscrol ", m)
+  end
+
+   method on_hsb(ev,x_coor,enter_here)
+      local m
+      if /enter_here & \scroll_locked then fail#lock scrollbar
+      self.EditableTextList.on_hsb(ev)
+      create_msg()
+      if \enter_here=1 then {
+	 if \self.hsb then{
+	    self.hsb.set_value(x_coor)
+	    enter_here := 0
+	    }
+	 }
+      m :=  counter-1 ||" "||self.get_areax()||" "||ev.type||" "||image(ev.param)||" "||"h"
+      handle_cetl_messages("hsb", ev, "on_hsb", " ", "\\CETLscrol ", m)
+   end
+
+   method handle_undo(e)
+      self.EditableTextList.handle_undo(e)
+      create_msg()
+      handle_cetl_messages("undo", e, "&null", "\^z", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method handle_redo(e)
+      self.EditableTextList.handle_redo(e)
+      create_msg()
+      handle_cetl_messages("redo", e, "handle_redo", " ", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method handle_press(e,recieved)
+      local m
+      if /recieved & \mouse_locked then fail #lock mouse
+      self.EditableTextList.handle_press(e)
+      create_msg()
+      m := counter-1||" "||image(e)||" "||&x||" "||&y
+      handle_cetl_messages("handle_press", e, "handle_press", " ", "\\CETLmouse ", m)
+   end
+
+   method handle_drag(e,recieved)
+      local m
+      if /recieved & \mouse_locked then fail #lock mouse
+      self.EditableTextList.handle_drag(e)
+      create_msg()
+      m := counter-1||" "||image(e)||" "||&x||" "||&y
+      handle_cetl_messages("handle_drag", e, "handle_drag", " ", "\\CETLmouse ", m)
+   end
+
+   method handle_release(e,recieved)
+      local m
+      if /recieved & \mouse_locked then fail #lock mouse
+      self.EditableTextList.handle_release(e)
+      create_msg()
+      m := counter-1||" "||image(e)||" "||&x||" "||&y
+      handle_cetl_messages("handle_release", e, "handle_release", " ", "\\CETLmouse ", m)
+   end
+
+   method handle_start_of_line(e)
+      self.EditableTextList.handle_start_of_line(e)
+      create_msg()
+      handle_cetl_messages("start_of_line", e, "start_of_line", " ", "\\CETLevent ", counter-1||" "||e)
+   end
+
+   method handle_end_of_line(e)
+      self.EditableTextList.handle_end_of_line(e)
+      create_msg()
+      handle_cetl_messages("end_of_line", e, "end_of_line", " ", "\\CETLevent ", counter-1||" "||e)
+   end
+
+
+   method handle_key_home(e)
+      self.EditableTextList.handle_start_of_line(e)
+      create_msg()
+      handle_cetl_messages("home", e, "key_home", " ", "\\CETLkey ", counter-1||" "||e)
+   end
+
+   method handle_key_end(e)
+      self.EditableTextList.handle_end_of_line(e)
+      create_msg()
+      handle_cetl_messages("end", e, "key_end", " ", "\\CETLkey ", counter-1||" "||e)
+   end
+
+   method handle_select_all(e)
+      self.EditableTextList.handle_select_all(e)
+      create_msg()
+      handle_cetl_messages("select_all", e, "&null", "\^a", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method handle_key_up(e)
+      self.EditableTextList.handle_key_up(e)
+      create_msg()
+      handle_cetl_messages("up", e, "key_up", " ", "\\CETLkey ", counter-1||" "||e)
+      return &null
+   end
+
+   method handle_key_down(e)
+      self.EditableTextList.handle_key_down(e)
+      create_msg()
+      handle_cetl_messages("down", e, "key_down", " ", "\\CETLkey ", counter-1||" "||e)
+      return &null
+   end
+
+   method handle_key_left(e)
+      self.EditableTextList.handle_key_left(e)
+      create_msg()
+      handle_cetl_messages("left", e, "key_left", " ", "\\CETLkey ", counter-1||" "||e)
+   end
+
+   method handle_key_right(e)
+      self.EditableTextList.handle_key_right(e)
+      create_msg()
+      handle_cetl_messages("right", e, "key_right", " ", "\\CETLkey ", counter-1||" "||e)
+   end
+
+   method handle_key_page_up(e)
+      self.EditableTextList.handle_key_page_up(e)
+      create_msg()
+      handle_cetl_messages("page_up", e, "key_page_up", " ", "\\CETLevent ", counter-1||" "||e)
+      return &null
+   end
+
+   method handle_key_page_down(e)
+      self.EditableTextList.handle_key_page_down(e)
+      create_msg()
+      handle_cetl_messages("page_down", e, "key_page_down", " ", "\\CETLevent ", counter-1||" "||e)
+      return &null
+   end
+
+   method handle_delete_line(e)
+      self.EditableTextList.handle_delete_line(e)
+      create_msg()
+      handle_cetl_messages("delete_line", e, "delete_line", " ", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method handle_delete_left(e)
+      self.EditableTextList.handle_delete_left(e)
+      create_msg()
+      handle_cetl_messages("delete_left", e, "delete_left", " ", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method handle_delete_right(e)
+      self.EditableTextList.handle_delete_right(e)
+      create_msg()
+      handle_cetl_messages("delete_right", e, "delete_right", " ", "\\CETLevent ", counter-1||" "||image(e))
+   end
+
+   method handle_return(e)
+      local pos,result,counter,found
+
+      self.EditableTextList.handle_return(e)
+      result:=Search_IDESession_Table()
+
+      pos:=find(" ",result)
+      found:=integer(result[1:pos])
+      counter:=integer(result[pos+1:0])
+      if (found=0) then{
+         if (idesession.Tidesession[counter-1].CIDE =="on") then{
+            if &shift then idesession.shift_pressed:=1
+	    else idesession.shift_pressed:=0
+            session.Write("\\CETLevent " || counter-1||" "||image(e))
+         }
+      }
+   end
+
+   method handle_default(e)
+      self.EditableTextList.handle_default(e)
+      create_msg()
+      handle_cetl_messages("default", e, "handle_default", " ", "\\CETLevent ", counter-1||" "||e)
+   end
+   #
+   # Method modified by RAE
+   #
+   method handle_event(e)
+      local old_contents_size, old_mw, E
+
+      if E := (\self.vsb).handle_event(e) then
+      {
+         #
+         # Handled by VSB; amend line number and refresh contents
+         #
+         self.constrain_cursor()
+         self.refresh()
+         text_area_to_high()
+      }
+      else if E := (\self.hsb).handle_event(e) then
+      {
+         #
+         # Handled by HSB; amend left offset and refresh
+         #
+         self.constrain_cursor()
+         self.refresh()
+         text_area_to_high()
+      }
+      else
+      {
+         if e === -11 then fail # window closed, nothing to do?
+         old_contents_size := *contents
+
+         changed := moved := &null
+         if integer(e) = (&lpress ) then
+            handle_press(e)
+         else if integer(e) = (&ldrag ) then
+            handle_drag(e)
+         else if integer(e) = &mpress then
+            simulate_wheelbutton()
+         else if integer(e) = (&lrelease ) then
+            handle_release(e)
+         else if \self.has_focus then
+         {
+
+            case e of
+            {
+               Key_Home : handle_key_home(e)
+               Key_End : handle_key_end(e)
+               Key_PgUp : handle_key_page_up(e)
+               Key_PgDn : handle_key_page_down(e)
+               Key_Up : handle_key_up(e)
+               Key_Down : handle_key_down(e)
+               Key_Left :    handle_key_left(e)
+               Key_Right : handle_key_right(e)
+               #"\t" : handle_tab_text(e)    #not working
+               "\b" : handle_delete_left(e)
+               "\r" | "\l": handle_return(e)
+               "\^k" : handle_delete_line() #handle_nodefault()
+               "\^a" : handle_start_of_line(e)
+               "\^e" : handle_end_of_line(e)
+               "\d" | "\^d" : handle_delete_right(e)
+               "\^x" :  handle_cut(e)
+               "\^c" :  handle_copy(e)
+               "\^v" :  handle_paste(e)
+               "\^z" :  handle_undo(e)
+               "\^y" :  handle_redo(e)
+               # "\^s" :  handle_stringsearch()
+               default : handle_default(e)    #not working
+            }
+         }
+
+         if \moved then
+         {
+            #
+            # Cursor moved.  Make sure still on screen; update scrollbars,
+            # and refresh text.
+            #
+
+    	    # Reparse code when the cursor moves in the Y axis
+	    case e of {
+               Key_PgUp | Key_PgDn | Key_Up | Key_Down | Key_Home | Key_End : {
+		# Clear line error since the cursor moved
+		ReparseCode()
+	       }
+	    }
+
+            self.constrain_line()
+            self.refresh(1)
+            text_area_to_high()
+
+            return _Event(e, self, 0)
+
+         }
+         else if \changed then
+         {
+            if (*contents ~= old_contents_size) | \long_line |
+               (old_mw ~= TextWidth(cwin, detab(contents[long_line], self.tab_width + 1))) then {
+               #
+               # Contents changed.  Re-compute all internal fields, ensure on
+               # screen and re-display whole object.
+               #
+               self.set_internal_fields()
+               self.constrain_line()
+               self.display()
+
+               # Set reparse flag
+	       doReparse := 1
+
+               #text_area_to_high()
+            }
+            else
+            {
+               self.constrain_line()
+               self.refresh(1)
+               text_area_to_high()
+            }
+            return _Event(e, self, 0)
+         }
+      }
+   end
+
+   method draw(subject_x, subject_y, vx, vy, vw, vh)
+      local rev, first_line, last_line, xp, yp, i
+
+      #
+      # Which lines to draw
+      #
+      first_line := get_first_line()
+      last_line := get_last_line()
+      last_line >:= get_line_count()
+
+      #
+      # Where to draw them
+      #
+      yp := vy + self.line_height / 2
+
+      #
+      # Left offset
+      #
+      xp := vx - subject_x
+
+      rev := Clone(self.cbwin, "drawop=reverse")
+
+      #
+      # Write the lines
+      #
+      every i := first_line to last_line do {
+         draw_line(xp + 35, yp + 5, i, rev)
+         yp +:= self.line_height
+      }
+
+      Uncouple(rev)
+      rev := &null
+      return
+   end
+
+   method draw_line(xp, yp, i, rev)
+      local si, s, off, off1, off2, v, r, fh, asc, desc
+
+      fh := WAttrib(self.cbwin, "fheight")
+      asc := WAttrib(self.cbwin, "ascent")
+      desc := WAttrib(self.cbwin, "descent")
+      v := self.view_list[i]
+      s := v.str
+      si := self.cursor_x - v.first + 1
+
+      left_string(self.cbwin, xp, yp, detab(s, self.tab_width + 1))
+
+      Fg(self.cbwin, "pale greyish white")  #rectangle color
+      yp2 :=  yp + ((asc - desc)/2) - asc
+      FillRectangle(self.cbwin, xp - 35, yp2, 35, fh)#rectangle pos
+      Fg(self.cbwin, "weak greyish blue")#line_num color
+
+      left_string(self.cbwin, xp - TextWidth(self.cwin, detab(i, self.tab_width + 1)) - 3 , yp, i)#line_num pos
+
+      Fg(cbwin, "black")
+
+      if (v.index = \self.cursor_y) & (v.first <= \self.cursor_x <= v.last) then {
+         if \self.has_focus then {
+            cw := Clone(self.cbwin, "bg=red", "fg=white")
+            off := TextWidthEx(self.cbwin, s, 1, si, self.tab_width)
+            EraseRectangle(cw, xp + off, 1 + yp - self.line_height / 2,
+                           CharWidth(self.cbwin, s[si]), self.line_height)
+
+            if s[si] ~== "\t" then
+               left_string(cw, xp + off, yp, s[si])
+
+            Uncouple(cw)
+         } else {
+            cw := Clone(self.cbwin, "fg=red")
+            Rectangle(cw,
+                      xp + TextWidthEx(self.cbwin, s, 1, si, self.tab_width),
+                      1 + yp - self.line_height / 2,
+                      CharWidth(self.cbwin, s[si]),self.line_height)
+            Uncouple(cw)
+         }
+      }
+
+      if \self.mark_y then {
+         if (self.mark_y < v.index < self.cursor_y) | (self.mark_y > v.index > self.cursor_y) then {
+            # Whole line selected
+            r := [v.first, v.last]
+         } else if v.index = self.mark_y = self.cursor_y then {
+            # Part of line
+            if self.mark_x < self.cursor_x then {
+               r := range(v.first, v.last, self.mark_x, self.cursor_x)
+            }
+            else if self.mark_x > self.cursor_x then {
+               r := range(v.first, v.last, self.cursor_x + 1 , self.mark_x)
+            }
+         } else if v.index = self.mark_y then {
+            if self.mark_y < self.cursor_y then {
+               r := range(v.first, v.last, self.mark_x, *self.contents[v.index] + 1)
+            } else {
+               r := range(v.first, v.last, 1, self.mark_x)
+            }
+         } else if v.index = self.cursor_y then {
+            if self.mark_y > self.cursor_y then {
+               r := range(v.first, v.last, self.cursor_x + 1, *self.contents[v.index] + 1)
+            } else {
+               r := range(v.first, v.last, 1, self.cursor_x)
+            }
+         }
+         if \r then {
+            off1 := TextWidthEx(self.cbwin, s, 1, r[1] - v.first + 1, self.tab_width)
+            off2 := TextWidthEx(self.cbwin, s, 1, r[2] - v.first + 1, self.tab_width)
+            FillRectangle(rev, xp + off1, 1 + yp - self.line_height / 2,  off2 - off1, self.line_height)
+         }
+      }
+   end
+
+   #
+   # I am not finished with this method - nclayton
+   #
+   method handle_stringsearch(s)
+      local dlg
+      if /s then  {
+         dlg := name_dlg()
+         dlg.msg := "Enter Search String: "
+         dlg.show_modal()
+         s := dlg.get_result() | fail
+      }
+
+      write(s)
+   end
+
+   #
+   method toggle_autoindent()
+      if \autoindent then  autoindent:= &null
+      else autoindent := 1
+   end
+   #Not a very good simulation !!!
+   method simulate_wheelbutton()
+
+      if \self.has_focus then {
+         scroll_y := &y
+
+         while Event() === &mdrag do {
+            if &y > scroll_y then {
+               handle_key_down()
+               handle_key_down()
+               handle_key_down()
+            }
+
+            if &y < scroll_y  then {
+               handle_key_up()
+               handle_key_up()
+               handle_key_up()
+            }
+            self.constrain_line()
+            self.refresh(1)
+            text_area_to_high()
+         }
+      }
+   end
+
+   method get_left_pos()
+      local lineno_space
+      lineno_space :=0
+      # if \pegasus.line_no then
+      lineno_space := TextWidth(cwin,detab(*contents, self.tab_width + 1)) +3
+      return (lineno_space +(self.view.x - (\self.hsb).get_value()) | self.view.x)
+   end
+
+   method reset_drag()
+      enddragx := startdragx
+      enddragy := startdragy
+   end
+
+   #
+   #
+   #  This method returns the offset(or number of added blanks because
+   #  of the tabs) up to the end position. If the use_selfcontents parameter is
+   #  null then the number of blanks up to the position (endpos) in the
+   #  actual line (the line with the blanks that is displayed) is returned.
+   #  If  use_selfcontents is not null, then the number of blanks that would be
+   #  inserted up to the position (endpos) in self.contents is returned.
+   #
+   method offset_pos(tab_line,endpos,use_selfcontents)
+      local posx, sblnks, linepos, numtabs, x12
+      posx := 0
+      sblnks := 0
+      linepos := 0
+      numtabs := 0
+
+      tab_line ? {
+         while x12 := move(1) do {
+            linepos := linepos + 1
+            if /use_selfcontents then {
+               if posx == endpos - 1  then # stop at the position in the line displayed
+                  return sblnks - numtabs
+               }
+            else {
+               if linepos == endpos  then  # stop where at endpos in self.contents
+                  return  sblnks - numtabs
+               }
+            if x12 == "\t" then {
+               numtabs +:= 1
+               posx +:= 1
+               sblnks +:= 8 - (posx-1)%8
+               posx +:= (8 -  (posx-1)%8) - 1
+               }
+            else 
+               posx +:= 1
+            } # while
+         }
+      #  subtract numtabs the positions "\t" since we already counted them
+      return sblnks - numtabs
+   end
+
+   method highlight_line(i)
+      start_handle(e)
+      if /i  then i := 1
+      if not(*contents >=  i > 1) then i := 1
+
+      mark_x := 1
+      mark_y := i
+      cursor_y := i
+      cursor_x := *contents[i] + 1
+      end_handle(e)
+   end
+
+   initially(a[])
+      self.EditableTextList.initially()
+
+      self.cursor_x := self.cursor_y := 1
+      highlightcolor := "65535,65535,32428"
+      autoindent := &null
+      scroll_y := 1
+
+      accepts_tab_focus_flag := &null
+      startdragx := 1
+      enddragx := 1
+      startdragy := 1
+      enddragy := 1
+      donedrag := 0
+      undolist := []
+      redolist := []
+      wordlist := []
+      noedit := 0
+end
