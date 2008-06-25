@@ -6,6 +6,8 @@
 #
 #  Global we assume: world (Model) and
 #  Global we provide: session (Login Session)
+#
+
 import gui
 import undo
 import lang
@@ -18,8 +20,8 @@ $include "../defaults.icn"
 link "commands"
 link "version"
 
-global session
-record IDE_Properties(IDEOwner,IDE_Tab,IDEFile,CIDE,Lock,Lusers)#has on and off values
+global session, ide_file_contents, ide_msgbox_contents
+record IDE_Properties(IDEOwner,IDE_Tab,IDE_MsgBox,IDEFile,CIDE,Lock,Lusers)#has on and off values
 
 #
 # The generic session class.  All sessions have a "name" (unique id).
@@ -217,7 +219,6 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 
    method Write(argv[])
       local built := ""
-      
       case type(!argv) of {
          "string": { while built ||:= pop(argv); built ||:= "\n" }
          "list": {
@@ -225,7 +226,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
             every built ||:= !argv || "\n"
          }
       }
-      
+
       #
       # suffixing message(s) with \n explicitly, and using writes()
       # for now, to make sure the \n is in the same packet as the msg.
@@ -328,83 +329,82 @@ end
 ########################################################################
 # class IDESession : Session
 class IDESession(dialog ,
-                shift_pressed,
-                Tidesession,
-                ide_file_contents,
-		ide_filename,
-                ide_new_filename,
-                counter,
-                Table_Index,
- 		IDECounter,
-                Ownertab,
-                index_counter
-	        )
+   shift_pressed,
+   Tidesession,
+   ide_filename,
+   ide_new_filename,
+   counter,
+   Table_Index,
+   IDECounter,
+   Ownertab,
+   OwnerMsg,
+   index_counter
+   )
+   #
+   #Change TextList background to white (not collaborative)
+   #and unlock the keyboard
+   #
+   method White_Background_And_Unlock(T)
+      if \T then{
+         T.IDE_Tab.set_attribs("bg=white")
+         T.IDE_Tab.init()
+         T.IDE_Tab.display()
+         T.IDE_Tab.set_accepts_focus()
+         T.IDE_Tab.mouse_locked:=&null
+         T.IDE_Tab.scroll_locked:=&null
 
-
-
-#
-#Change TextList background to white (not collaborative) 
-#and unlock the keyboard
-#
- method White_Background_And_Unlock(T)
-             
-       if \T then{
-          T.IDE_Tab.set_attribs("bg=white")
-          T.IDE_Tab.init()
-          T.IDE_Tab.display()
-          T.IDE_Tab.set_accepts_focus()
-          T.IDE_Tab.mouse_locked:=&null
-          T.IDE_Tab.scroll_locked:=&null
-          }
- end
-
- method Swap_User_Owner(index,user)
-           local Temp,j,found
-
-           if \Tidesession[index] then{
-           	Temp:=Tidesession[index].IDEOwner 
-           	Tidesession[index].IDEOwner:=user
-           	put(Tidesession[index].Lusers,Temp)
-           	j:=1
-           	found:=0
-           	while (j<= *Tidesession[index].Lusers) &(found=0) do{
-               		if Tidesession[index].Lusers[j]==user then{
-                   		found:=1
-                	}
-               		j:=j+1
-            	} #end while
-           	if (found=1) then{
-               		delete(Tidesession[index].Lusers,j-1)
-               	}
-            }
- end
-
- method Transfer_IDE_Lock(args)
-      local pos,index,user,user_me
-
-       pos:=find(" ",args)
-       index:=integer(args[1:pos])
-       user:=args[pos+1:0]
-       user_me:=world.nsh_dialog.user_me
-       if user==user_me then{
-           Unlock_IDE(Tidesession[index].IDE_Tab)
-           world.nsh_dialog.Remove_Owner_In_Tree(Tidesession[index].IDEFile,Tidesession[index].IDEOwner)
-           Swap_User_Owner(index,user)
-           if \Tidesession[index] then{
-           	Tidesession[index].CIDE:="on"
-            }
+         T.IDE_MsgBox.set_attribs("bg=white")
+         T.IDE_MsgBox.init()
+         T.IDE_MsgBox.display()
+         T.IDE_MsgBox.set_accepts_focus()
+         T.IDE_MsgBox.mouse_locked:=&null
+         T.IDE_MsgBox.scroll_locked:=&null
          }
-       else{
-           world.nsh_dialog.Remove_Owner_In_Tree(Tidesession[index].IDEFile,Tidesession[index].IDEOwner)
-           world.nsh_dialog.Swap_User_Owner_In_Tree(Tidesession[index].IDEFile,user)
-           Swap_User_Owner(index,user)
-        }
- end
+   end
 
+   method Swap_User_Owner(index,user)
+      local Temp,j,found
+         if \Tidesession[index] then{
+            Temp:=Tidesession[index].IDEOwner 
+            Tidesession[index].IDEOwner:=user
+            put(Tidesession[index].Lusers,Temp)
+            j:=1
+            found:=0
+            while (j<= *Tidesession[index].Lusers) &(found=0) do{
+               if Tidesession[index].Lusers[j]==user then found:=1
+               j:=j+1
+               } #end while
+            if (found=1) then{
+               delete(Tidesession[index].Lusers,j-1)
+               }
+            }
+   end
+
+  method Transfer_IDE_Lock(args)
+     local pos,index,user,user_me
+
+     pos:=find(" ",args)
+     index:=integer(args[1:pos])
+     user:=args[pos+1:0]
+     user_me:=world.nsh_dialog.user_me
+     if user==user_me then{
+        Unlock_IDE(Tidesession[index].IDE_Tab, Tidesession[index].IDE_MsgBox)
+        world.nsh_dialog.Remove_Owner_In_Tree(Tidesession[index].IDEFile,
+                                              Tidesession[index].IDEOwner)
+        Swap_User_Owner(index,user)
+        if \Tidesession[index] then Tidesession[index].CIDE:="on"
+        }
+     else{
+        world.nsh_dialog.Remove_Owner_In_Tree(Tidesession[index].IDEFile,
+                                              Tidesession[index].IDEOwner)
+        world.nsh_dialog.Swap_User_Owner_In_Tree(Tidesession[index].IDEFile,user)
+        Swap_User_Owner(index,user)
+        }
+   end
 #
 #Ulock the IDE because this user is the owner now
 #
- method Unlock_IDE(T)
+ method Unlock_IDE(T,M)
 
      if \T then{
       	T.init()
@@ -413,11 +413,19 @@ class IDESession(dialog ,
         T.mouse_locked:=&null
         T.scroll_locked:=&null
       }
+     if \M then{
+      	M.init()
+      	M.display()
+      	M.set_accepts_focus()
+        M.mouse_locked:=&null
+        M.scroll_locked:=&null
+      }
+
  end
 #
 #Lock IDE file
 #
- method Lock_IDE(Tab)
+ method Lock_IDE(Tab, Msg)
 
      if \Tab then{
        	Tab.init()
@@ -427,6 +435,15 @@ class IDESession(dialog ,
         Tab.mouse_locked:=1
         Tab.scroll_locked:=1
       }
+     if \Msg then{
+       	Msg.init()
+        Msg.has_focus := &null
+        Msg.invalidate()
+       	Msg.clear_accepts_focus()
+        Msg.mouse_locked:=1
+        Msg.scroll_locked:=1
+      }
+
  end
 #
 #Transfer file lock into another user
@@ -434,7 +451,7 @@ class IDESession(dialog ,
  method Change_IDE_Owner(user,index)
        local Temp,j,found
 
-       Lock_IDE(Tidesession[index].IDE_Tab)
+       Lock_IDE(Tidesession[index].IDE_Tab, Tidesession[index].IDE_MsgBox)
        Swap_User_Owner(index,user)
        world.nsh_dialog.Swap_User_Owner_In_Tree(Tidesession[index].IDEFile,user)
        if \Tidesession[index] then{
@@ -609,7 +626,7 @@ end
          }# end while
   end
 #
-#Add_User_To_IDE_Session
+# Add_User_To_IDE_Session
 # add the new invited user to the user list of all the clients
 #
 method Add_User_To_IDE_Session(args)
@@ -626,22 +643,28 @@ end
 #Create_New_IDESession
 #create new elemt in Tidesession table
 #
-method Create_New_IDESession(table_index,owner,user,Tab,fileName,CETL,user_me,Luser)
+method Create_New_IDESession(table_index,owner,user,Tab, OwnerMsg, fileName,CETL,user_me,Luser)
 
     local new_colored_tab,found,ide_prop
-       
+
     if \Tab then{
-       Tab.set_attribs("bg=light blue")
+       Tab.set_attribs("bg=light yellow")
+       OwnerMsg.set_attribs("bg=light yellow")
        Tab.init()
+       OwnerMsg.init()
        #Attributes get set only when init() is called
        Tab.display()
+       OwnerMsg.display()
        if (owner ~== user_me) then{
             Tab.clear_accepts_focus()
             Tab.mouse_locked:=1
             Tab.scroll_locked:=1
+            OwnerMsg.clear_accepts_focus()
+            OwnerMsg.mouse_locked:=1
+            OwnerMsg.scroll_locked:=1
           }
        if /Tidesession[table_index] then {
-      	    ide_prop:=IDE_Properties(owner,Tab,fileName,CETL,"off",[])#has on and
+      	    ide_prop:=IDE_Properties(owner,Tab,OwnerMsg,fileName,CETL,"off",[])#has on and
             Tidesession[table_index]:=ide_prop
          }
        if *\Luser>0 then{#add user list
@@ -673,21 +696,21 @@ method Check_Owner(user_me,file_name,counter)
           i:=i+1
        }#end while
       return is_owner
-      
 end
 #
 #Check if session already exist between these users
 #
 method Check_Session(invited_user,file_name,counter,which)
       local found,i,j
-
       i:=1  
+
       found:=0
       while (i<= counter)& (found=0) do{
          j:=1
          if \Tidesession[i] then {
     	     while (j<= *Tidesession[i].Lusers) &(found=0) do{
-           	if (Tidesession[i].Lusers[j]==invited_user)& (Tidesession[i].IDEFile==file_name) then{#search for user in the 						 #users list
+           	if (Tidesession[i].Lusers[j]==invited_user)&
+                   (Tidesession[i].IDEFile==file_name) then{#search for user in the users list
               		 found:=1
                		}
                 if (which=2) then {
@@ -712,31 +735,38 @@ method Invite_to_IDE(user_name,file_name)
 
         #save tab to to use it later
       	Ownertab:=world.nsh_dialog.VCSC_tab.get_which_one().get_children()
-      	Ownertab:=Ownertab[1]
-	ide.Check_shared_file_contents(Ownertab) # check tab contents
+        OwnerMsg := Ownertab[2]
+      	Ownertab := Ownertab[1]
+
+	ide.Check_shared_file_contents(Ownertab, OwnerMsg) # check tab contents
         # get the contents of the file, if it's empty file_contents will be " "
         if ide_file_contents=="" then{
              ide_file_contents:="Empty" # No contents in the tab
             }
-        world.nsh_dialog.write_to_chat_win(" I am asking to open editor with " ||                                            user_name )
-        session.Write("\\CETLOpen " || user_name||                                                       " "||file_name||"|"||ide_file_contents)	 
-end
+        world.nsh_dialog.write_to_chat_win(" I am asking to open editor with " ||user_name )
 
+        session.Write("\\CETLOpen " || user_name||" "||file_name||"|"||ide_file_contents                      ||"@@"||ide_msgbox_contents)	 
+end
 #
 # Receive_CETL_Event
-#Handle Keyboard and mouse events for the user
+# Handle Keyboard and mouse events for the user
 #
-method Receive_CETL_Event(args,event_type)
-      local dest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,coord_value,
-	    new_scrol_event,scroll_only,L,scrol_type,table_index
+method Receive_CETL_Event(args,event_type,obj_type)
+      local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,coord_value,
+	    new_scrol_event,scroll_only,L,scrol_type,table_index, tab_obj
 
+      read()
       scroll_only := 0
       pos:=find(" ",args)
       table_index:=integer(args[1:pos])
       tmp:=args[pos+1:0]
+
       if \Tidesession[table_index] then{
          if  \Tidesession[table_index].IDE_Tab then{
-      		dest := Tidesession[table_index].IDE_Tab
+
+         if obj_type = 1 then mydest := Tidesession[table_index].IDE_Tab
+         else mydest := Tidesession[table_index].IDE_MsgBox
+
       		if event_type = 0 then {#event
            		e:=args[pos+1:0]
         		}
@@ -771,13 +801,13 @@ method Receive_CETL_Event(args,event_type)
 	   		scrol_type := tmp[pos+1:0] 
            		if scrol_type =="v" then {
                			new_scrol_event:=util::Event(s,ev_type,ev_param)
-               			new_scrol_event.set_source(dest.vsb)
-               			dest.on_vsb(new_scrol_event,coord_value,1)
+               			new_scrol_event.set_source(mydest.vsb)
+               			mydest.on_vsb(new_scrol_event,coord_value,1)
              		}
            		else{
                			new_scrol_event:=util::Event(s,ev_type,ev_param)
-               			new_scrol_event.set_source(dest.hsb)
-               			dest.on_hsb(new_scrol_event,coord_value,1)
+               			new_scrol_event.set_source(mydest.hsb)
+               			mydest.on_hsb(new_scrol_event,coord_value,1)
              		}
           		scroll_only:=1
        		 } # end scroll else 
@@ -802,37 +832,37 @@ method Receive_CETL_Event(args,event_type)
 				}
 	     		}
          	if e === (&lpress | &rpress | &mpress|-1) then#-1
-             		dest.handle_press(e,1)
+             		mydest.handle_press(e,1)
          	else if e === (&ldrag | &rdrag | &mdrag|-12) then #-12
-      	     		dest.handle_drag(e,1)
+      	     		mydest.handle_drag(e,1)
          	else if e === (&lrelease | &rrelease | &mrelease|-4) then #-4
-             		dest.handle_release(e,1)
+             		mydest.handle_release(e,1)
          	else if e =="^^" then #this is space
-             		dest.handle_default(" ")
+             		mydest.handle_default(" ")
          	else {
              	    case e of {
-            		Key_Home 			: dest.handle_key_home(e)
-            		Key_End 			: dest.handle_key_end(e)
-            		Key_PgUp 			: dest.handle_key_page_up(e)
-            		Key_PgDn 			: dest.handle_key_page_down(e)
-            		Key_Up 			        : dest.handle_key_up(e)
-            		Key_Down 			: dest.handle_key_down(e)
-            		Key_Left 			: dest.handle_key_left(e)
-            		Key_Right 			: dest.handle_key_right(e)
-            		"\b" |"\\b"|"\"\\b\""	: dest.handle_delete_left(e)
-            		"\r" |"\\r"| "\"\\r\""|"\l"|"\\l": dest.handle_return(e)
-            		"\^k" |"\\^k"|"\"\\^k\""	: dest.handle_delete_line(e)
-            		"\^a"|"\\^a"|"\"\\^a\""|"\"\\x01\""|"\\x01":                                                        dest.handle_select_all(e)
-            		"\^e"|"\\^e" 		: dest.handle_end_of_line(e)
-            		"\d" | "\^d" |"\"\\^d\""|"\"\\d\""|"\\^d"|"\\d":                                                       dest.handle_delete_right(e)
-            		"\^x" |"\\^x"|"\"\\^x\""|"\"\\x18\""|"\\x18"  :                                                        dest.handle_cut(e)
-            		"\^c"|"\\^c"|"\"\\^c\""|"\"\\x03\""|"\\x03"  :                                                         dest.handle_copy(e)
-            		"\^v"|"\\^v"|"\"\\^v\""|"\"\\x16\""|"\\x16"  :                                                         dest.handle_paste(e)
-            		"\^z"|"\\^z"|"\"\\^z\""|"\"\\x1a\""|"\\x1a"  :                                                         dest.handle_undo(e)
-            		"\^y"|"\\^y"|"\"\\^y\""|"\"\\x19\""|"\\x19" :  dest.handle_redo(e)
+            		Key_Home 			: mydest.handle_key_home(e)
+            		Key_End 			: mydest.handle_key_end(e)
+            		Key_PgUp 			: mydest.handle_key_page_up(e)
+            		Key_PgDn 			: mydest.handle_key_page_down(e)
+            		Key_Up 			        : mydest.handle_key_up(e)
+            		Key_Down 			: mydest.handle_key_down(e)
+            		Key_Left 			: mydest.handle_key_left(e)
+            		Key_Right 			: mydest.handle_key_right(e)
+            		"\b" |"\\b"|"\"\\b\""	: mydest.handle_delete_left(e)
+            		"\r" |"\\r"| "\"\\r\""|"\l"|"\\l": mydest.handle_return(e)
+            		"\^k" |"\\^k"|"\"\\^k\""	: mydest.handle_delete_line(e)
+            		"\^a"|"\\^a"|"\"\\^a\""|"\"\\x01\""|"\\x01":                                                        mydest.handle_select_all(e)
+            		"\^e"|"\\^e" 		: mydest.handle_end_of_line(e)
+            		"\d" | "\^d" |"\"\\^d\""|"\"\\d\""|"\\^d"|"\\d":                                                       mydest.handle_delete_right(e)
+            		"\^x" |"\\^x"|"\"\\^x\""|"\"\\x18\""|"\\x18"  :                                                        mydest.handle_cut(e)
+            		"\^c"|"\\^c"|"\"\\^c\""|"\"\\x03\""|"\\x03"  :                                                         mydest.handle_copy(e)
+            		"\^v"|"\\^v"|"\"\\^v\""|"\"\\x16\""|"\\x16"  :                                                         mydest.handle_paste(e)
+            		"\^z"|"\\^z"|"\"\\^z\""|"\"\\x1a\""|"\\x1a"  :                                                         mydest.handle_undo(e)
+            		"\^y"|"\\^y"|"\"\\^y\""|"\"\\x19\""|"\\x19" :  mydest.handle_redo(e)
             		default : {        
 		    		e:=string(e)
-		    		dest.handle_default(e)}  # this will handle all other thing inclding 
+		    		mydest.handle_default(e)}  # this will handle all other thing inclding 
 					     #keyboard typing
 					     # and movement of the mouse
          		}# end case
@@ -857,7 +887,7 @@ method CETL_Received_Accept(args)
       file_name:=args[1:pos]
       slave:=args[pos+1:0]
       user_me:=world.nsh_dialog.user_me
-      found:=Create_New_IDESession(index_counter,owner,slave,Ownertab,file_name,"on",                                   user_me)
+      found:=Create_New_IDESession(index_counter,owner,slave,Ownertab,OwnerMsg,file_name,"on",                                   user_me)
       world.nsh_dialog.Create_Session_Tree(owner,slave,user_me,file_name,found)
 end
 # CETL_SetFileContents
@@ -878,10 +908,36 @@ method CETL_SetFileContents(FileBuffer)#read file and save it in string
         }
        ide_file_contents := L
 end
+
+method CETL_SetMsgBoxContents(MsgBoxBuffer, flag) #read msgbox and save it in string
+       local M:=[],i,pos1:=0,pos2:=1, line_contents:=""
+
+#        write("MsgBoxBuffer : ",image(MsgBoxBuffer))
+
+       i:=0
+       ide_msgbox_contents := []
+       if flag = 0 then pos2str := "\x1e"
+       else pos2str := "^n"
+       pos1:=find(&ascii[31],MsgBoxBuffer)
+#       write("pos1 :", pos1)
+       every pos2:= find(pos2str, MsgBoxBuffer) do{ #&ascii[31]
+          if flag = 0 then pos1 -:= 1
+          line_contents := MsgBoxBuffer[pos1+2:pos2]
+#          write("line_contents : ",image(line_contents))
+          if i>0 then
+             put(M,line_contents)
+          pos1 := pos2
+          i:=i+1
+        }
+        ide_msgbox_contents := M
+#        write("ide_msgbox_contents : ",image(ide_msgbox_contents))
+end
+
 initially()
    counter:=0
    IDECounter:=0
    index_counter:=0
+   index2_counter := 0
    ide_filename := "None"
    shift_pressed :=0
    Table_Index:=0

@@ -2,7 +2,7 @@ import gui
 $include "guih.icn"
 link "CourseTabItem"
 link lists
-link graphics
+#link graphics
 link getpaths
 link basename  #used for HTTP 
 $include "../defaults.icn"
@@ -10,7 +10,7 @@ $include "../defaults.icn"
 link subwin3d
 link dehtml #code for HTML tag remove
 link "dispatch"
-link "../ide/IDE"
+link "../ide/ide"
 link "../ide/classbrowser"
 link "../ide/buffertabset"
 link "../ide/buffertabitem"
@@ -18,13 +18,14 @@ link "../ide/templates"
 link "../ide/definitions"
 link "../ide/utags"
 link "../ide/imgs"
-link "../ide/ConfigureOptions"
-link "../ide/newCProject"   #new C++ project class
-link "../ide/CProjEditor"   #new C++ project editor class
-link "../ide/newJProject"   #new Java project class
-link "../ide/newUProject"   #new Unicon project class
+link "../ide/configoptions"
+link "../ide/cproject"   #new C++ project class
+link "../ide/projeditor"   #new C++ project editor class
+link "../ide/jproject"   #new Java project class
+link "../ide/uproject"   #new Unicon project class
 link "../ide/hfiledialog"   #filedialog wizard class
-link "../ide/collaborativeEditableTextList"
+link "../ide/cetl"
+link "../ide/shelletl"
 link "session"
 link "ProjectMenubar"
 link "voip"
@@ -36,9 +37,10 @@ link "voip"
 # a CVE view as a tab in a larger IDE window.
 #
 
-global idesession,ide, maxtime, projectCreated, projectOpened, fileOpened, view
+global idesession,ide, maxtime, projectCreated,
+       projectOpened, fileOpened, view, mynsh, projMenu
 
-class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, ide_session_tree, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, courseslist, forumlist, courselist, coursedesc, courseL, opened_file, user, clientIP, userID_mdl, tablist, usersDisplayList, file_contents, tabItem, url_field, projMenu, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag)
+class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, ide_session_tree, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, courseslist, forumlist, courselist, coursedesc, courseL, opened_file, user, clientIP, userID_mdl, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag)
 
    method SetContentTab(ev,file_contents,file1_contents,label2)
       tabItem.SetContent(ev,file_contents,file1_contents,label2)
@@ -598,7 +600,7 @@ write("did we even get here?")
              edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
       	     attrib:=edit_box_attribute[1]
              file_name:=VCSC_tab.get_which_one().label     
-      	     if find("light blue",attrib) then{#exit only if it is collaborative file
+      	     if find("light yellow",attrib) then{#exit only if it is collaborative file
                  while (found=1)&(counter <= idesession.Table_Index) do{
             	    if \idesession.Tidesession[counter] then {
                         if (idesession.Tidesession[counter].IDEFile==file_name)                                             then{
@@ -620,7 +622,7 @@ write("did we even get here?")
                    }
                  }
              else{
-                 view.write_to_chat_win(                                                              "This file is not currently in collaboration")
+                 view.write_to_chat_win("This file is not currently in collaboration")
                 }
           }
   end
@@ -637,7 +639,7 @@ write("did we even get here?")
              edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
       	     attrib:=edit_box_attribute[1]
              file_name:=VCSC_tab.get_which_one().label     
-      	     if find("light blue",attrib) then{#exit only if it is collaborative file
+      	     if find("light yellow",attrib) then{#exit only if it is collaborative file
                   while (found=1)&(counter <= idesession.Table_Index) do{
             	      if \idesession.Tidesession[counter] then {
                           if (idesession.Tidesession[counter].IDEFile==file_name) then{
@@ -699,6 +701,12 @@ end
 #on_ide_user_invitation_btn
 #Send CETL Command to the server
 #
+#1-Check if the user choose himself to do collaboration with
+#2-Check the tab label if it is acceptable (not Map and not the 3D tab)
+#3-Check if session already exist between theses users
+#4-Check if the fg = "light yellow"; means a session is already exist
+#  if theres no session between the two users, invitation will be send
+
 method on_user_invitation_btn(ev)
      
      local user_name, index,file_name,found,edit_box_attribute,attrib,is_owner
@@ -713,16 +721,22 @@ method on_user_invitation_btn(ev)
              else{# It is file Tab 
       	       edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
       	       attrib:=edit_box_attribute[1]
-               file_name:=VCSC_tab.get_which_one().label     
+      	       msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
+      	       attrib1:=msg_box_attribute[1]
+
+               file_name:=VCSC_tab.get_which_one().label
                found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
                #if found=2 then{ #has file with the same name
-                #           view.write_to_chat_win(" You have a file with the name "||file_name||" in collaboration session")
+               #view.write_to_chat_win(" You have a file with the name "||file_name||" 
+               #in collaboration session")
                  #      }
                 #if (found~=2) then {
-      		if find("light blue",attrib) then{#send events only to the blue
+      		if find("light yellow",attrib) &
+                   find("light yellow",attrib1) then{#send events only to the yellow
 		    is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)      
                     #check if session already exist between these users
                     if (found=0) &(is_owner=1) then {
+                        write("on_user_invitation :  ",user_name, " ", file_name)
                    	idesession.Invite_to_IDE(user_name,file_name)  
               	     }# end if
                     if found=1 then{
@@ -918,31 +932,54 @@ end
    end
 
 # CETL_New 
-#Create a new tab in the reciever client
-#but ask user before openning the tab
+# Create a new tab in the reciever client
+# but ask user before openning the tab
 method CETL_New(args)
       local pos,user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
 	    Addcounter,found,str_users,Luser,gender,msg
 
       pos:=find(" ",args)
       user:=args[1:pos]
+
       temp:=args[pos+1:0]
       pos:=find(" ",temp)
       index_counter:=integer(temp[1:pos])
+
       temp:=temp[pos+1:0]
       pos:=find(" ",temp)
       slave:=temp[1:pos]
+
       temp:=temp[pos+1:0]
       pos:=find("|",temp)
       file_name:=temp[1:pos]
+
       temp:=temp[pos+1:0]
-      pos:=find(&ascii[32],temp)
+      pos:=find("@@",temp)
       file_contents:=&ascii[31]||temp[1:pos]
+
+      temp:=temp[pos+1:0]
+      pos:=find("\x1f",temp)
+      msg_contents:=&ascii[31]||temp[2:pos]
+
       temp:=temp[pos+1:0]
       pos:=find(" ",temp)
       Addcounter:=integer(temp[1:pos])
+
+      temp:=temp[pos+1:0]
       str_users := temp[pos+1:0]
+
+
+      write("user : ",user)
+      write("index_counter : ",index_counter)
+      write("slave : ",slave)
+      write("file_name : ",file_name)
+      write("msg_contents : ",msg_contents)
+      write("file_contents : ",file_contents)
+      write("Addcounter : ",Addcounter)
+      write("str_users : ",str_users)
+
       idesession.CETL_SetFileContents(file_contents)
+      idesession.CETL_SetMsgBoxContents(msg_contents, 0)
       oldwindow := &window
       &window := &null
       gender:=Check_Gender(user)
@@ -960,17 +997,21 @@ method CETL_New(args)
                }
           else{
          
-          if idesession.ide_file_contents ==="Empty" then
-             ide.new_tabitem(,1,file_name,"") 
-          else
-             ide.new_tabitem(,1,file_name,idesession.ide_file_contents) 
+          if ide_file_contents ==="Empty" then {
+             ide.new_tabitem(,1,file_name,"")
+             MsgBox1.set_contents([" "])
+           }
+          else {
+             ide.new_tabitem(,1,file_name,ide_file_contents)
+             MsgBox1.set_contents(ide_msgbox_contents)
+          } 
         # If we have list of users already in the collaboration...
           if str_users ~== "No" then {
              Luser:=Generate_Users_List(str_users)
              Send_user_to_all_IDE(user_me,index_counter,Luser)
              }
           found:=idesession.Create_New_IDESession(index_counter,user,slave,
-					ide.EditBox1,file_name,"off",user_me,Luser)
+					ide.EditBox1, MsgBox1, file_name,"off",user_me,Luser)
           Create_Session_Tree(user,slave,user_me,file_name,found)
           session.Write("\\CETLaccept " || user||" "||index_counter||" "||file_name||" "||slave) 
           session.Write("\\tell "||user || " is accepted to start the collaborative IDE")
@@ -1831,9 +1872,6 @@ method on_open_web(ev)
    new_browsing_tabitem(,"",1)
 end
 
-method on_user_invitation_btn2(ev)
-end
-
 method on_filebrowser_click(ev)
       FileBrowser.handle_press(ev)
 end
@@ -2143,6 +2181,7 @@ initially
    idesession:=IDESession()
    idesession.dialog:=self
    ide:=IDE()
+   mynsh := self
 end
 
 link avatar
