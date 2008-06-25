@@ -15,7 +15,7 @@ record SocketDriver(socket,
                                     # socket barrier. 
                     pending_input   # unhandled input (typically from
                                     # incomplete lines). 
-                    )    
+                    )
 
 #
 # Unicrond Server Class: handles all network related communications
@@ -31,22 +31,22 @@ class Server(listen_UDP_sock,
              dynStHandler,    # dynamic state stuff
              fileHandler,     # fileTransfer object
              commandHelper,   # provides help on commands
-             utils,            # provides utilities methods
-             Tide, #Table of users in the IDEsession
-             IDECounter,  #IDE session counter
+             utils,           # provides utilities methods
+             Tide,            # Table of users in the IDEsession
+             IDECounter,      # IDE session counter
              IDE_Checked_Counter,
              Addcounter,
              Lusers_to_send,
              agents
              )
 
-    #
-    # open_TCP_listener(): starts listening on a specific port for TCP requests
+   #
+   # open_TCP_listener(): starts listening on a specific port for TCP requests
    #
    method open_TCP_listener()
       # open up network to listen for connections until server is shut down
       local listen_sock, driver
-      
+
       listen_sock := open(":" || port, "nl")
       if /listen_sock then {
          logHandler.logit("open_TCP_listener(): starting server failed "||
@@ -327,12 +327,12 @@ class Server(listen_UDP_sock,
 
       (\agents).startup()
 
-      repeat {        
+      repeat {
          L := select( socket_list, SERVER_TIMEOUT*1000)
 
          every sock := !L do {
             driver := Tsocket_drivers[sock]
-            
+
             if /driver then {   # this should not happen
                                 # What is the best way to handle this?
                write("Driver is null; do not know socket ", image(sock))
@@ -351,7 +351,7 @@ class Server(listen_UDP_sock,
                             delete(socket_list, i)
                             break
                          }
-                     }               
+                     }
                   }
                   # create a net listener socket to replace the last one
                   # note that the last one gets connected to a user in the
@@ -359,7 +359,7 @@ class Server(listen_UDP_sock,
                   # and is thus not usable for listening for any new users.
                   # This is a feature of the unicon networking design, and
                   # probably a good one.
-                  
+
                   if listen_sock := open(":" || port, "nl") then {
                      driver := SocketDriver(listen_sock, &null, "listen",
                                             "", "")
@@ -375,7 +375,7 @@ class Server(listen_UDP_sock,
                   if buffer2 := Tsocket_drivers[sock].pending_input ||
                       ready( sock ) then {
                      Tsocket_drivers[sock].pending_input := ""
-                     
+
                      buffer2 ? {
                         while buffer := tab(find("\n")) do {
                            ExecuteCommand( Tsocket_drivers[sock].user.name,
@@ -495,22 +495,26 @@ class Server(listen_UDP_sock,
 
         #############################################
         ## Start Collaborative IDE commands
-        ############################################
+        #############################################
             "RejectIDE"     :{Decrement_IDE(buffer)}
             "CETLaccept"    :{CETL_New(sock, buffer,1) }
             "CETLOpen"      :{CETL_New(sock, buffer,2) }
-            "CETLevent"     :{handle_CETL_Event(sock, buffer,0) }
+            "CETLevent"     :{handle_CETL_Event(sock, buffer,0,1) }
+            "SHLevent"      :{handle_CETL_Event(sock, buffer,0,2) }
             "CETLCompile"   :{handle_CETL_Event(sock, buffer,4) }
-            "CETLmouse"     :{handle_CETL_Event(sock, buffer,1) }
-            "CETLkey"       :{handle_CETL_Event(sock, buffer,2) }
-            "CETLscrol"     :{handle_CETL_Event(sock, buffer,3) }
+            "CETLmouse"     :{handle_CETL_Event(sock, buffer,1,1) }
+            "SHLmouse"      :{handle_CETL_Event(sock, buffer,1,2) }
+            "CETLkey"       :{handle_CETL_Event(sock, buffer,2,1) }
+            "SHLkey"        :{handle_CETL_Event(sock, buffer,2,2) }
+            "CETLscrol"     :{handle_CETL_Event(sock, buffer,3,1) }
+            "SHLscrol"      :{handle_CETL_Event(sock, buffer,3,2) }
             "CETLDeletefile":{Delete_File_From_IDE(sock, buffer)}
             "CETLSendUser"  :{Send_Added_IDE_User(sock, buffer)}
             "CETLLock"      :{CETL_Lock_Request(sock, buffer)}
             "CETLLockTransfer":{CETL_Change_Owner(sock, buffer)}
         #############################################
         ## End Collaborative IDE commands
-        ############################################
+        #############################################
 
             #---- Start VoIP commands
             "vrequest":{   VoiceRequest(sock, buffer)      }
@@ -793,7 +797,8 @@ class Server(listen_UDP_sock,
            every i:=1 to  *Users do{
               recipient:=Users[i]
               if /recipient then {
-                 sendtoOne(client, "No recipient provided. Usage: "||                            "\\tell user message", "say", client)
+                 sendtoOne(client, "No recipient provided. Usage: "||                            
+                                   "\\tell user message", "say", client)
                  return
               }
               if rec_obj := getUser(recipient) then {
@@ -831,70 +836,89 @@ class Server(listen_UDP_sock,
 #
 #Send IDE events
 #   
-   method handle_CETL_Event(sock_from, args,event_type)   
-        local recipient, params, rec_obj,client,pos,user_file_name
-              ,sock_to,special_key,x_mouse,y_mouse,scrol_type,ev_type,
-              ev_param,tmp,file_name,table_index,Users:=[],i,owner,compile_msg
-        
-        if event_type =4 then { #Compile
+   method handle_CETL_Event(sock_from, args,event_type, obj_type)
+        local recipient, params, rec_obj, client, pos, user_file_name, 
+              sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
+              ev_param, tmp, file_name, table_index, Users:=[], i, owner, compile_msg
+
+       if event_type =4 then { #Compile
             pos := find(" ",args)
             tmp:=args[pos+1:0]
             pos:=find(" ",tmp)
             table_index:=integer(tmp[1:pos])
             compile_msg:=tmp[pos+1:0]
+            write()
+            write("got to the server, compile message is : ",image(compile_msg))
+            write()
            }
         else {
             params := Cmds.SplitArgs(args)
             table_index:= integer(params[2])
-            event:= params[3]  
+            event:= params[3]
          }
         if event_type = 1 then{
-            x_mouse:= params[4]         
-            y_mouse:= params[5]         
+            x_mouse:= params[4]
+            y_mouse:= params[5]
              }
         else if event_type = 2 then{ #keypressed
             special_key:= params[4]
-                }         
+                }
         else if event_type = 3 then{ #scrol
             ev_type:= params[4]
             ev_param := params[5]
             scrol_type := params[6]
-            }         
+            }
         if \Tide[table_index] then {
             Users:=Tide[table_index].Lusers
             every i:=1 to  *Users do{
                 owner:=Tide[table_index].IDEOwner
                 recipient:=Users[i]
                 if /recipient then {
-                    sendtoOne(sock_from, "No recipient provided. Usage: "||                            "\\tell user message", "say", sock_from)
+                    sendtoOne(sock_from, "No recipient provided. Usage: "||
+					 "\\tell user message", "say", sock_from)
                     return
                  }
                 if rec_obj := getUser(recipient) then {
                     client := Tsocket_drivers[sock_from].user.name
-                    sock_to := Tuser_sock[rec_obj]              
-                    if event_type = 1 then{ #mouse           
-                        sendtoOne(sock_to, table_index ||" "||event||" "||                          x_mouse||" "||y_mouse, "CETLmouse", sock_from)
+                    sock_to := Tuser_sock[rec_obj]
+                    if event_type = 1 then{ #mouse
+                        if obj_type = 1 then event_type := "CETLmouse"
+                        if obj_type = 2 then event_type := "SHLmouse"
+ 
+                        sendtoOne(sock_to, table_index ||" "||event||" "||x_mouse||" "||
+                                           y_mouse, event_type, sock_from)
                         }
                     else if event_type = 2 then{ #keypressed
-                        sendtoOne(sock_to, table_index ||" "||event||" "||special_key,                "CETLkey", sock_from)
+                        if obj_type = 1 then event_type := "CETLkey"
+                        if obj_type = 2 then event_type := "SHLkey"
+
+                        sendtoOne(sock_to, table_index ||" "||event||" "||special_key,event_type, sock_from)
                         }
                     else if event_type = 3 then{ #scroll
-                        sendtoOne(sock_to, table_index ||" "||event||" "||ev_type||                 " "||ev_param||" "||scrol_type, "CETLscrol",                     sock_from)
+                        if obj_type = 1 then event_type := "CETLscrol"
+                        if obj_type = 2 then event_type := "SHLscrol"
+
+                        sendtoOne(sock_to, table_index ||" "||event||" "||ev_type||" "||ev_param||
+                                           " "||scrol_type, event_type,sock_from)
                         }
                     else if event_type == 4 then{ #compiler
-                        sendtoOne(sock_to, table_index ||" "||compile_msg,                          "CETLCompile", sock_from)
+                        sendtoOne(sock_to, table_index ||" "||compile_msg,"CETLCompile", sock_from)
                       }
-                   else{#event
+                    else{#event
+                        if obj_type = 1 then event_type := "CETLevent"
+                        if obj_type = 2 then event_type := "SHLevent"
+
                         #must send {to_user(user name),table_index,event)
-                        sendtoOne(sock_to, table_index||" "||event,                                "CETLevent", sock_from)
+                        sendtoOne(sock_to, table_index||" "||event,event_type, sock_from)
                         }
                     }
                 else
-                   sendtoOne(sock_from, "no such user is online: " || recipient,                   "say", sock_from)
+                   sendtoOne(sock_from, "no such user is online: " || recipient,"say", sock_from)
              }#end every
           }
    end
-##   
+
+##
 ##   method CETL_New
 ##
    method CETL_New(sock_from, args,which_command)
@@ -1337,8 +1361,8 @@ end
       local new_user, params
       
       params := Cmds.SplitArgs(args)
-      write("args from server.icn these are newuser  stuf!!!!" || params[1]||" " ||params[2]||" "||params[3] || " "||params[4]||" "||params[5]||" "||params[6])
-      if /params[1] | /params[2] then {
+
+     if /params[1] | /params[2] then {
          logHandler.logit("newuser(): malformed command; missing parameters")
          fail
          }
@@ -2032,9 +2056,7 @@ end
              break
           }
       }
-      
 
-               
       case command of {
          "inform": {
             message := formulate_chat(buffer, command)
@@ -2061,8 +2083,12 @@ end
          default: { message := formulate_chat(buffer, command) }
       }
 
+      write("# if we managed to get here we can send the message")
       # if we managed to get here we can send the message
       message := trim(message, ' ', 0)
+      write()
+      write("message is : ",message)
+      write()
       (\to_driver).pending_output ||:= message || "\n"
    end
 
@@ -2389,7 +2415,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.3 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.4 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
