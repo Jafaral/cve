@@ -1,6 +1,6 @@
 ################################################################
 #
-# File:        ProjectMenubar.icn
+# File:       ProjectMenubar.icn
 #
 # Subject:    Main Unicron System Menubar
 #
@@ -19,7 +19,7 @@ $include "../defaults.icn"
 link graphics
 link io
 link "../ide/fontdialog"
-link "../ide/IDE"
+link "../ide/ide"
 link "../ide/matchparen"
 
 #------------------------------------------
@@ -601,7 +601,7 @@ class ProjectMenubar(new_Project,
 
    method on_make_exe(ev)
       if \ view.editor_tab()==="yes" & fileOpened ==="TRUE" then {
-	 MsgBox.set_contents([""])
+	 #MsgBox.set_contents([""])
 	 view.uide.complink()
          }
    end
@@ -690,6 +690,10 @@ class ProjectMenubar(new_Project,
       exit(0)
    end
 
+   method on_debuggIt()
+      ide.debuggIt()
+ #     on_msgs_100()
+   end
 
    method on_about(ev)
    local sav
@@ -1356,8 +1360,17 @@ method Menu_Bar()
     runProject.set_label("Run Project")
     runProject.connect(self, "on_run_project", ACTION_EVENT)
     menu_12.add(runProject)
-
     menu_bar_1.add(menu_12)
+
+    debugging := Menu()
+    debugging.set_label("Debugging")
+    debuggIt := TextMenuItem()
+    debuggIt.set_label("DebuggIt Start")
+    debuggIt.connect(self, "on_debuggIt", ACTION_EVENT)
+    debugging.add(debuggIt)
+    menu_bar_1.add(debugging)
+
+
 
     menu_net := Menu()
     menu_net.set_label("Network")
@@ -1370,7 +1383,7 @@ method Menu_Bar()
     disconnect_menu.connect(self, "on_network_disconnect", ACTION_EVENT)
     menu_net.add(disconnect_menu)
     menu_bar_1.add(menu_net)
-     menu_act := Menu()
+    menu_act := Menu()
     menu_act.set_label("Account")
     pswd_menu := TextMenuItem()
     pswd_menu.set_label("change password")
@@ -1417,7 +1430,7 @@ method Menu_Bar()
     menu_2.add(about_menu)
     menu_bar_1.add(menu_2)
 
-.   view.add(menu_bar_1)
+    view.add(menu_bar_1)
     menu_bar_1.init()
     menu_bar_1.resize()
 end
