@@ -11,13 +11,17 @@ link "../utilities"
 # Please note that the control keys ^a,^o,^y were used to play sounds in cve 
 
 
-class N3Dispatcher : Dispatcher(subwins, nets, connections, whiteboards,
+class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
                 xdelta, ydelta, lookdelta, utils)
    method add_subwin(sw)
       insert(subwins, sw)
    end
    method add_net(n)
       insert(nets, n)
+   end
+   method add_pty(n)
+      insert(ptys, n)
+      if not (!connections === n) then put(connections, n)
    end
    method add_whiteboard(n, wb)
       whiteboards[n] := wb
@@ -37,22 +41,22 @@ class N3Dispatcher : Dispatcher(subwins, nets, connections, whiteboards,
      if x ~=== n then put(connections, x)
          }
    end
-#  called from handle_network_input() which means logout has happened on server
-#    should the avatar delete stuff move to class world????
-method user_logout()
+
+   #  called from handle_network_input() which means logout has happened on server
+   #    should the avatar delete stuff move to class world????
+   method user_logout()
    local avat
 
-   # delete other remote avatars visible on this terminal
-   every avat := !world.TAvatars do
-       if avat.uid ~== session.uid then {
-	  world.avatar_delete( avat.uid )
-       }
+      # delete other remote avatars visible on this terminal
+      every avat := !world.TAvatars do
+         if avat.uid ~== session.uid then {
+	    world.avatar_delete( avat.uid )
+         }
    
-   # need to broadcast a \delavatar cmd...
-
-   session.disconnect()
-   session.logout()
-end
+      # need to broadcast a \delavatar cmd...
+      session.disconnect()
+      session.logout()
+   end
 
    method do_whiteboard(x)
        while * (select(!connections===x, 1)) > 0 do
@@ -131,14 +135,16 @@ method do_netline(buffer)
    local UserCmd, parsed, avat, u, msg,whichDoor, doorName, dynStateString, t1
    local i, j, k,shape, avtname, onn, nnn
 
+
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
       return
       }
-   # write("do net ", image(buffer))
 
    if parsed := world.nsh_dialog.cmds.ParseCommand( buffer ) then {
+
       UserCmd := parsed[1]
+
       case UserCmd of {
       "move": {
          userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
@@ -387,7 +393,6 @@ method do_netline(buffer)
         }
 
      "WEBopen":{
-                 write("parsed[2]  "||parsed[2])
                  world.nsh_dialog.Recieved_Url(parsed[2])   
                 }
 
@@ -399,20 +404,28 @@ method do_netline(buffer)
 
      "CETLaccept"     : {idesession.CETL_Received_Accept(parsed[2])}
 
-     "CETLevent"      : {idesession.Receive_CETL_Event(parsed[2],0)}
+     "CETLevent"      : {idesession.Receive_CETL_Event(parsed[2], 0, 1)}
 
-     "CETLmouse"      : {idesession.Receive_CETL_Event(parsed[2],1)}
+     "SHLevent"       : {idesession.Receive_CETL_Event(parsed[2], 0, 2)}
 
-     "CETLkey"        : {idesession.Receive_CETL_Event(parsed[2],2)}
+     "CETLmouse"      : {idesession.Receive_CETL_Event(parsed[2], 1, 1)}
 
-     "CETLscrol"      : {idesession.Receive_CETL_Event(parsed[2],3)}
+     "SHLmouse"       : {idesession.Receive_CETL_Event(parsed[2], 1, 2)}
 
-     "CETLCompile"    : {ide.Receive_Compile_messasge(parsed[2])}
-     
+     "CETLkey"        : {idesession.Receive_CETL_Event(parsed[2], 1, 1)}
+
+     "SHLkey"         : {idesession.Receive_CETL_Event(parsed[2], 2, 2)}
+
+     "CETLscrol"      : {idesession.Receive_CETL_Event(parsed[2], 3, 1)}
+
+     "SHLscrol"       : {idesession.Receive_CETL_Event(parsed[2], 3, 2)}
+
+     "CETLCompile"    : {ide.Receive_Compile_message(parsed[2])}
+
      "Addusers"       : {world.nsh_dialog.add_user_usertab(parsed[2])}
 
      "DeleteUser"     : {world.nsh_dialog.delete_user_usertab(parsed[2])}
-     
+
      "Whoami" 	      : {world.nsh_dialog.Whoami(parsed[2])}
 
      "CETLDeletefile" : {idesession.Remove_User_From_List(parsed[2])}
@@ -423,8 +436,7 @@ method do_netline(buffer)
 
      "CETLLock"       : {world.nsh_dialog.Received_IDE_Lock_Request(parsed[2])}
 
-     "CETLLockTransfer":{idesession.Transfer_IDE_Lock(parsed[2])
-                            write("in dispatch ",parsed[2])}
+     "CETLLockTransfer":{idesession.Transfer_IDE_Lock(parsed[2])}
 
      "CETLRemoveUser"  :{idesession.Delete_User_IDESession(parsed[2])}
 
@@ -471,7 +483,6 @@ method do_netline(buffer)
 	 #
 	 cltSceneGraph.updateDynamicState(dynStateString, TupdatedNodes,
 					  TupdatedAvatars)
-                       
 	 #
 	 # Now render the updated graph
 	 #
@@ -780,7 +791,8 @@ end
      "\^i" : { (\ (world.nsh_dialog.avatar)).actions( "move_pointer_up",
 						     world.avat_step_move) }
      "\^k" : { (\ (world.nsh_dialog.avatar)).actions( "move_pointer_down",
-						     world.avat_step_move) }
+						     world.avat_step_move) 
+              write("^k pressed ....")}
      "\^j" : { (\ (world.nsh_dialog.avatar)).actions( "move_pointer_right",
 						     world.avat_step_move) }
      "\^l" : { (\ (world.nsh_dialog.avatar)).actions( "move_pointer_left",
@@ -923,7 +935,7 @@ end
       dialogwins := set()
       every insert(dialogwins, (!dialogs).win)
 
-      every put(connections, !dialogwins | !subwins | !nets )
+      every put(connections, !dialogwins | !subwins | !nets | !ptys)
                                         #| key(whiteboards))
 
       while \r.is_open do {
@@ -938,6 +950,9 @@ end
 		  do_event()
 		  break next
 		  }
+               else if member(ptys, x) then {
+                  ide.do_pty_event()
+                  }
 	       }
 	    every x := !L do {
 	       if member(nets, x) then do_net(x)
@@ -957,6 +972,7 @@ end
 initially
    connections := []
    xdelta := ydelta := lookdelta := 0
+   ptys := set()
    subwins := set()
    nets := set()
    dialogs := set()
