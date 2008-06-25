@@ -11,10 +11,10 @@ UFILES= nsh.u nsh-world.u amaker.u avatar.u session.u commands.u voip.u \
 #../ide/ConfigureOptions
 
 IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
-	../ide/collaborativeEditableTextList.u ../ide/CProjEditor.u \
-	../ide/newCProject.u ../ide/newJProject.u ../ide/newUProject.u \
-	../ide/hfiledialog.u ../ide/definitions.u ../ide/IDE.u ../ide/imgs.u \
-	../ide/utags.u ../ide/fontdialog.u
+	../ide/cetl.u ../ide/projeditor.u \
+	../ide/cproject.u ../ide/jproject.u ../ide/uproject.u \
+	../ide/hfiledialog.u ../ide/definitions.u ../ide/ide.u ../ide/imgs.u \
+	../ide/utags.u ../ide/fontdialog.u ../ide/shelletl.u
 
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
@@ -69,8 +69,8 @@ voip.u: voip.icn
 nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn
 	$(UC) -c -u -DNSH nshdlg
 
-IDE.u: IDE.icn
-	$(UC) -c -u ../ide/IDE
+ide.u: ide.icn
+	$(UC) -c -u ../ide/ide
 
 ProjectMenubar.u: ProjectMenubar.icn 
 	$(UC) -c -u ProjectMenubar
