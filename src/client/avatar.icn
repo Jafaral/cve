@@ -1,6 +1,7 @@
 $include "../defaults.icn"
 link "../utilities"
 
+
 #
 # class: avatar
 #
@@ -24,7 +25,7 @@ global currObjsID
 # The (origx, origy, origz) is located at the intersection
 # of the neck and body.
 #
-class avatron : avatar (origx, origy, origz, sex, 
+class avatron : avatar (origx, origy, origz, sex,
    angle,ro,mv,h,b,c,la,ra,lg,rg,face,
    X,Y,Z,xsize,ysize,zsize,height,color,
    face_path,
@@ -51,7 +52,8 @@ class avatron : avatar (origx, origy, origz, sex,
    chair,
    sittingDown,
    body_part,
-   currObjID
+   currObjID,
+   model3d
 )
    method initialize()
       face_path:= world.avatar_path
@@ -118,11 +120,11 @@ class avatron : avatar (origx, origy, origz, sex,
       local msg
 
       case name of {
-         "right_arm" : ra.setAngleComplex(x,y,z) 
+         "right_arm" : ra.setAngleComplex(x,y,z)
          "head"      : h.setAngleComplex(x,y,z)
          "left_arm"  : la.setAngleComplex(x,y,z)
          "right_leg" : rg.setAngleComplex(x,y,z)
-	 "left_leg"  : lg.setAngleComplex(x,y,z) 
+	 "left_leg"  : lg.setAngleComplex(x,y,z)
          }
       world.NeedsRefresh()
       if (self === world.nsh_dialog.avatar) & session.isUp() then {
@@ -148,7 +150,7 @@ class avatron : avatar (origx, origy, origz, sex,
       mv.x := X
       mv.y := Y + origy+2*height
       mv.z := Z
-      if *object > 0 then 
+      if *object > 0 then
 	 object[currObjID].moveAlongAvatar(mv.x,posy,mv.z,degree)
       # view_mode 2 - over shoulder - is too jerky - this fixes it
       if world.cam.view_mode = 2 then {
@@ -181,14 +183,14 @@ class avatron : avatar (origx, origy, origz, sex,
    #  Purpose: to set up each part of avatar by instantiating
    #           the body part
    #
-   method setup(x,y,z,ang)  
+   method setup(x,y,z,ang)
       X:=x;Y:=y;Z:=z;angle:=ang
-      h := head()  
-      b := body()  
-      la := arm()  
-      ra := arm()  
-      lg := leg()  
-      rg := leg()  
+      h := head()
+      b := body()
+      la := arm()
+      ra := arm()
+      lg := leg()
+      rg := leg()
    end
    #
    #  render()
@@ -216,16 +218,22 @@ class avatron : avatar (origx, origy, origz, sex,
       local S
       PushMatrix()
       height := 0.5
-      mv:=Translate(X , Y + origy+2*height , Z ) 
-      ro:=Rotate(angle,0,1,0)                    
-      Scale(xsize, height, zsize)          
+      mv:=Translate(X , Y + origy+2*height , Z )
+      ro:=Rotate(angle,0,1,0)
+      Scale(xsize, height, zsize)
+
+      #Scale(12, 12, 12)
+      #model3d.render()
+      #Scale(1.0/12.0, 1.0/12.0, 1.0/12.0)
+      #Scale(0.01, 0.01, 0.01)
+
       h.render(face_path || uid || PS || face, color, hdchoice) 
       b.render(a_name, scolor, sex, pcolor,
 	       "dat" || PS || "images" || PS || "letters", ps)
-      la.render("l", color, scolor)       
-      ra.render("r", color, scolor)       
-      lg.render("l", pcolor, shcolor)     
-      rg.render("r", pcolor, shcolor)     
+      la.render("l", color, scolor)
+      ra.render("r", color, scolor)
+      lg.render("l", pcolor, shcolor)
+      rg.render("r", pcolor, shcolor)
       PopMatrix()
       WAttrib("texmode=on")
    end
@@ -310,7 +318,7 @@ $define MINDELTA 0.08
 	          }
 	      }
           }
-      
+
    typ := (\rdl)[1]
 
    # this mov parameter is just plain poor and idiotic coding.
@@ -320,7 +328,7 @@ $define MINDELTA 0.08
       # typ 1 = northsouth, 2 = eastwest, 3 = flat, 4 = steps (eastwest)
       # math here (Varma) is just all wrong.
 
-      if /typ then 
+      if /typ then
 	 return [x+deltax, z+deltaz, room.y]
       else if typ = 1 then
 	 return [x+deltax,z+(deltaz),y+(0.33*deltaz)]
@@ -339,11 +347,11 @@ $define MINDELTA 0.08
    else {
       if /typ then
 	 return [x+deltax,z+deltaz,room.y]
-      else if typ = 1 then 
+      else if typ = 1 then
 	 return [x+deltax,z+(deltaz),y+(0.33*deltaz)]
-      else if typ = 2 then 
+      else if typ = 2 then
 	 return [x+(deltax),z+deltaz,y+(0.33*deltax)]
-      else if y >= 1 & typ = 3 then 
+      else if y >= 1 & typ = 3 then
 	 return [x+deltax,z+deltaz,y]
       else if y < 1 & typ = 3 then
 	 return [x,z+deltaz,y+1]
@@ -359,6 +367,9 @@ $define MINDELTA 0.08
       z := nz
       angle := na
       move(nx, ny, nz, na)
+      #if \ro then
+      #   model3d.update()
+      
       if self === world.nsh_dialog.avatar then {
 	 if world.cam.view_mode > 1 then {
 	    cam_follows() # avatar==cam
@@ -380,6 +391,7 @@ $define MINDELTA 0.08
 	       deltax := step * lx
 	       deltaz := step * lz
 
+
 	       # write("move(1,",step,") viewmode ", world.cam.view_mode)
 
 	       #
@@ -393,17 +405,23 @@ $define MINDELTA 0.08
                   y := newpos[3]
 # world.nsh_dialog.image_5.movearrow(a_name,x,y,z)
 
-	          if \ro then move(x, y, z, angle)
+	          if \ro then{
+	           move(x, y, z, angle)
+	           #model3d.update()
+	           world.NeedsRefresh()
+	           }
 	          if self === world.nsh_dialog.avatar then {
 		     if world.cam.view_mode > 1 then {
 		        #write("cam follows move")
 		        cam_follows() # avatar==cam
 		        }
+
 		     broadcast_move()
                      }
 	          else {
 		     # need to not refresh for every single avatar move
 		     world.NeedsRefresh()
+
 		     }
 	          if fint < 3 then {
 		     if rarm = 0 & isPointing = 0 then {
@@ -432,13 +450,13 @@ $define MINDELTA 0.08
                }
             "move_pointer_up" : {
                if isPointing = 1 then {
-                  if vertical_ptr > 210 then 
+                  if vertical_ptr > 210 then
 	             vertical_ptr:=vertical_ptr-1
-                  move_part_complex("right_arm", vertical_ptr, 0, 
+                  move_part_complex("right_arm", vertical_ptr, 0,
 		     horizontal_ptr)
-                  move_part_complex("head", vertical_ptr-270, 
-	             horizontal_ptr, 0) 
-               } 
+                  move_part_complex("head", vertical_ptr-270,
+	             horizontal_ptr, 0)
+               }
 	    }
 
 	    "move_backward" : {
@@ -455,7 +473,13 @@ $define MINDELTA 0.08
 		     x := newpos[1]
 		     z := newpos[2]
 		     y :=newpos[3]
-		     move(x, y, z, angle)
+		     
+		     #move(x, y, z, angle)
+		   if \ro then{
+	           move(x, y, z, angle)
+	           #model3d.update()
+	           world.NeedsRefresh()
+	           }
 
 		     if fint < 3 then {
 		        if rarm = 0 & isPointing = 0 then {
@@ -490,14 +514,14 @@ $define MINDELTA 0.08
                  }
             "move_pointer_down" : {
                if isPointing = 1 then {
-                  if vertical_ptr < 330 then 
+                  if vertical_ptr < 330 then
 	 	     vertical_ptr:=vertical_ptr+1
-                  move_part_complex("right_arm", vertical_ptr, 0, 
+                  move_part_complex("right_arm", vertical_ptr, 0,
 		     horizontal_ptr)
-                  move_part_complex("head", vertical_ptr-270, 
+                  move_part_complex("head", vertical_ptr-270,
                      horizontal_ptr, 0)
                }
-	       }  
+	       }
 	    "raise_right_arm" : {
 	       #
 	       # Raising Right Arm
@@ -559,7 +583,7 @@ $define MINDELTA 0.08
 			      cam_follows() #avatar==cam
 		           }
 			   broadcast_move()
-		           }		     
+		           }
 		        fint +:= 1
 		        }
 		     else {
@@ -573,9 +597,9 @@ $define MINDELTA 0.08
                if isPointing = 1 then {
                   if horizontal_ptr > -30 then
                      horizontal_ptr:=horizontal_ptr-1
-                  move_part_complex("right_arm", vertical_ptr, 0, 
+                  move_part_complex("right_arm", vertical_ptr, 0,
                      horizontal_ptr)
-                  move_part_complex("head", vertical_ptr-270, 
+                  move_part_complex("head", vertical_ptr-270,
                      horizontal_ptr, 0)
                  }
 	       }  # end case 5
@@ -615,14 +639,14 @@ $define MINDELTA 0.08
 		         if fint = 6 then { fint:=0 }
 		         }
 		     }
-                 } 
+                 }
             "move_pointer_left" : {
                if isPointing = 1 then {
                   if horizontal_ptr < 30 then
                      horizontal_ptr:=horizontal_ptr+1
-                  move_part_complex("right_arm", vertical_ptr, 0, 
+                  move_part_complex("right_arm", vertical_ptr, 0,
 		     horizontal_ptr)
-                  move_part_complex("head", vertical_ptr-270, 
+                  move_part_complex("head", vertical_ptr-270,
                      horizontal_ptr, 0)
                 }
             } # end case 6
@@ -645,9 +669,9 @@ $define MINDELTA 0.08
                 #else {
                 #  if horizontal_ptr < 30 then
                 #     horizontal_ptr:=horizontal_ptr+1
-                #  move_part_complex("right_arm", vertical_ptr, 0, 
+                #  move_part_complex("right_arm", vertical_ptr, 0,
                 #     horizontal_ptr)
-                #  move_part_complex("head", vertical_ptr-270, 
+                #  move_part_complex("head", vertical_ptr-270,
                 #     horizontal_ptr, 0)
                 #}
 	       } # end case 7
@@ -670,15 +694,15 @@ $define MINDELTA 0.08
                 #else {
                 #  if horizontal_ptr > -30 then
                 #     horizontal_ptr:=horizontal_ptr-1
-                #  move_part_complex("right_arm", vertical_ptr, 0, 
+                #  move_part_complex("right_arm", vertical_ptr, 0,
                 #     horizontal_ptr)
-                #  move_part_complex("head", vertical_ptr-270, 
+                #  move_part_complex("head", vertical_ptr-270,
                 #  horizontal_ptr, 0)
                 #}
 	       } # end case 8
             #
             #  back to NORMAL
-            #            
+            #
 	    "back_default" : {
 	       move_part_complex("head", 0, 0, 0)
 	       move_part_complex("body", 0, 0, 0)
@@ -686,7 +710,7 @@ $define MINDELTA 0.08
 	       move_part_complex("left_leg", 0, 0, 0)
 	       move_part_complex("left_arm", 0, 0, 0)
 	       move_part_complex("right_leg", 0, 0, 0)
-	       } 
+	       }
 
             #
             # pointing
@@ -739,19 +763,19 @@ $define MINDELTA 0.08
                    #write("calling switchObjUp method")
                    switchObjectUp()
                  }
-	    }	
+	    }
             "switchObjectDown" : {
 		if /step then  {
                   # write("calling switchObjDown method")
                    switchObjectDown()
                  }
-             } 
+             }
           } # end case
       flushnet()
    end # method actions()
 
    method possess(object1)
-      local ownedObj,objCol     
+      local ownedObj,objCol
 
       if *object > 0 then {
          self.object[currObjID].deRender()
@@ -761,16 +785,16 @@ $define MINDELTA 0.08
 	 }
 	 }
       currObjID := currObjID + 1
-      #write(" CURROBJID = ",currObjID) 
+      #write(" CURROBJID = ",currObjID)
       put(self.object,object1)
       self.object[currObjID].owner:=name
       self.object[currObjID].possessed:=1
-      
+
       move_part("right_arm", "fb", 0)
       move_part("left_leg", "fb", 0)
       move_part("left_arm", "fb", 0)
       move_part("right_leg", "fb", 0)
-     
+
     if (self === world.nsh_dialog.avatar) & session.isUp() then {
         put(grouping, "\\possess " || self.object[currObjID].Id || " " || a_name || " " || world.curr_room.name)
     }
@@ -782,26 +806,26 @@ $define MINDELTA 0.08
      # self.object[currObjID].rot.angle := angle
      Objects := object
       currObjsID := currObjID
-      move(x,y,z,angle)      
+      move(x,y,z,angle)
       if *object > 0 then {
          case object[currObjID].getPlacedAt() of {
             "hand" : { la.possess(object[currObjID])}
             "back" : { b.possess(object[currObjID]) }
-         } 
+         }
       }
       #write(" CURROBJID = ",currObjID)
       ownedObj := object[currObjID].name
       objCol :=   object[currObjID].color
-      world.nsh_dialog.write_to_chat_win( a_name, " possessed a ",objCol," color ", ownedObj) 
-      
+      world.nsh_dialog.write_to_chat_win( a_name, " possessed a ",objCol," color ", ownedObj)
+
        #write(" x,y,z ",self.object[currObjID].x || " " || self.object[currObjID].y || " " ||  self.object[currObjID].z)
       # write(" x,y,z ",self.object[currObjID].mov.x || " " || self.object[currObjID].mov.y || " " ||  self.object[currObjID].mov.z)
        #write(" x,y,z ",self.object[currObjID].mv.x || " " || self.object[currObjID].mv.y || " " ||  self.object[currObjID].mv.z)
-      # write(" x,y,z ",self.object[currObjID].mvDraw.x || " " || self.object[currObjID].mvDraw.y || " " ||  self.object[currObjID].mvDraw.z) 
+      # write(" x,y,z ",self.object[currObjID].mvDraw.x || " " || self.object[currObjID].mvDraw.y || " " ||  self.object[currObjID].mvDraw.z)
    end
-   
+
    method unpossess()
-      local i,ownedObj,objCol,flag 
+      local i,ownedObj,objCol,flag
       flag := 0
       if *object > 0 then {
          #write("entered unpossess")
@@ -823,29 +847,29 @@ $define MINDELTA 0.08
             object[i]:=object[i+1]
             object[i].possessed := 1
             i+:=1
-         }        
+         }
        if  currObjID > 0 then
           currObjID := currObjID - 1
-         
-         #write("currObjID = ",currObjID)       
+
+         #write("currObjID = ",currObjID)
          object[i] := &null
-         pull(object)      
+         pull(object)
          object[currObjID].reRender(world.curr_room.render_level)
          case object[currObjID].getPlacedAt() of {
             "hand" : { la.possess(object[currObjID])}
             "back" : { b.possess(object[currObjID]) }
          }
       currObjsID := currObjsID
-      Objects := object 
+      Objects := object
       move(x,y,z,angle)
-      /object := []       
+      /object := []
       }
    end
 
    method switchObjectUp()
-      local switchFrom,switchTo,switchFromCol,switchToCol  
+      local switchFrom,switchTo,switchFromCol,switchToCol
       if currObjID < *object then {
-        # write("called next method") 
+        # write("called next method")
          move_part("right_arm", "fb", 0)
          move_part("left_leg", "fb", 0)
          move_part("left_arm", "fb", 0)
@@ -853,12 +877,12 @@ $define MINDELTA 0.08
          case self.object[currObjID].getPlacedAt() of {
             "hand" : { la.unpossess()}
             "back" : { b.unpossess() }
-         }                                 
+         }
          object[currObjID].deRender()
          if (self === world.nsh_dialog.avatar) & session.isUp() then {
             put(grouping, "\\switchobjectup " || self.object[currObjID].Id ||
 		" " || a_name)
-            } 
+            }
          currObjID:=currObjID+1
          object[currObjID].reRender(world.curr_room.render_level)
          switchFrom := object[currObjID-1].name
@@ -866,7 +890,7 @@ $define MINDELTA 0.08
          switchTo :=  object[currObjID].name
          switchToCol := object[currObjID].color
          world.nsh_dialog.write_to_chat_win( a_name, " switched from " ,
-					    switchFromCol," color ", 
+					    switchFromCol," color ",
 					    switchFrom, " to ", switchToCol,
 					    " color ", switchFrom)
          case object[currObjID].getPlacedAt() of {
@@ -874,8 +898,8 @@ $define MINDELTA 0.08
             "back" : { b.possess(object[currObjID]) }
          }
       currObjsID := currObjID
-      move(x,y,z,angle)    
-      }		    
+      move(x,y,z,angle)
+      }
    end
 
    method switchObjectDown()
@@ -885,11 +909,11 @@ $define MINDELTA 0.08
          move_part("right_arm", "fb", 0)
          move_part("left_leg", "fb", 0)
          move_part("left_arm", "fb", 0)
-         move_part("right_leg", "fb", 0) 
+         move_part("right_leg", "fb", 0)
          case self.object[currObjID].getPlacedAt() of {
             "hand" : { la.unpossess()}
             "back" : { b.unpossess() }
-         }                                             
+         }
          object[currObjID].deRender()
          if (self === world.nsh_dialog.avatar) & session.isUp() then {
 	    put(grouping, "\\switchobjectdown " || self.object[currObjID].Id ||
@@ -901,19 +925,19 @@ $define MINDELTA 0.08
          switchTo :=  object[currObjID].name
          switchToCol := object[currObjID].color
          world.nsh_dialog.write_to_chat_win( a_name, " switched from ",
-					    switchFromCol," color ", 
+					    switchFromCol," color ",
 					    switchFrom, " to ", switchToCol,
 					    " color ", switchFrom)
          object[currObjID].reRender(world.curr_room.render_level)
          case object[currObjID].getPlacedAt() of {
             "hand" : { la.possess(object[currObjID])}
             "back" : { b.possess(object[currObjID]) }
-            }                
+            }
 	 currObjsID := currObjID
-	 move(x,y,z,angle)  
+	 move(x,y,z,angle)
 	 }
    end
-  
+
    method getX()
       return x#+la.getX()
    end
@@ -962,7 +986,7 @@ $define MINDELTA 0.08
          }
          world.cam.lookx := x - lx
          / (world.cam.looky) := y + 1.5
-write("looky := y + 1.5 == ", y + 1.5)
+#write("looky := y + 1.5 == ", y + 1.5)
          world.cam.lookz := z - lz
          world.cam.eye()
          return
@@ -1024,7 +1048,7 @@ $endif
    render_set := set()           # capture display list elts for \delavatar
    isRendered := &null
    grouping := list()
-   
+
    isPointing:=0
    vertical_ptr:=0
    horizontal_ptr:=0        #  angles for pointing
@@ -1032,19 +1056,31 @@ $endif
    # for object interactions
    /object:=[]        # object list
    chair:=&null      # chair to sit on
-   sittingDown:=0    
+   sittingDown:=0
    body_part := ""
    /currObjID:=0
    /Objects := []
    /currObjsID := 0
+
+#   model3d := umModel("3davatar"||?100)
+#   model3d.load("/home/jafar/cve/bin/run1.s3d")
+
+#   every i:=2 to 5 do{
+#     jafar := umModel("jafar"||string(i))
+#     jafar.load("/home/jafar/cve/bin/run"||string(i)||".s3d")
+#     model3d.lsFrame[(i-1)*5+1]:=jafar.lsFrame[1]
+#  }
+  
+#   model3d.morph(5)
+   
 end
 
 #
 # Class: head
 # This class just renders head and neck
 #
-class head : avatarParts( 
-   headx,heady,headz,headr,             # Head coodinate, radius of the head 
+class head : avatarParts(
+   headx,heady,headz,headr,             # Head coodinate, radius of the head
    neckx,necky,neckz,neckh,neckt,neckb, # Neck coor. and other info. on neck
    m1,m2,m3,m4,     # stuff for talking effect
    counter,
@@ -1064,9 +1100,11 @@ class head : avatarParts(
       else {
          WAttrib("texmode=off")
          Fg(color)
-         }      
+         }
+         
+
       DrawCylinder(neckx, necky, neckz, neckh,neckt,neckb)
-      # Egg Shape or Putting picture on a box  
+      # Egg Shape or Putting picture on a box
       if choice == 2 then {
          PushMatrix()
             initRMatrix()
@@ -1077,7 +1115,7 @@ class head : avatarParts(
             WAttrib("texcoord=auto")
             Rotate(270,1,0,0)
             Scale(1,1,1.2)
-            PushMatrix()
+            #PushMatrix()
                Translate(headx,0,0.55)
                DrawSphere(0, 0, 0, headr)
                WAttrib("texmode=off")
@@ -1087,7 +1125,7 @@ class head : avatarParts(
                DrawCylinder(-headx,-heady+heady*0.7,0,0.05,0.015,0.015)
                DrawCylinder(-headx,-heady+heady*0.7,0,0.08,0.02,0.02)
                DrawCylinder(-headx,-heady+heady*0.7,0,0.12,0.03,0.03)
-            PopMatrix()
+            #PopMatrix()
          PopMatrix()
          }
       else {
@@ -1095,11 +1133,11 @@ class head : avatarParts(
             Translate(headx, heady, headz)
             initRMatrix()
             DrawSphere(0,0,0, headr)
-            # Face cube            
-            txcoords    :=  [0.0, 0.0,   0.0, 1.0,   1.0, 1.0,   1.0, 0.0 ]   
-            tmp :=        txcoords[1] || "," || txcoords[2] || "," || 
+            # Face cube
+            txcoords    :=  [0.0, 0.0,   0.0, 1.0,   1.0, 1.0,   1.0, 0.0 ]
+            tmp :=        txcoords[1] || "," || txcoords[2] || "," ||
                txcoords[3] || ","
-            tmp := tmp || txcoords[4] || "," || txcoords[5] || "," || 
+            tmp := tmp || txcoords[4] || "," || txcoords[5] || "," ||
                txcoords[6] || ","
             tmp := tmp || txcoords[7] || "," || txcoords[8]
 
@@ -1108,7 +1146,7 @@ class head : avatarParts(
                         0     , 2 * sz, 0,
                         2* sz , 2 * sz, 0,
                         2* sz , 0,      0 ]
-      
+
             # Face polygon # formerly a cube
             PushMatrix()
                Translate( -sz, -heady/2, headr )
@@ -1124,7 +1162,7 @@ class head : avatarParts(
             DrawCylinder(-headx,-heady+heady*0.7,0,0.08,0.02,0.02)
             DrawCylinder(-headx,-heady+heady*0.7,0,0.12,0.03,0.03)
          PopMatrix()
-         }        
+         }
       WAttrib("texmode=off")
       WSection(win3d)
    end
@@ -1135,16 +1173,16 @@ class head : avatarParts(
       if /m4 then fail
       if counter=0 then {
          #m1.z:=0.5 #m2.z:=0.55
-         #m3.z:=0.6 #m4.z:=0.68 
-        SetTalkState("ON") 
+         #m3.z:=0.6 #m4.z:=0.68
+        SetTalkState("ON")
         counter:=1
       }
       else {
          #m1.z:=0  #m2.z:=0
-         #m3.z:=0 #m4.z:=0 
+         #m3.z:=0 #m4.z:=0
          SetTalkState("OFF")
           counter:=0
-      } 
+      }
    end
 
    method SetTalkState(state)  # state can be "ON" or "OFF"
@@ -1156,13 +1194,13 @@ class head : avatarParts(
          m1.z:=0.5
          m2.z:=0.55
          m3.z:=0.6
-         m4.z:=0.68 
+         m4.z:=0.68
       }
       else{  # if state === "OFF"
          m1.z:=0
          m2.z:=0
          m3.z:=0
-         m4.z:=0 
+         m4.z:=0
      }
    end
 
@@ -1218,15 +1256,15 @@ class body : avatarParts(
             DrawSphere(0,0,0,bodyb)
          PopMatrix()
          DrawCylinder(0, -bodyh, 0, bodyh, bodyt, bodyb)
-         if sex == "w" then {     
+         if sex == "w" then {
             PushMatrix()
                Translate(0,chesty,chestz)
                DrawSphere(chestx,0,0, chestr)
                DrawSphere(-chestx,0,0, chestr)
             PopMatrix()
-            createNameTag(name,0.8,0,-bodyh+0.15,0.51, letter_path, ps) 
-         } 
-         else 
+            createNameTag(name,0.8,0,-bodyh+0.15,0.51, letter_path, ps)
+         }
+         else
             createNameTag(name,0.8,0,-bodyh+0.6,0.51, letter_path, ps)
       PopMatrix()
       WSection(win3d)
@@ -1248,7 +1286,7 @@ end
 # Class: arm
 # This class renders the left arm and hand and shoulder
 #
-class arm : avatarParts (          
+class arm : avatarParts (
    sholdx,sholdy,sholdz,sholdr,   #   Shoulder
    armx,army,armz,armh,armt,armb, #   Arm
    handx,handy,handz,handr,        #   Hand
@@ -1308,7 +1346,7 @@ class arm : avatarParts (
       return sholdz
    end
    method possess(object1)
-      self.object:=object1      
+      self.object:=object1
 .     object.setPosPart(sholdx-0.15,0,sholdz-0.04)
       #object.setPosPart(sholdx-0.15,sholdy,sholdz)
       #object.setPosObj(0,0,0)
@@ -1321,7 +1359,7 @@ class arm : avatarParts (
 
 initially()
    sholdx := 0.6#0.7
-   sholdy := -0.1 
+   sholdy := -0.1
    sholdz := 0
    sholdr := 0.12#0.26#0.3
 
@@ -1343,7 +1381,7 @@ end
 # This class renders left hip, leg, and foot
 # Please, refer to left_arm method for information
 #
-class leg : avatarParts (                    
+class leg : avatarParts (
    hipx,hipy,hipz,hipr,             #  Hip
    legx,legy,legz,legh,legt,legb,   #  Leg
    feetx,feety,feetz,feetir,feetor,  #  Feet
@@ -1356,7 +1394,7 @@ class leg : avatarParts (
       win3d := !gui::dispatcher.subwins
       legWS := WSection(win3d, "leg")
       PushMatrix()
-         if side == "l" then 
+         if side == "l" then
             Translate(hipx,-hipy,hipz)
          else
             Translate(-hipx,-hipy,hipz)
@@ -1368,7 +1406,7 @@ class leg : avatarParts (
             Fg(pcolor)
             }
          DrawCylinder(0,-legh, 0, legh, legt, legb)
-         PushMatrix()
+         #PushMatrix()
             Translate(0,-legh,0)
             rot:=Rotate(0,1,0,0)
             DrawSphere(0,0,0,legt)
@@ -1379,11 +1417,11 @@ class leg : avatarParts (
                WAttrib("texmode=off")
                Fg(shcolor)
             }
-            PushMatrix()
+            #PushMatrix()
                Translate(0,-legh,0.08)
                Scale(1,0.5,1.6)
                DrawSphere(0,0,0,0.2)
-            PopMatrix()
+            #PopMatrix()
          PopMatrix()
          WSection(win3d)
    end
@@ -1401,7 +1439,7 @@ initially()
    hipy := 0.95
    hipz := 0
    hipr := 0.195#0.23
- 
+
    legx := hipx
    legy := hipy
    legz := hipz
@@ -1458,22 +1496,22 @@ class avatarParts (ps,
       if /romx then fail
       if /romy then fail
       if /romz then fail
-      if dir == "fb" then {        
-         if *Objects > 0 then {             
+      if dir == "fb" then {
+         if *Objects > 0 then {
                Objects[currObjsID].moveAlongPart(angle,0,0) }
-                              
+
          romx.angle:=angle  # set the angle
          romx.x:=1  # update the angle of the arm
          romx.y:=0  # to be rotated by; along X-
          romx.z:=0  # axis
          }
       else if dir == "s" then {
-         if *Objects > 0 then 
+         if *Objects > 0 then
             Objects[currObjsID].moveAlongPart(0,0,angle)
          romz.angle:=angle  # set the angle
          romz.x:=0          # update the angle of the arm
          romz.y:=0          # along Z-axis
-         romz.z:=1  
+         romz.z:=1
       }
    end
 
@@ -1486,9 +1524,9 @@ class avatarParts (ps,
       interval:=-(x+len/2)
       WAttrib("texmode=off")
       while i < *name do {
-         txcoords    :=  [0.0, 0.0,   0.0, 1.0,   1.0, 1.0,   1.0, 0.0 ]   
+         txcoords    :=  [0.0, 0.0,   0.0, 1.0,   1.0, 1.0,   1.0, 0.0 ]
          tmp := txcoords[1] || "," || txcoords[2] || "," || txcoords[3] ||
-	    "," || txcoords[4] || "," || txcoords[5] || "," || 
+	    "," || txcoords[4] || "," || txcoords[5] || "," ||
             txcoords[6] || "," || txcoords[7] || "," || txcoords[8]
          coords := [ 0 , 0 , 0,
                      0 , ls, 0,
@@ -1525,9 +1563,9 @@ end
 # of the neck and body.
 #
 class penguin : avatar (
-   origx,origy,origz, # current X,Y,Z coordinate 
+   origx,origy,origz, # current X,Y,Z coordinate
    ro,     # rotate matrix over whole avatar
-   mv,     # traslates matrix   "     " 
+   mv,     # traslates matrix   "     "
    angle,  # angle by which rotation should occur
            # Instances of following classes
    h,      #    penguinhead
@@ -1542,7 +1580,7 @@ class penguin : avatar (
    #              Angle - angle for which it is to be rotated
    #
    method move_part(name, dir, angle)
-      if name == "right_arm" then 
+      if name == "right_arm" then
 	 ra.setAngle(angle, dir)
       else if name == "left_arm" then
 	 la.setAngle(angle, dir)
@@ -1551,7 +1589,7 @@ class penguin : avatar (
       else if name == "left_leg" then
 	 lg.setAngle(angle, dir)
    end
- 
+
    #
    #  move(X,Y,Z,Angle)
    #  Purpose: to move the avatar
@@ -1573,7 +1611,7 @@ class penguin : avatar (
    #           the body part
    #
    method setup(x,y,z)                     # Setting up:
-      cam_angle := 0 
+      cam_angle := 0
       origx := x
       origy := y
       origz := z           #  Current coord.
@@ -1582,7 +1620,7 @@ class penguin : avatar (
 
    #
    #  render()
-   #  Purpose: to render graphics of each part thus a whole 
+   #  Purpose: to render graphics of each part thus a whole
    #           avatar
    #
    method render()
@@ -1594,14 +1632,14 @@ class penguin : avatar (
     end
    #
    # parser(File)
-   # Purpose: Takes a file and parse each line and set them to their 
-   #          appropriate variables 
+   # Purpose: Takes a file and parse each line and set them to their
+   #          appropriate variables
    #
    method parser(file)
       # dummy
    end
    method actions(type)
-     case type of {      
+     case type of {
        #
        # move FORWARD
        #
@@ -1609,7 +1647,7 @@ class penguin : avatar (
                 origz:=origz+cos(cam_angle)*0.1
 		origx:=origx+sin(cam_angle)*0.1
 	        move(origx, origy, origz, cam_angle)
-                #Refresh()                       
+                #Refresh()
             }
        #
        #  move BACKWARD - moon-walk style
@@ -1632,7 +1670,7 @@ class penguin : avatar (
        #
        # move SIDEWAY-left
        #
-       4:   {  
+       4:   {
 	      origx:=origx+sin(1.571-cam_angle)*0.1
               origz:=origz-cos(1.571-cam_angle)*0.1
               move(origx, origy, origz, cam_angle)
@@ -1658,7 +1696,7 @@ class penguin : avatar (
 	    }
      }
    end
-   
+
 initially()
    X := 0
    Y := 0
