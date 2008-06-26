@@ -81,75 +81,36 @@ class umMesh (
 
    )
 
-   method render2()
 
-      local face, L, uv
-      write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
+method render(offline)
 
-      WAttrib("texmode=on","meshmode=triangles")
+      local face, L, uv, meshmod
+      #write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
 
-      if *lsTexture > 0 then Texture(lsTexture[1])
-
-      currTex:=1
-
-
-      every face := !lsFace do
-      {
-         L := [ ]
-         Ltex := ""
-
-         every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
-
-         every uv := !face.lsTex do
-            Ltex := Ltex ||"," || utexcoord ( uv.u, uv.v )
-
-         if *Ltex > 1 then Ltex[1]:=" "
-            WAttrib("texcoord=" || Ltex )
-
-         if currTex~=face.texIndex then
-         {
-            currTex := face.texIndex
-            Texture(lsTexture[currTex])
-         }
-         FillPolygon ! L
-      }
-
-      WAttrib("texmode=off")
-
-   end
-
-
-method render()
-
-      local face, L, uv
-      write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
-
-
-      WAttrib("texmode=on","meshmode=triangles", "buffer=on")
-
-      if *lsTexture > 0 then{
-		Texture(lsTexture[1])
-		write(" texture is :", WAttrib("texmode"),"  file:",lsTexture[1])
-      }
-
-      currTex:=1
-
-      L := []
-      Ltex := []
-
-
-      every face := !lsFace do
-      {
-
-         every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
-
-         every uv := !face.lsTex do{
-            put(Ltex, uv.u )
-            put(Ltex, uv.v )
+      if /offline then
+      {      
+         meshmod :=  WAttrib("meshmode")
+         WAttrib("texmode=on","meshmode=triangles", "buffer=on")
+         if *lsTexture > 0 then{
+            Texture(lsTexture[1])
+            #write(" texture is :", WAttrib("texmode"),"  file:",lsTexture[1])
          }
 
-     }
-         if *Ltex > 1 then
+         currTex:=1
+         L := []
+         Ltex := []
+
+
+        every face := !lsFace do
+        {
+            every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
+            every uv := !face.lsTex do{
+               put(Ltex, uv.u )
+               put(Ltex, uv.v )
+            }
+        }
+
+        if *Ltex > 1 then
             Texcoord ! Ltex
 
          #if currTex~=face.texIndex then
@@ -160,9 +121,10 @@ method render()
 
          FillPolygon ! L
 
-
-
-      WAttrib("texmode=off")
+         WAttrib("texmode=off")
+         WAttrib("meshmode="||string(meshmod))
+         }
+         
 
    end
 
@@ -188,45 +150,52 @@ end # Class Mesh
 ##########################   class umFrame
 class umFrame(
       Name,
+      section,
       matTransformation,
 
       T,
       Rx, Ry, Rz,
 
-      lsFrame,       # list of frames
+      #lsFrame,       # list of frames
 
       lsMesh         # list of meshes
    )
 
-   method render()
+   method render(i)
 
       # should do the transformation before anything else!
 
 
       # then render the frame -- following
-      write(" ")
-      write ( " Rendering Frame :  ", Name ,  "    Meshes: ",  *lsMesh ,"   Frames: ", *lsFrame)
+      #write(" ")
+      #write ( " Rendering Frame :  ", Name,"-",i ,  "    Meshes: ",  *lsMesh )
 
-      PushMatrix()
+#PushMatrix()
+
+      section := WSection(Name)
+
       T  := Translate(0, 0, 0)
       Rx := Rotate(0, 1, 0, 0)
       Ry := Rotate(0, 0, 1, 0)
       Rz := Rotate(0, 0, 0, 1)
 
-      every mesh:=!lsMesh do
-            mesh.render()
+      #DrawCube(0,0,0, 0.5)
+      every (!lsMesh).render()
 
-      every frame:=!lsFrame do
-            frame.render()
+      #every (!lsFrame).render()
 
-      PopMatrix()
+
+      WSection()
+      
+ #    PopMatrix()
+      hide()
    end
 
    method getFrames()
 
       L:=[]
-      every put(L, !lsFrame )
-      every put(L, !(!lsFrame).getFrames() )
+      #every put(L, !lsFrame )
+      #every put(L, !(!lsFrame).getFrames() )
 
       return L
    end
@@ -235,6 +204,14 @@ class umFrame(
       T.x +:= Tx
       T.y +:= Ty
       T.z +:= Tz
+   end
+   
+   method hide()
+      section.skip:=1
+   end
+   
+   method show()
+      section.skip:=0
    end
 
    method RotX(ang)
@@ -267,21 +244,24 @@ class umModel(
 
       T,
       Rx, Ry, Rz,
+      
+      whichFrame,
 
       lsFrame,
       tAllFrames
    )
 
    method load( fname )
-      local face, mesh, frame, tri, s3dpart, s3dfin, i
-	s3dfin := S3DFile()
+      local face, mesh, frame, tri, s3dpart, s3dfin, i, frm, j
+   s3dfin := S3DFile()
       if s3dfin.loads3d(fname) then
       {
 
          every s3dpart := !s3dfin.partRecs do
          {
 
-            mesh  := umMesh()
+            every frm:=1 to 24 do{
+           mesh  := umMesh()
             frame := umFrame()
             if \s3dpart.partName then
                frame.Name := s3dpart.partName
@@ -293,7 +273,7 @@ class umModel(
 
             every fnam := !s3dfin.textureRecs do
             {
-	       if fnam[-1] == "\r" then fnam := fnam[1:-1]
+          if fnam[-1] == "\r" then fnam := fnam[1:-1]
                if map(fnam[-4:0]) ~== ".gif" then {
                      fnam2 := map(fnam[1:-4])||".gif"
                      put (mesh.lsTexture, fnam2)
@@ -309,15 +289,21 @@ class umModel(
 
 
 
-            every i:=s3dpart.firstVertexIndex+1 to (s3dpart.firstVertexIndex + s3dpart.vertexCount) do
-                put( mesh.lsVertex, umVector3( s3dfin.vertexRecs[i].x, s3dfin.vertexRecs[i].y, s3dfin.vertexRecs[i].z ))
+            j:=(frm-1)*s3dpart.vertexCount
+            
+            every i:= (s3dpart.firstVertexIndex+1 ) to ( s3dpart.firstVertexIndex + s3dpart.vertexCount) do{
+               #  if i%100 = 0 then write( "  x=",s3dfin.vertexRecs[i+j].x, 
+               #                            "  y=",s3dfin.vertexRecs[i+j].y, 
+               #                            "  z=",s3dfin.vertexRecs[i+j].z)
+                put( mesh.lsVertex, umVector3( s3dfin.vertexRecs[i+j].x, s3dfin.vertexRecs[i+j].y, s3dfin.vertexRecs[i+j].z ))
+             }
 
-            every i := s3dpart.firstTriIndex+1 to ( s3dpart.firstTriIndex+s3dpart.triCount) do {
+            every i := s3dpart.firstTriIndex+1 to ( s3dpart.firstTriIndex + s3dpart.triCount) do {
                  face := umFace()
                  tri := s3dfin.triangleRecs[i]
-                 put( face.lsVertexIndex, tri.vi1 - s3dpart.firstVertexIndex + 1  )
-                 put( face.lsVertexIndex, tri.vi2 - s3dpart.firstVertexIndex + 1   )
-                 put( face.lsVertexIndex, tri.vi3 - s3dpart.firstVertexIndex + 1   )
+                 put( face.lsVertexIndex, (tri.vi1+1) ) 
+                 put( face.lsVertexIndex, (tri.vi2+1) )
+                 put( face.lsVertexIndex, (tri.vi3+1) )
 
                  put( face.lsTex, umTexVector2( tri.u1, tri.v1  ))
                  put( face.lsTex, umTexVector2( tri.u2, tri.v2  ))
@@ -326,7 +312,9 @@ class umModel(
                  face.texIndex := tri.textureIndex+1
 
                  put ( mesh.lsFace, face )
+                
             } # every i
+            }
          } #every part
 
 
@@ -336,26 +324,85 @@ class umModel(
          return fail
 
      initFrameTable()
-
+     whichFrame := 1
       return
    end
 
    method render()
       local frame
 
-      write(" \nRendering model...................................... ", Name )
-      PushMatrix()
+      #write(" \nRendering model...................................... ", Name )
+ #     PushMatrix()
       T  := Translate(0, 0, 0)
       Rx := Rotate(0, 1, 0, 0)
       Ry := Rotate(0, 0, 1, 0)
       Rz := Rotate(0, 0, 0, 1)
 
-      every frame := !lsFrame do
-            frame.render()
+      every frame := 1 to *lsFrame do
+         lsFrame[frame].render(frame)
 
-      PopMatrix()
-
+ #     PopMatrix()
+      
+      lsFrame[whichFrame].show()
+      
    end
+   
+   method update()   
+      lsFrame[whichFrame].hide()
+      whichFrame := whichFrame + 1 
+      if whichFrame > *lsFrame then whichFrame := 1
+      lsFrame[whichFrame].show()
+      write(" frame = ", whichFrame, "  tot=" , *lsFrame )
+   end
+   
+   method morph(count)
+      local i, j, span, basefrm, targetfrm
+      span := *lsFrame/count
+      basefrm :=1
+      targetfrm := 1 + span + 1
+      every i:=1 to *lsFrame/(span+1) do{
+         every j:=basefrm+1 to targetfrm-1 do{
+         write( " frm:",j, "  base:",basefrm, "  target:", targetfrm)
+
+            interpolate(lsFrame[j], 
+                        lsFrame[basefrm], lsFrame[targetfrm], 
+                        ((j-basefrm)*1.0)/(span+1.0))
+                        }
+         basefrm +:= span+1
+         targetfrm +:= span+1
+      }
+
+      # last few frames need to be interpolated to the first one (last->first)
+      extra := *lsFrame - (*lsFrame/(span+1)) * (span+1) -1
+      i:= *lsFrame-extra
+      firstfrm:=lsFrame[1]
+      finalfrm := lsFrame[-extra-1]
+      every j:=1 to extra do{
+         write( " frm:",i+j, "  base:",i, "  target:", 1, "  %=",(j*1.0)/span )
+         interpolate(lsFrame[i+j], finalfrm, firstfrm, (j*1.0)/span)
+         }
+      
+   end
+   
+   method interpolate(frame, baseframe, targetframe, parcent)
+      local i, oneMinusparcent
+
+      oneMinusparcent:=1.0-parcent
+      every mesh :=!(frame.lsMesh) & 
+            bmesh:=!(baseframe.lsMesh) &
+            tmesh:=!(targetframe.lsMesh) do{
+            every i:=1 to *(mesh.lsVertex) do{
+               mesh.lsVertex[i].x:=bmesh.lsVertex[i].x * oneMinusparcent +
+                                 tmesh.lsVertex[i].x * parcent
+               mesh.lsVertex[i].y:=bmesh.lsVertex[i].y * oneMinusparcent +
+                                 tmesh.lsVertex[i].y * parcent
+               mesh.lsVertex[i].z:=bmesh.lsVertex[i].z * oneMinusparcent +
+                                 tmesh.lsVertex[i].z * parcent
+            }
+       }
+      
+   end
+
 
    method initFrameTable()
       local f
@@ -397,6 +444,21 @@ class umModel(
       every write( (!tAllFrames).Name )
       write( "  end of model parts...")
    end
+   
+   method printInfo()
+   
+    i:=1
+     every frm := !lsFrame do{
+     
+        write(" Frame Name : ",frm.Name, "-",i ,  "    Meshes: ",  *(frm.lsMesh) )
+        every j:=1 to *frm.lsMesh do{
+           write(" mesh: ",j, "     Vx:", *frm.lsMesh[j].lsVertex,
+                              "  faces:", *frm.lsMesh[j].lsFace)
+        }
+     
+        i+:=1
+     }
+   end
 
    method getPartsNames()
       L:=[]
@@ -427,4 +489,5 @@ class umModel(
       /Name := "uniconModel"
 
       lsFrame := list()
+      whichFrame := 1
 end
