@@ -672,6 +672,7 @@ end
    local ev, dor, dist, closest_door, closest_dist, L := Pending(), av, cam
    local message
    local i, tools,ownedObj,objName,objID
+   local picked_door_id, picked_door
    # if we are behind, let's try and catch up
    while *Pending()>0 do {
       case ev := Event() of {
@@ -705,7 +706,10 @@ end
 	    if L[1] === Key_Left then Event()
 	    ydelta +:= 0.05
             }
-        cam_turn(ydelta) # Turn Left
+        if av := \ (world.nsh_dialog.avatar) then
+	   av.actions("turn_left", ydelta)
+	else
+           cam_turn(ydelta) # Turn Left
         }
       Key_Right: {
         ydelta := -0.05
@@ -714,7 +718,10 @@ end
 	   if L[1] === Key_Right then Event()
 	   ydelta -:= 0.05
            }
-        cam_turn(ydelta)     # Turn_Right
+        if av := \ (world.nsh_dialog.avatar) then
+	   av.actions("turn_right", ydelta)
+	else
+           cam_turn(ydelta) # Turn Left
         }
       "\^t": {
 	 # need to generalize to handle arbitrary models
@@ -905,10 +912,46 @@ end
      Key_Left_Release | Key_Right_Release |
      -165 | -167 | (-(Key_Left|Key_Right) - 128) : ydelta := 0
      -215 | -211 :  lookdelta := 0
-     &lpress: next # click in 3D window skipped for now
+     &lpress:{
+               picked_object := &pick
+               if /picked_object then next
+               world.nsh_dialog.write_to_chat_win("You clicked on :",picked_object)
+        }
      &ldrag: next # drag in 3D window skipped for now
      &lrelease: next # release in 3D window skipped for now
+     &rpress:{
+        if /&pick then next
+        &pick ? { 
+                 if tab(find("door")+4) then
+                    picked_door_id := integer(tab(many(&digits)))
+                 }
+
+	if /(picked_door_id) then next
+	
+        picked_door := world.DoorsTable[picked_door_id]
+        if /(picked_door) then next
+
+        moveDoor(picked_door)
+        #
+        # Inserted to send the later values to the server after null_step()
+        #
+        if (picked_door.openness = 0.97 & picked_door.delt = 0.03) then {
+            message := "\\movedoor"||" edge"||picked_door.id||
+            " 0.0 0 "||picked_door.direction
+            }
+        else {
+            message := "\\movedoor"||" edge"||picked_door.id||
+                       " "||picked_door.openness||" "||picked_door.delt||" "||
+                       picked_door.direction
+            }
+        # Propogate door motion to other clients
+        #write(message)
+        # write("ConnID: ",image(connection.connID)," message: ",message)
+        session.Write(message)
+        }
+
      -12: next # skip CVE update on plain-old mouse move events
+
      default: {
         if any(&letters++&digits++
           '~!@#$%^&*()-_+=[{]}\\|:\"<>?/.,;\' \^j\^m\^h', string(ev)) then {
