@@ -60,7 +60,7 @@ shelletl.u: shelletl.icn
 syntaxetl.u: syntaxetl.icn
 	unicon -c syntaxetl
 
-scetl.u: scetl.icn
+scetl.u: scetl.icn syntaxetl.u cetl.u
 	unicon -c scetl
 
 cetl.u: cetl.icn $(UNICONPACKAGE)
