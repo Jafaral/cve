@@ -24,9 +24,21 @@ class SyntaxETL : EditableTextList(
    doReparse,
    labstracts
    )
-
-   method handle_return()
-      #self.EditableTextList.handle_return(e)
+  #
+  #
+  #
+  method handle_select_str(e, first_x, second_x, y_position)
+     start_handle(e)
+     mark_x := first_x
+     mark_y := cursor_y := y_position
+     cursor_x := second_x
+     end_handle(e)
+  end
+  #
+  #
+  #
+  method handle_return()
+     #self.EditableTextList.handle_return(e)
       if \autoindent then{ 
 	 str := contents[cursor_y - 1]
 	 i := 1
@@ -328,7 +340,7 @@ class SyntaxETL : EditableTextList(
          s := []
          x := 1
          s |||:= GetCode()
-         write ("Reparsed code time elapsed 1 'Get Code':'" || &time - timeElapsed || "' milliseconds")
+         #write ("Reparsed code time elapsed 1 'Get Code':'" || &time - timeElapsed || "' milliseconds")
 
          # Extract the line number offset		
          lineNumberOffset := s[1]
@@ -341,7 +353,7 @@ class SyntaxETL : EditableTextList(
          yyin := ""
          every yyin ||:= preprocessor(s, uni_predefs) do yyin ||:= "\n"
 
-         write ("Reparsed code time elapsed 2 'Preproce':'" || &time - timeElapsed || "' milliseconds")
+         #write ("Reparsed code time elapsed 2 'Preproce':'" || &time - timeElapsed || "' milliseconds")
 
          # Reinitilize lexical analyzer
          yylex_reinit()
@@ -353,20 +365,20 @@ class SyntaxETL : EditableTextList(
          # Reparse the code
          rv := UniconPackage::yyparse()
 
-         write ("Reparsed code time elapsed 3 'YYParse ':'" || &time - timeElapsed || "' milliseconds")
+         #write ("Reparsed code time elapsed 3 'YYParse ':'" || &time - timeElapsed || "' milliseconds")
 
          # Display errors	
          if errors + yynerrs > 0 then {
-            write ("(" || *parsingErrors ||") Errors found")
+            #write ("(" || *parsingErrors ||") Errors found")
             every (errorObject := !parsingErrors) do {
                # Add error object line number the line number offset
                errorObject.lineNumber +:= lineNumberOffset
                SetErrorLineNumber( errorObject.lineNumber )
-               write(errorObject.lineNumber || " -> " || errorObject.errorMessage)
+               #write(errorObject.lineNumber || " -> " || errorObject.errorMessage)
                }
 	    }
          doReparse := 0
-         write ("Reparsed code time elapsed 4 'WriteErr':'" || &time - timeElapsed || "' milliseconds")
+         #write ("Reparsed code time elapsed 4 'WriteErr':'" || &time - timeElapsed || "' milliseconds")
 	}
    end
 
@@ -376,8 +388,6 @@ class SyntaxETL : EditableTextList(
       # Initialize positions	
       startPositionY := 0
       endPositionY := 0
-
-      write("Cursor Y:" || cursor_y)
 
       # Search up for the enclosing procedure, method or class
       originalPositionY := currentPositionY := cursor_y
@@ -434,9 +444,6 @@ class SyntaxETL : EditableTextList(
            # go down
            currentPositionY +:= 1 
           }
-
-        write ("StartPosition: " || startPositionY)
-        write("EndPosition: " || endPositionY)
 
         # Check if a valid enclosing end was found
         if endPositionY = 0 then {
