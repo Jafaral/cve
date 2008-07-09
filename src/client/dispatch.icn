@@ -597,8 +597,9 @@ local av, cam
 
    cam.angle +:= turn
 
-   if abs(cam.angle) > 2 * &pi then
+   if abs(cam.angle) > 2 * &pi then {
       cam.angle := 0.0
+      }
 
    cam.lx := sin(cam.angle)
    cam.lz := -cos(cam.angle)
@@ -713,15 +714,17 @@ end
         }
       Key_Right: {
         ydelta := -0.05
-        while L[1]=== (Key_Right|Key_Right_Release) & L[1|4] === Key_Right do {
+        while L[1]===(Key_Right|Key_Right_Release) & (L[1|4]===Key_Right) do {
            Event()
 	   if L[1] === Key_Right then Event()
 	   ydelta -:= 0.05
            }
-        if av := \ (world.nsh_dialog.avatar) then
+        if av := \ (world.nsh_dialog.avatar) then {
 	   av.actions("turn_right", ydelta)
-	else
+	   }
+	else {
            cam_turn(ydelta) # Turn Left
+	   }
         }
       "\^t": {
 	 # need to generalize to handle arbitrary models
@@ -899,18 +902,14 @@ end
                  
               }
 
-
-
-
-
-
-   
      Key_PgUp|"\^w":     world.cam.looky +:= (lookdelta := 0.05)  #Look Up
      -65493|-161:      lookdelta := 0.0  # Stop Looking Up
      Key_Up_Release | Key_Down_Release |
      -166 | -168 | (-(Key_Up|Key_Down) - 128) :    xdelta := 0
      Key_Left_Release | Key_Right_Release |
-     -165 | -167 | (-(Key_Left|Key_Right) - 128) : ydelta := 0
+     -165 | -167 | (-(Key_Left|Key_Right) - 128) : {
+	ydelta := 0
+	}
      -215 | -211 :  lookdelta := 0
      &lpress:{
                picked_object := &pick
@@ -967,7 +966,6 @@ end
      }
          }
       cam := world.cam
-      # write("cveevent ",image(ev)," eye ", cam.x,",",cam.y,",",cam.z)
       world.cam.eye()
       }
    end
