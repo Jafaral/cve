@@ -383,16 +383,10 @@ $define MINDELTA 0.08
       local deltax, deltaz, newpos
          case act of {
 	    "move_forward": {
-	    #
-	    # move FORWARD
-	    #
 	       lx     := sin(angle)
 	       lz     := cos(angle)
 	       deltax := step * lx
 	       deltaz := step * lz
-
-
-	       # write("move(1,",step,") viewmode ", world.cam.view_mode)
 
 	       #
 	       # ask test_new_pos if we can move where we want.
@@ -800,10 +794,7 @@ $define MINDELTA 0.08
     }
       self.object[currObjID].setSize(xsize,height,zsize)
       self.object[currObjID].setPosAvatar(x,y,z,angle)
-      #self.object[currObjID].mov.x := x
-      #self.object[currObjID].mov.y := 1.5
-      #self.object[currObjID].mov.z := z
-     # self.object[currObjID].rot.angle := angle
+
      Objects := object
       currObjsID := currObjID
       move(x,y,z,angle)
@@ -1550,7 +1541,6 @@ class avatarParts (ps,
 end
 
 #### broken code from here on, please fix it!
-#### for example, the actions() method parameters need to be same as above
 
 #
 # avatar - Penguin Version
@@ -1580,14 +1570,14 @@ class penguin : avatar (
    #              Angle - angle for which it is to be rotated
    #
    method move_part(name, dir, angle)
-      if name == "right_arm" then
-	 ra.setAngle(angle, dir)
-      else if name == "left_arm" then
-	 la.setAngle(angle, dir)
-      else if name == "right_leg" then
-	 rg.setAngle(angle, dir)
-      else if name == "left_leg" then
-	 lg.setAngle(angle, dir)
+#      if name == "right_arm" then
+#	 ra.setAngle(angle, dir)
+#      else if name == "left_arm" then
+#	 la.setAngle(angle, dir)
+#      else if name == "right_leg" then
+#	 rg.setAngle(angle, dir)
+#      else if name == "left_leg" then
+#	 lg.setAngle(angle, dir)
    end
 
    #
@@ -1638,21 +1628,16 @@ class penguin : avatar (
    method parser(file)
       # dummy
    end
-   method actions(type)
-     case type of {
-       #
-       # move FORWARD
-       #
-       1:   {
+   method actions(act, step)
+     case act of {
+       "move_forward":   {
                 origz:=origz+cos(cam_angle)*0.1
 		origx:=origx+sin(cam_angle)*0.1
 	        move(origx, origy, origz, cam_angle)
                 #Refresh()
             }
-       #
-       #  move BACKWARD - moon-walk style
-       #
-       2:   {
+
+      "move_backward":   {
                origz:=origz-cos(cam_angle)*0.1
                origx:=origx-sin(cam_angle)*0.1
 	       move(origx, origy, origz, cam_angle)
@@ -1661,7 +1646,7 @@ class penguin : avatar (
        #
        # move SIDEWAY-right
        #
-       3:   {
+       "move_right":   {
 	      origx:=origx-sin(1.571-cam_angle)*0.1
 	      origz:=origz+cos(1.571-cam_angle)*0.1
 	      move(origx, origy, origz, cam_angle)
@@ -1670,25 +1655,21 @@ class penguin : avatar (
        #
        # move SIDEWAY-left
        #
-       4:   {
+       "move_left":   {
 	      origx:=origx+sin(1.571-cam_angle)*0.1
               origz:=origz-cos(1.571-cam_angle)*0.1
               move(origx, origy, origz, cam_angle)
               #Refresh()
             }
-       #
-       # turn LEFT
-       #
-       5:   {
+
+       "turn_left":   {
 	      cam_angle:=cam_angle+0.05
               if abs(cam_angle) > 2 * &pi then
                  cam_angle := 0.0
 	      move(origx, origy,origz, cam_angle)
             }
-       #
-       # turn RIGHT
-       #
-       6:   {
+
+       "turn_right":   {
                cam_angle:=cam_angle-0.05
                if abs(cam_angle) > 2 * &pi then
                   cam_angle := 0.0
@@ -1698,9 +1679,9 @@ class penguin : avatar (
    end
 
 initially()
-   X := 0
-   Y := 0
-   Z := 0
+#   X := 0
+#   Y := 0
+#   Z := 0
    origx := 0
    origy := 0
    origz := 0
