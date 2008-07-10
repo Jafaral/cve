@@ -673,7 +673,7 @@ end
    local ev, dor, dist, closest_door, closest_dist, L := Pending(), av, cam
    local message
    local i, tools,ownedObj,objName,objID
-   local picked_door_id, picked_door
+   local picked_door_id, picked_door, picked_avatar
    # if we are behind, let's try and catch up
    while *Pending()>0 do {
       case ev := Event() of {
@@ -912,19 +912,19 @@ end
 	}
      -215 | -211 :  lookdelta := 0
      &lpress:{
-               picked_object := &pick
-               if /picked_object then next
-               world.nsh_dialog.write_to_chat_win("You clicked on :",picked_object)
-        }
-     &ldrag: next # drag in 3D window skipped for now
-     &lrelease: next # release in 3D window skipped for now
-     &rpress:{
         if /&pick then next
-        &pick ? { 
-                 if tab(find("door")+4) then
-                    picked_door_id := integer(tab(many(&digits)))
-                 }
+        picked_object := &pick
 
+        picked_object ? { 
+                 if tab(find("avatar:")+7) then{
+                    picked_avatar := tab(upto("-"))
+                    world.nsh_dialog.write_to_chat_win(" heey! this is me, ", picked_avatar)
+                    }
+                 else if tab(find("door")+4) then
+                    picked_door_id := integer(tab(many(&digits)))
+                 else
+                    world.nsh_dialog.write_to_chat_win("You clicked on :", picked_object)
+                 }
 	if /(picked_door_id) then next
 	
         picked_door := world.DoorsTable[picked_door_id]
@@ -948,7 +948,10 @@ end
         # write("ConnID: ",image(connection.connID)," message: ",message)
         session.Write(message)
         }
-
+        
+     &ldrag: next # drag in 3D window skipped for now
+     &lrelease: next # release in 3D window skipped for now
+     &rpress: next
      -12: next # skip CVE update on plain-old mouse move events
 
      default: {
