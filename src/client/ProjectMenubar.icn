@@ -5,13 +5,11 @@
 # Subject:    Main Unicron System Menubar
 #
 # Description: Class ProjectMenubar is where the overall main
-# menubar GUI and its funcyionality are implemented and added into
-# the CVE.It contains a call to all of the ide commands; such as 
-# new/exitsting files/projects editing and creation.
+# menubar GUI and its functionality are implemented and added into
+# the CVE. It contains a call to all of the ide commands; such as 
+# new/existing files/projects editing and creation.
 #
 ################################################################
-
-
 
 import gui
 $include "guih.icn"
@@ -47,18 +45,18 @@ procedure changepass()
 local result
    session.Write("\\passwd " || uname || " " || pass1  || " " ||pass2 ) |
       write("error in password handling")
-   world.nsh_dialog.write_to_chat_win("passwordChange(): password change requested " ||
-				      "for user " || uname)
+   world.nsh_dialog.write_to_chat_win("passwordChange(): password change" ||
+				      " requested for user " || uname)
    result := session.Read()
 end
 
 
 procedure changereg_info()
 local result
-   session.Write("\\changereg " || unamer || " " || passr  || " " ||fname|| " " ||
-		 lname||" " ||aff|| " " ||eid) |
+   session.Write("\\changereg " || unamer || " " || passr  || " " || fname ||
+		 " " || lname||" " ||aff|| " " ||eid) |
       write("error in register information handling")
-   world.nsh_dialog.write_to_chat_win("changereg_info(): register information " ||
+   world.nsh_dialog.write_to_chat_win("changereg_info: register information" ||
 				      " change requested for user " || unamer)
    result := session.Read()
 end
@@ -83,8 +81,8 @@ class passchange : Dialog(Okbutton,usertext,oldpasstext,newpasstext,
    method component_setup()
    local upanel, ulabel, olabel, nlabel, page1
    
-      attrib("size=275,200", "font=sans", "bg=light gray","label=Edit Your Password", 
-	     "resize=on")
+      attrib("size=275,200", "font=sans", "bg=light gray",
+	     "label=Edit Your Password", "resize=on")
       overlay_set := OverlaySet()
       overlay_set.set_pos("0", "0")
       overlay_set.set_size("275", "200")
@@ -127,8 +125,8 @@ end
 
 
 #this is the dialog provided to change the sregistration information 
-class regchange: Dialog(Okbutton,ftext,ltext,etext,atext,overlay_set,overlay_first,
-usertext,passtext)
+class regchange: Dialog(Okbutton,ftext,ltext,etext,atext,overlay_set,
+			overlay_first,usertext,passtext)
 
    method handle_regdone()
       unamer := usertext.get_contents()
@@ -239,7 +237,7 @@ class ProjectMenubar(new_Project,
 		     menu_act, pswd_menu, avt_menu, face_menu, reg_menu,
                      cppProjectEditor, first_x, second_x, replacestr, 
 		     findnext, ui_programming_envi, tutorial_overview,
-		     ivib_interface_builder)
+		     ivib_interface_builder, debugging, debuggIt)
 
 
    method on_close_file(ev)
@@ -334,11 +332,11 @@ class ProjectMenubar(new_Project,
    end
 
    method on_find_next(ev)
+     local ceb := view.uide.CurrentEditBox()
      view.uide.findstring(findstr)
-     first_x := (view.uide.CurrentEditBox().cursor_x-*dialog_value[1])
-     second_x := view.uide.CurrentEditBox().cursor_x
-     view.uide.CurrentEditBox().handle_select_str(ev, first_x, second_x, view.uide.CurrentEditBox().cursor_y)
-
+     first_x := (ceb.cursor_x-*dialog_value[1])
+     second_x := ceb.cursor_x
+     ceb.handle_select_str(ev, first_x, second_x, ceb.cursor_y)
    end
 
    method on_goto_line(ev)
@@ -367,18 +365,20 @@ class ProjectMenubar(new_Project,
    end
 
    method on_paste(ev)
-      if view.editor_tab()==="yes" then view.uide.CurrentEditBox().handle_paste(ev)
+      if view.editor_tab()==="yes" then
+	 view.uide.CurrentEditBox().handle_paste(ev)
    end
 
    method on_replace(ev)
-      local oldwindow
-      view.uide.CurrentEditBox().cursor_x := view.uide.CurrentEditBox().cursor_y := 1
+      local oldwindow, ceb
+      ceb := view.uide.CurrentEditBox()
+      ceb.cursor_x := ceb.cursor_y := 1
 
       /findstr := ""
       /replacestr := ""
 
       oldwindow := &window
-      &window := win
+      &window := view.win
        if TextDialog("Replace what with what: ",,
           [(\findstr | ""),""],60)=="Okay" then {
           findstr := dialog_value[1]
@@ -391,14 +391,15 @@ class ProjectMenubar(new_Project,
    end
 
    method wu_replace(e, first_x, second_x, replace_str)
-      view.uide.CurrentEditBox().start_handle(e)
+      local ceb := view.uide.CurrentEditBox()
+      ceb.start_handle(e)
       mark_x := first_x
-      mark_y := cursor_y := view.uide.CurrentEditBox().cursor_y
+      mark_y := cursor_y := ceb.cursor_y
       cursor_x := second_x
-      view.uide.CurrentEditBox().end_handle(e)
+      ceb.end_handle(e)
 
-      view.uide.CurrentEditBox().handle_select_str(e, first_x, second_x, view.uide.CurrentEditBox().cursor_y)
-      view.uide.CurrentEditBox().handle_cut(e)
+      ceb.handle_select_str(e, first_x, second_x, ceb.cursor_y)
+      ceb.handle_cut(e)
       InsertString(first_x, second_x, replace_str)
    end
 
@@ -421,11 +422,13 @@ class ProjectMenubar(new_Project,
 
 
    method on_select_all(ev)
-      if view.editor_tab()==="yes" then view.uide.CurrentEditBox().handle_select_all()
+      if view.editor_tab()==="yes" then
+	 view.uide.CurrentEditBox().handle_select_all()
    end
 
    method on_undo(ev)
-      if view.editor_tab()==="yes" then view.uide.CurrentEditBox().handle_undo()
+      if view.editor_tab()==="yes" then
+	 view.uide.CurrentEditBox().handle_undo()
    end
 
    method on_font()
@@ -611,8 +614,8 @@ class ProjectMenubar(new_Project,
       if view.editor_tab()==="yes" & fileOpened ==="TRUE" then {
          oldwindow := &window
          &window := view.win
-         if TextDialog("Enter command line arguments: ", ,xargs,60)=="Okay" then
-         xargs := dialog_value[1]
+         if TextDialog("Enter command line arguments: ",,xargs,60)=="Okay" then
+            xargs := dialog_value[1]
          &window :=oldwindow   
          view.uide.run()
 	 }
@@ -635,12 +638,13 @@ class ProjectMenubar(new_Project,
 
    method on_insert_proc(ev)
    if view.editor_tab()==="yes" then
-	view.uide.InsertCode( templates("procedure"), definitions("procedure") )
+	view.uide.InsertCode( templates("procedure"), definitions("procedure"))
    end
 
    method on_save_screenshot(ev)
    local filename, fd
-      fd := FileDialog() | (view.write_to_chat_win("can't save screenshot") & fail)
+      fd := FileDialog() |
+	 (view.write_to_chat_win("can't save screenshot") & fail)
       fd.attrib("label=Save Screenshot ...")
       fd.show_modal(self)
       filename := fd.get_result() | fail
@@ -649,7 +653,8 @@ class ProjectMenubar(new_Project,
 
    method on_save_transcript(ev)
    local filename, f, L, fd
-      fd := FileDialog() | (view.write_to_chat_win("can't save transcript") & fail)
+      fd := FileDialog() |
+	 (view.write_to_chat_win("can't save transcript") & fail)
       fd.attrib("label=Save Transcript ...")
       fd.show_modal(self)
       filename := fd.get_result() | fail
@@ -919,7 +924,8 @@ method on_make_compile_Project()
     }
    else if \projecttype == "CPP" then {
       chdir(filedirectory)
-      system("make -f "||pname2||"_uprjMakefile"||" > "||wiconlog||" 2>&1",lst,1)
+      system("make -f "||pname2||"_uprjMakefile"||" > "||wiconlog||" 2>&1",
+	     lst,1)
       view.uide.showanyerror(wiconlog, lst)
     }
    else if \projecttype == "Unicon" then {
@@ -994,7 +1000,8 @@ method on_make_clean()
        }
       else if \projecttype == "CPP" then {
          chdir(filedirectory)
-         system("make -f "||pname2||"_uprjMakefile clean"||" > "||wiconlog||" 2>&1",lst,1)
+         system("make -f "||pname2||"_uprjMakefile clean"||" > "||wiconlog||
+		" 2>&1",lst,1)
        }
       else if \projecttype == "Unicon" then {
          chdir(filedirectory)
@@ -1019,7 +1026,8 @@ method on_make_clean_all()
        }
       else if \projecttype == "CPP" then {
          chdir(filedirectory)
-         system("make -f "||pname2||"_uprjMakefile cleanall"||" > "||wiconlog||" 2>&1",lst,1)
+         system("make -f "||pname2||"_uprjMakefile cleanall"||" > "||wiconlog||
+		" 2>&1",lst,1)
        }
       else if \projecttype == "Unicon" then {
          chdir(filedirectory)
