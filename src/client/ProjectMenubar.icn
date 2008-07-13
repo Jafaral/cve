@@ -393,9 +393,9 @@ class ProjectMenubar(new_Project,
    method wu_replace(e, first_x, second_x, replace_str)
       local ceb := view.uide.CurrentEditBox()
       ceb.start_handle(e)
-      mark_x := first_x
-      mark_y := cursor_y := ceb.cursor_y
-      cursor_x := second_x
+      ceb.mark_x := first_x
+      ceb.mark_y := ceb.cursor_y
+      ceb.cursor_x := second_x
       ceb.end_handle(e)
 
       ceb.handle_select_str(e, first_x, second_x, ceb.cursor_y)
@@ -593,6 +593,7 @@ class ProjectMenubar(new_Project,
       if view.editor_tab()==="yes" & fileOpened ==="TRUE" then {
          view.uide.compile()
          }
+      on_msgs_100()
    end
 
    method on_compile_options(ev)
@@ -600,13 +601,14 @@ class ProjectMenubar(new_Project,
          configdlg := ConfigureOptions()
          configdlg.show_modal()
          }
+      on_msgs_100()
    end
 
    method on_make_exe(ev)
       if \ view.editor_tab()==="yes" & fileOpened ==="TRUE" then {
-	 #MsgBox.set_contents([""])
 	 view.uide.complink()
          }
+      on_msgs_100()
    end
 
    method on_run_arguments(ev)
@@ -619,11 +621,13 @@ class ProjectMenubar(new_Project,
          &window :=oldwindow   
          view.uide.run()
 	 }
+      on_msgs_100()
    end
 
    method on_run_program(ev)
       if view.editor_tab()==="yes" & fileOpened ==="TRUE" then 
 	 view.uide.run()
+      on_msgs_100()
    end
 
    method on_insert_class(ev)
@@ -696,8 +700,8 @@ class ProjectMenubar(new_Project,
    end
 
    method on_debuggIt()
+      on_msgs_100()
       ide.debuggIt()
- #     on_msgs_100()
    end
 
    method on_about(ev)
@@ -1202,6 +1206,11 @@ method Menu_Bar()
     undo.connect(self, "on_undo", ACTION_EVENT)
     undo.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>>>~~~~~~~~~~>>>>>>>~~~~~~~~>>>~~~>>>~~~~~~>>>~~~~~>>>~~~~~>>~~~~~~~>>~~~>~>>~>~~~~~>>~~~~>>>>~~~~~~>>~~~~~>>~~~~~~>>>~~~~~~~~~~~~>>>~~~~~~~~~>>>>>>~~~~~~~~~~>>>>>~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~")
     menu_11.add(undo)
+    redo := TextMenuItem()
+    redo.set_label("Redo")
+    redo.connect(self, "on_redo", ACTION_EVENT)
+    redo.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>>>~~~~~~~~~~>>>>>>>~~~~~~~~>>>~~~>>>~~~~~~>>>~~~~~>>>~~~~~>>~~~~~~~>>~~~~>>~~~~~>~>>~>~~~>>~~~~~~>>>>~~~~>>>~~~~~~>>~~~~~~>>>~~~~~~~~~~~~~~>>>>>>~~~~~~~~~~~>>>>>~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~")
+    menu_11.add(redo)
     menu_separator_1 := MenuSeparator()
     menu_separator_1.set_is_shaded()
     menu_11.add(menu_separator_1)
@@ -1371,9 +1380,9 @@ method Menu_Bar()
     menu_bar_1.add(menu_12)
 
     debugging := Menu()
-    debugging.set_label("Debugging")
+    debugging.set_label("Debug")
     debuggIt := TextMenuItem()
-    debuggIt.set_label("DebuggIt Start")
+    debuggIt.set_label("Start")
     debuggIt.connect(self, "on_debuggIt", ACTION_EVENT)
     debugging.add(debuggIt)
     menu_bar_1.add(debugging)
