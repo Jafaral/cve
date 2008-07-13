@@ -496,22 +496,24 @@ class Server(listen_UDP_sock,
         #############################################
         ## Start Collaborative IDE commands
         #############################################
-            "RejectIDE"     :{Decrement_IDE(buffer)}
-            "CETLaccept"    :{CETL_New(sock, buffer,1) }
-            "CETLOpen"      :{CETL_New(sock, buffer,2) }
-            "CETLevent"     :{handle_CETL_Event(sock, buffer,0,1) }
-            "SHLevent"      :{handle_CETL_Event(sock, buffer,0,2) }
-            "CETLCompile"   :{handle_CETL_Event(sock, buffer,4) }
-            "CETLmouse"     :{handle_CETL_Event(sock, buffer,1,1) }
-            "SHLmouse"      :{handle_CETL_Event(sock, buffer,1,2) }
-            "CETLkey"       :{handle_CETL_Event(sock, buffer,2,1) }
-            "SHLkey"        :{handle_CETL_Event(sock, buffer,2,2) }
-            "CETLscrol"     :{handle_CETL_Event(sock, buffer,3,1) }
-            "SHLscrol"      :{handle_CETL_Event(sock, buffer,3,2) }
-            "CETLDeletefile":{Delete_File_From_IDE(sock, buffer)}
-            "CETLSendUser"  :{Send_Added_IDE_User(sock, buffer)}
-            "CETLLock"      :{CETL_Lock_Request(sock, buffer)}
-            "CETLLockTransfer":{CETL_Change_Owner(sock, buffer)}
+            "RejectIDE"       :{ Decrement_IDE(buffer)               }
+            "CETLaccept"      :{ CETL_New(sock, buffer,1)            }
+            "CETLOpen"        :{ CETL_New(sock, buffer,2)            }
+            "CETLevent"       :{ handle_CETL_Event(sock, buffer,0,1) }
+            "SHLevent"        :{ handle_CETL_Event(sock, buffer,0,2) }
+            "CETLCompile"     :{ handle_CETL_Event(sock, buffer,4)   }
+            "CETLmouse"       :{ handle_CETL_Event(sock, buffer,1,1) }
+            "SHLmouse"        :{ handle_CETL_Event(sock, buffer,1,2) }
+            "CETLkey"         :{ handle_CETL_Event(sock, buffer,2,1) }
+            "SHLkey"          :{ handle_CETL_Event(sock, buffer,2,2) }
+            "CETLscrol"       :{ handle_CETL_Event(sock, buffer,3,1) }
+            "SHLscrol"        :{ handle_CETL_Event(sock, buffer,3,2) }
+            "CETLDeletefile"  :{ Delete_File_From_IDE(sock, buffer)  }
+            "CETLSendUser"    :{ Send_Added_IDE_User(sock, buffer)   }
+            "CETLLock"        :{ CETL_Lock_Request(sock, buffer)     }
+            "CETLLockTransfer":{ CETL_Change_Owner(sock, buffer)     }
+            "SHLResize"       :{ handle_CETL_Event(sock, buffer,5)   }
+
         #############################################
         ## End Collaborative IDE commands
         #############################################
@@ -841,15 +843,12 @@ class Server(listen_UDP_sock,
               sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
               ev_param, tmp, file_name, table_index, Users:=[], i, owner, compile_msg
 
-       if event_type =4 then { #Compile
+       if event_type = 4 then { #Compile
             pos := find(" ",args)
             tmp:=args[pos+1:0]
             pos:=find(" ",tmp)
             table_index:=integer(tmp[1:pos])
             compile_msg:=tmp[pos+1:0]
-            write()
-            write("got to the server, compile message is : ",image(compile_msg))
-            write()
            }
         else {
             params := Cmds.SplitArgs(args)
@@ -903,6 +902,9 @@ class Server(listen_UDP_sock,
                         }
                     else if event_type == 4 then{ #compiler
                         sendtoOne(sock_to, table_index ||" "||compile_msg,"CETLCompile", sock_from)
+                      }
+                    else if event_type == 5 then{ #resize
+                        sendtoOne(sock_to, " ","SHLResize", sock_from)
                       }
                     else{#event
                         if obj_type = 1 then event_type := "CETLevent"
@@ -2415,7 +2417,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.4 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.5 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

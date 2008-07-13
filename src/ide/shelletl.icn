@@ -62,48 +62,49 @@ class ShellETL : EditableTextList (
    autoindent, # Takent from buffertextlist
    scroll_y,  # Takent from buffertextlist
    objType,
-pos,result,counter,found
+   pos,result,counter,found
    )
-
    #
-   # Move cursor so that it is in the text area, if possible.  May not be possible
-   # if cursor at end of line to the left of the text area.
-   #     
-   # @p
-   method constrain_cursor()
-      local vi, v, s, i, j, l
+   # Call this method if the contents list, previously
+   # set with {set_contents()}, has changed.
+   #
+   method contents_changed()
+      if *self.contents = 0 then
+         #
+         # Must have somewhere for the cursor to go.
+         #
+         self.contents := [""]
 
-      vi := get_view_list_index()
-
-      if vi < self.get_first_line() then {
-         v := view_list[self.get_first_line()]
-         self.cursor_y := v.index
-         self.cursor_x := v.first
+      clear_view_list()
+      clear_mark()
+      if \ (\self.parent_dialog).is_open then {
+         self.cursor_y := *self.contents
+         self.cursor_x >:= *self.contents[self.cursor_y] + 1
+         compute_and_invalidate()
+         constrain_line()
       }
-      else if vi >= self.get_first_line() + self.get_max_lines() then {
-         v := view_list[self.get_first_line() + self.get_max_lines() - 1]
-         self.cursor_y := v.index
-         self.cursor_x := v.first
-      }
-      else {
-         v := view_list[vi]
-      }
-
-      s := v.str
-      i := TextWidthEx(self.cwin, s, 1, self.cursor_x - v.first + 1, self.tab_width)
-      j := i + CharWidth(self.cwin, s[self.cursor_x - v.first + 1])
-      l := self.get_left_pos()
-      if self.view.x - l > i then {
-         while (self.cursor_x - v.first + 1 < *s) & 
-            (TextWidthEx(self.cwin, s, 1, self.cursor_x - v.first + 1, self.tab_width) < self.view.x - l) do
-            self.cursor_x +:= 1
-      } else if self.view.x - l + self.view.w < j then {
-         while (self.cursor_x - v.first + 1 > 1) & 
-            TextWidthEx(self.cwin, s, 1, self.cursor_x - v.first + 2, self.tab_width) > self.view.x - l + self.view.w do
-            self.cursor_x -:= 1
-      }
+      undo_manager.clear()
    end
+   #
+   # Move cursor y to line n, and constrain x within range of that line.
+   #
+   # @p
+   method set_cursor_y(n)
+      local d, i, dest
 
+      # Search for the nearest x position on the new line corresponding to
+      # the current x position.
+      d := TextWidthEx(self.cwin, self.contents[cursor_y], 1, self.cursor_x, self.tab_width)
+      dest := self.contents[n]
+      i := 1
+      while (i <= *\dest) & (TextWidthEx(self.cwin, \dest, 1, i, self.tab_width) < \d) do
+         i +:= 1
+
+      self.cursor_x := *dest      #self.get_first_line()#i
+      self.cursor_y := *view_list #n
+
+      return n
+   end
    #
    # Move the text area displayed so that the cursor is on the screen.
    #
@@ -128,12 +129,12 @@ pos,result,counter,found
       else if self.view.x - l + self.view.w < \j then
          self.hsb.set_value(j - self.view.w)
    end
-
-#override original method
-#set attrib
-#will remove old attribute value and replace it with the new one
-#
-  method set_attribs(attrval)
+   #
+   #override original method
+   #set attrib
+   #will remove old attribute value and replace it with the new one
+   #
+   method set_attribs(attrval)
        attrval ? {
            attr := tab(many(&letters)) || ="="
            every i := 1 to *attribs do {
@@ -175,30 +176,41 @@ pos,result,counter,found
    end
 
    method handle_shell_messages(case_name, e, key, shortcut, shell_cmd, msg)
-      #local pos,result,counter,found #,mouse_X,mouse_Y
-
-      result:=Search_IDESession_Table()
-      pos:=find(" ",result)
-      found:=integer(result[1:pos])
-      counter:=integer(result[pos+1:0])
 
       case case_name of {
-          "cut" | "copy" | "paste" | "undo" | "select_all" |
-          "redo" | "start_of_line" | "end_of_line" | "page_up" |
-          "page_up" | "delete_line" | "delete_left" | "delete_right" : {
+          "cut" | "copy" | "paste" | "undo" | "redo"| "select_all" : {
               if (found=0) then{
       	         if find(key,image(e)) then{
         	    e:= shortcut
           	    }
                  if (idesession.Tidesession[counter-1].CIDE == "on") then{
-		    session.Write(shell_cmd ||  msg)
+		    session.Write(shell_cmd || counter-1 || " " || image(e))
 		    }
               }
+           }
+          "page_up" | "page_down" | "start_of_line" | "end_of_line" : {
+              if (found=0) then{
+      	         if find(key,image(e)) then{
+        	    e:= shortcut
+          	    }
+                 if (idesession.Tidesession[counter-1].CIDE == "on") then{
+		    session.Write(shell_cmd ||  counter-1 || " "|| e)
+		    }
+              }
+           }
+          "delete_line" | "delete_left" | "delete_right" : {
+              if (found=0) then{
+                 if (idesession.Tidesession[counter-1].CIDE =="on") then{
+                    if &shift then idesession.shift_pressed:=1
+	            else idesession.shift_pressed:=0
+                    session.Write(shell_cmd || counter-1 || " " || image(e))
+	            }
+                 }
            }
           "vsb" | "hsb": {
              if (found=0) then{
                  if (idesession.Tidesession[counter-1].CIDE =="on") then{
-      		    session.Write(shell_cmd ||  msg) 
+      		    session.Write(shell_cmd || msg) 
 	            }
                  }
               }
@@ -214,7 +226,8 @@ pos,result,counter,found
                 if (idesession.Tidesession[counter-1].CIDE =="on") then{
                    if &shift then idesession.shift_pressed:=1
                    else idesession.shift_pressed:=0
-                   session.Write(shell_cmd || msg ||" "||idesession.shift_pressed)
+                   session.Write(shell_cmd || counter-1|| " " || e ||
+                                 " " || idesession.shift_pressed)
 		   }
                 }
             }
@@ -223,7 +236,7 @@ pos,result,counter,found
                if (idesession.Tidesession[counter-1].CIDE =="on") then {
                   if (\e ~== "-10") then { # exclude maximize/minimize window events
   		     if (e == " ") then e:="^^"  #handle space
-		     session.Write(shell_cmd || msg)
+		     session.Write(shell_cmd || counter-1 || " " || e)
                      }
 		  }
                }
@@ -235,19 +248,19 @@ pos,result,counter,found
    method handle_cut(e)
       self.EditableTextList.handle_cut(e)
       create_msg()
-      handle_shell_messages("cut", e, "record", "\^x", "\\SHLevent ", counter-1||" "||image(e))
+      handle_shell_messages("cut", e, "record", "\^x", "\\SHLevent ")
    end
 
    method handle_copy(e)
       self.EditableTextList.handle_copy(e)
       create_msg()
-      handle_shell_messages("copy", e, "record", "\^c", "\\SHLevent ", counter-1||" "||image(e))
+      handle_shell_messages("copy", e, "record", "\^c", "\\SHLevent ")
    end
 
    method handle_paste(e)
       self.EditableTextList.handle_paste(e)
       create_msg()
-      handle_shell_messages("paste", e, "record", "\^v", "\\SHLevent ", counter-1||" "||image(e))
+      handle_shell_messages("paste", e, "record", "\^v", "\\SHLevent ")
    end
 
    method on_vsb(ev,y_coor,enter_here)
@@ -285,13 +298,13 @@ pos,result,counter,found
    method handle_undo(e)
       self.EditableTextList.handle_undo(e)
       create_msg()
-      handle_shell_messages("undo", e, "&null", "\^z", "\\SHLevent ", counter-1||" "||image(e))
+      handle_shell_messages("undo", e, "&null", "\^z", "\\SHLevent ")
    end
 
    method handle_redo(e)
       self.EditableTextList.handle_redo(e)
       create_msg()
-      handle_shell_messages("redo", e, "handle_redo", " ", "\\SHLevent ", counter-1||" "||image(e))
+      handle_shell_messages("redo", e, "&null", "\^y", "\\SHLevent ")
    end
 
    method handle_press(e,recieved)
@@ -324,37 +337,37 @@ pos,result,counter,found
    method handle_start_of_line(e)
       self.EditableTextList.handle_start_of_line(e)
       create_msg()
-      handle_shell_messages("start_of_line", e, "start_of_line", " ", "\\SHLevent ", counter-1||" "||e)
+      handle_shell_messages("start_of_line", e, "start_of_line", " ", "\\SHLevent ")
    end
 
    method handle_end_of_line(e)
       self.EditableTextList.handle_end_of_line(e)
       create_msg()
-      handle_shell_messages("end_of_line", e, "end_of_line", " ", "\\SHLevent ", counter-1||" "||e)
+      handle_shell_messages("end_of_line", e, "end_of_line", " ", "\\SHLevent ")
   end
 
    method handle_key_home(e)
       self.EditableTextList.handle_start_of_line(e)
       create_msg()
-      handle_shell_messages("home", e, "key_home", " ", "\\SHLkey ", counter-1||" "||e)
+      handle_shell_messages("home", e, "key_home", " ", "\\SHLkey ")
    end
 
    method handle_key_end(e)
       self.EditableTextList.handle_end_of_line(e)
       create_msg()
-      handle_shell_messages("end", e, "key_end", " ", "\\SHLkey ", counter-1||" "||e)
+      handle_shell_messages("end", e, "key_end", " ", "\\SHLkey ")
    end
 
    method handle_select_all(e)
       self.EditableTextList.handle_select_all(e)
       create_msg()
-      handle_shell_messages("select_all", e, "&null", "\^a", "\\SHLevent ", counter-1||" "||image(e))
+      handle_shell_messages("select_all", e, "&null", "\^a", "\\SHLevent ")
    end
 
    method handle_key_up(e)
       self.EditableTextList.handle_key_up(e)
       create_msg()
-      handle_shell_messages("up", e, "key_up", " ", "\\SHLkey ", counter-1||" "||e)
+      handle_shell_messages("up", e, "key_up", " ", "\\SHLkey ")
       return &null
    end
 
@@ -364,7 +377,7 @@ pos,result,counter,found
 
       self.EditableTextList.handle_key_down(e)
       create_msg()
-      handle_shell_messages("down", e, "key_down", " ", "\\SHLkey ", counter-1||" "||e)
+      handle_shell_messages("down", e, "key_down", " ", "\\SHLkey ")
       return &null
    end
 
@@ -372,7 +385,7 @@ pos,result,counter,found
       if cursor_x > 1 then {
          self.EditableTextList.handle_key_left(e)
          create_msg()
-         handle_shell_messages("left", e, "key_left", " ", "\\SHLkey ", counter-1||" "||e)
+         handle_shell_messages("left", e, "key_left", " ", "\\SHLkey ")
          }
    end
 
@@ -380,42 +393,42 @@ pos,result,counter,found
       if cursor_x <= *(contents[cursor_y]) then {
          self.EditableTextList.handle_key_right(e)
          create_msg()
-         handle_shell_messages("right", e, "key_right", " ", "\\SHLkey ", counter-1||" "||e)
+         handle_shell_messages("right", e, "key_right", " ", "\\SHLkey ")
          }
    end
 
    method handle_key_page_up(e)
       self.EditableTextList.handle_key_page_up(e)
       create_msg()
-      handle_shell_messages("page_up", e, "key_page_up", " ", "\\SHLevent ", counter-1||" "||e)
+      handle_shell_messages("page_up", e, "key_page_up", " ", "\\SHLevent ")
       return &null
    end
 
    method handle_key_page_down(e)
       self.EditableTextList.handle_key_page_down(e)
       create_msg()
-      handle_shell_messages("page_down", e, "key_page_down", " ", "\\SHLevent ", counter-1||" "||e)
+      handle_shell_messages("page_down", e, "key_page_down", " ", "\\SHLevent ")
       return &null
    end
 
    method handle_delete_line(e)
       self.EditableTextList.handle_delete_line(e)
       create_msg()
-      handle_shell_messages("delete_line", e, "delete_line", " ", "\\SHLevent ", counter-1||" "||image(e))
+      handle_shell_messages("delete_line", e, "delete_line", " ", "\\SHLevent ")
    end
 
    method handle_delete_left(e)
       if cursor_x > 1 then {
          self.EditableTextList.handle_delete_left(e)
          create_msg()
-         handle_shell_messages("delete_left", e, "delete_left", " ", "\\SHLevent ", counter-1||" "||image(e))
+         handle_shell_messages("delete_left", e, "delete_left", "\b", "\\SHLevent ")
          }
    end
 
    method handle_delete_right(e)
       self.EditableTextList.handle_delete_right(e)
       create_msg()
-      handle_shell_messages("delete_right", e, "delete_right", " ", "\\SHLevent ", counter-1||" "||image(e))
+      handle_shell_messages("delete_right", e, "delete_right", " ", "\\SHLevent ")
    end
 
    #
@@ -424,189 +437,213 @@ pos,result,counter,found
    #Also,to add some line higlighting to the debuggee
    #
    method handle_return(e)
-     local pos,result,counter,found
-     self.EditableTextList.handle_return(e)
-     /brkln := 1
-     cmdln := ""
-     #cmd := get_CommandLine()
-     cmd := contents[cursor_y-1]
-     #write("the cmd is ",image(cmd))
-     #if \cmdln then {
-     #   every cmdln ||:= (!\cmd || " ")
-     #   write("the cmdln is ",image(cmdln))
-     #}
-     cmdln := contents[cursor_y-1]
-     #write("the cmdln is ",image(cmdln))
+      local pos,result,counter,found
+      self.EditableTextList.handle_return(e)
+      /brkln := 1
+      cmdln := ""
+      cmd := contents[cursor_y-1]
+      cmdln := contents[cursor_y-1]
 
-     if \cmdln then {
-     if \debugger = 1 then {
+      if \cmdln then {
+      if \debugger = 1 then {
          write(pty, cmdln)
          put(dlst, cmdln)
 
          if (map(cmdln[1]) == "b" | "break") then {
-             brkln := integer(cmd[\*cmd])  #needs some changes
-             ide.CurrentEditBox().highlight_line(brkln)
-             rnln := brkln
-         }
+            brkln := integer(cmd[\*cmd])  #needs some changes
+            ide.CurrentEditBox().highlight_line(brkln)
+            rnln := brkln
+            }
          if (map(cmdln[1]) == "r" | "run") then {
-             runs := 1
-             every i := 1 to *file_contents do
-                 if find("main", file_contents[i]) then rnln := i
+            runs := 1
+            every i := 1 to *file_contents do
+               if find("main", file_contents[i]) then rnln := i
 
-             if rnln >= \brkln then {
-                 ide.CurrentEditBox().highlight_line(rnln)
-                 brkln := rnln
-             }
-             else ide.CurrentEditBox().highlight_line(brkln)
-         }
+            if rnln >= \brkln then {
+               ide.CurrentEditBox().highlight_line(rnln)
+               brkln := rnln
+               }
+            else ide.CurrentEditBox().highlight_line(brkln)
+            }
          if (map(cmdln[1]) == "n" | "next") then {
-#             currline := dlst[*dlst]
-#             pos:=find(" ",currline)
-#             write("currline : ",pos)
-             ide.CurrentEditBox().highlight_line(brkln)
-             if *file_contents[brkln] = 0 |
-                file_contents[brkln] === "   " then {
-                 brkln +:= 1
-                 ide.CurrentEditBox().highlight_line(brkln)
-             }
-             brkln +:= 1
+            ide.CurrentEditBox().highlight_line(brkln)
+            if *file_contents[brkln] = 0 |
+               file_contents[brkln] === "   " then {
+               brkln +:= 1
+               ide.CurrentEditBox().highlight_line(brkln)
+               }
+            brkln +:= 1
+            }
+
          }
+      else 
+         ide.system(cmdln || " > " || wiconlog || " 2>&1", dlst, 1)
 
-     }
-    else 
-       ide.system(cmdln, dlst, 1)
+         f := open(wiconlog, "a") | stop("Can't open the logfile")
+         write(f,"   ")
+         close(f)
+         showanyresult(wiconlog, dlst)
+      }
 
-        f := open(wiconlog, "a") | stop("Can't open the logfile")
-        write(f,"   ")
-        close(f)
-        showanyresult(wiconlog, dlst)
-     }
-
-##########################################################################################
-##########################################################################################
       result:=Search_IDESession_Table()
       pos:=find(" ",result)
       found:=integer(result[1:pos])
       counter:=integer(result[pos+1:0])
       if (found=0) then{
-             if (idesession.Tidesession[counter-1].CIDE =="on") then{
-                       if &shift then 
-				idesession.shift_pressed:=1
-                       else
-                         	idesession.shift_pressed:=0
+         if (idesession.Tidesession[counter-1].CIDE =="on") then{
+            if &shift then 
+	       idesession.shift_pressed:=1
+            else idesession.shift_pressed:=0
 
-			session.Write("\\SHLevent " ||  counter-1||" "||image(e))#works		
-  			# in the server send the event to all the users in
-			# the Tide table in the server		
-#                write("got here, time to show the compile message")
-		ide.show_compile_message_to_collaboration(dlst)
-	     }
-      }
-##########################################################################################
-##########################################################################################
-      if \autoindent then { 
-	 str := contents[cursor_y - 1]
-	 i := 1
+            session.Write("\\SHLevent " ||  counter-1||" "||image(e))#works		
+            # in the server send the event to all the users in
+            # the Tide table in the server		
+            ide.show_compile_message_to_collaboration(dlst)
+            }
+         }
 
-         while i < *str + 1  do {	    
+      if \autoindent then {
+         str := contents[cursor_y - 1]
+         i := 1
+
+         while i < *str + 1  do {
             case str[i] of { 
                " "     : handle_default(" ")
                "\t"    : handle_tab_text("\t")
                default : i := *str +2
                }
             i +:= 1
-	    }
-        }
-     self.resize()
-     self.constrain_line()
-     self.refresh(1)
-   end
-#
-#
-#
-method showanyresult(fn, dlst)
-   local log1, i, s, ln, nerrors := 0
-         delay(800)
-         if log1 := open(fn, "rw") then {
-            while ln := read(log1) do {
-               if *ln > 0 & (ln ~== "   ")then
-                   put(\dlst, ln)
             }
-            put(\dlst, "   ")
-            close(log1)
-            remove(fn)
-            set_contents(\dlst)
+        }
+      self.resize()
+      self.constrain_line()
+      self.refresh(1)
+   end
+   #
+   #
+   #
+   method showanyresult(fn, dlst)
+      local log1, i, s, ln, nerrors := 0
+      delay(800)
+      if log1 := open(fn, "rw") then {
+         while ln := read(log1) do {
+            if *ln > 0 & (ln ~== "   ")then
+               put(\dlst, ln)
+            }
+
+         put(\dlst, "   ")
+         close(log1)
+         remove(fn)
+         set_contents(\dlst)
+         self.refresh()
+         if ( \ (self.vsb)).set_value(*dlst - self.vsb.page_size) then
             self.refresh()
-            if ( \ (self.vsb)).set_value(*dlst - self.vsb.page_size) then
-               self.refresh()
             }
          else {
             put(dlst, "Can't open logfile " || \fn || ": " || \i)
             set_contents(dlst)
-          }
-#         ide.show_compile_message_to_collaboration(dlst)
+           }
+         #ide.show_compile_message_to_collaboration(dlst)
          set_cursor_y(*dlst)
          goto_line(*dlst,1)
-end
+   end
+   # 
+   # Reads an inout string and parse it to
+   # tokens and put them in cmd list.
+   # 
+   method get_CommandLine()
+      local wchar, line, words, word
+      local ch, i, c
+      # make sure that cmdIgnore is set with &null for the next command
+      line :=""
+      words := []
+      wchar := CHARACTER ++ '\'\\/-+.*\_n&?[]()\":'
 
-# 
-# Reads an inout string and parse it to tokens and put them in cmd list.
-# 
-method get_CommandLine()
-   local wchar, line, words, word
-   local ch, i, c
-   # make sure that cmdIgnore is set with &null for the next command
-   line :=""
-   words := []
-   wchar := CHARACTER ++ '\'\\/-+.*\_n&?[]()\":'
+      i := 0
 
-   i := 0
+      line := contents[cursor_y-1]
 
-   line := contents[cursor_y-1]
-
-   if *line > 0 then{  
-      # analyize that cmd line
-      line ? while tab(upto(wchar))do {
-           word := tab(many(wchar))
-           put(words, word)
-      }
-      return words
-   }
-   else
-      return &null
-end
-#
-#
-#
-method goto_line(ln,cn)
-   if 1 <= ln <= *self.contents then {
-       self.cursor_y := ln
-       self.cursor_x := cn
-       self.constrain_line()
-       self.refresh(1)
-    }
-   else {
-       MsgBox.set_contents(["nonexistent line number " || ln])
-    }
-end
-
-#
-#
-#
+      if *line > 0 then{  
+         # analyize that cmd line
+         line ? while tab(upto(wchar))do {
+            word := tab(many(wchar))
+            put(words, word)
+            }
+         return words
+         }
+      else return &null
+   end
+   #
+   #
+   #
+   method goto_line(ln,cn)
+      if 1 <= ln <= *self.contents then {
+         self.cursor_y := ln
+         self.cursor_x := cn
+         self.constrain_line()
+         self.refresh(1)
+         }
+      else MsgBox.set_contents(["nonexistent line number " || ln])
+   end
+   #
+   #
+   #
    method handle_default(e)
       self.EditableTextList.handle_default(e)
       create_msg()
-      handle_shell_messages("default", e, "handle_default", " ", "\\SHLevent ", counter-1||" "||e)
+      handle_shell_messages("default", e, "handle_default", " ", "\\SHLevent ")
    end
 
-   method start_handle()
-      old_view_list_size := *view_list
-      old_mw := long_line.tw
-      old_cursor_x := cursor_x
-      old_cursor_y := *view_list #cursor_y
-      old_has_region := has_region() | &null
-      changed := &null
-   end
+#   method start_handle()
+#      old_view_list_size := *view_list
+#      old_mw := long_line.tw
+#      old_cursor_x := cursor_x
+#      old_cursor_y := *view_list #cursor_y
+#      old_has_region := has_region() | &null
+#      changed := &null
+#   end
+
+#   method end_handle(e)
+#      local hr, moved
+#      if \changed then {
+#         if (*view_list ~= old_view_list_size) | 
+#            (old_mw ~= long_line.tw) then {
+            #
+            # Contents changed.  Re-compute all internal fields, ensure on
+            # screen and re-display whole object.
+            #
+#            self.set_internal_fields()
+#            self.constrain_line()
+#            self.invalidate()
+#         } else {
+#            self.constrain_line()
+#            self.refresh(1)
+#         }
+#         fire(CONTENT_CHANGED_EVENT, e)
+#      }
+
+#      if (\cursor_x ~= old_cursor_x) | (\cursor_y ~= old_cursor_y) then {
+#         moved := 1
+#         if /changed then {
+#            self.constrain_line()
+#            self.refresh(1)
+#         }
+#         fire(CURSOR_MOVED_EVENT, e)
+#      }
+
+      #
+      # Deduce a region change from looking for a change in whether there
+      # was/is a region; or if there is and was a region and if the cursor
+      # has moved, or the content changed.
+      #
+#      hr := has_region()
+#      if (/old_has_region & \hr) | (\old_has_region & /hr) |
+#         (\hr & (\moved | \changed)) then 
+#      {
+#         self.invalidate()
+#         fire(SELECTION_CHANGED_EVENT, e)
+#      }
+#   end
 
    # Method modified by RAE
    #
@@ -727,7 +764,7 @@ end
       l >:= nlines - 1
 
       v := self.view_list[l + self.get_first_line()]
-      self.cursor_y := *view_list #v.index
+      self.cursor_y := v.index #*view_list 
 
       s := v.str
       i := 1
@@ -736,6 +773,14 @@ end
          i+:= 1
 
       self.cursor_x := v.first + i - 1
+   end
+
+   method clear_mark()
+      mark_x := mark_y := &null
+   end
+
+   method has_region()
+      return \mark_x & (mark_x ~= cursor_x | mark_y ~= cursor_y)
    end
 
    method draw(subject_x, subject_y, vx, vy, vw, vh)
@@ -783,28 +828,29 @@ end
       v := self.view_list[i]
       s := v.str
       si := self.cursor_x - v.first + 1 #cursor_x pos
-      
+
       #Draw line number
       left_string(self.cbwin, xp, yp, detab(s, self.tab_width + 1))
 
       if i = (1 | *view_list) then {
+
          Fg(self.cbwin, "pale red")  #rectangle color
          yp2 :=  yp + ((asc - desc)/2) - asc
          FillRectangle(self.cbwin, xp - 35, yp2, 35, fh) #rectangle
          Fg(self.cbwin, "black")   #line_num color
          if (i > 1 ) & (find("gdb",!contents)) then
-            left_string(self.cbwin, xp - 35, yp,"(gdb)") 
+            left_string(self.cbwin, xp - 35, yp,"(gdb)")
          else if (i > 1 ) & (find("udb",!contents)) then
-            left_string(self.cbwin, xp - 35, yp,"(udb)")  
+            left_string(self.cbwin, xp - 35, yp,"(udb)")
          else if (i > 1 ) & (find("jdb",!contents)) then
-            left_string(self.cbwin, xp - 35, yp,"jdb")
+            left_string(self.cbwin, xp - 35, yp,"(jdb)")
          else
-            left_string(self.cbwin, xp - 35, yp,"ICI >")  #line_num draw xp - TextWidth(self.cwin, i) + 1
-      }
+            left_string(self.cbwin, xp - 35, yp,"(ICI)")  # prompt
+         }
       else {
          Fg(self.cbwin, "black")   #line_num color
-         left_string(self.cbwin, xp - 35, yp,"     ")  #line_num draw xp - TextWidth(self.cwin, i) + 1
-      }
+         left_string(self.cbwin, xp - 35, yp,"     ")
+         }
 
       Fg(self.cbwin, "black")
 
@@ -920,15 +966,14 @@ end
       enddragx := startdragx
       enddragy := startdragy
    end
-
-# 
-#  This method returns the offset(or number of added blanks because
-#  of the tabs) up to the end position. If the use_selfcontents parameter is
-#  null then the number of blanks up to the position (endpos) in the
-#  actual line (the line with the blanks that is displayed) is returned.
-#  If  use_selfcontents is not null, then the number of blanks that would be  
-#  inserted up to the position (endpos) in self.contents is returned. 
-#  
+   # 
+   #  This method returns the offset(or number of added blanks because
+   #  of the tabs) up to the end position. If the use_selfcontents parameter is
+   #  null then the number of blanks up to the position (endpos) in the
+   #  actual line (the line with the blanks that is displayed) is returned.
+   #  If  use_selfcontents is not null, then the number of blanks that would be
+   #  inserted up to the position (endpos) in self.contents is returned. 
+   #  
    method offset_pos(tab_line,endpos,use_selfcontents)  
    local posx, sblnks, linepos, numtabs, x12
    posx := 0

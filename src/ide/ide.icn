@@ -78,7 +78,7 @@ class IDE (events,
    end
 
    method on_delete_btn(ev)
-      if view.editor_tab()==="yes" then view.projMenu.on_close_file(ev)
+      if view.editor_tab()==="yes" then projMenu.on_close_file(ev)
    end
 
    method on_save_btn(ev)
@@ -204,9 +204,11 @@ class IDE (events,
    end
 
    method on_run_btn(ev)
-   local s,m
-      if view.editor_tab()==="yes" then
+      local s,m
+      if view.editor_tab()==="yes" then {
+         projMenu.on_msgs_100()
          run()
+         }
    end
 
    method on_error_check(ev)
@@ -809,6 +811,8 @@ $endif
            compile_Msg_contents ||:= dlst[i] || "^n"
            }
 	session.Write("\\CETLCompile " || index ||" "||compile_Msg_contents)
+	session.Write("\\SHLResize " || index ||" "||compile_Msg_contents)
+
   end
 
   #
@@ -1114,6 +1118,7 @@ $endif
            close(log1)
            remove(fn)
            put(\lst, "   ")
+
            every i:=1 to *lst do {
               if find(CurrentTabItem().label||":",lst[i]) then
                  nerrors +:= 1
@@ -1645,11 +1650,18 @@ $endif
      (pty := open(which,"prw")) | stop("open failed")
 
      debugger := 1
+
      gui::dispatcher.add_pty(pty)
   end
   #
   #
   #
+
+#     if debugger = 1 then {
+#        if find(".icn",CurrentTabItem().label) then 
+#           put(lst,"(udb) ")
+#        }
+ 
   method do_pty_event()
      dfound := 1
      dcounter := 1
@@ -1659,6 +1671,7 @@ $endif
            put(dlst,ptybuffer[1:(*ptybuffer-1)])
            ptybuffer := ""
            }
+
         if ptybuffer[-6:0] == "(gdb) " then{
            MsgBox.showanyresult(wiconlog, dlst)
            if find("quit",cmd) then{
@@ -1684,6 +1697,11 @@ $endif
               ptybuffer := ""
            }
         } #while
+#        if find(".icn", CurrentTabItem().label) then {
+#           put(dlst,"(udb) ")
+#           put(dlst,"      ")
+#           }
+#        every write(!dlst)
 	show_compile_message_to_collaboration(dlst)
   end
   #

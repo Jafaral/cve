@@ -83,7 +83,7 @@ class CETL : EditableTextList (
             counter:=counter+1
             }#end while
          }
-     return found||" "||counter
+      return found||" "||counter
    end
 
    method create_msg()
@@ -93,31 +93,48 @@ class CETL : EditableTextList (
       counter:=integer(result[pos+1:0])
    end
 
-   method handle_cetl_messages(case_name, e, key, shortcut, shell_cmd, msg)
+   method handle_cetl_messages(case_name, e, key, shortcut, cetl_cmd, msg)
       case case_name of {
-          "cut" | "copy" | "paste" | "undo" | "select_all" |
-          "redo" | "start_of_line" | "end_of_line" | "page_up" |
-          "page_up" | "delete_line" | "delete_left" | "delete_right" : {
+          "cut" | "copy" | "paste" | "undo" | "redo"| "select_all" : {
               if (found=0) then{
       	         if find(key,image(e)) then{
         	    e:= shortcut
           	    }
                  if (idesession.Tidesession[counter-1].CIDE == "on") then{
-		    session.Write(shell_cmd ||  msg)
+		    session.Write(cetl_cmd || counter-1||" "||image(e))
 		    }
               }
+           }
+          "page_up" | "page_down" | "start_of_line" | "end_of_line" : {
+              if (found=0) then{
+      	         if find(key,image(e)) then{
+        	    e:= shortcut
+          	    }
+                 if (idesession.Tidesession[counter-1].CIDE == "on") then{
+		    session.Write(cetl_cmd ||  counter-1||" "||e)
+		    }
+              }
+           }
+          "delete_line" | "delete_left" | "delete_right" : {
+              if (found=0) then{
+                 if (idesession.Tidesession[counter-1].CIDE =="on") then{
+                    if &shift then idesession.shift_pressed:=1
+	            else idesession.shift_pressed:=0
+                    session.Write(cetl_cmd ||  counter-1||" "||image(e))
+	            }
+                 }
            }
           "vsb" | "hsb": {
               if (found=0) then{
                  if (idesession.Tidesession[counter-1].CIDE =="on") then{
-      		    session.Write(shell_cmd ||  msg) 
+      		    session.Write(cetl_cmd || msg) 
 	            }
                  }
               }
           "handle_press" | "handle_drag" | "handle_release" : {
               if (found=0) then{
                  if (idesession.Tidesession[counter-1].CIDE == "on") then{
-		    session.Write(shell_cmd || msg)
+		    session.Write(cetl_cmd || msg)
 	            }
                  }
               }
@@ -126,7 +143,8 @@ class CETL : EditableTextList (
                 if (idesession.Tidesession[counter-1].CIDE =="on") then{
                    if &shift then idesession.shift_pressed:=1
                    else idesession.shift_pressed:=0
-                   session.Write(shell_cmd || msg ||" "||idesession.shift_pressed)
+                   session.Write(cetl_cmd || counter-1||" "|| e ||
+                                 " "||idesession.shift_pressed)
 		   }
                 }
             }
@@ -135,7 +153,7 @@ class CETL : EditableTextList (
                if (idesession.Tidesession[counter-1].CIDE =="on") then {
                   if (\e ~== "-10") then { # exclude maximize/minimize window events
   		     if (e == " ") then e:="^^"  #handle space
-		     session.Write(shell_cmd || msg)
+		     session.Write(cetl_cmd || msg)
                      }
 		  }
                }
@@ -146,19 +164,19 @@ class CETL : EditableTextList (
    method handle_cut(e)
       self.EditableTextList.handle_cut(e)
       create_msg()
-      handle_cetl_messages("cut", e, "record", "\^x", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("cut", e, "record", "\^x", "\\CETLevent ")
    end
 
    method handle_copy(e)
       self.EditableTextList.handle_copy(e)
       create_msg()
-      handle_cetl_messages("copy", e, "record", "\^c", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("copy", e, "record", "\^c", "\\CETLevent ")
    end
 
    method handle_paste(e)
       self.EditableTextList.handle_paste(e)
       create_msg()
-      handle_cetl_messages("paste", e, "record", "\^v", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("paste", e, "record", "\^v", "\\CETLevent ")
    end
 
    method on_vsb(ev,y_coor,enter_here)
@@ -194,13 +212,13 @@ class CETL : EditableTextList (
    method handle_undo(e)
       self.EditableTextList.handle_undo(e)
       create_msg()
-      handle_cetl_messages("undo", e, "&null", "\^z", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("undo", e, "&null", "\^z", "\\CETLevent ")
    end
 
    method handle_redo(e)
       self.EditableTextList.handle_redo(e)
       create_msg()
-      handle_cetl_messages("redo", e, "handle_redo", " ", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("redo", e, "&null", "\^y", "\\CETLevent ")
    end
 
    method handle_press(e,recieved)
@@ -233,90 +251,90 @@ class CETL : EditableTextList (
    method handle_start_of_line(e)
       self.EditableTextList.handle_start_of_line(e)
       create_msg()
-      handle_cetl_messages("start_of_line", e, "start_of_line", " ", "\\CETLevent ", counter-1||" "||e)
+      handle_cetl_messages("start_of_line", e, "start_of_line", " ", "\\CETLevent ")
    end
 
    method handle_end_of_line(e)
       self.EditableTextList.handle_end_of_line(e)
       create_msg()
-      handle_cetl_messages("end_of_line", e, "end_of_line", " ", "\\CETLevent ", counter-1||" "||e)
+      handle_cetl_messages("end_of_line", e, "end_of_line", " ", "\\CETLevent ")
    end
 
 
    method handle_key_home(e)
       self.EditableTextList.handle_start_of_line(e)
       create_msg()
-      handle_cetl_messages("home", e, "key_home", " ", "\\CETLkey ", counter-1||" "||e)
+      handle_cetl_messages("home", e, "key_home", " ", "\\CETLkey ")
    end
 
    method handle_key_end(e)
       self.EditableTextList.handle_end_of_line(e)
       create_msg()
-      handle_cetl_messages("end", e, "key_end", " ", "\\CETLkey ", counter-1||" "||e)
+      handle_cetl_messages("end", e, "key_end", " ", "\\CETLkey ")
    end
 
    method handle_select_all(e)
       self.EditableTextList.handle_select_all(e)
       create_msg()
-      handle_cetl_messages("select_all", e, "&null", "\^a", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("select_all", e, "&null", "\^a", "\\CETLevent ")
    end
 
    method handle_key_up(e)
       self.EditableTextList.handle_key_up(e)
       create_msg()
-      handle_cetl_messages("up", e, "key_up", " ", "\\CETLkey ", counter-1||" "||e)
+      handle_cetl_messages("up", e, "key_up", " ", "\\CETLkey ")
       return &null
    end
 
    method handle_key_down(e)
       self.EditableTextList.handle_key_down(e)
       create_msg()
-      handle_cetl_messages("down", e, "key_down", " ", "\\CETLkey ", counter-1||" "||e)
+      handle_cetl_messages("down", e, "key_down", " ", "\\CETLkey ")
       return &null
    end
 
    method handle_key_left(e)
       self.EditableTextList.handle_key_left(e)
       create_msg()
-      handle_cetl_messages("left", e, "key_left", " ", "\\CETLkey ", counter-1||" "||e)
+      handle_cetl_messages("left", e, "key_left", " ", "\\CETLkey ")
    end
 
    method handle_key_right(e)
       self.EditableTextList.handle_key_right(e)
       create_msg()
-      handle_cetl_messages("right", e, "key_right", " ", "\\CETLkey ", counter-1||" "||e)
+      handle_cetl_messages("right", e, "key_right", " ", "\\CETLkey ")
    end
 
    method handle_key_page_up(e)
       self.EditableTextList.handle_key_page_up(e)
       create_msg()
-      handle_cetl_messages("page_up", e, "key_page_up", " ", "\\CETLevent ", counter-1||" "||e)
+      handle_cetl_messages("page_up", e, "key_page_up", " ", "\\CETLevent ")
       return &null
    end
 
    method handle_key_page_down(e)
       self.EditableTextList.handle_key_page_down(e)
       create_msg()
-      handle_cetl_messages("page_down", e, "key_page_down", " ", "\\CETLevent ", counter-1||" "||e)
+      handle_cetl_messages("page_down", e, "key_page_down", " ", "\\CETLevent ")
       return &null
    end
 
    method handle_delete_line(e)
       self.EditableTextList.handle_delete_line(e)
       create_msg()
-      handle_cetl_messages("delete_line", e, "delete_line", " ", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("delete_line", e, "delete_line", " ", "\\CETLevent ")
    end
 
    method handle_delete_left(e)
       self.EditableTextList.handle_delete_left(e)
       create_msg()
-      handle_cetl_messages("delete_left", e, "delete_left", " ", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("delete_left", e, "delete_left", " ", "\\CETLevent ")
    end
 
    method handle_delete_right(e)
       self.EditableTextList.handle_delete_right(e)
       create_msg()
-      handle_cetl_messages("delete_right", e, "delete_right", " ", "\\CETLevent ", counter-1||" "||image(e))
+      handle_cetl_messages("delete_right", e, "delete_right", " ", "\\CETLevent ")
    end
 
    method handle_return(e)
@@ -680,6 +698,17 @@ class CETL : EditableTextList (
       cursor_x := *contents[i] + 1
       end_handle(e)
    end
+
+
+   method start_handle()
+      old_view_list_size := *view_list
+      old_mw := long_line.tw
+      old_cursor_x := cursor_x
+      old_cursor_y := *view_list 
+      old_has_region := has_region() | &null
+      changed := &null
+   end
+
 
    initially(a[])
       self.EditableTextList.initially()
