@@ -2,18 +2,25 @@ include ../../makedefs
 
 # makefile for cved, the CVE Server
 SRC=    server.icn group.icn user.icn general.icn \
-	commands.icn defaults.icn portHandler.icn  \
-	StateHandler.icn fileTransfer.icn logger.u  \
-	sessionConn.icn cved.icn cmdhelp.icn sSceneGr.icn \
-	CVESceneGraph.icn utilities.icn services.icn \
+	StateHandler.icn  \
+	sessionConn.icn cved.icn sSceneGr.icn \
+	services.icn \
 	AgentHandler.icn
 
 UFILES= server.u group.u user.u general.u \
-	commands.u defaults.u portHandler.u \
-	StateHandler.u fileTransfer.u logger.u \
-	sessionConn.u cved.u cmdhelp.u sSceneGr.u \
-	CVESceneGraph.u utilities.u version.u services.u \
+	StateHandler.u \
+	sessionConn.u cved.u sSceneGr.u \
 	AgentHandler.u
+
+SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../version.u ../cmdhelp.u
+
+MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
+	../model/Room.u ../model/Computer.u ../model/Printer.u \
+	../model/Pen.u ../model/Door.u ../model/Book.u ../model/Box.u \
+	../model/Obstacle.u ../model/Table.u ../model/Wall.u \
+	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
+	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u
+
 
 .SUFFIXES: .icn .u
 
@@ -22,11 +29,16 @@ UFILES= server.u group.u user.u general.u \
 
 all: account_admin create_db cved watchdog 
 
+$(SHARED): shared
+
+shared:
+	cd .. && make
+
 model: 
 	cd ../model && make
 
-account_admin: account_admin.icn commands.u ../defaults.icn
-	$(UC) account_admin.icn
+account_admin: shared account_admin.icn ../defaults.icn
+	$(UC) account_admin.icn ../commands.u
 	$(COPY) account_admin$(EXE) ../../bin
 
 watchdog: watchdog.icn
@@ -36,37 +48,10 @@ watchdog: watchdog.icn
 create_db: create_db.icn general.u
 	$(UC) -G create_db.icn general.u
 
-cved: model $(UFILES)
-	$(UC) -B cved.u version.u sSceneGr.u
+cved: shared model $(UFILES) $(MODEL)
+	$(UC) -o cved $(UFILES) $(MODEL) $(SHARED)
 	$(COPY) cved$(EXE) ../../bin
 #	cd service && make
-
-commands.u: ../commands.icn
-	$(UC) -c -u ../commands
-
-fileTransfer.u: ../fileTransfer.icn
-	$(UC) -c -u ../fileTransfer
-
-logger.u: ../logger.icn
-	$(UC) -c -u ../logger
-
-defaults.u: ../defaults.icn
-	$(UC) -c -u ../defaults
-
-version.u: ../version.icn
-	$(UC) -c -u ../version
-
-utilities.u: ../utilities.icn
-	$(UC) -c -u ../utilities
-	$(COPY) utilities.u ..
-
-CVESceneGraph.u: ../CVESceneGraph.icn
-	$(UC) -c -u ../CVESceneGraph
-	$(COPY) CVESceneGraph.u .. # Copy this to the source file location for linking in cved
-
-services.u: ../services.icn
-	$(UC) -c -u ../services
-	$(COPY) services.u .. # Copy this to the source file location for linking in cved
 
 user.u: user.icn
 	$(UC) -c -u user
@@ -80,23 +65,20 @@ group.u: group.icn
 general.u: general.icn
 	$(UC) -c -u general
 
-cmdhelp.u: ../cmdhelp.icn
-	$(UC) -c -u ../cmdhelp
-
 server.u: server.icn
 	$(UC) -c -u server
 
 cved.u: cved.icn
 	$(UC) -c -u cved
 
-portHandler.u: ../portHandler.icn
-	$(UC) -c -u ../portHandler
-
 StateHandler.u: StateHandler.icn
 	$(UC) -c -u StateHandler
 
-sSceneGr.u: sSceneGr.icn CVESceneGraph.u
-	$(UC) -c -u sSceneGr
+sSceneGr.u: sSceneGr.icn ../CVESceneGraph.u
+	IPATH=.. $(UC) -c -u sSceneGr
+
+../CVESceneGraph.u: ../CVESceneGraph.icn
+	cd .. && make
 
 AgentHandler.u: AgentHandler.icn
 	$(UC) -c -u AgentHandler
