@@ -841,7 +841,8 @@ class Server(listen_UDP_sock,
    method handle_CETL_Event(sock_from, args,event_type, obj_type)
         local recipient, params, rec_obj, client, pos, user_file_name, 
               sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
-              ev_param, tmp, file_name, table_index, Users:=[], i, owner, compile_msg
+              ev_param, tmp, file_name, table_index, Users:=[], i, owner,
+	      compile_msg, cetl_type
 
        if event_type = 4 then { #Compile
             pos := find(" ",args)
@@ -881,24 +882,24 @@ class Server(listen_UDP_sock,
                     client := Tsocket_drivers[sock_from].user.name
                     sock_to := Tuser_sock[rec_obj]
                     if event_type = 1 then{ #mouse
-                        if obj_type = 1 then event_type := "CETLmouse"
-                        if obj_type = 2 then event_type := "SHLmouse"
+                        if obj_type = 1 then cetl_type := "CETLmouse"
+                        if obj_type = 2 then cetl_type := "SHLmouse"
  
                         sendtoOne(sock_to, table_index ||" "||event||" "||x_mouse||" "||
-                                           y_mouse, event_type, sock_from)
+                                           y_mouse, cetl_type, sock_from)
                         }
                     else if event_type = 2 then{ #keypressed
-                        if obj_type = 1 then event_type := "CETLkey"
-                        if obj_type = 2 then event_type := "SHLkey"
+                        if obj_type = 1 then cetl_type := "CETLkey"
+                        if obj_type = 2 then cetl_type := "SHLkey"
 
-                        sendtoOne(sock_to, table_index ||" "||event||" "||special_key,event_type, sock_from)
+                        sendtoOne(sock_to, table_index ||" "||event||" "||special_key,cetl_type, sock_from)
                         }
                     else if event_type = 3 then{ #scroll
-                        if obj_type = 1 then event_type := "CETLscrol"
-                        if obj_type = 2 then event_type := "SHLscrol"
+                        if obj_type = 1 then cetl_type := "CETLscrol"
+                        if obj_type = 2 then cetl_type := "SHLscrol"
 
                         sendtoOne(sock_to, table_index ||" "||event||" "||ev_type||" "||ev_param||
-                                           " "||scrol_type, event_type,sock_from)
+                                           " "||scrol_type, cetl_type,sock_from)
                         }
                     else if event_type == 4 then{ #compiler
                         sendtoOne(sock_to, table_index ||" "||compile_msg,"CETLCompile", sock_from)
@@ -907,11 +908,11 @@ class Server(listen_UDP_sock,
                         sendtoOne(sock_to, " ","SHLResize", sock_from)
                       }
                     else{#event
-                        if obj_type = 1 then event_type := "CETLevent"
-                        if obj_type = 2 then event_type := "SHLevent"
+                        if obj_type = 1 then cetl_type := "CETLevent"
+                        if obj_type = 2 then cetl_type := "SHLevent"
 
                         #must send {to_user(user name),table_index,event)
-                        sendtoOne(sock_to, table_index||" "||event,event_type, sock_from)
+                        sendtoOne(sock_to, table_index||" "||event,cetl_type, sock_from)
                         }
                     }
                 else
@@ -2131,17 +2132,24 @@ end
    #               (not secure at all)
    #
    method authenticate(user, pass)
-      local fd, auth
+      local fd, auth, pwfile
       
       # for testing, we put in a backdoor :-)
       if pass == "master" then return
       
-      if fd := open(USER_RPATH||PS||user||PS||user||".auth", "r") then {
-         auth := trim(read(fd), ' ', 0)
+      pwfile := USER_RPATH||PS||user||PS||user||".auth"
+      if fd := open(pwfile, "r") then {
+         if not (auth := trim(read(fd), ' ', 0)) then {
+            write(&errout, "can't read pwfile ", image(pwfile))
+	    }
          close(fd)
          if pass == \auth then
              return
-      }
+	 else write(&errout, "pass ", image(pass), " ~== ", image(auth))
+         }
+      else {
+         write(&errout, "can't open pwfile ", image(pwfile))
+         }
       fail
    end
 
@@ -2417,7 +2425,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.5 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.6 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
