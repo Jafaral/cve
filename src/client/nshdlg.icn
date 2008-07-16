@@ -1,34 +1,9 @@
 import gui
 $include "guih.icn"
-link "CourseTabItem"
 link lists
-#link graphics
 link getpaths
 link basename  #used for HTTP 
 $include "../defaults.icn"
-
-link subwin3d
-link dehtml #code for HTML tag remove
-link "dispatch"
-link "../ide/ide"
-link "../ide/classbrowser"
-link "../ide/buffertabset"
-link "../ide/buffertabitem"
-link "../ide/templates"
-link "../ide/definitions"
-link "../ide/utags"
-link "../ide/imgs"
-link "../ide/configoptions"
-link "../ide/cproject"   #new C++ project class
-link "../ide/projeditor"   #new C++ project editor class
-link "../ide/jproject"   #new Java project class
-link "../ide/uproject"   #new Unicon project class
-link "../ide/hfiledialog"   #filedialog wizard class
-link "../ide/cetl"
-link "../ide/shelletl"
-link "session"
-link "ProjectMenubar"
-link "voip"
 
 #
 # Class NSHDialog is the overall user interface that provides a "view"
@@ -65,7 +40,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 	 }
       oldx := x; oldy := y; oldz := z
       oldlx := lookx; oldly :=looky; oldlz := lookz
-#      write("eye ",oldx,",", oldy,",", oldz," ", oldlx,",", oldly,",",oldlz)
+      # write("eye ",oldx,",", oldy,",", oldz," ", oldlx,",", oldly,",",oldlz)
       t1 := &time
       Eye(oldx, oldy, oldz, oldlx, oldly, oldlz) | write("Eye() failed")
       tm[2] +:= &time - t1
@@ -709,7 +684,8 @@ end
 
 method on_user_invitation_btn(ev)
      
-     local user_name, index,file_name,found,edit_box_attribute,attrib,is_owner
+     local user_name, index, file_name, found,
+	edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
      
      index := usersDisplayList.get_selections()
      if \index & *index > 0 then {   		#index is not empty
@@ -936,7 +912,7 @@ end
 # but ask user before openning the tab
 method CETL_New(args)
       local pos,user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
-	    Addcounter,found,str_users,Luser,gender,msg
+	    Addcounter,found,str_users,Luser,gender,msg,msg_contents
 
       pos:=find(" ",args)
       user:=args[1:pos]
@@ -2184,9 +2160,6 @@ initially
    mynsh := self
 end
 
-link avatar
-link "nsh-world"
-
 $ifndef NSH
 procedure main()
 local d
@@ -2395,7 +2368,7 @@ end
 #
 procedure FileTransfer() 
 
-local portnum,ser,fn,flen,chunk,handle1
+local portnum,ser,fn,flen,chunk,handle,handle1,sendto,buffer,i,j,remainder
 #ser := args[1] 
 #portnum := args[2] 
 ser := "unicon.cs.nmsu.edu"
@@ -2414,8 +2387,8 @@ handle1 := open(fn,"ru") | write("failed to open the file")
 buffer :=reads(handle1,flen)
 close(handle1)
 #sending acutal contents #
-i:= 0           
-j:= chunk := 1024*6
+i := 0           
+j := chunk := 1024*6
 if flen/chunk == 0 then{
 	j := chunk := flen
 }
@@ -2441,13 +2414,8 @@ while j <= flen   do {
 close(sendto)
 end 
 
-
-
-procedure connectTo(sernm,pnum)
-
-connection:= open( (sernm || ":" || pnum), "n" ) | fail 
-return(connection)
-
+procedure connectTo(sernm, pnum)
+   return open( sernm || ":" || pnum, "n" )
 end
 
 ### Ivib-v2 layout ##
