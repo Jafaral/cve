@@ -6,7 +6,7 @@ $define NONWORD "\n"
 class MarkovActor : Actor(state,statefilename) 
 
     method told(uid, message)
-       local w1, w2, word,r
+       local w1, w2, word, r, i
        local separators := ' \n\r\t.?;:'
        local response := ""
 
@@ -35,12 +35,13 @@ class MarkovActor : Actor(state,statefilename)
           w1 := w2
           w2 := r
        } 
-       if *response > 0 then server.tell("markov","\\tell " || uid || " " || response)      
+       if *response > 0 then
+	 server.tell("markov","\\tell " || uid || " " || response)      
     end
 
 
     method startup()
-       local f, line, w1, w2, rest
+       local f, line, w1, w2, rest, word
 
        write("Starting up")
 
@@ -55,12 +56,13 @@ class MarkovActor : Actor(state,statefilename)
           /state[w1] := table()
           /state[w1][w2] := []
           every word := tab(rest,upto(' \n\r')) do {
-             write("Associating with " || image(w1) || " and " ||image(w2)|| " word " || image(word))
+             write("Associating with ", image(w1), " and ", image(w2),
+		   " word ", image(word))
              put(state[w1][w2], word)
           }
           close(f)
        } else {
-          write("In markov, Unable to open " || image(statefilename))
+          write("In markov, Unable to open ", image(statefilename))
        }
     end
 
@@ -72,8 +74,8 @@ class MarkovActor : Actor(state,statefilename)
           every w1 := key(state) do {
              every w2 := key(state[w1]) do {
                 s := joinsep(state[w1][w2], " ")
-                write(f, w1||" " || w2|| " " || s)
-                write("Just wrote to f: " || image(w1||" " || w2|| " " || s))
+                write(f, w1, " ", w2, " ", s)
+                write("Just wrote to f: ", image(w1||" " || w2|| " " || s))
              }
           }
           close(f)
