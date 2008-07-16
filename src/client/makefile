@@ -100,12 +100,8 @@ logindlg.u: logindlg.icn
 session.u: session.icn
 	$(UC) -c -u session
 
-
 avatar.u: avatar.icn
 	$(UC) -c -u avatar
-
-MapImage.u: MapImage.icn
-	$(UC) -c -u MapImage
 
 nsh-world.u: nsh-world.icn ../defaults.icn 
 	$(UC) -c -u nsh-world
