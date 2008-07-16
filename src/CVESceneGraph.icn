@@ -58,10 +58,7 @@
 #   method getAvatarStates
 
 
-$include "../defaults.icn"
-link "../model/CVEBuilder"
-link "../utilities"
-link "services"
+$include "defaults.icn"
 
 # these used to be constants, but they need to be in the model.dat
 global AVATAR_ORIGIN_X,  AVATAR_ORIGIN_Y,  AVATAR_ORIGIN_Z,
@@ -189,7 +186,7 @@ class CVESceneGraph(
 	    i +:= 1
 	    d := cveBuilder.parsedoor(s,fin)
 	    if \world & \d then{
-	       world.DoorsTable[d.id]:=d
+	       world.DoorsTable[d.id] := d
 	       #write("Door Added :", type(d.id)," -->  ", type(d))
 	       }
 	    }
@@ -842,6 +839,10 @@ class CVESceneGraph(
       local thetalist,thet
 
       currNode :=self.nodesTable[currNodeName]
+      if / currNode then {
+         write(&errout, "No nodestable entry for ", image(currNodeName))
+	 runerr(501,currNodeName)
+         }
     #write("current node x and z value: ", currNode.x," ",currNode.z)
 
      # write("Table of nodes printed by earlier CVE")
@@ -919,19 +920,6 @@ class CVESceneGraph(
                           TadjList[tempnode.name]:=tempnode
                       }
     }
-#write("Done with printing")
-
-#write("Printing all nodes in the present directional rendering")
-
-#every tempnode:=!(TadjList) do {
-#     write(tempnode.name)}
-#write("done with printing")
-
-
-
-
-  #    write("Inside getAdjDynamicStateForNode")
-#      getAdjacencyList(currNodeName,TadjList,endlevel,initlevel)
 
       #
       # Don't forget to add the current node to the list
@@ -977,12 +965,10 @@ class CVESceneGraph(
       local strEdgeStates := "edges(", nodeEdge
 
       every nodeEdge := !edgeList do {
-#    if nodeEdge.id = 69 then
-#       write("getEdgeStates for 69 says ", nodeEdge.delt)
 
-    strEdgeStates ||:= createEdgeName(nodeEdge)||"["||
-        nodeEdge.openness||" "||nodeEdge.delt||
-        " "||nodeEdge.direction||"]"
+	 strEdgeStates ||:= createEdgeName(nodeEdge)||"["||
+		    nodeEdge.openness||" "||nodeEdge.delt||
+		        " "||nodeEdge.direction||"]"
          }
 
       return strEdgeStates||")"
@@ -1012,7 +998,6 @@ class CVESceneGraph(
    #
    # Abstract Methods
    #
-   # Beware of the Fragile Base Class Problem and Sibling Call Phenomena.
    # This will be a Polymorphic call and actual method is implemented in
    # derived class.
    #
@@ -1074,9 +1059,9 @@ class CVESceneGraph(
        }
       return avat_list
    end
-   #--------------------------------------------VoIP  
 
-method constructStaticDirectionNodes()
+
+   method constructStaticDirectionNodes()
         local adj_node, theta, current_node, node, levelnumeric,level,avatar
         local adjTable:=table(), rangeTable:=table(),levelTable:=table()
 
@@ -1149,45 +1134,27 @@ method constructStaticDirectionNodes()
 	 }
     }
 
- #  every avatar := !(self.avatarTable) do {
-  #             write("Avatar: ",avatar["name"])
-   #             write("X: ",avatar["x"]," Y: ",avatar["y"]," Z: ",avatar["z"],
-    #                    " Angle: ",avatar["angle"]," Node: ",avatar["node"])
-     #           write("\n")
-      #      }
-
-
-
 end
-
-#method printnodes(current_node,theta,level)
- # {
-  #      every node := !(current_node.directionTable[theta][level]) do {
-   #                                                                     write("		",node.name)
-#
- # }                                                       }
-#end
 
 method checkForDirection(theta,current_node,adj_node)
 local theta1,theta2
 
-   if  (((current_node.x-adj_node.x) >= 0) & ((current_node.z-adj_node.z) >= 0 )) then
+   if ((current_node.x-adj_node.x >= 0) & (current_node.z-adj_node.z>= 0)) then
       theta2:="east"
    else
-   if (((current_node.x-adj_node.x) <= 0) & ((current_node.z-adj_node.z) >=0 )) then
+   if ((current_node.x-adj_node.x <= 0) & (current_node.z-adj_node.z >=0)) then
      theta2:="north"
    else
-   if (((current_node.z-adj_node.z) <=0 ) & ((current_node.x-adj_node.x) <=0)) then
+   if ((current_node.z-adj_node.z <= 0) & (current_node.x-adj_node.x <=0)) then
      theta2:="west"
    else
-   if (((current_node.z-adj_node.z) <=0) & ((current_node.x-adj_node.x) >=0)) then
+   if ((current_node.z-adj_node.z <= 0) & (current_node.x-adj_node.x >=0)) then
      theta2:="south"
-   #  write(theta2,":",theta,current_node.x,":",current_node.z,":",adj_node.x,":",adj_node.z)
 
-   if (theta == theta2) then
-    return 1
+   if theta == theta2 then
+      return 1
    else
-     return 0
+      return 0
 
 end
 
