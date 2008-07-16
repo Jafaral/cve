@@ -1,8 +1,8 @@
 include ../../makedefs
 
-UFILES= Obstacle.u Chair.u Table.u Box.u Room.u Opening.u Door.u ToolsUtilities.u Pen.u Book.u  Wall.u WhiteBoard.u Computer.u Printer.u  Windowblinds.u TiledWall.u linkDefs.u CVEBuilder.u utilities.u Actor.u Attach.u Ramp.u EchoActor.u GCActor.u MarkovActor.u ScheduleActor.u Elevator.u
+UFILES= Obstacle.u Chair.u Table.u Box.u Room.u Opening.u Door.u ToolsUtilities.u Pen.u Book.u  Wall.u WhiteBoard.u Computer.u Printer.u  Windowblinds.u TiledWall.u CVEBuilder.u Actor.u Attach.u Ramp.u EchoActor.u GCActor.u MarkovActor.u ScheduleActor.u Elevator.u
 
-SRC= Obstacle.icn Chair.icn Table.icn Box.icn Room.icn Opening.icn Door.icn ToolsUtilities.icn Pen.icn Book.icn  Wall.icn Printer.icn  Computer.icn  WhiteBoard.icn Windowblinds.icn TiledWall.icn linkDefs.icn CVEBuilder.icn  utilities.icn Actor.icn Attach.icn Ramp.icn EchoActor.icn GCActor.icn MarkovActor.icn ScheduleActor.icn Elevator.icn
+SRC= Obstacle.icn Chair.icn Table.icn Box.icn Room.icn Opening.icn Door.icn ToolsUtilities.icn Pen.icn Book.icn  Wall.icn Printer.icn  Computer.icn  WhiteBoard.icn Windowblinds.icn TiledWall.icn CVEBuilder.icn Actor.icn Attach.icn Ramp.icn EchoActor.icn GCActor.icn MarkovActor.icn ScheduleActor.icn Elevator.icn
 
 all: $(UFILES)
 
@@ -66,29 +66,21 @@ Windowblinds.u: Windowblinds.icn Wall.u
 TiledWall.u: TiledWall.icn
 	$(UC) -c -u TiledWall
 
-linkDefs.u: linkDefs.icn
-	$(UC) -c -u linkDefs
-
-CVEBuilder.u: CVEBuilder.icn Actor.u linkDefs.u
+CVEBuilder.u: CVEBuilder.icn Actor.u
 	$(UC) -c -u CVEBuilder
 
 
-EchoActor.u: EchoActor.icn Actor.u linkDefs.u
+EchoActor.u: EchoActor.icn Actor.u
 	$(UC) -c -u EchoActor
 
-GCActor.u: GCActor.icn Actor.u linkDefs.u
+GCActor.u: GCActor.icn Actor.u
 	$(UC) -c -u GCActor
 
-MarkovActor.u: MarkovActor.icn Actor.u linkDefs.u
+MarkovActor.u: MarkovActor.icn Actor.u
 	$(UC) -c -u MarkovActor
 
-ScheduleActor.u: ScheduleActor.icn Actor.u linkDefs.u
+ScheduleActor.u: ScheduleActor.icn Actor.u
 	$(UC) -c -u ScheduleActor
-
-
-utilities.u: ../utilities.icn
-	$(UC) -c -u ../utilities
-	$(COPY) utilities.u ..
 
 clean:
 	$(DEL) $(UFILES) uniclass.*
