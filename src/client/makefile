@@ -2,19 +2,20 @@ include ../../makedefs
 
 # makefile for the CVE client
 
-UFILES= nsh.u nsh-world.u amaker.u avatar.u session.u commands.u voip.u \
-	nshdlg.u logger.u fileTransfer.u texture.u portHandler.u \
-	cSceneGr.u dispatch.u subwin3d.u CVESceneGraph.u cmdhelp.u \
-	utilities.u CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
-	services.u version.u mapimage.u penguin.u dog.u
+UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
+	nshdlg.u texture.u \
+	cSceneGr.u dispatch.u subwin3d.u cmdhelp.u \
+	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
+	version.u mapimage.u penguin.u dog.u
 
-#../ide/ConfigureOptions
+SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u
 
 IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
-	../ide/cetl.u ../ide/projeditor.u \
+	../ide/cetl.u ../ide/projeditor.u ../ide/templates.u \
 	../ide/cproject.u ../ide/jproject.u ../ide/uproject.u \
 	../ide/hfiledialog.u ../ide/definitions.u ../ide/ide.u ../ide/imgs.u \
-	../ide/utags.u ../ide/fontdialog.u ../ide/shelletl.u
+	../ide/utags.u ../ide/fontdialog.u ../ide/shelletl.u \
+	../ide/configoptions.u ../ide/matchparen.u
 
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
@@ -24,12 +25,18 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
-	logger.icn fileTransfer.icn texture.icn portHandler.icn \
-	cSceneGr.icn dispatch.icn subwin3d.icn CVESceneGraph.icn \
-	cmdhelp.icn utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
-	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn
+	texture.icn \
+	cSceneGr.icn dispatch.icn subwin3d.icn ../CVESceneGraph.icn \
+	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
+	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
+	CourseTabItem.icn
 
-exes: model ide nsh.cmd cve
+exes: shared model ide nsh.cmd cve
+
+$(SHARED): shared
+
+shared:
+	cd .. && make
 
 model: 
 	cd ../model && make
@@ -46,18 +53,18 @@ Moodle.u: nshdlg.icn Moodle.icn
 CourseTabItem.u: nshdlg.icn CourseTabItem.icn
 	$(UC) -c -u CourseTabItem
 
-textest: textest.u texture.u logger.u commands.u
+textest: textest.u texture.u ../logger.u ../commands.u
 	$(UC) -G textest
 
 textest.u: textest.icn
 	$(UC) -c -u textest.icn
 
-nsh.cmd: $(UFILES) $(MODEL) $(IDE)
-	$(UC) -Z -G -o nsh.cmd nsh.u mapimage.u cSceneGr.u
+nsh.cmd: $(UFILES) $(MODEL) $(IDE) $(SHARED)
+	$(UC) -Z -G -o nsh.cmd  $(UFILES) $(MODEL) $(IDE) $(SHARED)
 	$(COPY) nsh.cmd ../../bin
 
-cve: cve.u logindlg.u amaker.u commands.u logger.u portHandler.u session.u CourseTabItem.u Moodle.u version.u
-	$(UC) -G cve.u logindlg.u amaker.u commands.u session.u Moodle.u CourseTabItem.u version.u
+cve: cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u
+	$(UC) -G cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u
 	-$(COPY) cve$(EXE) ../../bin
 
 cve.u: cve.icn
@@ -90,26 +97,9 @@ texture.u: texture.icn
 logindlg.u: logindlg.icn
 	$(UC) -c -u logindlg
 
-commands.u: ../commands.icn
-	$(UC) -c -u ../commands
-
-portHandler.u: ../portHandler.icn
-	$(UC) -c -u ../portHandler
-
 session.u: session.icn
 	$(UC) -c -u session
 
-utilities.u: ../utilities.icn
-	$(UC) -c -u ../utilities
-	$(COPY) utilities.u ..
-
-CVESceneGraph.u: ../CVESceneGraph.icn ../defaults.icn
-	$(UC) -c -u ../CVESceneGraph
-	$(COPY) CVESceneGraph.u .. # Copy this to the source file location for linking in nsh.cmd
-
-services.u: ../services.icn
-	$(UC) -c -u ../services
-	$(COPY) services.u ..      # Copy this to the source file location for linking in nsh.cmd
 
 avatar.u: avatar.icn
 	$(UC) -c -u avatar
@@ -129,14 +119,8 @@ dehtml.u: dehtml.icn
 dehtml.icn:
 	cvs update dehtml.icn
 
-fileTransfer.u: ../fileTransfer.icn
-	$(UC) -c -u ../fileTransfer
-
-logger.u: ../logger.icn
-	$(UC) -c -u ../logger
-
-cSceneGr.u: cSceneGr.icn CVESceneGraph.u
-	$(UC) -c -u cSceneGr
+cSceneGr.u: cSceneGr.icn ../CVESceneGraph.u
+	IPATH=.. $(UC) -c -u cSceneGr
 
 dog.u: dog.icn 
 	$(UC) -c -u dog
