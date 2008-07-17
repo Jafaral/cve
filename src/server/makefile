@@ -19,7 +19,9 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Pen.u ../model/Door.u ../model/Book.u ../model/Box.u \
 	../model/Obstacle.u ../model/Table.u ../model/Wall.u \
 	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
-	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u
+	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u \
+	../model/EchoActor.u ../model/GCActor.u \
+	../model/MarkovActor.u ../model/ScheduleActor.u
 
 
 .SUFFIXES: .icn .u
