@@ -4,11 +4,11 @@ include ../../makedefs
 
 UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	nshdlg.u texture.u \
-	cSceneGr.u dispatch.u subwin3d.u cmdhelp.u \
+	cSceneGr.u dispatch.u subwin3d.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	version.u mapimage.u penguin.u dog.u
 
-SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u
+SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../cmdhelp.u
 
 IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 	../ide/cetl.u ../ide/projeditor.u ../ide/templates.u \
@@ -76,14 +76,8 @@ voip.u: voip.icn
 nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn
 	$(UC) -c -u -DNSH nshdlg
 
-ide.u: ide.icn
-	$(UC) -c -u ../ide/ide
-
 ProjectMenubar.u: ProjectMenubar.icn 
 	$(UC) -c -u ProjectMenubar
-
-cmdhelp.u: ../cmdhelp.icn
-	$(UC) -c -u ../cmdhelp
 
 dispatch.u: dispatch.icn
 	$(UC) -c -u dispatch
