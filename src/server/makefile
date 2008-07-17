@@ -41,8 +41,8 @@ account_admin: shared account_admin.icn ../defaults.icn
 	$(UC) account_admin.icn ../commands.u
 	$(COPY) account_admin$(EXE) ../../bin
 
-watchdog: watchdog.icn
-	$(UC) watchdog.icn
+watchdog: shared watchdog.icn
+	$(UC) watchdog.icn ../commands.u ../logger.u
 	$(COPY) watchdog$(EXE) ../../bin
 
 create_db: create_db.icn general.u
