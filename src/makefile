@@ -4,7 +4,7 @@
 
 include ../makedefs
 
-all: utilities.u CVESceneGraph.u services.u fileTransfer.u logger.u commands.u portHandler.u
+all: utilities.u CVESceneGraph.u services.u fileTransfer.u logger.u commands.u portHandler.u cmdhelp.u
 
 utilities.u: utilities.icn
 	$(UC) -c -u utilities
@@ -23,6 +23,9 @@ logger.u: logger.icn
 
 commands.u: commands.icn
 	$(UC) -c -u commands
+
+cmdhelp.u: cmdhelp.icn
+	$(UC) -c -u cmdhelp
 
 portHandler.u: portHandler.icn
 	$(UC) -c -u portHandler
