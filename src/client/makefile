@@ -22,7 +22,8 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Pen.u ../model/Door.u ../model/Book.u ../model/Box.u \
 	../model/Obstacle.u ../model/Table.u ../model/Wall.u \
 	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
-	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u
+	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u \
+	../model/Actor.u
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	texture.icn \
