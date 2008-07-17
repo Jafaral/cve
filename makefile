@@ -36,6 +36,7 @@ zip:
 	zip view.zip  bin/plink.exe bin/nsh$(EXE)
 
 clean:
+	cd src && make clean
 	cd src/model && make clean
 	cd src/client && make clean
 	cd src/ide && make clean

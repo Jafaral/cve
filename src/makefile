@@ -4,7 +4,9 @@
 
 include ../makedefs
 
-all: utilities.u CVESceneGraph.u services.u fileTransfer.u logger.u commands.u portHandler.u cmdhelp.u
+SRCU= utilities.u CVESceneGraph.u services.u fileTransfer.u logger.u commands.u portHandler.u cmdhelp.u
+
+all: $(SRCU)
 
 utilities.u: utilities.icn
 	$(UC) -c -u utilities
@@ -30,3 +32,5 @@ cmdhelp.u: cmdhelp.icn
 portHandler.u: portHandler.icn
 	$(UC) -c -u portHandler
 
+clean:
+	$(DEL) $(SRCU) uniclass.*
