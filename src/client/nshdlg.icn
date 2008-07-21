@@ -15,16 +15,7 @@ $include "../defaults.icn"
 global idesession,ide, maxtime, projectCreated,
        projectOpened, fileOpened, view, mynsh, projMenu
 
-class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, ide_session_tree, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, courseslist, forumlist, courselist, coursedesc, courseL, opened_file, user, clientIP, userID_mdl, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag)
-
-   method SetContentTab(ev,file_contents,file1_contents,label2)
-      tabItem.SetContent(ev,file_contents,file1_contents,label2)
-      tabItem.filelist.connect(self,"on_lect_notelist",SELECTION_CHANGED_EVENT)
-      tabItem.text_button_1.connect(self, "on_text_button_1", ACTION_EVENT)
-      tabItem.label_grades.connect(self, "on_label_1", MOUSE_PRESS_EVENT)
-      tabItem.assignmentlist.connect(self, "on_assignmentlist",
-				     SELECTION_CHANGED_EVENT)
-   end
+class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, ide_session_tree, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist)
 
    method eye(i:0)
    static oldx, oldy, oldz, oldlx, oldly, oldlz, tm
@@ -126,44 +117,23 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 #  }
 end
 
-
-   method WritetoDB( sqlstmt )
-      if \world.moodle.return_moodle_conn() then {
-	 sql(world.moodle.return_moodle_conn(), sqlstmt) |
-	    write("Error in nshdlg.icn,176 ", sqlstmt)
-	 }
-   end
-
-   method DisplayUsername()
-      local sqlstmt,row1
-      sqlstmt := "select id,firstname,lastname from mdl_user " ||
-	         " where username='" || world.moodle.uid || "'"
-      WritetoDB(sqlstmt)
-      userID_mdl := 0
-      while row1 := fetch(world.moodle.return_moodle_conn()) do {
-	 userID_mdl := row1.id
-	 username.set_label(row1.firstname || " " || row1.lastname)
-	 }
-   end
-
-   method ClientUserActivity()
-      local sqlstmt
-      sqlstmt := "insert into mdl_log (userid, ip, time,action) values(" ||
-	      userID_mdl || ",'" || clientIP || "'," || &now || ",'Logged in')"
-      WritetoDB(sqlstmt)
-      courseslist.set_size("0","0")
-   end
-
    method component_setup()
       self.setup()
       if \world.moodle.return_moodle_conn() then {
-	 DisplayUsername()
+	 world.moodle.DisplayUsername(username)
 	 #-------------
 	 #for IP
 	 #-------------
 	 session.Write("\\fetchip " || world.userId)
 	 on_courses_btn()
 	 }
+   end
+   
+   method on_courses_btn(ev)
+   local L
+      courseslist.set_size("125","27" )
+      L:=world.moodle.mdl_courses_btn()
+      courseslist.set_selection_list(L)
    end
 
    method set_label(s)
@@ -269,7 +239,7 @@ write("did we even get here?")
    end
 
    method on_chat(ev)
-   local input_line, parse, fheight, fwidth, userarglist, message, tmp, usr,sqlstmt,row1,chatID,groupID
+   local input_line, parse, fheight, fwidth, userarglist, message, tmp, usr
    local pw,t1
       input_line := chat_input.get_contents()
       chat_output.set_contents(put(chat_output.get_contents(), input_line))
@@ -458,21 +428,10 @@ write("did we even get here?")
    # FINALLY - send input_line to server
 
    # write("sending:::" || input_line || ":::" )
-   if \world.moodle.return_moodle_conn() then {
-      sqlstmt := "select chatid,groupid from mdl_chat_users where userid=" ||
-		    userID_mdl
-      WritetoDB(sqlstmt)
-      while row1 := fetch(world.moodle.return_moodle_conn()) do {
-	 chatID := row1.chatid
-	 groupID := row1.groupid   
-	 sqlstmt :="insert into mdl_chat_messages " ||
-		    "(chatid,groupid,userid,message,timestamp)values("||
-		      chatID ||","||groupID||","||userID_mdl||",'"||
-		      input_line||"'," || &now ||")"
-	 WritetoDB(sqlstmt)
-	 }
-      }
+
+   world.moodle.chatline_to_server(input_line)
    session.Write(input_line)
+   
    # write("done sending command")
    reset_input_bufs()
    return
@@ -1022,7 +981,7 @@ end
 
    method is_subwin_hidden()
       if view_3d.label===MODEL_NAME then {
-	 resize_3DView()
+	 restore_3DView()
 	 }
       else {
 	 resize_3DView()
@@ -1030,138 +989,12 @@ end
    end
 
    method on_courseslist(ev, file_contents)
-   local f,line,L,db3,row,sqlstmt
-	
-      if \world.moodle.return_moodle_conn() then {
-	 sqlstmt := "select * from mdl_course "
-	 WritetoDB(sqlstmt)
-	 if f := open("coursesfile3.txt","w") then {
-	    L := []
-	    while row := fetch(world.moodle.return_moodle_conn()) do {
-	       write(f, row.summary)
-	       put(L, row.summary)
-	       }
-	    }
-	    close(f)
-	 }
-      #VCSC_tab.tab_item_newh.
-      coursedesc.set_contents(L)
+       world.moodle.mdl_courseslist()
    end  
 
-   method new_Class_tabitem1(ev,file_contents)
-   local tab_item_newh
-   tab_item_newh := BufferTabItem()
-   tab_item_newh.set_label("Courses")
-
-# courseslist := List()
-# courseslist.set_pos("17", "17")
-# courseslist.set_size("100", )
-# courseslist.connect(self, "on_courseslist", ACTION_EVENT)
-# courseslist.set_selection_list(courseL)
-# tab_item_newh.add(courseslist)
-
-      coursedesc := TextList()
-      coursedesc.set_pos("50%+2", "2")
-      coursedesc.set_size("50%-4", "100%-4")
-      coursedesc.set_attribs("bg=white","font=sans,14")
-      coursedesc.set_contents("")#file_contents)
-      tab_item_newh.add(coursedesc) 
-
-      VCSC_tab.add(tab_item_newh)
-      #write_to_chat_win("New File ...")
-      tab_item_newh.init()
-      resize()
-      VCSC_tab.set_which_one(tab_item_newh)
-      is_subwin_hidden()
+   method on_assignment_btn(ev)
+      world.moodle.mdl_assignment_btn(ev)
    end
-
-   method on_text_button_1(ev)
-      local s, sqlstmt,row,preventlate,timedue,s3,resubmit
-      s := view.uide.CurrentTabItem().assignmentlist.get_contents()
-      if s ~=== "" then {
-	 sqlstmt:="select * from mdl_assignment where name='"|| s || "'"
-	 WritetoDB(sqlstmt)
-	 while row := fetch(world.moodle.return_moodle_conn()) do {
-	    preventlate := row.preventlate
-	    timedue := row.timedue
-	    s3 := row.id
-	    resubmit := row.resubmit
-	    }
-	 if preventlate === 1 then {
-	    if &now > timedue then
-	       return
-	    }
-	 handle_openfile1(ev)
-	 }
-   end
-
-   method handle_openfile1(ev, filename)
-   local line, L, nchars, fd, file, found, which_tab,fs
-
-   if /filename then {
-      $ifdef _UNIX
-      fd := HFileDialog()
-      fd.show_modal(self)
-      filename := fd.get_result() | fail
-      if filename ~=== "" then {
-	 fs := stat(filename)
-	 if fs.mode[1] ~== 'd' then {
-	    upload_file(filename)
-	    #write("fd",fd.get_result())
-	    }
-	 }
-      $else
-      filename := WinOpenDialog(self.win, "Open File ...", "", 50) | fail
-      $endif
-      }
-
-   tab_label :=  file_name(filename)
-   found := 1
-   end
-
-   method upload_file(filename)
-   local sqlstmt,f,s,s2,s3,row2,s1,row1,fs,row3,numfiles
-      fs := stat(filename)
-      f := open(filename,"u")| stop("sqlpatch can't open ")
-      s := reads(f, fs.size)
-      *s = fs.size | stop("sizes don't match: ", *s, " vs. ", fs.size)
-      close(f)
-	
-      if \world.moodle.return_moodle_conn() then {
-	 s := hstr(s)
-	 }
-
-      s1 := view.uide.CurrentTabItem().assignmentlist.get_contents()
-      if s1 === "" then
-	 return
-
-      if \world.moodle.return_moodle_conn() then {
-	 sqlstmt := "select id from mdl_user where username='"||
-	     world.moodle.uid||"' and password=MD5('"|| world.moodle.pwd ||"')"
-	 WritetoDB(sqlstmt)
-	 if row1 := fetch(world.moodle.return_moodle_conn()) then {
-	    s2 := row1.id
-	    sqlstmt := "select * from mdl_assignment where name='"||s1||"'"
-	    WritetoDB(sqlstmt)
-	    if row2 := fetch(world.moodle.return_moodle_conn()) then {
-	       s3 := row2.id
-	       sqlstmt := "select * from mdl_assignment_submissions where assignment=" || s3
-	       WritetoDB(sqlstmt)
-	       numfiles := 0
-	       while row3 := fetch(world.moodle.return_moodle_conn()) do {
-		  numfiles := row3.numfiles
-		  numfiles := numfiles + 1
-		  sqlstmt := "insert into mdl_assignment_submissions _
-		(assignment, userid, filename, data1, timemodified, numfiles )_
-		values('"|| s3 ||"',"|| s2||", '"||filename||"',"||s||"," ||
-	        &now ||"," || numfiles ||");" 
-		  WritetoDB(sqlstmt) 
-		  UpdateLastSubmittedTime()
-		  }
-	       }
-	    }
-	 }
-   end      
 
    # SQL hex string literal from binary .exe string
    method hstr(s)
@@ -1188,147 +1021,22 @@ default: return string(c)
 end
 
 
-method on_label_1(ev)
+method on_mdl_grades(ev)
 system("firefox "|| "www.moodle.org")
 end
 
 method on_lect_notelist()
-local m:=[],f,line,L,db3,row,crsdir,refdir,FILEPATH,f1,L_local,s,sqlstmt,row_temp
-
-	
-   s:= view.uide.CurrentTabItem().filelist_get_content()
-   if \world.moodle.return_moodle_conn() then {
-
-      sqlstmt := "select mdl_resource.alltext from mdl_resource, mdl_course _
-                  where mdl_resource.name='"||s ||
-		  "' and mdl_course.shortname='"||view.uide.CurrentTabItem().label||"'"
-
-      WritetoDB(sqlstmt)
-
-      while row_temp := fetch(world.moodle.return_moodle_conn()) do {
-
-#if row_temp.alltext == "fileuploaded" then
-#{
-#   
-#	FILEPATH := "/srv/www/htdocs/moodledata/"
-#	
-#       sqlstmt := "select course from mdl_resource where name='" ||s || "'" 
-#	WritetoDB(sqlstmt)
-#       row_temp := fetch(world.moodle.return_moodle_conn())
-#      crsdir := row_temp.course
-#     sqlstmt :="select reference from mdl_resource where name='" ||s || "'"
-#     WritetoDB(sqlstmt) 
-#     row_temp := fetch(world.moodle.return_moodle_conn())
-#     refdir := row_temp.reference	 
-#     FILEPATH := FILEPATH || crsdir || "/"  || refdir
-	
-	#f1 := open(FILEPATH,"r") | write("file not found")
-	#L_local := []
-	#while line := read(f1) do
-	#{
-	#  put(L_local,line)
-	# }
-#CurrentTabItem().notelist.set_contents(L_local)
-#}
-#else  {
-	 sqlstmt:="select summary from mdl_resource where name='" ||s || "'"
-	 WritetoDB(sqlstmt)
-
-	 f := open("note.txt","w") 
-	 L := []
-	 while row := fetch(world.moodle.return_moodle_conn()) do {
-	    #put(L,row.summary)
-	    write(f,row.summary)
-	    }
-	 close(f)
-	 f := open("note.txt","r")
-	 while line := read(f) do {
-	    put(L,line)
-	    }
-	 view.uide.CurrentTabItem().notelist.set_contents(L)
-	 close(f)
-#}
-	 }
-      }
+      world.moodle.mdl_lect_notelist()
 end
 
 method on_assignmentlist()
-local m:=[],f,line,L,db2,row,s,sqlstmt,timemodified,timeavailable,timedue,tm
-
-   s := view.uide.CurrentTabItem().assignmentlist.get_contents()
-
-      if \world.moodle.return_moodle_conn() then {
-	 sqlstmt:="select * from mdl_assignment where name='"|| s || "'"
-	 WritetoDB(sqlstmt)
-	 f := open("assign1.txt","w") 
-	 L := []
-	 while row := fetch(world.moodle.return_moodle_conn()) do {
-	    write(f,row.description)
-	    timemodified := row.timemodified
-	    timeavailable := row.timeavailable
-	    timedue := row.timedue
-	    if timedue === 0 then {
-	       view.uide.CurrentTabItem().label_2.set_label("--------------------")
-	       view.uide.CurrentTabItem().label_3.set_label("--------------------")
-	       }
-	    else {
-	       view.uide.CurrentTabItem().label_2.set_label(ctime(timedue)[5:17] || " "||
-						  ctime(timemodified)[21:25])
-	       view.uide.CurrentTabItem().label_3.set_label(ctime(timemodified)[5:17] ||
-					     " " || ctime(timemodified)[21:25])
-	       }
-	    }
-	 tm := UpdateLastSubmittedTime()
-	 CalculateTimeLeft(tm, timedue)
-	 #if tm ~=== "" then {
-	 #	put ( L, "Last Submitted :: " || ctime(tm)[5:17] || " " || ctime(tm)[21:25] )
-	 #	put ( L, " ")
-	 #	put ( L, "*************************************************")
-	 #}
-	 f := open("assign1.txt","r")
-	 while line := read(f) do {
-	    put(L,line)
-	    }
-	 view.uide.CurrentTabItem().gradelist.set_contents(L)
-      }
-   end  
+      world.moodle.mdl_assignmentlist()
+end  
 
    # Not yet implemented 
    method CalculateTimeLeft(tm, timedue)
    end
 
-   method UpdateLastSubmittedTime()
-      local sqlstmt,s1,row1,s2,s3,row2,row21,timemodified
-      timemodified := ""
-      s1 := view.uide.CurrentTabItem().assignmentlist.get_contents()
-      if s1 === "" then
-	 return
-      if \world.moodle.return_moodle_conn() then {
-	 sqlstmt := "select id from mdl_user where username='"||
-	     world.moodle.uid||"' and password=MD5('"|| world.moodle.pwd ||"')"
-	 WritetoDB(sqlstmt)
-	 row1 := fetch(world.moodle.return_moodle_conn())
-	 s2 := row1.id
-
-	 sqlstmt := "select * from mdl_assignment where name='"||s1||"'"
-	 WritetoDB(sqlstmt)
-	 row2 := fetch(world.moodle.return_moodle_conn()) |
-	    write("fetch failed1") 
-	 s3 := row2.id
-	 sqlstmt := "select * from mdl_assignment_submissions where assignment=" || s3 || " and userid=" || s2 || " order by timemodified DESC"; 
-	 WritetoDB(sqlstmt)
-	 #write("sqlstmt ", sqlstmt)
-	 if row21 := fetch(world.moodle.return_moodle_conn()) then {
-	    view.uide.CurrentTabItem().label_13.set_label(ctime(row21.timemodified)[5:17] || " " ||ctime(row21.timemodified)[21:25])
-	    timemodified := row21.timemodified
-	    }
-	 else {
-	    view.uide.CurrentTabItem().label_13.set_label("--------------------")
-	    timemodified := ""
-	    }		
-	 }
-      return timemodified
-end
 #
 #
 #------------Web browsing code
@@ -1582,158 +1290,12 @@ $else
 $endif
 end
 
-   method InstructorInfo(s)
-   local teachername1,teacheremailid,teacherid,s1,row,sqlstmt
-
-      if \world.moodle.return_moodle_conn() then {
-
-	 s := VCSC_tab.get_which_one().label
-	 sqlstmt := "select * from mdl_course where shortname='" || s || "'"
-	 WritetoDB(sqlstmt)
-
-	 if row := fetch(world.moodle.return_moodle_conn()) then {
-	    s1 := row.id
-	    FetchForums(s1)
-	    }
-
-	 s := VCSC_tab.get_which_one().label
-	 sqlstmt := "select * from mdl_course where shortname='" || s || "'"
-	 WritetoDB(sqlstmt)
-	 while row := fetch(world.moodle.return_moodle_conn()) do {
-	    s := row.id
-	    sqlstmt := "select * from mdl_user_teachers where course=" || s
-	    WritetoDB(sqlstmt)
-	    teachername1 := ""
-	    teacheremailid := ""
-	    while row := fetch(world.moodle.return_moodle_conn()) do {
-	       teacherid := row.userid
-	       sqlstmt := "select * from mdl_user where id=" || teacherid
-	       #db2 := open("cve", "o", "moodle", world.moodle.uid, world.moodle.pwd) | stop("can't open mydsn")
-	       #sql( db2, sqlstmt)
-	       WritetoDB(sqlstmt)
-
-	       while row := fetch(world.moodle.return_moodle_conn()) do {
-		  teachername1 ||:= row.firstname || " " || row.lastname || ","
-		  teacheremailid ||:= row.email || ","
-		  }
-	       }
-	    teachername1[*teachername1] := " "
-	    teacheremailid[*teacheremailid] := " "
-	    teachername.set_label(teachername1)
-	    teacheremail.set_label(teacheremailid)
-	    }
-	 }
-end
+   method InstructorInfo()
+      world.moodle.mdl_InstructorInfo(teachername, teacheremail, forumlist)
+   end
 
 method on_courselist()
-local f,line,L,L1,L2,s,flag:=0,i,row,sqlstmt,s1,row1,msg
-static klmnop := 0
-VCSC_tab.set_which_one(view.uide.CurrentTabItem())
-#$ifdef SQL
-	if \world.moodle.return_moodle_conn() then{
-		L1:=[]
-		L2:=[]
-		i := 0
-		every i:=1 to *tablist do{
-			if tablist[i] === courseslist.get_contents() then {
-				flag:= 1
-			}
-		}
-	
-		if courseslist.get_contents() === "" then
-			return
-		#db2 := open("mydsn", "o", "moodle", "moodleuser", "moodle") | stop("can't open mydsn")
-		s:=courseslist.get_contents()
-		#   world.moodle.coursename := s
-		
-		sqlstmt:="select * from mdl_course where shortname='" || s || "'"
-		WritetoDB(sqlstmt)
-		
-		row := fetch(world.moodle.return_moodle_conn()) | write("fetch failed")
-		s := row.id
-		
-		if flag == 0 then {
-			sqlstmt:="select distinct name from mdl_assignment where course='" || s || "'"
-			WritetoDB(sqlstmt)
-			f := open("assign.txt","w") 
-			L := []
-			# write(f,"id" || "       " || "course" || "           " || "name" || "           " || "description")
-			while row := fetch(world.moodle.return_moodle_conn()) do {
-				write(f,row.name)	
-			}
-			f := open("assign.txt","r")
-			while line := read(f) do{
-				put(L,line)
-			}
-			# new_Class_tabitem2(,L,L1,"CS370")
-			sqlstmt:="select distinct name from mdl_resource where course='" || s || "'"
-			WritetoDB(sqlstmt)
-			f := open("assign2.txt","w") 
-			L1:= []
-			while row := fetch(world.moodle.return_moodle_conn()) do {
-				write(f,row.name)
-			}
-			f := open("assign2.txt","r")
-			while line := read(f) do{
-				put(L1,line)
-			}
-			# new_Class_tabitem2(,L,L1,"CS370")
-			FetchForums(s)
-			
-			tabItem := CourseTabItem()
-			SetContentTab(,L,L1,courseslist.get_contents())
-			VCSC_tab.add(tabItem)
-			tabItem.init()
-			VCSC_tab.resize()
-			#write_to_chat_win("New File ...")
-			VCSC_tab.set_which_one(tabItem)
-			is_subwin_hidden()
-			#new_Class_tabitem2(,L,L1,L2,courseslist.get_contents())
-			put(tablist,courseslist.get_contents())
-			flag := 1
-		}
-		else{
-			write("")
-		}
-	}
-	s:=courseslist.get_contents()
-	if \world.moodle.return_moodle_conn() then {
-		sqlstmt:="select id from mdl_course where shortname='" || s || "'"
-		WritetoDB(sqlstmt)
-		#write("iam here",s)
-		row := fetch(world.moodle.return_moodle_conn()) | write("fetch failed")
-		s := row.id
-		msg := "Courselist"
-		sqlstmt:="select id from mdl_user where username='"||world.moodle.uid||"' and password=MD5('"|| world.moodle.pwd ||"')"
-		WritetoDB(sqlstmt)
-		row1 := fetch(world.moodle.return_moodle_conn()) | write("fetch failed1")
-		s1 := row1.id
-		sqlstmt:="insert into mdl_log(userid,course,ip,action,time) values(" || s1 || "," || s || ",'" || clientIP || "','"|| msg ||"',"|| &now||");"
-		WritetoDB(sqlstmt)
-	}
-	#$else
-		#write("SQL is not defined")
-	#$endif
-	#filelist.set_selection_list(L1)
-	s:=courseslist.get_contents()
-	InstructorInfo(s)
-end
-
-method FetchForums( s )
-local sqlstmt,f,L2,row,line
-
-	sqlstmt:="select name from mdl_forum where course='" || s || "'"
-	WritetoDB(sqlstmt)
-	f := open("forum.txt","w") 
-	L2 := []
-	while row := fetch(world.moodle.return_moodle_conn()) do {
-		write(f,row.name)
-	}
-	f := open("forum.txt","r")
-	while line := read(f) do{
-		put(L2,line)
-	}
-	forumlist.set_contents(L2)
+   world.moodle.mdl_courselist(tablist, courseslist, tabItem, teachername, teacheremail, forumlist, clientIP)
 end
 
 method fetchIP(IP)
@@ -1743,91 +1305,15 @@ method fetchIP(IP)
 	# login info is updated into the database here rather than 
 	# near setup()
 	#
-	ClientUserActivity()
+	
+	world.moodle.ClientUserActivity(courseslist, clientIP)
 	#write("fetchIP function")
-end
-
-
-   method on_courses_btn(ev)
-   local f,line,L,s,row,row1,n,i,name1,sqlstmt
-
-      courseslist.set_size("125","27" )
-      L := []
-      if \world.moodle.return_moodle_conn() then {
-	 sqlstmt := "select id from mdl_user where username='" ||
-		    world.userId || "'"
-	 WritetoDB(sqlstmt)
-	 row := fetch(world.moodle.return_moodle_conn())
-
-	 n := row.id
-
-	 sqlstmt := "select course from mdl_user_students where userid = '" ||
-		    n || "'"
-	 WritetoDB(sqlstmt)
-	 while row1 := fetch(world.moodle.return_moodle_conn()) do {
-	    put(L, row1.course)     
-	    }
-	 courseL := []
-	 i := 1    
-	 while i <= *L do {	  
-	    sqlstmt := "select shortname from mdl_course where id='"||
-		       L[i] || "'"
-	    WritetoDB(sqlstmt)
-	    row := fetch(world.moodle.return_moodle_conn())
-	    name1 := row.shortname 
-	    put(courseL,name1)
-	    i +:= 1
-	    }
-	 courseslist.set_selection_list(courseL)
-	 }
 end
 
 method on_Desc(ev)
 end
 
-   method on_grades_cs370(ev)
-   local f,line,L,db2,row,sqlstmt
-
-      if \world.moodle.return_moodle_conn() then {
-	 sqlstmt := "select description from mdl_assignment where course=3"
-	 WritetoDB(sqlstmt)
-	 f := open("assign.txt","w") 
-	 L := []
-	 while row := fetch(world.moodle.return_moodle_conn()) do {
-	    write(f, row.description)
-	    }
-	 close(f)
-	 f := open("assign.txt","r")
-	 while line := read(f) do {
-	    put(L, line)
-	    }
-	 close(f)
-	 # new_Class_tabitem2(,L,"CS370")
-	 view.uide.CurrentTabItem().gradelist.set_contents(L)
-	 # was: gradelist.set_contents(L)
-	 }
-   end
-
-
-   method on_class_cs370(ev)
-   local f,line,L,db2,row,sqlstmt
-
-      if \world.moodle.return_moodle_conn() then {
-	 sqlstmt := "select name from mdl_resource"
-	 WritetoDB(sqlstmt)
-	 f := open("resource.txt","w") 
-	 L := []
-	 while row := fetch(world.moodle.return_moodle_conn()) do {
-	    write(f, row.name)
-	    }
-	 close(f)
-	 f := open("resource.txt","r")
-	 while line := read(f) do {
-	    put(L,line)
-	    }
-	 # new_Class_tabitem2(,L,"CS370")
-	 }
-   end
+   
 
 method on_text_button_30(ev)
 end
