@@ -1,11 +1,17 @@
 include ../../makedefs
 
-UFILES= Obstacle.u Chair.u Table.u Box.u Room.u Opening.u Door.u ToolsUtilities.u Pen.u Book.u  Wall.u WhiteBoard.u Computer.u Printer.u  Windowblinds.u TiledWall.u CVEBuilder.u Actor.u Attach.u Ramp.u EchoActor.u GCActor.u MarkovActor.u ScheduleActor.u Elevator.u
+UFILES= Obstacle.u Chair.u Table.u Box.u Room.u Opening.u Door.u ToolsUtilities.u Pen.u Book.u  Wall.u WhiteBoard.u Computer.u Printer.u  Windowblinds.u TiledWall.u CVEBuilder.u Actor.u Attach.u Ramp.u EchoActor.u GCActor.u MarkovActor.u ScheduleActor.u Elevator.u s3dparse.u Model3D.u
 
-SRC= Obstacle.icn Chair.icn Table.icn Box.icn Room.icn Opening.icn Door.icn ToolsUtilities.icn Pen.icn Book.icn  Wall.icn Printer.icn  Computer.icn  WhiteBoard.icn Windowblinds.icn TiledWall.icn CVEBuilder.icn Actor.icn Attach.icn Ramp.icn EchoActor.icn GCActor.icn MarkovActor.icn ScheduleActor.icn Elevator.icn
+SRC= Obstacle.icn Chair.icn Table.icn Box.icn Room.icn Opening.icn Door.icn ToolsUtilities.icn Pen.icn Book.icn  Wall.icn Printer.icn  Computer.icn  WhiteBoard.icn Windowblinds.icn TiledWall.icn CVEBuilder.icn Actor.icn Attach.icn Ramp.icn EchoActor.icn GCActor.icn MarkovActor.icn ScheduleActor.icn Elevator.icn s3dparse.icn Model3D.icn
 
 all: $(UFILES)
 
+s3dparse.u: s3dparse.icn
+	$(UC) -c -u s3dparse
+
+Model3D.u: Model3D.icn
+	$(UC) -c -u Model3D
+	
 Actor.u: Actor.icn
 	$(UC) -c -u Actor
 
