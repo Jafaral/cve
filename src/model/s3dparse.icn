@@ -1,10 +1,13 @@
-# This is S3Dparse.icn
-
+#
+# File:   S3Dparse.icn
+# Author: Clinton Jeffery
+#
 # It might be best to write a YACC grammar for parsing
 # .s3d files but let us first consider a handwritten parse
-# and see if it is viable.  Pretend that the entire file
-# is read into one big string s and that method main()
+# and see if it is viable.  The entire file
+# is read into one big string s and method main()
 # reads that in and invokes a string scanning environment on it:
+#
 
 $ifdef MAIN
 
@@ -47,14 +50,12 @@ method utexcoord(u,v)
 end
 
 method s3dtexcoord(u,v)
-    uv := []
-    put(uv, u / 256.0 )
-    put(uv, 1.0 - (v / 256.0) )
-    return uv
+   return [u / 256.0, 1.0 - (v / 256.0)]
 end
 
 
 method loads3d(filename)
+local fin, s
    static foo
    initial foo := [ ]
    if map(filename[-4:0]) ~=== ".s3d" then filename ||:= ".s3d"
@@ -72,6 +73,7 @@ end
 
 # skip (scan past) the rest of this line
 method comment(howMany : 1) # aka skipLine
+local i
    if not ="//" then write("warning, expected comment at ", tab(find("\n")))
    every i := 1 to howMany do tab(find("\n")+1)
    return
@@ -151,7 +153,7 @@ end
 
 
 method partRecords()
-   local L
+   local L, i
    L := partRecs := []
    every i := 1 to partCount do {
       put(L,partRecord(d(), cm() & d(), cm() & d(), cm() & d(),
@@ -196,7 +198,7 @@ method triangleRecords()
 end
 
 method vertexRecords()
-    local L
+    local L, discards
     L := vertexRecs := []
     every 1 to vertexCount * frameCount do {
       put(L,vertexRecord( f(), cm() & f(), cm() & f())) |
@@ -243,12 +245,13 @@ method cameraRecords()
 end
 
 method extensions()
-    while extensionName := tab(find(" ")) do {
-   =" "
-   length := d()
-        nl()
-   every 1 to length do tab(find("\n")+1)
-    }
+local extensionName, length
+   while extensionName := tab(find(" ")) do {
+      =" "
+      length := d()
+      nl()
+      every 1 to length do tab(find("\n")+1)
+      }
 end
 
 initially()
