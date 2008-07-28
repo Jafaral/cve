@@ -28,6 +28,7 @@ global ps, output_path, pic_path,validf
 global count,accept1,hcounter
 global unvalidf,unvalidu,unvalidp,unvalida,unvalide,unvalidl
 global pass1,pass2,uname
+global new_3dmodel_filename
 
 
 procedure newuser()
@@ -234,6 +235,7 @@ class amaker : Dialog(quit_button,
    htext, htextf,htexti,
    ftext1,
    ftext2, 
+   ftext3dmodel,
    bctext,
    shirttext,
    pantstext,
@@ -356,6 +358,15 @@ class amaker : Dialog(quit_button,
       face:=ftext1.set_contents(browser.get_result())
       rerender()
    end
+
+   method handle_3dmodel_field(ev)
+      local browser
+      browser:=FileDialog()
+      browser.show_modal()
+      new_3dmodel_filename:=ftext3dmodel.set_contents(browser.get_result())
+      rerender()
+   end
+
    method handle_back2square(ev)
       os$set_which_one(overlay1)
    end
@@ -734,6 +745,8 @@ write("yes, I statted ", txt)
 	 write(f, "HEAD SHAPE=",headchoice)
 	 write(f, "SHAPE=",shape)
 	 write(f, "FACE PICTURE=", username || ".gif")
+	 if new_3dmodel_filename~=="default" then
+	    write(f, "3D MODEL=", filename(new_3dmodel_filename))
 	 close(f)
 	 }
                
@@ -761,6 +774,15 @@ write("writing ", *facecontent, " bytes to ", facedestination)
 	 close(facefile1)
 	 write("gif file created successfully")
 	 }
+	 
+	 if new_3dmodel_filename~=="default" then{
+	    if system("cp " || new_3dmodel_filename || " " || DAT || PS || "users" || PS || username) then
+	       write("3D model file copied successfully")
+	    else
+	       write("Error: copying 3D model file failed")
+	    }
+	 
+	 
       accept1 := 1 
       dispose()
    end
@@ -971,6 +993,14 @@ write("writing ", *facecontent, " bytes to ", facedestination)
       h:= TextButton("label=Browse...", "pos=140,90")
       h.connect(self, "handle_squareface_field", ACTION_EVENT)
       overlay1$add(h)
+
+      overlay1$add(Label("pos=0,125", "label= Do you have a 3D model file ?"))
+      ftext3dmodel:=TextField("pos=0,150","size=130,","draw_border=t")
+      overlay1$add(ftext3dmodel)
+      h3dmodel:= TextButton("label=Browse...", "pos=140,150")
+      h3dmodel.connect(self, "handle_3dmodel_field", ACTION_EVENT)
+      overlay1$add(h3dmodel)
+
       os$add(overlay1)
       os$set_which_one(overlay1)
       overlay2:=OverlayItem()
@@ -1109,13 +1139,11 @@ write("writing ", *facecontent, " bytes to ", facedestination)
       l10:=Label("pos=20%,59%", "label=Shoes Color : "||shoescolor|| repl(" ", 30))
       l11:=Label("pos=20%,62%","label=Head Shape : "|| headshapelist_[headchoice]||repl(" ", 30))
       l12:=Label("pos=20%,65%","label=Picture: "||face||repl(" ", 70))
-      l13:=Label("pos=20%,68%","label===================================================") 
+      l20:=Label("pos=20%,68%","label=Shape: "||shape||repl(" ", 10))
+      l21:=Label("pos=20%,71%","label=3D Model: "||new_3dmodel_filename||repl(" ", 70))
+      l13:=Label("pos=20%,74%","label===================================================") 
 
 	#l19:=Label("pos=20%,84%","fg=Red", "font=serif,18,bold","Make Sure You fill all the fields in the Form") 
-
-
-      
-
 
       page4$add(l1)
       page4$add(l2)
@@ -1134,13 +1162,15 @@ write("writing ", *facecontent, " bytes to ", facedestination)
       page4$add(l16)
       page4$add(l17)
       page4$add(l18)
+      page4$add(l20)
+      page4$add(l21)
 	
-      goback:= TextButton("label=Make Correction", "pos=30%,85%")
+      goback:= TextButton("label=Make Correction", "pos=30%,90%")
       goback.connect(self, "handle_goback", ACTION_EVENT)
-      finalize:= TextButton("label=Submit", "pos=60%,85%")
+      finalize:= TextButton("label=Submit", "pos=60%,90%")
       finalize.connect(self, "handle_done", ACTION_EVENT)
-      b13:= TextButton("label=Quit", "pos=80%,85%")
-      b13.connect(self, "handle_quit", ACTION_EVENT)        
+      b13:= TextButton("label=Quit", "pos=80%,90%")
+      b13.connect(self, "handle_quit", ACTION_EVENT)
       page4$add(b13)
       page4$add(goback)
       page4$add(finalize)
@@ -1294,7 +1324,8 @@ initially(a[])
    genderlist_:=["man","woman"]
    headshapelist_:=["Block", "Egg"]
    shapelist_:=["dog", "penguin", "human"]
-  
+   shape := "human"
+   new_3dmodel_filename := "default"
 end
 
 procedure rerender()
@@ -1419,7 +1450,7 @@ end
 procedure createNameTag(name,len,x,y,z)
     local i, txcoords, tmp, interval, ls, coords
     i:=0
-    ls:=len/*name
+    ls:=len/*name    #*/
     interval:=-(x+len/2)
     WAttrib("texmode=off")
     while i < *name do {
