@@ -60,18 +60,14 @@ end
 ##########################   class umMesh
 class umMesh (
    Name,
-
    lsVertex,            # list of vertices (3D Vectors)
-
-   #lsNormal,            # list of Normals (3D Vectors)
-
-   #lsTextureCoord,      # list of Texture coordinates  (2D Vectors)
-
    lsTexture,
-
    lsMaterial,          # list of materilas
-
    lsFace,              # list of faces
+
+   order,
+   display_list_item,
+   display_list_index,
 
    #Simple Info for collision detection etc
    Radius,
@@ -81,64 +77,83 @@ class umMesh (
 
    )
 
+method renderOffline()  # returns display list item 
+      local face, L, uv
+      L := []
+      #Ltex := []
 
-method render(offline)
+      every face := !lsFace do
+      {
+            every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
+            #every uv := !face.lsTex do{
+            #   put(Ltex, uv.u )
+            #   put(Ltex, uv.v )
+         #}
+      }
 
-      local face, L, uv, meshmod
+        # construct a display entry 
+         push(L, 176)         # redraw code for FillPolygon
+         push(L,"FillPolygon")
+         display_list_item := L
+         return L
+   end
+
+method render()  # returns a unicon display list index
+
+      local face, L, Ltex, currTex, uv, meshmod
       #write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
 
-      if /offline then
-      {      
+      L := []
+      Ltex := []
+
+      every face := !lsFace do
+      {
+            every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
+            every uv := !face.lsTex do{
+               put(Ltex, uv.u )
+               put(Ltex, uv.v )
+         }
+      }
+
+	 currTex:=1 
+         if *Ltex > 1 then
+            Texcoord ! Ltex
+
+         if currTex~=face.texIndex then
+         {
+            currTex := face.texIndex
+            Texture(lsTexture[currTex])
+         }
+
          meshmod :=  WAttrib("meshmode")
-         WAttrib("texmode=on","meshmode=triangles", "buffer=on")
+         WAttrib("texmode=on","meshmode=triangles")
          if *lsTexture > 0 then{
             Texture(lsTexture[1])
             #write(" texture is :", WAttrib("texmode"),"  file:",lsTexture[1])
          }
 
-         currTex:=1
-         L := []
-         Ltex := []
-
-
-        every face := !lsFace do
-        {
-            every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
-            every uv := !face.lsTex do{
-               put(Ltex, uv.u )
-               put(Ltex, uv.v )
-            }
-        }
-
-        if *Ltex > 1 then
-            Texcoord ! Ltex
-
-         #if currTex~=face.texIndex then
-         #{
-         #   currTex := face.texIndex
-         #   Texture(lsTexture[currTex])
-         #}
-
          FillPolygon ! L
+         display_list_index := *(WindowContents())
+
+         #write (image(disply_list_item))
+         #write (display_list_index)
 
          WAttrib("texmode=off")
          WAttrib("meshmode="||string(meshmod))
-         }
          
-
+         return display_list_index
    end
+
 
    initially
 
       Name:="uniconMesh"
-
       lsVertex:=list()
-
-      lsNormal:=list()
-
       lsTexture:=list()
-
       lsFace:=list()
+
+      display_list_item :=  []
+      display_list_index := &null
 
       Radius := 0.0
       Center := 0.0
@@ -146,11 +161,11 @@ method render(offline)
       MaxBoundingBox := umVector3()
 end # Class Mesh
 
-
 ##########################   class umFrame
 class umFrame(
       Name,
       section,
+      renderedFrame,
       matTransformation,
 
       T,
@@ -158,37 +173,55 @@ class umFrame(
 
       #lsFrame,       # list of frames
 
-      lsMesh         # list of meshes
+      lsMesh,         # list of meshes
+      render_list,
+      render_index_list,   # unicon display list indecies
+      isKeyFrame
    )
 
-   method render(i)
+   method render()
+      local mesh
 
       # should do the transformation before anything else!
-
-
       # then render the frame -- following
       #write(" ")
       #write ( " Rendering Frame :  ", Name,"-",i ,  "    Meshes: ",  *lsMesh )
 
-#PushMatrix()
-
       section := WSection(Name)
-
+      PushMatrix()
       T  := Translate(0, 0, 0)
       Rx := Rotate(0, 1, 0, 0)
       Ry := Rotate(0, 0, 1, 0)
       Rz := Rotate(0, 0, 0, 1)
 
+      render_index_list := list()
+
       #DrawCube(0,0,0, 0.5)
-      every (!lsMesh).render()
+      every mesh := !lsMesh do{
+         put(render_index_list, mesh.render())
+         }
 
-      #every (!lsFrame).render()
-
-
+      PopMatrix()
       WSection()
-      
- #    PopMatrix()
-      hide()
+      return render_index_list
+   end
+   
+   method activate()
+   local i, j, main_display_list      
+      main_display_list := WindowContents()
+      j:=1
+      every i:=!render_index_list do{
+         main_display_list[i]:=render_list[j]
+          j+:=1
+         }
+   end
+
+   method renderOffline(r_i_list)
+      local mesh
+      render_index_list := r_i_list
+      render_list := []
+      every mesh := !lsMesh do
+         put(render_list, mesh.renderOffline() )
    end
 
    method getFrames()
@@ -231,9 +264,7 @@ class umFrame(
       Name := "uniconFrame"
 
       matTransformation := umMatrix4x4()
-      lsMesh := list()
-
-      lsFrame := list()
+      lsMesh := list()      
 end # Class Frame
 
 
@@ -247,40 +278,55 @@ class umModel(
       
       whichFrame,
 
-      lsFrame,
-      tAllFrames
-   )
+      lsFrame,   # list of frames of the current state
+      current_state,     # if the model had different orientations/positions 
+      
+      state_seq,
 
-   method load( fname )
-      local face, mesh, frame, tri, s3dpart, s3dfin, i, frm, j
+      TFrameLists,
+      TKeyFrameLists,
+      
+      tAllFrames,
+      tAnimation
+   )
+   
+   method load( fname, what_state )
+      local face, mesh, new_frames, frame, tri, s3dpart, s3dfin, i, frm, j, tex_fname, tex_fname2
    s3dfin := S3DFile()
       if s3dfin.loads3d(fname) then
       {
-
+	 new_frames := [] 
          every s3dpart := !s3dfin.partRecs do
          {
 
             every frm:=1 to 24 do{
-           mesh  := umMesh()
+            mesh  := umMesh()
             frame := umFrame()
             if \s3dpart.partName then
                frame.Name := s3dpart.partName
 
             put (frame.lsMesh, mesh)
-            put (lsFrame, frame )
+            put (new_frames, frame )
 
 
 
-            every fnam := !s3dfin.textureRecs do
+            every tex_fname := !s3dfin.textureRecs do
             {
-          if fnam[-1] == "\r" then fnam := fnam[1:-1]
-               if map(fnam[-4:0]) ~== ".gif" then {
-                     fnam2 := map(fnam[1:-4])||".gif"
-                     put (mesh.lsTexture, fnam2)
-               }
-               else
-                     put (mesh.lsTexture, fnam)
+               if tex_fname[-1] == "\r" then tex_fname := tex_fname[1:-1]
+               if map(tex_fname[-4:0]) ~== ".gif" then 
+                     tex_fname := map(tex_fname[1:-4])||".gif"
 
+               if not exists(tex_fname) then{
+                  i:=find (file_name(fname), fname)
+                  tex_fname2 := fname[1:i] || file_name(tex_fname)
+                  if exists(tex_fname2) then
+                        tex_fname := tex_fname2
+                  else if exists(file_name(tex_fname)) then
+                     tex_fname := file_name(tex_fname)
+                  else
+                     write(" Error: texture (", tex_fname, ") doesn't exist for 3D model: ", fname)
+               }
+               put (mesh.lsTexture, tex_fname)
             }
 
             # Texture(textureRecs[tri.textureIndex + 1]) |
@@ -323,74 +369,130 @@ class umModel(
       else # should try other file formats in the future!
          return fail
 
+     state_seq +:= 1
+     current_state := what_state | string(state_seq)
+     TFrameLists[current_state]:= new_frames
+     /lsFrame := new_frames
      initFrameTable()
      whichFrame := 1
+     return
+   end
+
+   method setState(what_state, offline)
+      if /TFrameLists[what_state] then{
+         write("error: don't know how to do ", what_state)
+         fail
+         }
+      current_state := what_state
+      lsFrame := TFrameLists[current_state]
+      whichFrame:=1
+      if /offline then
+         lsFrame[whichFrame].activate()
+
       return
    end
 
-   method render()
-      local frame
+   method renderOffline( whereToRender )    # each frame will remember where to render itself  in unicon display list
+      local frames
+      every frames := !TFrameLists do
+         every (!frames).renderOffline(whereToRender)
+   end
 
-      #write(" \nRendering model...................................... ", Name )
- #     PushMatrix()
+   method render()
+      local frame, whereToRender
+
+      write(" \nRendering model...................................... ", Name , " frame=", whichFrame)
+      PushMatrix()
       T  := Translate(0, 0, 0)
       Rx := Rotate(0, 1, 0, 0)
       Ry := Rotate(0, 0, 1, 0)
       Rz := Rotate(0, 0, 0, 1)
-
-      every frame := 1 to *lsFrame do
-         lsFrame[frame].render(frame)
-
- #     PopMatrix()
       
-      lsFrame[whichFrame].show()
-      
+      whereToRender := lsFrame[whichFrame].render()    # render one frame
+      renderOffline(whereToRender)		     # and the rest are offline and let them remember where to render
+
+      PopMatrix()
    end
-   
+
    method update()   
-      lsFrame[whichFrame].hide()
-      whichFrame := whichFrame + 1 
+      whichFrame +:= 1 
       if whichFrame > *lsFrame then whichFrame := 1
-      lsFrame[whichFrame].show()
-      write(" frame = ", whichFrame, "  tot=" , *lsFrame )
+      lsFrame[whichFrame].activate()
+   end
+ 
+   method setKeyFrame(index, frame, what_state)
+       local frames
+       /what_state := current_state
+
+       if not (frames:=TFrameLists[what_state]) then{
+          write("Error: no frames for state ", what_state)
+          fail
+          }
+          
+       if index < 1 & index > *frames then{
+          write("Error: index - ", index, " is out of range")
+          fail
+          }
+       
+       /TKeyFrameLists[what_state]:=[]
+       put(TKeyFrameLists[what_state], index )
+       
+       if /frame then{
+          frames[index].isKeyFrame := 1
+          return
+          }
+       
+       frame.isKeyFrame := 1
+       frames[index] := frame
+       return
    end
    
-   method morph(count)
-      local i, j, span, basefrm, targetfrm
-      span := *lsFrame/count
-      basefrm :=1
-      targetfrm := 1 + span + 1
-      every i:=1 to *lsFrame/(span+1) do{
-         every j:=basefrm+1 to targetfrm-1 do{
-         write( " frm:",j, "  base:",basefrm, "  target:", targetfrm)
+   method morph()
+      local keyframes, frames, k, j, span, basefrm, targetfrm, extra, what_state, firstkeyfrm, finalkeyfrm
 
-            interpolate(lsFrame[j], 
-                        lsFrame[basefrm], lsFrame[targetfrm], 
-                        ((j-basefrm)*1.0)/(span+1.0))
+      every what_state := key(TKeyFrameLists) do{
+         keyframes := TKeyFrameLists[what_state]
+         if *keyframes < 2 then next         # morphing should have at least 2 frames
+         frames := TFrameLists[what_state]
+         sort(keyframes)
+         k:=1
+
+         #write(" morphing for state: ", what_state, "  *keyframes", *keyframes)
+
+	 while k < *keyframes do{
+            basefrm := keyframes[k]
+            k+:=1
+            targetfrm := keyframes[k]
+            span := targetfrm - basefrm
+            every j:=basefrm+1 to targetfrm-1 do{
+            #write( " frm:",j, "  base:",basefrm, "  target:", targetfrm, "  %=",((j-basefrm)*1.0)/span )
+
+            interpolate(frames[j], 
+                        frames[basefrm], frames[targetfrm], 
+                        ((j-basefrm)*1.0)/span)
                         }
-         basefrm +:= span+1
-         targetfrm +:= span+1
-      }
+            } # while
 
-      # last few frames need to be interpolated to the first one (last->first)
-      extra := *lsFrame - (*lsFrame/(span+1)) * (span+1) -1
-      i:= *lsFrame-extra
-      firstfrm:=lsFrame[1]
-      finalfrm := lsFrame[-extra-1]
-      every j:=1 to extra do{
-         write( " frm:",i+j, "  base:",i, "  target:", 1, "  %=",(j*1.0)/span )
-         interpolate(lsFrame[i+j], finalfrm, firstfrm, (j*1.0)/span)
+         # last few frames need to be interpolated to the first one (last->first)
+         extra := *frames - targetfrm
+         firstkeyfrm := frames[1]
+         finalkeyfrm := frames[targetfrm]
+         every j:=1 to extra do{
+         #write( " frm:",targetfrm+j, "  base:", tergetfrm, "  target:", 1, "  %=",(j*1.0)/(extra+1) )
+         interpolate(frames[targetfrm+j], finalkeyfrm, firstkeyfrm, (j*1.0)/(extra+1))
          }
+      } # every
       
    end
    
    method interpolate(frame, baseframe, targetframe, parcent)
-      local i, oneMinusparcent
+      local i, oneMinusparcent, meshco, bmeshco, tmeshco, mesh, bmesh, tmesh
 
       oneMinusparcent:=1.0-parcent
-      every mesh :=!(frame.lsMesh) & 
-            bmesh:=!(baseframe.lsMesh) &
-            tmesh:=!(targetframe.lsMesh) do{
+      meshco := create !(frame.lsMesh)
+      bmeshco := create !(baseframe.lsMesh)
+      tmeshco := create !(targetframe.lsMesh)
+      while (mesh := @meshco) & (bmesh := @bmeshco) & (tmesh := @tmeshco) do {
             every i:=1 to *(mesh.lsVertex) do{
                mesh.lsVertex[i].x:=bmesh.lsVertex[i].x * oneMinusparcent +
                                  tmesh.lsVertex[i].x * parcent
@@ -446,7 +548,7 @@ class umModel(
    end
    
    method printInfo()
-   
+   local i, frm, j
     i:=1
      every frm := !lsFrame do{
      
@@ -488,6 +590,10 @@ class umModel(
    initially
       /Name := "uniconModel"
 
-      lsFrame := list()
+      #lsFrame := list()
+      TFrameLists :=table(&null)
+      TKeyFrameLists:=table(&null)
+      tAnimation:=table(&null)
       whichFrame := 1
+      state_seq := 0
 end
