@@ -51,13 +51,57 @@ class avatron : avatar (origx, origy, origz, sex,
    sittingDown,
    body_part,
    currObjID,
-   model3d
+   model3d,
+   model3d_filename
 )
    method initialize()
       face_path:= world.avatar_path
       parser( world.avatar_path || uid || PS || uid || ".avt")
+      if \model3d_filename then
+         load3dmodel()
       setup( x, y, z, angle)
    end
+   
+   method load3dmodel()
+   local fullfilename, mdl3d, i , model3d_path
+   
+      model3d_path := "dat" || PS || "3dmodels" || PS
+
+      #write("loading 3d model..." )
+      if  exists(world.avatar_path || uid || PS || model3d_filename) then
+         fullfilename := world.avatar_path || uid || PS || model3d_filename
+      else if exists( model3d_path || model3d_filename) then{
+         fullfilename := model3d_path ||model3d_filename
+         }
+      else if exists( model3d_path || "run1.s3d") then{
+         write("3d model file was not found. A standard model will be loaded instead ")
+         fullfilename := model3d_path || "run1.s3d"
+         }
+      else{
+         write("3d model file is not available")
+         fail
+         }
+
+      model3d := umModel(a_name)
+      if model3d.load(fullfilename, "walk") then{
+         model3d.setKeyFrame ( 1 )
+         every i:=2 to 5 do{
+            mdl3d := umModel("a"||string(i))
+            fullfilename[-5]:=string(i)    #   file name template  ---1.s3d   replace 1 with i
+            mdl3d.load(fullfilename)
+            model3d.setKeyFrame ( 5*(i-1)+1, mdl3d.lsFrame[1], "walk")
+            write("3d model loaded successfully: ",image(fullfilename))
+            }
+         model3d.morph()
+         }
+      else{
+         write("error loading 3d model for avatar:",a_name, " filename:", image(fullfilename))
+         model3d := &null
+         fail
+         }
+      return
+   end
+   
    method derender()
       local len, i, item, win3d, dispList
 
@@ -221,10 +265,12 @@ class avatron : avatar (origx, origy, origz, sex,
       ro:=Rotate(angle,0,1,0)
       Scale(xsize, height, zsize)
 
-      #Scale(12, 12, 12)
-      #model3d.render()
-      #Scale(1.0/12.0, 1.0/12.0, 1.0/12.0)
-      #Scale(0.01, 0.01, 0.01)
+      if \model3d then{
+         Scale(12, 12, 12)
+         model3d.render()
+         Scale(1.0/12.0, 1.0/12.0, 1.0/12.0)
+         Scale(0.01, 0.01, 0.01)
+         }
 
       h.render(face_path || uid || PS || face, color, hdchoice) 
       b.render(a_name, scolor, sex, pcolor,
@@ -276,6 +322,10 @@ class avatron : avatar (origx, origy, origz, sex,
 	       "pants color": pcolor := val
 	       "shoes color": shcolor := val
 	       "head shape": hdchoice := val
+	       "3d model": { 
+	           model3d_filename := val
+	           write(" 3d model file name: ",image(val))
+	           }
 	       "face picture": {
 		   face := val
 		   write("facepic ", image(face))
@@ -367,8 +417,8 @@ $define MINDELTA 0.08
       z := nz
       angle := na
       move(nx, ny, nz, na)
-      #if \ro then
-      #   model3d.update()
+      if \ro then
+         if \model3d then model3d.update()
       
       if self === world.nsh_dialog.avatar then {
 	 if world.cam.view_mode > 1 then {
@@ -401,7 +451,7 @@ $define MINDELTA 0.08
 
 	          if \ro then{
 	           move(x, y, z, angle)
-	           #model3d.update()
+	           if \model3d then model3d.update()
 	           world.NeedsRefresh()
 	           }
 	          if self === world.nsh_dialog.avatar then {
@@ -471,7 +521,7 @@ $define MINDELTA 0.08
 		     #move(x, y, z, angle)
 		   if \ro then{
 	           move(x, y, z, angle)
-	           #model3d.update()
+	           if \model3d then model3d.update()
 	           world.NeedsRefresh()
 	           }
 
@@ -650,7 +700,7 @@ $define MINDELTA 0.08
                #
 	       #if isPointing=0 then {
 	       angle +:= step
-	       if abs(angle) > 2 * &pi then  angle := 0.0
+	       if abs(angle)> 2 * &pi then  angle -:= 2 * &pi
 	       move( x, y, z, angle)
 	       if self === world.nsh_dialog.avatar then {
 	          if world.cam.view_mode > 1 then {
@@ -675,7 +725,7 @@ $define MINDELTA 0.08
                #
                #if isPointing=0 then {
 	       angle +:= step
-	       if abs(angle) > 2 * &pi then  angle := 0.0
+	       if abs(angle) < -2 * &pi then  angle +:= 2 * &pi
 	       move( x, y, z, angle)
 	       if self === world.nsh_dialog.avatar then {
 	          if world.cam.view_mode > 1 then {
@@ -1014,6 +1064,8 @@ initially(uid_in, x_in, y_in, z_in, ang) #face_path_in)
     face_path := &null #face_path_in
     face := "smily.gif"
     hdchoice:=1
+    model3d_filename := &null
+    model3d := &null
 $ifdef _UNIX
    ps := "/"
 $else
@@ -1053,17 +1105,6 @@ $endif
    /Objects := []
    /currObjsID := 0
 
-#   model3d := umModel("3davatar"||?100)
-#   model3d.load("/home/jafar/cve/bin/run1.s3d")
-
-#   every i:=2 to 5 do{
-#     jafar := umModel("jafar"||string(i))
-#     jafar.load("/home/jafar/cve/bin/run"||string(i)||".s3d")
-#     model3d.lsFrame[(i-1)*5+1]:=jafar.lsFrame[1]
-#  }
-  
-#   model3d.morph(5)
-   
 end
 
 #
