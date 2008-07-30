@@ -41,6 +41,7 @@ class avatron : avatar (origx, origy, origz, sex,
    x, y, z,           # avatar's coordinates
    lx, lz,                 #  in view mode 2
    fint,  rarm,  larm,
+   avatarWS,
    grouping,
    render_set,
    isRendered,
@@ -105,14 +106,17 @@ class avatron : avatar (origx, origy, origz, sex,
 
      # If room is not rendered then return
      #Use WSection function to skip this list from rendering
-     if (\h.headWS) then{
-      	h.headWS.skip:=1
-     	b.bodyWS.skip:=1
-     	la.armWS.skip:=1
-      	ra.armWS.skip:=1
-      	lg.legWS.skip:=1
-        rg.legWS.skip:=1
-      }
+     
+     if \avatarWS then
+        avatarWS.skip := 1
+     #if (\h.headWS) then{
+     # 	h.headWS.skip:=1
+     #	b.bodyWS.skip:=1
+     #	la.armWS.skip:=1
+     # 	ra.armWS.skip:=1
+     # 	lg.legWS.skip:=1
+     #   rg.legWS.skip:=1
+     # }
      # If room is not rendered then return
      if /(isRendered) then return
      isRendered := &null
@@ -256,7 +260,7 @@ class avatron : avatar (origx, origy, origz, sex,
    #
    method actual_render()
       local S
-      WSection("avatar:"||a_name)
+      avatarWS := WSection("avatar:"||a_name)
       PushMatrix()
       height := 0.5
       mv:=Translate(X , Y + origy+2*height , Z )
@@ -264,6 +268,7 @@ class avatron : avatar (origx, origy, origz, sex,
       Scale(xsize, height, zsize)
 
       if \model3d then{
+         Translate(0.0, -0.2, 0.0)
          Scale(12, 12, 12)
          Rotate(180.0, 0, 1, 0)
          model3d.render()
@@ -1063,6 +1068,7 @@ initially(uid_in, x_in, y_in, z_in, ang) #face_path_in)
     face_path := &null #face_path_in
     face := "smily.gif"
     hdchoice:=1
+    avatarWS:=&null
     model3d_filename := &null
     model3d := &null
 $ifdef _UNIX
