@@ -436,11 +436,11 @@ class ShellETL : EditableTextList (
    #Also,to add some line higlighting to the debuggee
    #
    method handle_return(e)
-      local pos,result,counter,found
+      local pos,result,counter,found, cmd, cmdln, cmdstr
       self.EditableTextList.handle_return(e)
       /brkln := 1
-      cmdln := ""
-      cmd := contents[cursor_y-1]
+      #cmdln := ""
+      #cmd := contents[cursor_y-1]
       cmdln := contents[cursor_y-1]
 
       if \cmdln then {
@@ -448,32 +448,40 @@ class ShellETL : EditableTextList (
          write(pty, cmdln)
          put(dlst, cmdln)
 
-         if (map(cmdln[1]) == "b" | "break") then {
-            brkln := integer(cmd[\*cmd])  #needs some changes
-            ide.CurrentEditBox().highlight_line(brkln)
-            rnln := brkln
-            }
-         if (map(cmdln[1]) == "r" | "run") then {
-            runs := 1
-            every i := 1 to *file_contents do
-               if find("main", file_contents[i]) then rnln := i
+         cmdln ? {
+            if cmdstr := tab(upto(' ')) then move(1)
+            else cmdstr := cmdln
 
-            if rnln >= \brkln then {
-               ide.CurrentEditBox().highlight_line(rnln)
-               brkln := rnln
+            case map(\cmdstr) of {
+               "b" | "break" : {
+                  brkln := integer(tab(many(&digits)))
+                  write(image(cmdstr), "  ---  ",brkln)
+                  ide.CurrentEditBox().highlight_line(brkln)
+                  rnln := brkln
+                  }
+               "r" | "run" : {
+                  runs := 1
+                  every i := 1 to *file_contents do
+                     if find("main", file_contents[i]) then rnln := i
+                  write("brkln is : ",brkln)
+                  write("rnln is : ",rnln)
+                  if rnln >= \brkln then {
+                     ide.CurrentEditBox().highlight_line(rnln)
+                     brkln := rnln
+                     }
+                  else ide.CurrentEditBox().highlight_line(brkln)
+                  }
+               "n" | "next" : {
+                  ide.CurrentEditBox().highlight_line(brkln)
+                  if *file_contents[brkln] = 0 |
+                  file_contents[brkln] === "   " then {
+                  brkln +:= 1
+                  ide.CurrentEditBox().highlight_line(brkln)
+                  }
+                  brkln +:= 1
+                  }
                }
-            else ide.CurrentEditBox().highlight_line(brkln)
             }
-         if (map(cmdln[1]) == "n" | "next") then {
-            ide.CurrentEditBox().highlight_line(brkln)
-            if *file_contents[brkln] = 0 |
-               file_contents[brkln] === "   " then {
-               brkln +:= 1
-               ide.CurrentEditBox().highlight_line(brkln)
-               }
-            brkln +:= 1
-            }
-
          }
       else 
          ide.system(cmdln || " > " || wiconlog || " 2>&1", dlst, 1)
@@ -782,45 +790,11 @@ class ShellETL : EditableTextList (
       return \mark_x & (mark_x ~= cursor_x | mark_y ~= cursor_y)
    end
 
-   method draw(subject_x, subject_y, vx, vy, vw, vh)
-      local rev, first_line, last_line, xp, yp, i
-
-      #
-      # Which lines to draw
-      #
-      first_line := get_first_line()
-      last_line := get_last_line()
-      last_line >:= get_line_count()
-
-      #
-      # Where to draw them
-      #
-      yp := vy + self.line_height / 2
-
-      #
-      # Left offset
-      #
-      xp := vx - subject_x
-
-      rev := Clone(self.cbwin, "drawop=reverse")
-
-      #
-      # Write the lines
-      #
-      every i := first_line to last_line do {
-         draw_line(xp + 35, yp + 5, i, rev)
-         #draw_line(xp, yp, i, rev)
-         yp +:= self.line_height
-      }
-
-      Uncouple(rev)
-      rev := &null
-      return
-   end
-
    method draw_line(xp, yp, i, rev)
       local si, s, off, off1, off2, v, r, fh, asc, desc
 
+      xp +:= 35
+      yp +:= 5
       fh := WAttrib(self.cbwin, "fheight")
       asc := WAttrib(self.cbwin, "ascent")
       desc := WAttrib(self.cbwin, "descent")
