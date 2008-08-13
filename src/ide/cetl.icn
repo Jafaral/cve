@@ -48,6 +48,7 @@ class CETL : EditableTextList (
    scroll_y,  # Takent from buffertextlist
    pos,result,counter,found
    )
+
   #
   #override original method
   #set attrib
@@ -524,12 +525,32 @@ class CETL : EditableTextList (
       }
    end
 
+   method set_cursor_from_pos()
+      local l, nlines, s, i, v
+      l := (&y - self.view.y) / self.line_height
+      nlines := self.get_curr_lines()
+      l <:= 0
+      l >:= nlines - 1
+
+      v := self.view_list[l + self.get_first_line()]
+      self.cursor_y := v.index
+
+      s := v.str
+      i := 1
+      l := self.get_left_pos()
+      while (i < *s) &
+            (TextWidthEx(self.cwin, s, 1, i + 1, self.tab_width) < &x - l ) do
+         i+:= 1
+
+      self.cursor_x := v.first + i - 1
+   end
+
+
    method get_left_pos()
       local lineno_space
-      lineno_space :=0
-      lineno_space := TextWidth(cwin,detab(*contents, self.tab_width + 1)) + 3
-      return (lineno_space + self.view.x - (\self.hsb).get_value()) |
-             (lineno_space + self.view.x)
+      lineno_space := TextWidth(cwin,detab(*contents, self.tab_width + 1))+3
+      return (lineno_space + self.view.x  - (\self.hsb).get_value()) |
+             (lineno_space + self.view.x )
    end
 
    method reset_drag()

@@ -791,22 +791,23 @@ class ShellETL : EditableTextList (
    end
 
    method draw_line(xp, yp, i, rev)
-      local si, s, off, off1, off2, v, r, fh, asc, desc
+      local si, s, off, off1, off2, v, r, fh, asc, desc, line_off
 
       xp +:= 35
-      yp +:= 5
+#      yp +:= 5
+      
       fh := WAttrib(self.cbwin, "fheight")
       asc := WAttrib(self.cbwin, "ascent")
       desc := WAttrib(self.cbwin, "descent")
       v := self.view_list[i]
       s := v.str
-      si := self.cursor_x - v.first + 1 #cursor_x pos
+      si := self.cursor_x - v.first + 1
 
       #Draw line number
       left_string(self.cbwin, xp, yp, detab(s, self.tab_width + 1))
 
       if i = (1 | *view_list) then {
-
+         #line_off := TextWidth(cwin,detab(*contents, self.tab_width + 1))+3
          Fg(self.cbwin, "pale red")  #rectangle color
          yp2 :=  yp + ((asc - desc)/2) - asc
          FillRectangle(self.cbwin, xp - 35, yp2, 35, fh) #rectangle
@@ -932,7 +933,8 @@ class ShellETL : EditableTextList (
       lineno_space :=0
       # if \pegasus.line_no then
       lineno_space := TextWidth(cwin,*contents)
-      return (lineno_space +(self.view.x - (\self.hsb).get_value()) | self.view.x)
+      return (lineno_space + self.view.x  - (\self.hsb).get_value() + 35) |
+             (lineno_space + self.view.x + 35)
    end
 
    method reset_drag()

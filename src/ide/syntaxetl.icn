@@ -162,7 +162,7 @@ class SyntaxETL : EditableTextList(
    end
 
    method draw(subject_x, subject_y, vx, vy, vw, vh)
-      local rev, first_line, last_line, xp, yp, i
+      local rev, first_line, last_line, xp, yp, i, line_off
 
       #
       # Which lines to draw
@@ -187,7 +187,8 @@ class SyntaxETL : EditableTextList(
       # Write the lines
       #
       every i := first_line to last_line do {
-         draw_line(xp + 35, yp + 5, i, rev)
+         line_off := TextWidth(cwin,detab(*contents, self.tab_width + 1))+3
+         draw_line(xp + line_off, yp + 5, i, rev)
          yp +:= self.line_height
       }
 
@@ -197,7 +198,7 @@ class SyntaxETL : EditableTextList(
    end
 
    method draw_line(xp, yp, i, rev)
-      local si, s, off, off1, off2, v, r, fh, asc, desc
+      local si, s, off, off1, off2, v, r, fh, asc, desc, line_off
 
       fh := WAttrib(self.cbwin, "fheight")
       asc := WAttrib(self.cbwin, "ascent")
@@ -210,7 +211,10 @@ class SyntaxETL : EditableTextList(
 
       Fg(self.cbwin, "pale greyish white")  #rectangle color
       yp2 :=  yp + ((asc - desc)/2) - asc
-      FillRectangle(self.cbwin, xp - 35, yp2, 35, fh)#rectangle pos
+
+      line_off := TextWidth(cwin,detab(*contents, self.tab_width + 1))+3
+
+      FillRectangle(self.cbwin, xp - line_off, yp2, line_off, fh)#rectangle pos
       Fg(self.cbwin, "weak greyish blue")#line_num color
       #line_num pos
       left_string(self.cbwin, xp - TextWidth(self.cwin, detab(i, self.tab_width + 1)) - 3 , yp, i)
