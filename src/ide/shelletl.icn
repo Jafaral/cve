@@ -431,20 +431,32 @@ class ShellETL : EditableTextList (
    end
 
    #
-   #This moethod modified to works as a simple shell in order to
-   #handle the the shell/debugging commands.
-   #Also,to add some line higlighting to the debuggee
+   # This method is modified to work as a simple shell in order to
+   # handle the shell/debugging commands.
+   # Also,to add some line higlighting to the debuggee
    #
    method handle_return(e)
       local pos,result,counter,found, cmd, cmdln, cmdstr
+
+      # insert the return into the buffer.
+      # might need to NOT do this if we do not own the lock, unless
+      # that is caught before we ever get here.
       self.EditableTextList.handle_return(e)
       /brkln := 1
-      #cmdln := ""
-      #cmd := contents[cursor_y-1]
+
+      # grab the command line that was most recently typed.
+      # note that after a return, there is a new empty line after it.
+      # note that if we aren't at the end of the editable buffer, we
+      # probably should not be trying to execute anything.
+      if cursor_y < *contents - 2 then
+	 write(&errout, "missing end-of-buffer check before writing to shell")
       cmdln := contents[cursor_y-1]
 
       if \cmdln then {
       if \debugger = 1 then {
+         # if this session is a lock on a remote session, we are not
+         # supposed to write to our local pty.
+
          write(pty, cmdln)
          put(dlst, cmdln)
 
@@ -483,15 +495,35 @@ class ShellETL : EditableTextList (
                }
             }
          }
-      else 
+      else {
+        # ARE we talking to a remote collaborative session on which we
+        # own the lock?  Then no local pty at all, just send network message.
+
+	# calculate our Tidesession index for the current shelletl
+        s := Search_IDESession_Table()
+	s ? {
+	   if ="0 " & (index := integer(tab(0))) &
+	        ((\ (idesession.Tidesession[index-1])).PtyOwner ~==
+		   world.nsh_dialog.user_me) then {
+		# skip writing to local stuff
+		}
+	   else {
+
+	       # if you aren't debugging, you should still be talking
+	       # to a pty that is running an sh instead of a gdb.
+
+	       write(&errout, "launching a new command; should feed it to pty")
          ide.system(cmdln || " > " || wiconlog || " 2>&1", dlst, 1)
 
-         f := open(wiconlog, "a") | stop("Can't open the logfile")
-         write(f,"   ")
-         close(f)
-         showanyresult(wiconlog, dlst)
-      }
 
+      f := open(wiconlog, "a") | stop("Can't open the logfile")
+      write(f,"   ")
+      close(f)
+      showanyresult(wiconlog, dlst)
+	}
+}
+}
+}
       result:=Search_IDESession_Table()
       pos:=find(" ",result)
       found:=integer(result[1:pos])
