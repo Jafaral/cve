@@ -1,7 +1,7 @@
 $include "../defaults.icn"
 $include "posix.icn"
 
-record IDE_fields(IDEOwner,IDEFile,CIDE,Lock,Lusers)#has on and off
+record IDE_fields(IDEOwner,IDEFile,CIDE,PtyOwner,Lusers)#has on and off
 
 record SocketDriver(socket,
                     user,    # Associated user object, or &null if none
@@ -866,17 +866,20 @@ class Server(listen_UDP_sock,
             }
         if \Tide[table_index] then {
             Users:=Tide[table_index].Lusers
-            every i:=1 to  *Users do{
-                owner:=Tide[table_index].IDEOwner
-                recipient:=Users[i]
+	    owner:=Tide[table_index].IDEOwner
+            every recipient := (!Users | owner) do{
                 if /recipient then {
                     sendtoOne(sock_from, "No recipient provided. Usage: "||
 					 "\\tell user message", "say", sock_from)
-                    return
+                    next
                  }
                 if rec_obj := getUser(recipient) then {
                     client := Tsocket_drivers[sock_from].user.name
                     sock_to := Tuser_sock[rec_obj]
+		if sock_from === sock_to then {
+		   # skip forwarding message from ", client, " to themself")
+		   next
+		}
                     if event_type = 1 then{ #mouse
                         if obj_type = 1 then cetl_type := "CETLmouse"
                         if obj_type = 2 then cetl_type := "SHLmouse"
@@ -1055,7 +1058,7 @@ end
 
      index_counter:=integer(index_counter)
      if /Tide[index_counter] then{
-         ide_prop:=IDE_fields(owner,file_name,"on","off",[])#has on and off
+         ide_prop:=IDE_fields(owner,file_name,"on",owner,[])#has on and off
          Tide[index_counter]:=ide_prop
        }
      put(Tide[index_counter].Lusers,user)
@@ -2421,7 +2424,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.7 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.8 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
