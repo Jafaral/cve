@@ -21,10 +21,11 @@ IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
 	../model/Pen.u ../model/Door.u ../model/Book.u ../model/Box.u \
-	../model/Obstacle.u ../model/Table.u ../model/Wall.u \
+	../model/Obstacle.u ../model/Table.u ../model/Wall.u ../model/Attach.u\
 	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
 	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u \
-	../model/Actor.u ../model/s3dparse.u ../model/Model3D.u
+	../model/Actor.u ../model/s3dparse.u ../model/Model3D.u \
+	../model/Elevator.u
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	texture.icn \
