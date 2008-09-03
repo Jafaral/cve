@@ -1,0 +1,698 @@
+# This is xparse.icn
+# Auther: Jafar Al-Gharaibeh
+# Date : Sep-3-2008
+#
+
+class XFile(
+
+     majorVersion,
+     minorVersion,
+     
+     model_3d,
+     current_mesh,
+     X_TemplateID,
+     
+     blockTable,
+)
+
+
+method load(filename, m3d)
+
+   fin := open(filename) | stop("can't open ", filename)
+   s := reads(fin, 16) | stop("empty x file?!")
+
+   checkHeader(s)
+
+   s := reads(fin, 1000000000) | stop("empty x file?!")
+      
+   close(fin)
+
+   model_3d := m3d
+   newframe := umFrame()
+
+   model_3d.addFrame(newframe)
+
+   s ? {         
+      Xparse()
+      }
+      
+
+   return
+end
+
+method checkHeader(s)
+   s ? {
+      ="xof " 		  | stop("Not a .X model file. Aborted...")
+      integer( move(2) ) <= 3 | stop("Major version greater than 03. Aborted...")
+      integer( move(2) ) <= 3 | stop("Minor version greater than 03. Aborted...")
+      ="txt" 		  | stop(" Not a text file format. Aborted...")
+      }
+
+   return
+end
+
+
+# parse a bunch of digits
+
+method parse_identifier()
+   static letters_
+   initial letters_:=&letters ++ &digits ++ '_'
+   return tab(many(letters_))
+end
+
+method parse_int()
+   return integer(tab(many(&digits)))
+end
+
+method parse_real()
+     static dig_e
+      initial {
+          dig_e := &digits++'.-e'
+      }
+    return real(tab(many(dig_e)))
+end
+
+method nl()
+    ="\r"
+    ="\n" | fail
+    return
+end
+
+method nextline()
+   local ch
+   tab(many(' \t'))
+   ch := move(1)
+   move(-1)
+   if ch=="/" | ch=="\n"  then
+      tab(upto('\n'))
+   tab(many(' \r\t\n'))
+end
+
+method ignore_chars(chars)
+   tab(many(chars))
+end
+
+method coma()
+    tab(many(' \t'))
+    ="," | fail
+    tab(many(' \t'))
+    return
+end
+
+method semicolon()
+    tab(many(' \t'))
+    =";" | fail
+    tab(many(' \t'))
+    return
+end
+
+method skip_line()
+   tab(find("\n")+1)
+end
+
+method skip_whitespace()
+   tab(many(' \r\n\t'))
+end
+
+method jump_after(ch)
+   tab(find(ch)+1)
+   tab(many(' \r\n\t'))
+end
+
+method replace_slash(s)
+   local i
+   every i:=1 to *s do
+      if s[i] == "\\" then          
+         s[i]:="/"
+   return s
+end
+
+
+method Xparse()
+ 
+   while not(pos(0)) do{
+      case ProcessBlock() of {
+         "Error"	:  {
+
+                            write(move(400))
+                            stop("Stopped processing the file ...")
+
+                            }
+
+         "Comment"	: {}		# nothing to do
+         "}"		: {} 		# end of a block ?!
+         "template"     : ProcessTemplate()
+         "Frame"	: ProcessBone() 
+         "Mesh"		: ProcessMesh()
+         "Material"	: ProcessMaterial(1)	# 1:add this material to blockTable
+         "AnimationSet"	: ProcessAnimationSets()
+         #"{"		:
+         default:{ 
+            if not (AvoidTemplate()) then
+               stop("ERROR in AvoidTemplate :Unbalanced template")
+            }
+      	}
+      }
+
+   #if (_LoadSkeletton ~= 0) then
+   #	MapMeshToBones(_LoadSkeletton)
+
+   return
+end
+
+
+#
+#	MAIN LOAD FUNCTION
+#
+
+method ProcessTemplate()
+   AvoidTemplate()
+end
+
+method ProcessBlock()
+   local Text, Token
+
+   skip_whitespace()   # skip spaces and empty lines
+   #write ("new block")
+
+   case move(1) of {
+      "{": { 
+         move(-1)
+         return "{"
+         }
+      "}": return "}" 			# We arrived at the end of the block
+      "/": {
+           if move(1)~=="/" then 
+              return "Error" 	#we processed a block name starting with slash ?!
+           else
+              nextline()
+
+           return "Comment"
+           }
+
+      "#": {
+         nextline()
+         return "Comment"
+         }
+      default:{
+         move(-1)
+      	 Text := parse_identifier()
+      	 /Text:="null"
+      	 #write(" Identifier : ", Text)
+         return BlockID(Text)
+         }
+      } #case
+end
+
+method BlockID(text)
+   #if (eof())
+   #	return "Comment";
+
+   if text=="" then{
+      write("Error, no block read !")
+      return "Error"
+      }
+
+   tID := X_TemplateID[text]
+   
+   if \tID then{
+      skip_whitespace()   # eats the whitespace after the block name.
+      #write(" tID :", tID )
+      return tID
+      }
+
+   write("Unknown Block: ", text)
+   return "unknown"
+end
+
+method AvoidTemplate()
+   local Token
+   
+   jump_after("{")
+   
+   while Token := move(1) do{
+      if (Token == "{")then {
+         move(-1)
+         AvoidTemplate()
+         }
+      if (Token == '}') then
+         return
+      }
+end
+
+method SetUID(ch)
+   #This is a quick hack to derive a Unique ID for blocks with
+   #no identifier names.
+
+   return string( (?224 + 31) * (256*256*256) + 
+                  (?224 + 31) * (256*256)     +
+                  (?224 + 31) *  256          +
+                  (?224 + 31)) || ch
+end
+
+#############
+#############
+#############
+
+
+
+#
+# X File struct processing
+#
+
+
+method ProcessFrameTransformMatrix() #Frm::Bone* &pB);
+   local Text, Lmat ,i
+   #write("ProcessFrameTransformMatrix : ")
+
+   Lmat:=[]
+   
+   jump_after("{")
+      
+   every i:=1 to 16 do{
+      put(Lmat, parse_real() ) 
+      coma()
+      skip_whitespace()
+      }
+   put(Lmat, parse_real() )
+   semicolon()
+   semicolon()
+      
+   #current_mesh.matTransformation.setMatrix(Lmat)
+   
+   #write("transformation matrix : ", *Lmat)
+
+#   pB->_TransMatrix = pB->_MatrixPos;
+
+end
+
+method ProcessBone()
+   local Token, Data
+
+   Token := move(1)
+   move(-1)
+   if (Token ~== "{") then
+	cBoneName := parse_identifier()
+   else
+   	cBoneName := SetUID("B")
+
+
+   write(" new bone:",cBoneName)
+
+   jump_after("{")
+
+   Token := "{"
+   while(Token ~== "}") do{
+      Token := ProcessBlock()
+      case (Token) of{
+         "Comment": {}		# used for spaces and other kind of comments
+         "}" 	  : return	# this is the end
+         "{" 	  : Data := tab(find("}")) #cBone->_MeshName = Data; break;
+     	 "Frame"  : ProcessBone( ) #cBone); break;
+         "FrameTransformMatrix": ProcessFrameTransformMatrix() # cBone); break;
+         "Mesh"   : ProcessMesh()   # ; cBone->_MeshName = _LoadMesh->_Name; break;
+         default  :
+            if not (AvoidTemplate()) then
+               stop("ERROR in AvoidTemplate :Unbalanced template")
+
+   	 }
+      }
+end
+
+method ProcessMesh()
+
+   local Text, Token, Data, mesh, nVertices, nFaces, i, v
+
+   mesh := umMesh()
+   current_mesh := mesh
+   put(model_3d.lsFrame[1].lsMesh, mesh )
+
+   Token := move(1) 
+   move(-1)
+   if (Token ~== "{") then
+   	mesh.Name := parse_identifier()
+   else
+   	mesh.Name := SetUID("M")
+
+   jump_after("{")
+   write(" new mesh was created - Mesh: ", mesh.Name)   
+   write("-----")
+   write(move(100))
+   move(-100)
+   write("-----")
+   nVertices := parse_int()   
+   semicolon()
+   write("-----")
+   write(move(100))
+   move(-100)
+   write("-----")
+
+   nextline()
+   
+   write("-----")
+   write(move(100))
+   move(-100)
+   write("-----")
+
+   
+   #write("Number of vertices:", nVertices)
+
+   every i:=1 to nVertices do{
+      v := umVector3()
+      put(mesh.lsVertex, v)
+      
+      ( v.x := parse_real(), semicolon() &
+        v.y := parse_real(), semicolon() &
+        v.z := parse_real(), semicolon()       
+      ) | stop("bad vertex i=", i, " in mesh:", mesh.Name)
+
+      coma() | semicolon()
+      nextline()
+      
+      #write("Vrtx: ", i, " : ", v.x, "," , v.y, ",", v.z )
+      }
+
+   nFaces := parse_int()
+   semicolon()
+   nextline()
+   
+   #write("Number of Faces:", nFaces)   
+   
+   every i:=1 to nFaces do{
+      face := umFace()
+      #if *mesh.lsFace < 1500 then 
+         put (mesh.lsFace, face)
+      
+      # we are assuming that each face has exactly 3 vertices! skip next num
+      ( unused_num := parse_int(), semicolon() ) 
+                  
+      ( put( face.lsVertexIndex, parse_int()+1), coma() &
+        put( face.lsVertexIndex, parse_int()+1), coma() &
+        put( face.lsVertexIndex, parse_int()+1), semicolon()      
+      )  | stop("bad face i=", i, " in mesh:", mesh.Name)
+
+      coma() | semicolon()
+      skip_whitespace()
+      #write("Face: ", i, " : ", face.lsVertexIndex[1] , "," , 
+      #      face.lsVertexIndex[2], "," , face.lsVertexIndex[3] )
+      }
+      
+   
+   Token := "{"
+   while(Token ~== "}") do{
+      Token := ProcessBlock()
+      case Token of {
+         "Comment"		:{} # used for spaces and other kind of comments
+         "}"	  		:  return  # this is the end
+         "MeshNormals"		: ProcessMeshNormals()
+      	 "MeshTextureCoords"	: ProcessMeshTextureCoords()
+         "MeshMaterialList"	: ProcessMeshMaterials()
+         "XSkinMeshHeader"	: AvoidTemplate()
+	 "SkinWeights"		: ProcessSkinWeights()
+         default:
+            if not (AvoidTemplate()) then
+               stop("ERROR in AvoidTemplate :Unbalanced template")
+	 }
+      }
+	#_Object->_Meshes.push_back(_LoadMesh);
+
+
+end
+
+method ProcessMeshTextureCoords()
+   local nTextureCoords, uv, i 
+
+   jump_after("{")
+
+   nTextureCoords := parse_int() 
+   semicolon()
+   nextline()
+   
+   #write("Number of Texture Coords:", nTextureCoords)
+   
+   every i:=1 to nTextureCoords do{
+      uv := umTexVector2()
+      put(current_mesh.lsTextureCoords, uv)
+      
+      ( uv.u := parse_real(), semicolon() &
+        uv.v := parse_real(), semicolon()         
+      ) | stop("bad texture coordinate i=", i, " in mesh:", current_mesh.Name)
+
+      coma() | semicolon()
+      skip_whitespace()
+      
+      #write(" texture coord: ", i, " : ", uv.u, "," , uv.v )
+      }
+
+   jump_after("}")
+end
+
+method ProcessMeshMaterials()
+   local Text_id, Token, nMaterials
+
+   jump_after("{")
+
+   nMaterials := parse_int() 
+   semicolon()
+   nextline()
+
+   #write("Number of Materials :", nMaterials)
+
+   Data := parse_int() # should be same as *(current_mesh.lsFace)
+   semicolon()
+   nextline()
+
+   # store material index directly in the face instead of a separate list
+
+   every i:=1 to *(current_mesh.lsFace) do{
+      # Index is zero based in x file. add 1 because unicon list is 1-based
+      current_mesh.lsFace[i].materialIndex := parse_int() + 1
+      coma() | semicolon()
+      skip_whitespace()
+       #	_LoadMesh->_FaceMaterials[i] = (uint16)TextToNum(Data);
+      }
+   
+   semicolon()
+   skip_whitespace()
+
+   Token := "{"
+   while(Token ~== "}") do{
+      Token := ProcessBlock()
+      case Token of {
+      	 "Comment"	: {}
+         "}"		: return
+   	 "Material"	: ProcessMaterial()
+   	 "{" 		: {
+   	    jump_after("{")
+   	    skip_whitespace()
+   	    Text_id := parse_identifier()
+   	    if \blockTable[Text_id] then{
+   	       current_mesh.addMaterial(blockTable[Text_id])
+   	       }
+   	    jump_after("}")
+
+   	    }
+         default:{
+            if not (AvoidTemplate()) then
+               stop("ERROR in AvoidTemplate :Unbalanced template")
+               }
+	 }#case
+      }# while
+end
+
+method ProcessMeshNormals()
+   local nNormals, i, v
+
+   jump_after("{")
+
+   nNormals := parse_int()
+   semicolon()   
+   nextline()
+   
+   #write("Number of normals:", nNormals)   
+
+   every i:=1 to nNormals do{
+      v := umVector3()
+      #put(current_mesh.lsNormals, v)
+      
+      ( v.x := parse_real(), semicolon() &
+        v.y := parse_real(), semicolon() &
+        v.z := parse_real(), semicolon()       
+      ) | stop("bad mesh normal i=", i, " in mesh:", current_mesh.Name)
+
+      coma() | semicolon()
+      skip_whitespace()
+      
+      #write("normal: ", i, " : ", v.x, "," , v.y, ",", v.z )
+      }
+   
+      parse_int()
+      semicolon()   
+      nextline()
+
+   every i:=1 to *(current_mesh.lsFace) do{
+      
+      ( unused_num := parse_int(), semicolon() ) 
+      
+      skip_whitespace()
+                  
+      (  parse_int() , coma() &
+         parse_int() , coma() &
+         parse_int() , semicolon()      
+      )  | stop("bad face normal i=", i, " in mesh:", current_mesh.Name)
+
+      coma() | semicolon()
+      skip_whitespace()
+      }
+
+   jump_after("}")
+end
+
+method ProcessMaterial(to_table)
+
+   local Text_id, Token, newMaterial
+   
+   newMaterial := umMaterial()
+   
+   if \to_table then{
+      skip_whitespace()
+      if move(1)~=="{" then{
+         move(-1)
+         Text_id := parse_identifier()
+         #write(" block material : ", Text_id)
+         }
+      else
+         move(-1)
+      }
+
+    jump_after("{")
+
+   every i:=1 to 4 do {
+   	newMaterial.diffuse[i]:= parse_real()
+   	semicolon()
+      }
+   semicolon()
+   skip_whitespace()
+   
+   newMaterial.power:= parse_real()
+   semicolon()
+   skip_whitespace()
+  
+   every i:=1 to 3 do {
+   	newMaterial.specular[i]:= parse_real()
+   	semicolon()
+      }
+   semicolon()
+   skip_whitespace()
+  
+   every i:=1 to 3 do {
+   	newMaterial.emissive[i]:= parse_real()
+   	semicolon()
+      }
+   semicolon()
+   skip_whitespace()
+
+   Token := "{"
+   while(Token ~== "}") do {
+      Token := ProcessBlock()
+      case Token of {
+         "Comment"	: {}
+         "}"		:{
+            if /Text_id then
+               current_mesh.addMaterial(newMaterial)
+            else
+               blockTable[Text_id] := newMaterial
+
+            return
+            }
+      	 "TextureFilename":{
+      	    jump_after("{")
+            #jump_after("\"") | stop("error in texture file name")
+            tab(upto('"'))
+            move(1)
+            newMaterial.textureFileName := tab(upto('"')) | 
+                        stop("error in texture file name")
+            if map(newMaterial.textureFileName[-4:0]) ~== ".gif" then 
+                     newMaterial.textureFileName := 
+                     map(newMaterial.textureFileName[1:-4])||".gif"
+
+            jump_after("}")
+            
+            if newMaterial.textureFileName[1]=="." then 
+               newMaterial.textureFileName := newMaterial.textureFileName[5:0]
+            
+#ifdef _UNIX
+            newMaterial.textureFileName := replace_slash(newMaterial.textureFileName)
+#endif
+            write(" new texture file : ", newMaterial.textureFileName )
+            #if not (exists(newMaterial.textureFileName)) then
+            #   write(" file not found..!! ")
+            }
+         default:{
+            AvoidTemplate()
+            }
+         } #case
+   }# while
+
+   if /Text_id then
+      current_mesh.addMaterial(newMaterial)
+   else
+      blockTable[Text_id] := newMaterial
+
+end
+
+method ProcessSkinWeights()
+find("{")
+AvoidTemplate()
+
+end
+
+method ProcessAnimationSets()
+find("{")
+AvoidTemplate()
+
+end
+
+method ProcessAnimations() #Frm::AnimationSet* &pAS);
+find("{")
+AvoidTemplate()
+
+end
+
+method ProcessAnimationKeys() #Frm::Animation* &pA);
+find("{")
+AvoidTemplate()
+end
+
+method MapMeshToBones() #Frm::Bone* &pBone);
+end
+
+
+#############
+#############
+#############
+
+
+initially()
+
+   blockTable := table()
+   X_TemplateID := table()
+   insert( X_TemplateID,
+   	  "template" , "template",
+   	  "FrameTransformMatrix", "FrameTransformMatrix",
+   	  "Frame", "Frame",
+   	  "XSkinMeshHeader", "XSkinMeshHeader",
+   	  "MeshTextureCoords", "MeshTextureCoords",
+   	  "MeshMaterialList", "MeshMaterialList",
+   	  "MeshNormals", "MeshNormals",
+   	  "Mesh", "Mesh",
+   	  "Material", "Material",
+   	  "SkinWeights", "SkinWeights",
+   	  "TextureFilename", "TextureFilename",
+   	  "AnimationSet", "AnimationSet",
+   	  "AnimationKey", "AnimationKey",
+   	  "Animation", "Animation",
+   	  "Header", "Header"
+   	  )
+
+end
