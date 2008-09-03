@@ -1,4 +1,9 @@
 
+#
+# File:   Model3D.icn
+# Author: Jafar Al-Gharaibeh
+#
+
 record umVector3 (    # 3D coordinates
    x, y, z
 )
@@ -15,6 +20,7 @@ class umFace (
    lsVertexIndex,               # list of vertices indecies
    lsNormals,              # *lsVertex*3
    texIndex,
+   materialIndex,
    lsTex                  # *lsVertex*2
 
    )
@@ -24,17 +30,15 @@ class umFace (
       lsTex := []
 end
 
-
 class umMatrix4x4(
-   m                 # 4x4 matrix
+   matx                 # 4x4 matrix
    )
-   initially
-     m:=list(4)
-     m[1]:=list(4,0)
-     m[2]:=list(4,0)
-     m[3]:=list(4,0)
-     m[4]:=list(4,0)
+   method setMatrix(L)
+      matx := L
+   end
 
+   initially
+     matx:=list(16)
 end
 
 class umMaterial(
@@ -61,9 +65,11 @@ end
 class umMesh (
    Name,
    lsVertex,            # list of vertices (3D Vectors)
+   lsTextureCoords,
    lsTexture,
    lsMaterial,          # list of materilas
    lsFace,              # list of faces
+   matTransformation,
 
    order,
    display_list_item,
@@ -77,7 +83,7 @@ class umMesh (
 
    )
 
-method renderOffline()  # returns display list item 
+   method renderOffline()  # returns display list item 
       local face, L, uv
       L := []
       #Ltex := []
@@ -88,17 +94,17 @@ method renderOffline()  # returns display list item
             #every uv := !face.lsTex do{
             #   put(Ltex, uv.u )
             #   put(Ltex, uv.v )
-         #}
+            #   }
       }
 
-        # construct a display entry 
+        # construct a display list entry 
          push(L, 176)         # redraw code for FillPolygon
          push(L,"FillPolygon")
          display_list_item := L
          return L
    end
 
-method render()  # returns a unicon display list index
+   method renderrrr()  # returns a unicon display list index
 
       local face, L, Ltex, currTex, uv, meshmod
       #write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
@@ -115,20 +121,21 @@ method render()  # returns a unicon display list index
          }
       }
 
+         meshmod :=  WAttrib("meshmode")
+         WAttrib("texmode=on","meshmode=triangles")
+	 
 	 currTex:=1 
          if *Ltex > 1 then
             Texcoord ! Ltex
 
-         if currTex~=face.texIndex then
-         {
-            currTex := face.texIndex
-            Texture(lsTexture[currTex])
-         }
+         #if currTex~=face.texIndex then
+         #{
+         #   currTex := face.texIndex
+         #   Texture(lsTexture[currTex])
+         #}
 
-         meshmod :=  WAttrib("meshmode")
-         WAttrib("texmode=on","meshmode=triangles")
-         if *lsTexture > 0 then{
-            Texture(lsTexture[1])
+         if *lsMaterial > 0 then{
+            Texture(lsMaterial[1].textureFileName | "tiny_skin.gif")
             #write(" texture is :", WAttrib("texmode"),"  file:",lsTexture[1])
          }
 
@@ -144,13 +151,110 @@ method render()  # returns a unicon display list index
          return display_list_index
    end
 
+   method render()  # returns a unicon display list index
+
+   local face, L, Ltex, currentMaterial, uv, meshmod, i
+   write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
+
+   
+   meshmod :=  WAttrib("meshmode")
+   WAttrib("texmode=on","meshmode=triangles")
+
+   write (" materials = ", *lsMaterial)
+   if *lsMaterial>0 then
+      write(lsMaterial[1].textureFileName)
+   i:=1
+   while i <= *lsFace do{
+      L := []
+      Ltex := []
+      
+      if \(lsFace[i].materialIndex) then{
+         currentMaterial := lsFace[i].materialIndex
+         faceMaterial := lsFace[i].materialIndex
+         }
+      else{
+         currentMaterial := 1
+         faceMaterial := 1
+         }
+         
+         
+
+
+      while *L <9000 & i<= *lsFace & currentMaterial= faceMaterial do{
+         face := lsFace[i]
+         every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
+         
+         if *(face.lsTex)>=3 then
+            every uv := !face.lsTex do{
+               put(Ltex, uv.u )
+               put(Ltex, uv.v )
+               }
+          else
+            every uv := lsTextureCoords[ !face.lsVertexIndex ] do{
+               put(Ltex, uv.u )
+               put(Ltex, uv.v )
+               }
+         if \(lsFace[i].materialIndex) then
+            faceMaterial := lsFace[i].materialIndex
+         else
+            faceMaterial := currentMaterial
+
+         i +:= 1
+         }
+
+	 
+         if *Ltex > 1 then
+            Texcoord ! Ltex
+
+
+         if *lsMaterial > 0 then{
+            if \lsMaterial[currentMaterial].textureFileName then{
+               write("TEXTURE: ", lsMaterial[currentMaterial].textureFileName)
+               Texture(lsMaterial[currentMaterial].textureFileName )
+               }
+
+            #write(" texture is :", WAttrib("texmode"),"  file:",lsTexture[1])
+         }
+
+         FillPolygon ! L         
+      } # while
+         
+         display_list_index := *(WindowContents())
+         
+
+         #write (image(disply_list_item))
+         #write (display_list_index)
+
+         WAttrib("texmode=off")
+         WAttrib("meshmode="||string(meshmod))
+         
+         return display_list_index
+   end
+
+   method flatten_tex()
+      i:=1
+      every face := !lsFace do{
+         
+          
+          }
+   end
+
+   method addMaterial(newMaterial)
+      write(" -------")
+      write( " material added ", image(newMaterial), "  file: ", newMaterial.textureFileName )
+      put(lsMaterial, newMaterial)
+   end
 
    initially
 
       Name:="uniconMesh"
       lsVertex:=list()
+      lsTextureCoords := list()
       lsTexture:=list()
+      lsMaterial := list()
       lsFace:=list()
+
+      matTransformation := umMatrix4x4()
 
       display_list_item :=  []
       display_list_index := &null
@@ -166,7 +270,6 @@ class umFrame(
       Name,
       section,
       renderedFrame,
-      matTransformation,
 
       T,
       Rx, Ry, Rz,
@@ -224,6 +327,15 @@ class umFrame(
          put(render_list, mesh.renderOffline() )
    end
 
+   method addMesh(mesh)
+      put(lsMesh, mesh)
+   end
+
+   method flatten_tex()
+      every mesh := !lsMesh do
+          mesh.flatten_tex()
+   end
+
    method getFrames()
 
       L:=[]
@@ -260,10 +372,7 @@ class umFrame(
    end
 
    initially
-
       Name := "uniconFrame"
-
-      matTransformation := umMatrix4x4()
       lsMesh := list()      
 end # Class Frame
 
@@ -291,88 +400,20 @@ class umModel(
    )
    
    method load( fname, what_state )
-      local face, mesh, new_frames, frame, tri, s3dpart, s3dfin, i, frm, j, tex_fname, tex_fname2
-   s3dfin := S3DFile()
-      if s3dfin.loads3d(fname) then
-      {
-	 new_frames := [] 
-         every s3dpart := !s3dfin.partRecs do
-         {
-
-            every frm:=1 to 24 do{
-            mesh  := umMesh()
-            frame := umFrame()
-            if \s3dpart.partName then
-               frame.Name := s3dpart.partName
-
-            put (frame.lsMesh, mesh)
-            put (new_frames, frame )
-
-
-
-            every tex_fname := !s3dfin.textureRecs do
-            {
-               if tex_fname[-1] == "\r" then tex_fname := tex_fname[1:-1]
-               if map(tex_fname[-4:0]) ~== ".gif" then 
-                     tex_fname := map(tex_fname[1:-4])||".gif"
-
-               if not exists(tex_fname) then{
-                  i:=find (file_name(fname), fname)
-                  tex_fname2 := fname[1:i] || file_name(tex_fname)
-                  if exists(tex_fname2) then
-                        tex_fname := tex_fname2
-                  else if exists(file_name(tex_fname)) then
-                     tex_fname := file_name(tex_fname)
-                  else
-                     write(" Error: texture (", tex_fname, ") doesn't exist for 3D model: ", fname)
-               }
-               put (mesh.lsTexture, tex_fname)
-            }
-
-            # Texture(textureRecs[tri.textureIndex + 1]) |
-            #                           stop("can't set texture ",
-            #                   textureRecs[tri.textureIndex + 1])
-
-
-
-            j:=(frm-1)*s3dpart.vertexCount
-            
-            every i:= (s3dpart.firstVertexIndex+1 ) to ( s3dpart.firstVertexIndex + s3dpart.vertexCount) do{
-               #  if i%100 = 0 then write( "  x=",s3dfin.vertexRecs[i+j].x, 
-               #                            "  y=",s3dfin.vertexRecs[i+j].y, 
-               #                            "  z=",s3dfin.vertexRecs[i+j].z)
-                put( mesh.lsVertex, umVector3( s3dfin.vertexRecs[i+j].x, s3dfin.vertexRecs[i+j].y, s3dfin.vertexRecs[i+j].z ))
-             }
-
-            every i := s3dpart.firstTriIndex+1 to ( s3dpart.firstTriIndex + s3dpart.triCount) do {
-                 face := umFace()
-                 tri := s3dfin.triangleRecs[i]
-                 put( face.lsVertexIndex, (tri.vi1+1) ) 
-                 put( face.lsVertexIndex, (tri.vi2+1) )
-                 put( face.lsVertexIndex, (tri.vi3+1) )
-
-                 put( face.lsTex, umTexVector2( tri.u1, tri.v1  ))
-                 put( face.lsTex, umTexVector2( tri.u2, tri.v2  ))
-                 put( face.lsTex, umTexVector2( tri.u3, tri.v3  ))
-
-                 face.texIndex := tri.textureIndex+1
-
-                 put ( mesh.lsFace, face )
-                
-            } # every i
-            }
-         } #every part
-
-
-
-      }
-      else # should try other file formats in the future!
-         return fail
-
+   local tmp_cs
+     tmp_cs := current_state
      state_seq +:= 1
      current_state := what_state | string(state_seq)
-     TFrameLists[current_state]:= new_frames
-     /lsFrame := new_frames
+
+      if load3DModel(fname, self) then
+      {
+	write(fname, " model file was loaded successfully!!")
+      }
+      else{ 
+         current_state := tmp_cs
+         return fail
+         }
+
      initFrameTable()
      whichFrame := 1
      return
@@ -408,8 +449,11 @@ class umModel(
       Ry := Rotate(0, 0, 1, 0)
       Rz := Rotate(0, 0, 0, 1)
       
-      whereToRender := lsFrame[whichFrame].render()    # render one frame
-      renderOffline(whereToRender)		     # and the rest are offline and let them remember where to render
+      # render one frame
+      # and the rest are offline and let them remember where to render
+
+      whereToRender := lsFrame[whichFrame].render()    
+      renderOffline(whereToRender)
 
       PopMatrix()
    end
@@ -505,6 +549,10 @@ class umModel(
       
    end
 
+   method addFrame(frm)
+       /lsFrame := list()   # need to be fixed before this point :-)
+      put(lsFrame, frm)
+   end
 
    method initFrameTable()
       local f
@@ -516,6 +564,11 @@ class umModel(
       every f:= !(!lsFrame).getFrames()  do
             tAllFrames[f.Name]:= f
 
+   end
+
+   method flatten_tex()
+      every frame := !lsFrame do
+          frame.flatten_tex()
    end
 
    method hasPart(partName)
@@ -597,3 +650,26 @@ class umModel(
       whichFrame := 1
       state_seq := 0
 end
+
+#####################################
+#
+#  load3DModel() should be the IO interface between umModel 
+#  and different 3d model file formats
+#
+#####################################
+
+procedure load3DModel(filename, newmodel)
+
+    if map(filename[-4:0]) == ".s3d" then
+       fin := S3DFile()
+    else if map(filename[-2:0]) == ".x" then
+       fin := XFile()
+    else
+       fail
+
+    if fin.load(filename, newmodel) then
+       return
+    else
+       fail
+end
+
