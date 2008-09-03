@@ -1,6 +1,7 @@
 #
 # File:   S3Dparse.icn
 # Author: Clinton Jeffery
+# Modified by : Jafar Al-Gharaibeh
 #
 # It might be best to write a YACC grammar for parsing
 # .s3d files but let us first consider a handwritten parse
@@ -54,18 +55,92 @@ method s3dtexcoord(u,v)
 end
 
 
-method loads3d(filename)
-   local fin, s
-   static foo
-   initial foo := [ ]
-   if map(filename[-4:0]) ~=== ".s3d" then filename ||:= ".s3d"
+method load(filename, m3d)
+   local fin, s, face, mesh, new_frames, frame, tri, s3dpart, i, frm, j, tex_fname, tex_fname2
+
    fin := open(filename) | stop("can't open ", filename)
    s := reads(fin, 100000000) | stop("empty s3d file?!")
    close(fin)
-   put(foo, s)
+
    s ? {
       S3Dparse()
       }
+
+   new_frames := [] 
+      every s3dpart := !partRecs do
+         {
+
+            every frm:=1 to 24 do{
+            mesh  := umMesh()
+            frame := umFrame()
+            if \s3dpart.partName then
+               frame.Name := s3dpart.partName
+
+            put (frame.lsMesh, mesh)
+            put (new_frames, frame )
+
+
+
+            every tex_fname := !textureRecs do
+            {
+               if tex_fname[-1] == "\r" then tex_fname := tex_fname[1:-1]
+               if map(tex_fname[-4:0]) ~== ".gif" then 
+                     tex_fname := map(tex_fname[1:-4])||".gif"
+
+               if not exists(tex_fname) then{
+                  i:=find (file_name(filename), filename)
+                  tex_fname2 := filename[1:i] || file_name(tex_fname)
+                  if exists(tex_fname2) then
+                        tex_fname := tex_fname2
+                  else if exists(file_name(tex_fname)) then
+                     tex_fname := file_name(tex_fname)
+                  else
+                     write(" Error: texture (", tex_fname, ") doesn't exist for 3D model: ", filename)
+               }
+               newMaterial := umMaterial()
+               newMaterial.textureFileName := tex_fname
+               put (mesh.lsTexture, tex_fname)
+               
+               put (mesh.lsMaterial, newMaterial)
+            }
+
+            # Texture(textureRecs[tri.textureIndex + 1]) |
+            #                           stop("can't set texture ",
+            #                   textureRecs[tri.textureIndex + 1])
+
+
+
+            j:=(frm-1)*s3dpart.vertexCount
+            
+            every i:= (s3dpart.firstVertexIndex+1 ) to ( s3dpart.firstVertexIndex + s3dpart.vertexCount) do{
+               #  if i%100 = 0 then write( "  x=",vertexRecs[i+j].x, 
+               #                            "  y=",vertexRecs[i+j].y, 
+               #                            "  z=",vertexRecs[i+j].z)
+                put( mesh.lsVertex, umVector3( vertexRecs[i+j].x, vertexRecs[i+j].y, vertexRecs[i+j].z ))
+             }
+
+            every i := s3dpart.firstTriIndex+1 to ( s3dpart.firstTriIndex + s3dpart.triCount) do {
+                 face := umFace()
+                 tri := triangleRecs[i]
+                 put( face.lsVertexIndex, (tri.vi1+1) ) 
+                 put( face.lsVertexIndex, (tri.vi2+1) )
+                 put( face.lsVertexIndex, (tri.vi3+1) )
+
+                 put( face.lsTex, umTexVector2( tri.u1, tri.v1  ))
+                 put( face.lsTex, umTexVector2( tri.u2, tri.v2  ))
+                 put( face.lsTex, umTexVector2( tri.u3, tri.v3  ))
+
+                 face.texIndex := tri.textureIndex+1
+
+                 put ( mesh.lsFace, face )
+                
+            } # every i
+            }
+         } #every part
+
+     m3d.TFrameLists[m3d.current_state]:= new_frames
+     /(m3d.lsFrame) := new_frames
+
    return
 end
 
