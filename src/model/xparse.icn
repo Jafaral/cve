@@ -7,16 +7,22 @@ class XFile(
 
      majorVersion,
      minorVersion,
-     
-     model_3d,
+
+     current_frame,
      current_mesh,
      X_TemplateID,
      
-     blockTable,
+     filename,
+
+     blockTable
 )
 
 
-method load(filename, m3d)
+method load(fname)
+  
+    local s, new_frames, fin
+
+   filename := fname
 
    fin := open(filename) | stop("can't open ", filename)
    s := reads(fin, 16) | stop("empty x file?!")
@@ -27,17 +33,19 @@ method load(filename, m3d)
       
    close(fin)
 
-   model_3d := m3d
-   newframe := umFrame()
+   #model_3d := m3d
+   current_frame := umFrame()
+   new_frames := list()
+   put(new_frames, current_frame)
 
-   model_3d.addFrame(newframe)
+   #model_3d.addFrame(newframe)
 
    s ? {         
       Xparse()
       }
       
 
-   return
+   return new_frames
 end
 
 method checkHeader(s)
@@ -51,6 +59,9 @@ method checkHeader(s)
    return
 end
 
+method exists(fname)
+   return close(open(fname))
+end
 
 # parse a bunch of digits
 
@@ -205,6 +216,7 @@ method ProcessBlock()
 end
 
 method BlockID(text)
+local tID
    #if (eof())
    #	return "Comment";
 
@@ -221,7 +233,7 @@ method BlockID(text)
       return tID
       }
 
-   write("Unknown Block: ", text)
+   #write("Unknown Block: ", text)
    return "unknown"
 end
 
@@ -287,7 +299,7 @@ method ProcessFrameTransformMatrix() #Frm::Bone* &pB);
 end
 
 method ProcessBone()
-   local Token, Data
+   local Token, Data, cBoneName
 
    Token := move(1)
    move(-1)
@@ -297,7 +309,7 @@ method ProcessBone()
    	cBoneName := SetUID("B")
 
 
-   write(" new bone:",cBoneName)
+   #write(" new bone:",cBoneName)
 
    jump_after("{")
 
@@ -321,11 +333,11 @@ end
 
 method ProcessMesh()
 
-   local Text, Token, Data, mesh, nVertices, nFaces, i, v
+   local Text, Token, Data, mesh, nVertices, nFaces, i, v, face, unused_num
 
    mesh := umMesh()
    current_mesh := mesh
-   put(model_3d.lsFrame[1].lsMesh, mesh )
+   put(current_frame.lsMesh, mesh )
 
    Token := move(1) 
    move(-1)
@@ -335,26 +347,12 @@ method ProcessMesh()
    	mesh.Name := SetUID("M")
 
    jump_after("{")
-   write(" new mesh was created - Mesh: ", mesh.Name)   
-   write("-----")
-   write(move(100))
-   move(-100)
-   write("-----")
+#   write(" new mesh was created - Mesh: ", mesh.Name)   
+
    nVertices := parse_int()   
    semicolon()
-   write("-----")
-   write(move(100))
-   move(-100)
-   write("-----")
-
    nextline()
-   
-   write("-----")
-   write(move(100))
-   move(-100)
-   write("-----")
 
-   
    #write("Number of vertices:", nVertices)
 
    every i:=1 to nVertices do{
@@ -448,7 +446,7 @@ method ProcessMeshTextureCoords()
 end
 
 method ProcessMeshMaterials()
-   local Text_id, Token, nMaterials
+   local Text_id, Token, nMaterials, Data, i
 
    jump_after("{")
 
@@ -501,7 +499,7 @@ method ProcessMeshMaterials()
 end
 
 method ProcessMeshNormals()
-   local nNormals, i, v
+   local nNormals, i, v, unused_num
 
    jump_after("{")
 
@@ -550,7 +548,7 @@ end
 
 method ProcessMaterial(to_table)
 
-   local Text_id, Token, newMaterial
+   local Text_id, Token, newMaterial, i, tex_fname2, tex_fname
    
    newMaterial := umMaterial()
    
@@ -610,21 +608,32 @@ method ProcessMaterial(to_table)
             #jump_after("\"") | stop("error in texture file name")
             tab(upto('"'))
             move(1)
-            newMaterial.textureFileName := tab(upto('"')) | 
-                        stop("error in texture file name")
-            if map(newMaterial.textureFileName[-4:0]) ~== ".gif" then 
-                     newMaterial.textureFileName := 
-                     map(newMaterial.textureFileName[1:-4])||".gif"
+            tex_fname := tab(upto('"')) | stop("error in texture file name")
+            if map(tex_fname[-4:0]) ~== ".gif" then 
+               tex_fname := map(tex_fname[1:-4])||".gif"
+
+            if not exists(tex_fname) then{
+               i:=find (file_name(filename), filename)
+               tex_fname2 := filename[1:i] || file_name(tex_fname)
+               if exists(tex_fname2) then
+                  tex_fname := tex_fname2
+               else if exists(file_name(tex_fname)) then
+                  tex_fname := file_name(tex_fname)
+               else
+                  write(" Error: texture (", tex_fname, ") doesn't exist for 3D model: ", filename)
+               }
+
+            newMaterial.textureFileName := tex_fname
 
             jump_after("}")
-            
+
             if newMaterial.textureFileName[1]=="." then 
                newMaterial.textureFileName := newMaterial.textureFileName[5:0]
             
 #ifdef _UNIX
             newMaterial.textureFileName := replace_slash(newMaterial.textureFileName)
 #endif
-            write(" new texture file : ", newMaterial.textureFileName )
+            #write(" new texture file : ", newMaterial.textureFileName )
             #if not (exists(newMaterial.textureFileName)) then
             #   write(" file not found..!! ")
             }

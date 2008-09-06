@@ -78,8 +78,8 @@ class umMesh (
    #Simple Info for collision detection etc
    Radius,
    Center,
-   MinBoundingBox,      # 3D Vector
-   MaxBoundingBox       # 3D Vector
+   MinBoundary,      # 3D Vector
+   MaxBoundary       # 3D Vector
 
    )
 
@@ -104,65 +104,22 @@ class umMesh (
          return L
    end
 
-   method renderrrr()  # returns a unicon display list index
-
-      local face, L, Ltex, currTex, uv, meshmod
-      #write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
-
-      L := []
-      Ltex := []
-
-      every face := !lsFace do
-      {
-            every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
-            every uv := !face.lsTex do{
-               put(Ltex, uv.u )
-               put(Ltex, uv.v )
-         }
-      }
-
-         meshmod :=  WAttrib("meshmode")
-         WAttrib("texmode=on","meshmode=triangles")
-	 
-	 currTex:=1 
-         if *Ltex > 1 then
-            Texcoord ! Ltex
-
-         #if currTex~=face.texIndex then
-         #{
-         #   currTex := face.texIndex
-         #   Texture(lsTexture[currTex])
-         #}
-
-         if *lsMaterial > 0 then{
-            Texture(lsMaterial[1].textureFileName | "tiny_skin.gif")
-            #write(" texture is :", WAttrib("texmode"),"  file:",lsTexture[1])
-         }
-
-         FillPolygon ! L
-         display_list_index := *(WindowContents())
-
-         #write (image(disply_list_item))
-         #write (display_list_index)
-
-         WAttrib("texmode=off")
-         WAttrib("meshmode="||string(meshmod))
-         
-         return display_list_index
-   end
-
    method render()  # returns a unicon display list index
 
-   local face, L, Ltex, currentMaterial, uv, meshmod, i
-   write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
+   local face, L, Ltex, currentMaterial, oldMaterial, 
+         faceMaterial,  uv, meshmod, i
+   #write ( "  rendering Mesh......   vx=", *lsVertex, "   faces=", *lsFace)
 
    
    meshmod :=  WAttrib("meshmode")
    WAttrib("texmode=on","meshmode=triangles")
 
-   write (" materials = ", *lsMaterial)
-   if *lsMaterial>0 then
-      write(lsMaterial[1].textureFileName)
+   #write (" materials = ", *lsMaterial)
+   #if *lsMaterial>0 then
+   #   write(lsMaterial[1].textureFileName)
+
+   oldMaterial := -1
+
    i:=1
    while i <= *lsFace do{
       L := []
@@ -176,9 +133,6 @@ class umMesh (
          currentMaterial := 1
          faceMaterial := 1
          }
-         
-         
-
 
       while *L <9000 & i<= *lsFace & currentMaterial= faceMaterial do{
          face := lsFace[i]
@@ -207,10 +161,11 @@ class umMesh (
             Texcoord ! Ltex
 
 
-         if *lsMaterial > 0 then{
+         if *lsMaterial > 0 & oldMaterial~=currentMaterial then{
             if \lsMaterial[currentMaterial].textureFileName then{
-               write("TEXTURE: ", lsMaterial[currentMaterial].textureFileName)
+               #write("TEXTURE: ", lsMaterial[currentMaterial].textureFileName)
                Texture(lsMaterial[currentMaterial].textureFileName )
+               oldMaterial := currentMaterial
                }
 
             #write(" texture is :", WAttrib("texmode"),"  file:",lsTexture[1])
@@ -232,17 +187,52 @@ class umMesh (
    end
 
    method flatten_tex()
-      i:=1
-      every face := !lsFace do{
-         
-          
-          }
+   
    end
 
    method addMaterial(newMaterial)
-      write(" -------")
-      write( " material added ", image(newMaterial), "  file: ", newMaterial.textureFileName )
       put(lsMaterial, newMaterial)
+   end
+
+   method findBoundaries()
+      local face, maxv, minv, v
+      maxv := umVector3()
+      face := lsFace[1]
+
+      minv := copy(lsVertex[1])
+      maxv := copy(lsVertex[1])
+
+      every v := !lsVertex do {
+         if minv.x > v.x then
+            minv.x := v.x
+         else 
+         if maxv.x < v.x then
+            maxv.x := v.x
+
+         if minv.y > v.y then
+            minv.y := v.y
+         else 
+         if maxv.y < v.y then
+            maxv.y := v.y
+
+         if minv.z > v.z then
+            minv.z := v.z
+         else 
+         if maxv.z < v.z then
+            maxv.z := v.z
+         }
+
+      MinBoundary := minv
+      MaxBoundary := maxv
+   end
+   
+   method scaleBy(s)
+   local v
+      every v := !lsVertex do{
+         v.x *:= s
+         v.y *:= s
+         v.z *:= s
+         }
    end
 
    initially
@@ -261,8 +251,8 @@ class umMesh (
 
       Radius := 0.0
       Center := 0.0
-      MinBoundingBox := umVector3()
-      MaxBoundingBox := umVector3()
+      MinBoundary := umVector3()
+      MaxBoundary := umVector3()
 end # Class Mesh
 
 ##########################   class umFrame
@@ -330,19 +320,22 @@ class umFrame(
    method addMesh(mesh)
       put(lsMesh, mesh)
    end
+   
+   method scaleBy(s)
+      every (!lsMesh).scaleBy(s)
+   end
 
    method flatten_tex()
-      every mesh := !lsMesh do
-          mesh.flatten_tex()
+      every (!lsMesh).flatten_tex()
    end
 
    method getFrames()
 
-      L:=[]
+      #L:=[]
       #every put(L, !lsFrame )
       #every put(L, !(!lsFrame).getFrames() )
 
-      return L
+      #return L
    end
 
    method move(Tx,Ty,Tz)
@@ -381,9 +374,16 @@ end # Class Frame
 class umModel(
 
       Name,
+      
+      fileName,
 
       T,
       Rx, Ry, Rz,
+      
+      MinBoundary,
+      MaxBoundary,
+      
+      ScaleValue,
       
       whichFrame,
 
@@ -400,22 +400,26 @@ class umModel(
    )
    
    method load( fname, what_state )
-   local tmp_cs
+   local tmp_cs, new_frames
      tmp_cs := current_state
      state_seq +:= 1
      current_state := what_state | string(state_seq)
 
-      if load3DModel(fname, self) then
-      {
-	write(fname, " model file was loaded successfully!!")
-      }
-      else{ 
+      if not (new_frames := load3DModel(fname) ) then{
          current_state := tmp_cs
          return fail
          }
 
+      write(fname, " model file was loaded successfully!!")
+
+      fileName := fname
+
+      TFrameLists[current_state]:= new_frames
+     /lsFrame := new_frames
+
      initFrameTable()
      whichFrame := 1
+
      return
    end
 
@@ -442,8 +446,9 @@ class umModel(
    method render()
       local frame, whereToRender
 
-      write(" \nRendering model...................................... ", Name , " frame=", whichFrame)
+      write(" \nRendering model............... ", Name )
       PushMatrix()
+      #Scale( ScaleValue, ScaleValue, ScaleValue )
       T  := Translate(0, 0, 0)
       Rx := Rotate(0, 1, 0, 0)
       Ry := Rotate(0, 0, 1, 0)
@@ -546,13 +551,83 @@ class umModel(
                                  tmesh.lsVertex[i].z * parcent
             }
        }
-      
+
    end
 
-   method addFrame(frm)
-       /lsFrame := list()   # need to be fixed before this point :-)
-      put(lsFrame, frm)
+   # scale the model by the adjust_value acoording to the adjust_axis
+   # note : this scale adjustment is uniform.
+   method adjustScale(adjust_value, adjust_axis)
+      local d, frame
+      
+      findBoundaries()
+      
+      /adjust_value := 1.0
+      /adjust_axis := "y"
+      
+      case adjust_axis of{
+         "y" : d := MaxBoundary.x - MinBoundary.x
+         "x" : d := MaxBoundary.y - MinBoundary.y
+         "z" : d := MaxBoundary.z - MinBoundary.z
+         default:{
+            write(" wrong scale axis! ", adjust_axis )
+            fail
+            }
+         }
+
+      ScaleValue := real(adjust_value) / d
+
+      every frame := !!TFrameLists do
+         frame.scaleBy(ScaleValue)
+
+      #write("Max x, y ,z :", MaxBoundary.x, ", ", 
+      #                       MaxBoundary.y, ", ", 
+      #                       MaxBoundary.z)
+	
+      #write("Min x, y ,z :", MinBoundary.x, ", ", 
+      #                       MinBoundary.y, ", ", 
+      #                       MinBoundary.z)
+	
    end
+
+   method findBoundaries()
+      local i, frame, mesh 
+	
+      every mesh := !(lsFrame[1].lsMesh) do{
+         mesh.findBoundaries()
+         MinBoundary := mesh.MinBoundary
+         MaxBoundary := mesh.MaxBoundary
+         }
+	return
+       every i:=2 to  *lsFrame do{
+          mesh := lsFrame[i]
+          every mesh := !frame.lsMesh do{
+             mesh.findBoundaries()
+
+             if MinBoundary.x > mesh.MinBoundary.x then
+                MinBoundary.x := mesh.MinBoundary.x
+             else
+             if MaxBoundary.x < mesh.MaxBoundary.x then
+                MaxBoundary.x := mesh.MaxBoundary.x
+
+             if MinBoundary.y > mesh.MinBoundary.y then
+                MinBoundary.y := mesh.MinBoundary.y
+             else
+             if MaxBoundary.y < mesh.MaxBoundary.y then
+                MaxBoundary.y := mesh.MaxBoundary.y
+
+             if MinBoundary.z > mesh.MinBoundary.z then
+                MinBoundary.z := mesh.MinBoundary.z
+             else
+             if MaxBoundary.z < mesh.MaxBoundary.z then
+                MaxBoundary.z := mesh.MaxBoundary.z
+             }
+          }
+   end
+
+   #method addFrame(frm)
+     #  /lsFrame := list()   # need to be fixed before this point :-)
+    #  put(lsFrame, frm)
+   #end
 
    method initFrameTable()
       local f
@@ -567,8 +642,7 @@ class umModel(
    end
 
    method flatten_tex()
-      every frame := !lsFrame do
-          frame.flatten_tex()
+      every (!lsFrame).flatten_tex()
    end
 
    method hasPart(partName)
@@ -616,6 +690,7 @@ class umModel(
    end
 
    method getPartsNames()
+      local L
       L:=[]
       every put(L, key(tAllFrames))
       return L
@@ -649,6 +724,7 @@ class umModel(
       tAnimation:=table(&null)
       whichFrame := 1
       state_seq := 0
+      ScaleValue := 1
 end
 
 #####################################
@@ -658,8 +734,8 @@ end
 #
 #####################################
 
-procedure load3DModel(filename, newmodel)
-
+procedure load3DModel(filename)
+   local fin, new_frames
     if map(filename[-4:0]) == ".s3d" then
        fin := S3DFile()
     else if map(filename[-2:0]) == ".x" then
@@ -667,8 +743,8 @@ procedure load3DModel(filename, newmodel)
     else
        fail
 
-    if fin.load(filename, newmodel) then
-       return
+    if new_frames := fin.load(filename) then
+       return new_frames
     else
        fail
 end
