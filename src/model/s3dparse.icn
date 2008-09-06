@@ -10,18 +10,7 @@
 # reads that in and invokes a string scanning environment on it:
 #
 
-$ifdef MAIN
 
-procedure main(av)
-   loads3d(av[1])
-   #write("parsed ", *partRecs, " parts, ", *textureRecs, " textures, ",
-   # *triangleRecs, " triangles, ", *vertexRecs, " vertices")
-end
-
-$endif
-
-
-# partRecord is not a class, because it has no methods.
 record partRecord(firstVertexIndex, vertexCount,
         firstTriIndex, triCount, partName)
 record triangleRecord(textureIndex, vi1,u1,v1, vi2,u2,v2, vi3,u3,v3)
@@ -56,7 +45,8 @@ end
 
 
 method load(filename, m3d)
-   local fin, s, face, mesh, new_frames, frame, tri, s3dpart, i, frm, j, tex_fname, tex_fname2
+   local fin, s, face, mesh, new_frames, frame, tri, s3dpart, i, frm, j, 
+         tex_fname, tex_fname2, newMaterial
 
    fin := open(filename) | stop("can't open ", filename)
    s := reads(fin, 100000000) | stop("empty s3d file?!")
@@ -133,15 +123,12 @@ method load(filename, m3d)
                  face.texIndex := tri.textureIndex+1
 
                  put ( mesh.lsFace, face )
-                
+
             } # every i
             }
          } #every part
 
-     m3d.TFrameLists[m3d.current_state]:= new_frames
-     /(m3d.lsFrame) := new_frames
-
-   return
+   return new_frames
 end
 
 # Principle: a Bit of Bottom Up Engineering
@@ -152,6 +139,10 @@ method comment(howMany : 1) # aka skipLine
    if not ="//" then write("warning, expected comment at ", tab(find("\n")))
    every i := 1 to howMany do tab(find("\n")+1)
    return
+end
+
+method exists(fname)
+   return close(open(fname))
 end
 
 # parse a bunch of digits
