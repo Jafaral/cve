@@ -511,8 +511,8 @@ write("did we even get here?")
        file_name:=idesession.Tidesession[index].IDEFile
        oldwindow := &window
        &window := &null
-       if TextDialog("User " || user ||
-			" ask to start editing the "||file_name||" collaborative file.")=="Okay" then {
+       if TextDialog(user ||
+		     " is asking permission to start editing the "||file_name||" collaborative file.")=="Okay" then {
             idesession.Change_IDE_Owner(user,index)
             session.Write("\\CETLLockTransfer "||user||" "||index)
           }
@@ -526,6 +526,8 @@ write("did we even get here?")
 #
   method on_get_lock_btn(ev)
        local edit_box_attribute,found:=1,counter:=1,attrib,file_name
+
+       debugger := 1
 
        if (VCSC_tab.get_which_one()).label == (MODEL_NAME|"Map") then {
              view.write_to_chat_win("Please Choose a file tab")
@@ -920,7 +922,7 @@ method CETL_New(args)
       gender:=Check_Gender(user)
       if gender == "his" then msg:="him" else msg:="her"
       if TextDialog(user ||
-		     " would like you to look at "||gender||" "||file_name||" with "||msg)=="Okay" then {
+		    " wants you to assist "||msg||" with "||gender||" "||file_name)=="Okay" then {
           found:=idesession.Check_Session(slave,file_name,index_counter,2)
           if found~=0 then{
                   view.write_to_chat_win(" You have a file with the name "||file_name||" in collaboration session")
