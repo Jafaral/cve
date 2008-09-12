@@ -6,13 +6,13 @@ link "../ide/scetl"
 
 $define lpr "enscript -b \" \" -1 -Plexnormal"
 
-#------------------------------------------
+#---------------------------------------------
 $ifdef _UNIX
    $define PATHSEP "/"
 $else # implies Windows for now
    $define PATHSEP "\\"
 $endif
-#------------------------------------------
+#---------------------------------------------
 
 global targs,browser,
    browser1,docpath,
@@ -30,9 +30,6 @@ global targs,browser,
    EditBox,fileCompiled, overwrite, url_field,
    lst, dlst, web_mode, commands_file, ide,
    file_contents, pty, debugger, MsgBox1, dfound, dcounter
-
-   #shared_filename,shared_file_contents,
-   #shared_filelength,saveTab,url_name,opened_web,
 
 #
 # Class IDE
@@ -709,7 +706,7 @@ $endif
      else {
         view.VCSC_tab.remove(c)
         view.write_to_chat_win("closed " ||
-				(view.VCSC_tab.get_which_one()).label)
+			       (view.VCSC_tab.get_which_one()).label)
         }
      #
      #########Start collaborative IDE code ##########
@@ -763,12 +760,25 @@ $endif
   #
   method Receive_Compile_message(args)
      local pos,msgbox_contents,index
+
      if pos:=find(" ",args) then {
 	 index:=integer(args[1:pos])
 	 msgbox_contents:="^n"||args[pos+1:0]
 	 idesession.CETL_SetMsgBoxContents(msgbox_contents, 1)
+         #pull(ide_msgbox_contents)
+         ###put(ide_msgbox_contents,"gdb")
+
+#         every i:=1 to *ide_msgbox_contents do{
+#            if ide_msgbox_contents[i] ~== ide_msgbox_contents[i-1] then
+#               put(msg_contents, ide_msgbox_contents[i])
+#            }
 	 MsgBox.set_contents(ide_msgbox_contents)
+#         showanyerror(wiconlog, ide_msgbox_contents)
 	 }
+
+     MsgBox.set_cursor_y(*ide_msgbox_contents)
+     MsgBox.goto_line(*ide_msgbox_contents,1)
+     MsgBox.handle_delete_line()
   end
 
   # 
@@ -798,10 +808,11 @@ $endif
      ide_file_contents := file_contents
      ide_msgbox_contents := msgbox_contents
   end
+  #
   # Error List: Contains compilation message taken from MsgBox (TextList)
   # Change_Compile_Msg_contents(Error_List)
-  #  Convert compile message into string with added 
-  #  special character "^n" that represents end of line
+  # Convert compile message into string with added 
+  # special character "^n" that represents end of line
   #
   method Change_Compile_Msg_contents(dlst, index)
      local pos1:=0, pos2:=1, compile_Msg_contents:=""
@@ -809,7 +820,8 @@ $endif
            compile_Msg_contents ||:= dlst[i] || "^n"
            }
 	session.Write("\\CETLCompile " || index ||" "||compile_Msg_contents)
-	session.Write("\\SHLResize " || index ||" "||compile_Msg_contents)
+	session.Write("\\SHLResize " || index ||" ")
+	session.Write("\\SHLHighlight " || index ||" "||\highlightline)
   end
 
   #
@@ -822,7 +834,6 @@ $endif
   method handle_update()
      view.ClassTabSet.set_which_one(view.ClassTabSet.which_one)
      view.VCSC_tab.set_which_one(view.VCSC_tab.which_one)
-     #htoolbar.display()
      view.set_focus(CurrentEditBox())
   end
   #
@@ -1077,11 +1088,11 @@ $endif
 #
   method show_compile_message_to_collaboration(lst)
      local counter:=1,found:=1
-
+     
      edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
      msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
-     attrib:=edit_box_attribute[1]
-     attrib1:=msg_box_attribute[1]
+     attrib := edit_box_attribute[1]
+     attrib1:= msg_box_attribute[1]
      if find("light yellow",attrib) & 
         find("light yellow",attrib1)then { #send events only to the yellow
 
@@ -1097,7 +1108,6 @@ $endif
            }
         if found = 0 then {
            user_me := view.user_me
-           write("got here, show_compile_message_to_collaboration")
            Change_Compile_Msg_contents(lst, counter-1)
            }
         }
@@ -1190,11 +1200,7 @@ $endif
   #
   method comp1file(s)
      local extended
-     #if find(".u", map(s)) | find(".o", map(s)) then  
-     #   return ""  # do not compile .u and .o files
 
-     # check file attributes; if .u exists and is newer, use it.
-     #if newer(s||".u", s||".icn") then fail
      if find(".icn", CurrentTabItem().label) then{
         s[find(".icn", map(s)) : 0] := "" # truncate extension
         extended := s || ".icn"
@@ -1239,7 +1245,7 @@ $endif
   # Run Method
   #
   method run()
-     local L, cmd, s, fdir
+     local L, cmd, s, fdir, which
 $ifdef _UNIX
      console:="konsole --vt_sz 70x18 " 
 $else # implies Windows for now
@@ -1301,6 +1307,7 @@ $else
      else fdir := fdir|| "\\"
      cmd := "wiconx "||fdir||cmd
 $endif
+
      if system(cmd, L) then { # hope WICONLOG does trick?
         showanyerror(wiconlog, L, 1)
         }
@@ -1309,6 +1316,7 @@ $endif
 	     ") failed.  Is the PATH setup to run this?"
         showanyerror(s, [], 0)
         }
+    
      show_compile_message_to_collaboration(L)
   end
   #
@@ -1470,8 +1478,7 @@ $endif
      \MsgBox.set_contents([filename || " saved."])
      view.write_to_chat_win(filename || " saved.")
      if map(filename[-4:0]) == ".icp" then updateproject()
-     ###FileBrowser.addreplace(CurrentEditBox().get_contents(),tab_label,0)
-     ###handle_update()
+
      modified := &null
   end
   #
@@ -1506,12 +1513,10 @@ $ifdef _UNIX
      fd := HFileDialog()
      fd.show_modal()
      fd.set_attribs("label=Save file As:")
-     #fd.set_extra_attribs(["label=Save file As:"])
      filename := fd.get_result() | fail
      filedirectory := fd.get_directory()
 $else
      filename := WinSaveDialog(&window, "Save file As:", "", 50) | fail
-     #if filename[-2:0] == ".*" then filename[-2:0] := ".icn"
 $endif
 
      if /filename | filename=="" | filename[-1]==("\\"|"/") then {
@@ -1581,7 +1586,6 @@ $ifdef _UNIX
      fd := HFileDialog()
      fd.show_modal()
      fd.set_attribs("label=Save file As:")
-     #fd.set_extra_attribs(["label=Save file As:"])
      filename := fd.get_result() | fail
      filedirectory := fd.get_directory()
      if numfiles>1 then fd.set_directory(filedirectory)
@@ -1603,7 +1607,7 @@ $endif
            foo := TextMenuItem()
            foo.set_label(filename)
            menu_1.add(foo)
-           self.resize()			# recalc with new components in place
+           self.resize()	# recalc with new components in place
            }
         }
      return filename
@@ -1651,12 +1655,6 @@ $endif
   #
   #
   #
-
-#     if debugger = 1 then {
-#        if find(".icn",CurrentTabItem().label) then 
-#           put(lst,"(udb) ")
-#        }
- 
   method do_pty_event()
      dfound := 1
      dcounter := 1
@@ -1666,7 +1664,6 @@ $endif
            put(dlst,ptybuffer[1:(*ptybuffer-1)])
            ptybuffer := ""
            }
-
         if ptybuffer[-6:0] == "(gdb) " then{
            MsgBox.showanyresult(wiconlog, dlst)
            if find("quit",cmd) then{
@@ -1692,11 +1689,7 @@ $endif
               ptybuffer := ""
            }
         } #while
-#        if find(".icn", CurrentTabItem().label) then {
-#           put(dlst,"(udb) ")
-#           put(dlst,"      ")
-#           }
-#        every write(!dlst)
+
 	show_compile_message_to_collaboration(dlst)
   end
   #

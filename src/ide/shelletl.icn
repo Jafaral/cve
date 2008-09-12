@@ -1,6 +1,6 @@
 #
 # $Id: shelletl.icn
-# Author: Hani bani Salameh
+# Author: Hani Bani-Salameh
 # Code Name: ShellETL
 # This file is in the public domain.
 #
@@ -16,7 +16,8 @@ $define CHARACTER &letters++&digits
 
 global rnln, # run line
        brkln, # break line
-       runs
+       runs,
+       highlightline
 
 #
 # A scrollable editable text area.  
@@ -93,13 +94,15 @@ class ShellETL : EditableTextList (
 
       # Search for the nearest x position on the new line corresponding to
       # the current x position.
-      d := TextWidthEx(self.cwin, self.contents[cursor_y], 1, self.cursor_x, self.tab_width)
+      d := TextWidthEx(self.cwin, self.contents[cursor_y], 1, 
+		       self.cursor_x, self.tab_width)
       dest := self.contents[n]
       i := 1
-      while (i <= *\dest) & (TextWidthEx(self.cwin, \dest, 1, i, self.tab_width) < \d) do
+      while (i <= *\dest) & (TextWidthEx(self.cwin, \dest, 1, i, 
+					 self.tab_width) < \d) do
          i +:= 1
 
-      self.cursor_x := *dest      #self.get_first_line()#i
+      self.cursor_x := \*dest      #self.get_first_line()#i
       self.cursor_y := *view_list #n
 
       return n
@@ -120,7 +123,8 @@ class ShellETL : EditableTextList (
 
       v := self.view_list[\vi]
       s := \v.str
-      i := TextWidthEx(self.cwin, s, 1, self.cursor_x - v.first + 1, self.tab_width)
+      i := TextWidthEx(self.cwin, s, 1, self.cursor_x - v.first + 1, 
+		       self.tab_width)
       j := i + CharWidth(self.cwin, s[self.cursor_x - v.first + 1])
       l := self.get_left_pos()
       if self.view.x - l > \i then
@@ -144,11 +148,12 @@ class ShellETL : EditableTextList (
        }
       return self$EditableTextList.set_attribs(attrval)
    end
-
+   #
+   #
    method Search_IDESession_Table()
-      local f_name,counter:=1,found:=1,msg_box_attribute:=[],attrib:=""
-
-      msg_box_attribute:=world.nsh_dialog.VCSC_tab.get_which_one().get_children()[2].attribs
+      local f_name,counter:=1,found:=1,msg_box_attribute:=[],attrib:="", ftab
+      ftab := world.nsh_dialog.VCSC_tab
+      msg_box_attribute := ftab.get_which_one().get_children()[2].attribs
       attrib:=msg_box_attribute[1]
 
       if find("light yellow",attrib) then{#send events only to the yellow
@@ -233,7 +238,8 @@ class ShellETL : EditableTextList (
          "default" : {
             if (found=0) then{
                if (idesession.Tidesession[counter-1].CIDE =="on") then {
-                  if (\e ~== "-10") then { # exclude maximize/minimize window events
+                  if (\e ~== "-10") then { 
+                     # exclude maximize/minimize window events
   		     if (e == " ") then e:="^^"  #handle space
 		     session.Write(shell_cmd || counter-1 || " " || e)
                      }
@@ -274,7 +280,8 @@ class ShellETL : EditableTextList (
 	    }
 	 }
 
-      m :=  counter-1 ||" "||self.get_areay()||" "||ev.type||" "||image(ev.param)||" "||"v"
+      m := counter-1 ||" "||self.get_areay()||" "||ev.type||" "||
+           image(ev.param)||" "||"v"
       handle_shell_messages("vsb", ev, "on_vsb", " ", "\\SHLscrol ", m)
    end
 
@@ -290,7 +297,8 @@ class ShellETL : EditableTextList (
 	    }
 	 }
 
-      m :=  counter-1 ||" "||self.get_areax()||" "||ev.type||" "||image(ev.param)||" "||"h"
+      m := counter-1 ||" "||self.get_areax()||" "||ev.type||" "||
+           image(ev.param)||" "||"h"
       handle_shell_messages("hsb", ev, "on_hsb", " ", "\\SHLscrol ", m)
    end
 
@@ -312,7 +320,8 @@ class ShellETL : EditableTextList (
       self.EditableTextList.handle_press(e)
       create_msg()
       m := counter-1||" "||image(e)||" "||&x||" "||&y
-      handle_shell_messages("handle_press", e, "handle_press", " ", "\\SHLmouse ", m)
+      handle_shell_messages("handle_press", e, "handle_press", " ", 
+			    "\\SHLmouse ", m)
    end
 
    method handle_drag(e,recieved)
@@ -321,7 +330,8 @@ class ShellETL : EditableTextList (
       self.EditableTextList.handle_drag(e)
       create_msg()
       m := counter-1||" "||image(e)||" "||&x||" "||&y
-      handle_shell_messages("handle_drag", e, "handle_drag", " ", "\\SHLmouse ", m)
+      handle_shell_messages("handle_drag", e, "handle_drag", " ", 
+			    "\\SHLmouse ", m)
    end
 
    method handle_release(e,recieved)
@@ -330,20 +340,22 @@ class ShellETL : EditableTextList (
       self.EditableTextList.handle_release(e)
       create_msg()
       m := counter-1||" "||image(e)||" "||&x||" "||&y
-      handle_shell_messages("handle_release", e, "handle_release", " ", "\\SHLmouse ", m)
+      handle_shell_messages("handle_release", e, "handle_release", " ", 
+			    "\\SHLmouse ", m)
    end
 
    method handle_start_of_line(e)
       self.EditableTextList.handle_start_of_line(e)
       create_msg()
-      handle_shell_messages("start_of_line", e, "start_of_line", " ", "\\SHLevent ")
+      handle_shell_messages("start_of_line", e, "start_of_line", " ", 
+			    "\\SHLevent ")
    end
 
    method handle_end_of_line(e)
       self.EditableTextList.handle_end_of_line(e)
       create_msg()
       handle_shell_messages("end_of_line", e, "end_of_line", " ", "\\SHLevent ")
-  end
+   end
 
    method handle_key_home(e)
       self.EditableTextList.handle_start_of_line(e)
@@ -420,7 +432,8 @@ class ShellETL : EditableTextList (
       if cursor_x > 1 then {
          self.EditableTextList.handle_delete_left(e)
          create_msg()
-         handle_shell_messages("delete_left", e, "delete_left", "\b", "\\SHLevent ")
+         handle_shell_messages("delete_left", e, "delete_left", "\b", 
+			       "\\SHLevent ")
          }
    end
 
@@ -436,13 +449,13 @@ class ShellETL : EditableTextList (
    # Also,to add some line higlighting to the debuggee
    #
    method handle_return(e)
-      local pos,result,counter,found, cmd, cmdln, cmdstr
+      local pos,result,counter,found,cmdstr,cmdln
 
       # insert the return into the buffer.
       # might need to NOT do this if we do not own the lock, unless
       # that is caught before we ever get here.
       self.EditableTextList.handle_return(e)
-      /brkln := 1
+      /highlightline := 1
 
       # grab the command line that was most recently typed.
       # note that after a return, there is a new empty line after it.
@@ -458,7 +471,6 @@ class ShellETL : EditableTextList (
          # supposed to write to our local pty.
 
          write(pty, cmdln)
-         put(dlst, cmdln)
 
          cmdln ? {
             if cmdstr := tab(upto(' ')) then move(1)
@@ -466,64 +478,48 @@ class ShellETL : EditableTextList (
 
             case map(\cmdstr) of {
                "b" | "break" : {
-                  brkln := integer(tab(many(&digits)))
-                  write(image(cmdstr), "  ---  ",brkln)
-                  ide.CurrentEditBox().highlight_line(brkln)
-                  rnln := brkln
+                  highlightline := integer(tab(many(&digits)))
                   }
                "r" | "run" : {
                   runs := 1
                   every i := 1 to *file_contents do
                      if find("main", file_contents[i]) then rnln := i
-                  write("brkln is : ",brkln)
-                  write("rnln is : ",rnln)
-                  if rnln >= \brkln then {
-                     ide.CurrentEditBox().highlight_line(rnln)
-                     brkln := rnln
+                  if rnln < highlightline then {
+                     rnln := highlightline
                      }
-                  else ide.CurrentEditBox().highlight_line(brkln)
                   }
-               "n" | "next" : {
-                  ide.CurrentEditBox().highlight_line(brkln)
-                  if *file_contents[brkln] = 0 |
-                  file_contents[brkln] === "   " then {
-                  brkln +:= 1
-                  ide.CurrentEditBox().highlight_line(brkln)
-                  }
-                  brkln +:= 1
-                  }
+               default : {highlightline := integer(tab(many(&digits)))}
                }
             }
          }
       else {
-        # ARE we talking to a remote collaborative session on which we
-        # own the lock?  Then no local pty at all, just send network message.
+         # ARE we talking to a remote collaborative session on which we
+         # own the lock?  Then no local pty at all, just send network message.
 
-	# calculate our Tidesession index for the current shelletl
-        s := Search_IDESession_Table()
-	s ? {
-	   if ="0 " & (index := integer(tab(0))) &
+         # calculate our Tidesession index for the current shelletl
+         s := Search_IDESession_Table()
+	 s ? {
+	    if ="0 " & (index := integer(tab(0))) &
 	        ((\ (idesession.Tidesession[index-1])).PtyOwner ~==
-		   world.nsh_dialog.user_me) then {
-		# skip writing to local stuff
-		}
-	   else {
-
+		 world.nsh_dialog.user_me) then {
+               # skip writing to local stuff
+               }
+	    else {
 	       # if you aren't debugging, you should still be talking
 	       # to a pty that is running an sh instead of a gdb.
 
 	       write(&errout, "launching a new command; should feed it to pty")
-         ide.system(cmdln || " > " || wiconlog || " 2>&1", dlst, 1)
+               ide.system(cmdln || " > " || wiconlog || " 2>&1", dlst, 1)
+	       }
+            }
+         }
 
+        f := open(wiconlog, "a") | stop("Can't open the logfile")
+        close(f)
 
-      f := open(wiconlog, "a") | stop("Can't open the logfile")
-      write(f,"   ")
-      close(f)
-      showanyresult(wiconlog, dlst)
-	}
-}
-}
-}
+        showanyresult(wiconlog, dlst)
+      }
+
       result:=Search_IDESession_Table()
       pos:=find(" ",result)
       found:=integer(result[1:pos])
@@ -538,6 +534,8 @@ class ShellETL : EditableTextList (
             # in the server send the event to all the users in
             # the Tide table in the server		
             ide.show_compile_message_to_collaboration(dlst)
+             
+            session.Write("\\SHLHighlight " || counter-1 ||" "||highlightline)
             }
          }
 
@@ -553,7 +551,7 @@ class ShellETL : EditableTextList (
                }
             i +:= 1
             }
-        }
+         }
       self.resize()
       self.constrain_line()
       self.refresh(1)
@@ -564,12 +562,15 @@ class ShellETL : EditableTextList (
    method showanyresult(fn, dlst)
       local log1, i, s, ln, nerrors := 0
       delay(800)
-      if log1 := open(fn, "rw") then {
+       if log1 := open(fn, "rw") then {
          while ln := read(log1) do {
-            if *ln > 0 & (ln ~== "   ")then
+             if *ln > 0 & (ln ~== "   ") then
                put(\dlst, ln)
             }
 
+         s := dlst[*dlst]
+         \s ? { \highlightline := tab(many(&digits))}
+         ide.CurrentEditBox().highlight_line(\highlightline)
          put(\dlst, "   ")
          close(log1)
          remove(fn)
@@ -582,35 +583,10 @@ class ShellETL : EditableTextList (
             put(dlst, "Can't open logfile " || \fn || ": " || \i)
             set_contents(dlst)
            }
-         #ide.show_compile_message_to_collaboration(dlst)
+
          set_cursor_y(*dlst)
          goto_line(*dlst,1)
-   end
-   # 
-   # Reads an inout string and parse it to
-   # tokens and put them in cmd list.
-   # 
-   method get_CommandLine()
-      local wchar, line, words, word
-      local ch, i, c
-      # make sure that cmdIgnore is set with &null for the next command
-      line :=""
-      words := []
-      wchar := CHARACTER ++ '\'\\/-+.*\_n&?[]()\":'
-
-      i := 0
-
-      line := contents[cursor_y-1]
-
-      if *line > 0 then{  
-         # analyize that cmd line
-         line ? while tab(upto(wchar))do {
-            word := tab(many(wchar))
-            put(words, word)
-            }
-         return words
-         }
-      else return &null
+         handle_delete_line()
    end
    #
    #
@@ -632,57 +608,6 @@ class ShellETL : EditableTextList (
       create_msg()
       handle_shell_messages("default", e, "handle_default", " ", "\\SHLevent ")
    end
-
-#   method start_handle()
-#      old_view_list_size := *view_list
-#      old_mw := long_line.tw
-#      old_cursor_x := cursor_x
-#      old_cursor_y := *view_list #cursor_y
-#      old_has_region := has_region() | &null
-#      changed := &null
-#   end
-
-#   method end_handle(e)
-#      local hr, moved
-#      if \changed then {
-#         if (*view_list ~= old_view_list_size) | 
-#            (old_mw ~= long_line.tw) then {
-            #
-            # Contents changed.  Re-compute all internal fields, ensure on
-            # screen and re-display whole object.
-            #
-#            self.set_internal_fields()
-#            self.constrain_line()
-#            self.invalidate()
-#         } else {
-#            self.constrain_line()
-#            self.refresh(1)
-#         }
-#         fire(CONTENT_CHANGED_EVENT, e)
-#      }
-
-#      if (\cursor_x ~= old_cursor_x) | (\cursor_y ~= old_cursor_y) then {
-#         moved := 1
-#         if /changed then {
-#            self.constrain_line()
-#            self.refresh(1)
-#         }
-#         fire(CURSOR_MOVED_EVENT, e)
-#      }
-
-      #
-      # Deduce a region change from looking for a change in whether there
-      # was/is a region; or if there is and was a region and if the cursor
-      # has moved, or the content changed.
-      #
-#      hr := has_region()
-#      if (/old_has_region & \hr) | (\old_has_region & /hr) |
-#         (\hr & (\moved | \changed)) then 
-#      {
-#         self.invalidate()
-#         fire(SELECTION_CHANGED_EVENT, e)
-#      }
-#   end
 
    # Method modified by RAE
    #
@@ -808,7 +733,8 @@ class ShellETL : EditableTextList (
       s := v.str
       i := 1
       l := self.get_left_pos()
-      while (i < *s) & (TextWidthEx(self.cwin, s, 1, i + 1, self.tab_width) < &x - l) do
+      while (i < *s) & (TextWidthEx(self.cwin, s, 1, i + 1, 
+				    self.tab_width) < &x - l) do
          i+:= 1
 
       self.cursor_x := v.first + i - 1
@@ -826,7 +752,6 @@ class ShellETL : EditableTextList (
       local si, s, off, off1, off2, v, r, fh, asc, desc, line_off
 
       xp +:= 35
-#      yp +:= 5
       
       fh := WAttrib(self.cbwin, "fheight")
       asc := WAttrib(self.cbwin, "ascent")
@@ -839,7 +764,6 @@ class ShellETL : EditableTextList (
       left_string(self.cbwin, xp, yp, detab(s, self.tab_width + 1))
 
       if i = (1 | *view_list) then {
-         #line_off := TextWidth(cwin,detab(*contents, self.tab_width + 1))+3
          Fg(self.cbwin, "pale red")  #rectangle color
          yp2 :=  yp + ((asc - desc)/2) - asc
          FillRectangle(self.cbwin, xp - 35, yp2, 35, fh) #rectangle
@@ -883,7 +807,8 @@ class ShellETL : EditableTextList (
       }
 
       if \self.mark_y then {
-         if (self.mark_y < v.index < self.cursor_y) | (self.mark_y > v.index > self.cursor_y) then {
+         if (self.mark_y < v.index < self.cursor_y) | 
+            (self.mark_y > v.index > self.cursor_y) then {
             # Whole line selected
             r := [v.first, v.last]
          } else if v.index = self.mark_y = self.cursor_y then {
@@ -896,25 +821,29 @@ class ShellETL : EditableTextList (
             }
          } else if v.index = self.mark_y then {
             if self.mark_y < self.cursor_y then {
-               r := range(v.first, v.last, self.mark_x, *self.contents[v.index] + 1)
+               r := range(v.first, v.last, self.mark_x, 
+			  *self.contents[v.index] + 1)
             } else {
                r := range(v.first, v.last, 1, self.mark_x)
             }
          } else if v.index = self.cursor_y then {
             if self.mark_y > self.cursor_y then {
-               r := range(v.first, v.last, self.cursor_x + 1, *self.contents[v.index] + 1)
+               r := range(v.first, v.last, self.cursor_x + 1, 
+			  *self.contents[v.index] + 1)
             } else {
                r := range(v.first, v.last, 1, self.cursor_x)
             }
          }
          if \r then {
-            off1 := TextWidthEx(self.cbwin, s, 1, r[1] - v.first + 1, self.tab_width)
-            off2 := TextWidthEx(self.cbwin, s, 1, r[2] - v.first + 1, self.tab_width)
-            FillRectangle(rev, xp + off1, 1 + yp - self.line_height / 2,  off2 - off1, self.line_height)
+            off1 := TextWidthEx(self.cbwin, s, 1, r[1] - v.first + 1, 
+				self.tab_width)
+            off2 := TextWidthEx(self.cbwin, s, 1, r[2] - v.first + 1, 
+				self.tab_width)
+            FillRectangle(rev, xp + off1, 1 + yp - self.line_height / 2,  
+			  off2 - off1, self.line_height)
          }
       }
    end
-
    #
    # I am not finished with this method - nclayton
    #
@@ -929,13 +858,15 @@ class ShellETL : EditableTextList (
 
       write(s)
    end
-
+   #
    #
    method toggle_autoindent()
       if \autoindent then  autoindent:= &null
       else autoindent := 1
    end
+   #
    #Not a very good simulation !!!
+   #
    method simulate_wheelbutton()
 
       if \self.has_focus then {
@@ -959,16 +890,19 @@ class ShellETL : EditableTextList (
          }
       }
    end
-
+   #
+   #
+   #
    method get_left_pos()
       local lineno_space
       lineno_space :=0
-      # if \pegasus.line_no then
       lineno_space := TextWidth(cwin,*contents)
       return (lineno_space + self.view.x  - (\self.hsb).get_value() + 35) |
              (lineno_space + self.view.x + 35)
    end
-
+   #
+   #
+   #
    method reset_drag()
       enddragx := startdragx
       enddragy := startdragy
@@ -992,7 +926,7 @@ class ShellETL : EditableTextList (
       while x12 := move(1) do {
          linepos := linepos + 1
          if /use_selfcontents then {
-            if posx == endpos - 1  then # stop at the position in the line displayed
+            if posx == endpos - 1  then # stop at the pos. in the line displayed
                return sblnks - numtabs
             } 
          else {
