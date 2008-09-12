@@ -508,7 +508,8 @@ class Server(listen_UDP_sock,
             "CETLSendUser"    :{ Send_Added_IDE_User(sock, buffer)   }
             "CETLLock"        :{ CETL_Lock_Request(sock, buffer)     }
             "CETLLockTransfer":{ CETL_Change_Owner(sock, buffer)     }
-            "SHLResize"       :{ handle_CETL_Event(sock, buffer,5)   }
+            "SHLResize"       :{ handle_CETL_Event(sock, buffer,5,)   }
+            "SHLHighlight"    :{ handle_CETL_Event(sock, buffer,6,)   }            
 
         #############################################
         ## End Collaborative IDE commands
@@ -840,18 +841,21 @@ class Server(listen_UDP_sock,
               ev_param, tmp, file_name, table_index, Users:=[], i, owner,
 	      compile_msg, cetl_type
 
-       if event_type = 4 then { #Compile
-            pos := find(" ",args)
-            tmp:=args[pos+1:0]
-            pos:=find(" ",tmp)
-            table_index:=integer(tmp[1:pos])
-            compile_msg:=tmp[pos+1:0]
-           }
-        else {
-            params := Cmds.SplitArgs(args)
-            table_index:= integer(params[2])
-            event:= params[3]
+      if event_type = (4 | 6)then { #Compile
+         pos := find(" ",args)
+         tmp:=args[pos+1:0]
+         pos:=find(" ",tmp)
+         table_index:=integer(tmp[1:pos])
+         compile_msg:=tmp[pos+1:0]
+         highlightline:=tmp[pos+1:0]    
+         write(&errout, "server recd ", image(compile_msg))
          }
+      else {
+         params := Cmds.SplitArgs(args)
+         table_index:= integer(params[2])
+         event:= params[3]
+         }
+
         if event_type = 1 then{
             x_mouse:= params[4]
             y_mouse:= params[5]
@@ -868,18 +872,21 @@ class Server(listen_UDP_sock,
             Users:=Tide[table_index].Lusers
 	    owner:=Tide[table_index].IDEOwner
             every recipient := (!Users | owner) do{
+
                 if /recipient then {
                     sendtoOne(sock_from, "No recipient provided. Usage: "||
 					 "\\tell user message", "say", sock_from)
                     next
                  }
                 if rec_obj := getUser(recipient) then {
+
                     client := Tsocket_drivers[sock_from].user.name
                     sock_to := Tuser_sock[rec_obj]
-		if sock_from === sock_to then {
-		   # skip forwarding message from ", client, " to themself")
-		   next
-		}
+if sock_from === sock_to then {
+   write(&errout, "skipping forwarding message from ", client, " to themself")
+   next
+}
+else write(&errout, "forwarding from ", client, " to ", image(rec_obj.name))
                     if event_type = 1 then{ #mouse
                         if obj_type = 1 then cetl_type := "CETLmouse"
                         if obj_type = 2 then cetl_type := "SHLmouse"
@@ -904,7 +911,10 @@ class Server(listen_UDP_sock,
                         sendtoOne(sock_to, table_index ||" "||compile_msg,"CETLCompile", sock_from)
                       }
                     else if event_type == 5 then{ #resize
-                        sendtoOne(sock_to, " ","SHLResize", sock_from)
+                        sendtoOne(sock_to, table_index ||" ","SHLResize", sock_from)
+                      }
+                     else if event_type == 6 then{ #highlight
+                        sendtoOne(sock_to, table_index ||" "||highlightline,"SHLHighlight", sock_from)
                       }
                     else{#event
                         if obj_type = 1 then cetl_type := "CETLevent"
@@ -2424,7 +2434,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.8 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.9 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
