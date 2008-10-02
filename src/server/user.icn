@@ -13,11 +13,15 @@
 
 $include "../defaults.icn"
 
-class User(name, position, filename,
-           user_db, state_db, auth_f,reg_f,
+class User(name,
+	   position,
+	   filename,
+           user_db, state_db,
+	   auth_f,reg_f,
            state_f,isLoggedIn,
            afk, IgnoreList, groups,
-           def_cmd, def_user, def_group,cveBuilder,
+           def_cmd, def_user, def_group,
+	   cveBuilder,
            VoiceState,	# Off, Local, Private, or in the future Group
            IP,
            VoicePort
@@ -49,8 +53,8 @@ class User(name, position, filename,
    method stopIgnoring(uid)
       local n
 
-      if *(IgnoreList) > 0 then
-         every n := 1 to *(IgnoreList) do
+      if *IgnoreList > 0 then
+         every n := 1 to *IgnoreList do
             if IgnoreList[n] == uid then {
                delete(IgnoreList, n)
                return
@@ -127,11 +131,6 @@ class User(name, position, filename,
    method setPassword(newpass)
       local fd_db, fd
 
-      #if \exists() then {
-      #   fd_db := open(user_db, "db")
-      #   insert(fd_db, name, newpass)
-      #   close_db(fd_db)
-      #   }
       if \exists() then {
          fd := open(auth_f, "w")
          write(fd, newpass)
@@ -262,33 +261,8 @@ class User(name, position, filename,
       tblAvatars := \(cveBuilder.parseplace("",fd))
       setPosition( tblAvatars["x"], tblAvatars["y"], tblAvatars["z"], 
                    tblAvatars["angle"], tblAvatars["node"] ) 
-      #if(coordinates := read(fd)) then {
-           # first line should contain the coordinates pipe delimited
-      #     coordinates ? {
-      #        xtemp := tab(upto('|'))
-      #        move(1)
-      #        ytemp := tab(upto('|'))
-      #        move(1)
-      #        ztemp := tab(upto('|'))
-      #        move(1)
-      #        angletemp := tab(upto('|'))
-      #        move(1)
-      #        currnode := tab(0)
-      #        setPosition( xtemp, ytemp, ztemp, angletemp, currnode )
-      #        }
-      #     close(fd)
-      #  }
-      #else {
-           # no state file found, load defaults
-      #     setPosition(AVATAR_ORIGIN_X, AVATAR_ORIGIN_Y, AVATAR_ORIGIN_Z,
-      #                 AVATAR_ANGLE)
-
-      #     saveState() # added here to maintain referential integrity
-      #                 # between state and user databases
-      #  }
    end
 
-   # constructor like semantics
    initially(this_name,cveBuilder)
       name := this_name
       self.cveBuilder := cveBuilder
@@ -304,4 +278,4 @@ class User(name, position, filename,
       loadState()
       IP:=""
       VoicePort := 5000
-end # User
+end
