@@ -1,0 +1,197 @@
+# npc.icn - CVE non player character library code
+#
+# Authors: Clint Jeffery and Jafar Al Gharaibeh
+# Date: 10/1/08
+#
+
+# The NPC's knowledge of other users' avatars, from \move commands
+record Avatar(name, x, y, z, angle)
+
+class externalNPC(userid, password, firstname, lastname, emailid, affiliation,
+                  srvport, netline, idlefunc, n, x, y, z, angle, command_queue,
+		  nearby_avatars )
+
+method login()
+   if not (n := open(srvport, "n")) then
+       stop("can't connect to ", image(srvport))
+   write(n, "\\login "||userid||" "||password)
+   if not match("Valid", reply := read(n)) then {
+       if not (n := open(srvport, "n")) then stop("can't connect")
+       write(n, "\\login system unicron")
+       if not match("Valid", read(n)) then stop("can't login for NPC creation")
+
+       write(n, "\\newuser " || userid ||" "|| password ||" "|| firstname ||
+	     " " || lastname ||" "|| emailid ||" "|| affiliation)
+       result := read(n)
+       write("attempted to create NPC ",userid, ": ", image(result))
+       stop("can't login for NPC ", userid,": ", reply)
+   }
+   else write("Login to ", image(srvport)," ", reply)
+   if not match("Valid", reply) then stop("I guess its not Valid...sorry!")
+   write("image(n): ", image(n))
+end
+
+method do_net()
+   static Tsock_pendingin
+   local buffer, buffer2
+   initial { Tsock_pendingin := table("") }
+
+   if not (buffer2 := Tsock_pendingin[n] || ready(n)) then {
+      # write("do net failed network traffic")
+      write("failed network traffic")
+      n := &null
+      fail
+      }
+   Tsock_pendingin[n] := ""
+   buffer2 ? {
+      while buffer := tab(find("\n")) do {
+	 netline(buffer)
+	 move(1)
+         }
+      if *(buffer := tab(0)) > 0 then Tsock_pendingin[n] ||:= buffer
+   }
+end
+
+#
+# "send" doesn't send, it queues things to be sent (basic packet aggregation)
+#
+method send_command(msg)
+   put(command_queue, msg)
+end
+
+#
+# Notused yet.  Under construction.  See src/client/avatar.icn.
+#
+method broadcast_move()
+      local msg
+      msg := moveuidbody || trncReal(x) || " " ||
+	       trncReal(y) || " " || trncReal(z) || " " || trncReal(angle)
+      #put(grouping, msg)
+      # WSync()
+end
+
+#
+# NPC's main loop.  Generally either a network read or an idlefunc.
+#
+method mainloop()
+   repeat {
+       if *(L := select([n],1)) > 0 then {
+	   do_net(n)
+	   if /n then break
+       }
+       else
+       if *command_queue > 0 then{
+           flush_commands()
+           }
+       else {
+	   idlefunc()
+       }
+   }
+
+end
+
+method rotatey(a)
+   local msg
+   angle +:= a
+   if angle >= 360.0 then angle -:= 360
+   else
+   if angle <= -360.0 then angle +:= 360
+
+   msg := build_action_command("rotate")
+   send_command(msg)
+end
+
+method say(s)
+   writen("\\say " || s)
+end
+
+#
+# Build commands using "my" class variables.  So far "move" or "rotate" only.
+# L[1] should be the command.
+# Returns the command string to be sent over the network.
+#
+method build_action_command(L[])
+   static cmd_movebody
+   initial   cmd_movebody := "\\move " || userid || " body "
+
+   case pop(L) of{
+      "rotate" | "move": {
+          return ( cmd_movebody ||
+                   string(x) || " " || string(y) || " " || string(z) || " " ||
+                   string(angle)
+                 )
+          }
+	"say": {
+	   utterance := ""
+	   every utterance ||:= !L
+	   return "\\say " || utterance
+	}
+	}
+
+end
+
+
+method flush_commands()
+   local m, msg
+
+   if *command_queue = 0 then return
+
+   msg :=""
+   every m := pop(command_queue) do
+      msg := msg || m || "\n"
+
+   write(n, msg)
+end
+
+# emit a command
+method writen(s)
+   send_command(s)
+end
+
+method distance_to( x1, y1, z1)
+   return sqrt((x-x1)^2 + (y-y1)^2 + (z-z1)^2)
+end
+
+#
+# Check whether "I" am close to some other avatar, avat.
+# Make "t" a (better-named) class variable and read it from profile
+# to give different avatars different proximity sensitivity.
+#
+method close_to_avatar(avat)
+   local d
+   static t
+   initial t:=4
+   if  abs(y-avat.y) > 1.5 then fail
+
+    d:= sqrt((x-avat.x)^2 + (z-avat.z)^2)
+    if t>d then
+       return
+    else fail
+end
+
+method already_nearby(avatname)
+   return member(nearby_avatars, avatname)
+end
+
+method check_nearby(avat)
+   if already_nearby(avat.name) then{
+      if close_to_avatar(avat) then
+         nearby_avatars[avat.name] := avat
+      else
+         delete(nearby_avatars, avat.name)
+
+      write("---------------------------update " || avat.name)
+      }
+   else
+   if close_to_avatar(avat) then{
+      nearby_avatars[avat.name] := avat
+      say("hello " || avat.name)
+      write("---------------------------hello " || avat.name)
+      }
+end
+
+   initially
+      x:= y := z := angle := 0
+      command_queue := []
+      nearby_avatars := table()
+end

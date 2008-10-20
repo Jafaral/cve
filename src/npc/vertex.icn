@@ -1,0 +1,87 @@
+#
+# vertex.icn - an NPC to teach graphics.
+#
+
+$include "keysyms.icn"
+
+$define _userid "vertex"
+$define _password "welcome"
+$define _firstname "Vertex"
+$define _lastname "Model"
+$define _emailid "to.jafar@gmail.com"
+$define _affiliation "Graphics"
+
+link npc
+
+global npc
+
+procedure cmd(s)
+   local cmd , commandL, x, y, z, angle, avat, name
+    #s := image(s)
+
+    write(_userid||" received ", s)
+
+    s ? {
+       ="\\" | return
+       commandL := []
+       while not(pos(0)) do{
+          put(commandL, tab(upto(' ')|0))
+          tab(many(' '))
+          }
+    }
+
+    cmd := pop(commandL)
+    name := pop(commandL)
+    case cmd of{
+       "avatar" :{   # new avatar in the cve
+          if name===_userid then{  # if this is my npc then update its information
+             npc.x := real(pop(commandL))
+             npc.y := real(pop(commandL))
+             npc.z := real(pop(commandL))
+             npc.angle := real(pop(commandL))
+             }
+          }
+       "move" :{
+          if pop(commandL) ==="body" then
+          if name~==_userid then{
+             x := real(pop(commandL))
+             y := real(pop(commandL))
+             z := real(pop(commandL))
+             angle := real(pop(commandL))
+             #d := npc.distance_to(x, y, z)
+             avat := Avatar(name, x, y, z, angle)
+             npc.check_nearby(avat)
+             }
+          }
+       "say" :{
+           npc.say(" sorry are you talking to me ?")
+           }
+       }
+
+end
+
+procedure idlefunc()
+   handle_moves()
+   #write(_userid ||" is snoozing")
+   delay(1000)
+end
+
+procedure handle_moves()
+   npc.rotatey(1.0)
+end
+
+procedure main(argv)
+   if argv[1]=="-server" then {
+      srvport := argv[2]
+      }
+   else srvport := "virtual.cs.uidaho.edu:4500"
+
+   npc := externalNPC(_userid, _password,
+                         _firstname, _lastname,
+                         _emailid, _affiliation,
+                         srvport, cmd, idlefunc)
+   npc.login()
+   npc.mainloop()
+
+   write("client loop finished, good bye")
+end
