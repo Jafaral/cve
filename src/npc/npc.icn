@@ -6,6 +6,7 @@
 
 # The NPC's knowledge of other users' avatars, from \move commands
 record Avatar(name, x, y, z, angle)
+record Quiz(Q, A, score)
 
 record InfoCard(name, title, home, visits, dob)
 
@@ -96,7 +97,7 @@ method handle_http(line)
    line ? { # parse line and look for a new section
       tab(find("<h2>"))
       case profile_section of{
-         "" :{ if find("id") then profile_section := "id" }
+         "" :{ if find("id" | "ID") then profile_section := "id" }
          "id" :{if find("knowledge") then profile_section := "knowledge"}
          "knowledge":{if find("behavior") then profile_section := "behavior"}
          "behavior":{if find("dialogue") then profile_section := "dialogue"}
@@ -114,7 +115,7 @@ method handle_http(line)
       "behavior":{}
       "dialogue":{}
       "avatar":{}
-      }
+      } # case
 end
 
 method remove_tags(s)
@@ -151,7 +152,7 @@ method parse_id(s)
    else if d:=parse_id_field(s,"Title") then info_card.title := d
    else if d:=parse_id_field(s,"Home") then info_card.home := d
    else if d:=parse_id_field(s,"Visits") then info_card.visits := d
-   else if d:=parse_id_field(s,"Dob") | d:=parse_id_field(s,"DOB") then
+   else if \(d:=parse_id_field(s,"Dob")) | (d:=parse_id_field(s,"DOB")) then
       info_card.dob := d
 
    write("My info :")
@@ -334,7 +335,7 @@ class Chat(
    )
 method update(av_name, msg)
    av_chat := avatars_talked_to_me[av_name]
-   write( " in update")
+
    if /av_chat then{
       av_chat := avatarChatHistory()
       av_chat.add_msg(msg)
@@ -347,7 +348,7 @@ method update(av_name, msg)
 end
 
 method question(msg)
-   write( " in question")
+
    msg ? {
       tab(many(' \t'))
       case map(tab(many(&letters))) of {
@@ -360,11 +361,21 @@ method question(msg)
                else
                   return " sometimes, cve. No other place in my mind right now"
                }
+            else if find("doing") then
+               return " nothing important!"
             else return "excuse me, are you asking me ?"
             }
+        "who":{ 
+           if find("you") then
+              return " I am " || ( npc.info_card.name |  npc.userid )
+           else return "sorry, I don't know what yo mean! ?"
+           }
         "how" : { 
            if find("old") then 
-              return " I am 10 years old " 
+              return " I don't like to talk about my age, but I'm young!" 
+           else
+           if find("are") & find("you") then
+              return " I'm fine! you ?" 
            else
               return "excuse me!"
            }
