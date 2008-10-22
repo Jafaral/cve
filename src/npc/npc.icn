@@ -7,49 +7,159 @@
 # The NPC's knowledge of other users' avatars, from \move commands
 record Avatar(name, x, y, z, angle)
 
-class externalNPC(userid, password, firstname, lastname, emailid, affiliation,
-                  srvport, netline, idlefunc, n, x, y, z, angle, command_queue,
-		  nearby_avatars )
+record InfoCard(name, title, home, visits, dob)
+
+class externalNPC(userid, password,
+		  firstname, lastname,
+		  emailid, affiliation,
+		  homepage, srvport, netline,
+		  idlefunc,
+		  n,
+		  nhttp,
+		  x, y, z, angle,
+		  command_queue,
+		  nearby_avatars,
+		  info_card,
+		  chat )
 
 method login()
    if not (n := open(srvport, "n")) then
-       stop("can't connect to ", image(srvport))
+      stop("can't connect to ", image(srvport))
    write(n, "\\login "||userid||" "||password)
    if not match("Valid", reply := read(n)) then {
-       if not (n := open(srvport, "n")) then stop("can't connect")
-       write(n, "\\login system unicron")
-       if not match("Valid", read(n)) then stop("can't login for NPC creation")
+      if not (n := open(srvport, "n")) then stop("can't connect")
+      write(n, "\\login system unicron")
+      if not match("Valid", read(n)) then stop("can't login for NPC creation")
 
-       write(n, "\\newuser " || userid ||" "|| password ||" "|| firstname ||
-	     " " || lastname ||" "|| emailid ||" "|| affiliation)
-       result := read(n)
-       write("attempted to create NPC ",userid, ": ", image(result))
-       stop("can't login for NPC ", userid,": ", reply)
-   }
+      write(n, "\\newuser " || userid ||" "|| password ||" "|| firstname ||
+	    " " || lastname ||" "|| emailid ||" "|| affiliation)
+      result := read(n)
+      write("attempted to create NPC ",userid, ": ", image(result))
+      stop("can't login for NPC ", userid,": ", reply)
+      }
    else write("Login to ", image(srvport)," ", reply)
    if not match("Valid", reply) then stop("I guess its not Valid...sorry!")
    write("image(n): ", image(n))
+
+   # try to connect to hompepage through http protocol (mode "m")
+   if not (nhttp := open(homepage, "m")) then {
+      write("can't open: ", image(homepage))
+      fail
+      }
+   if nhttp["Status-Code"]=404 then {   # failed to connect to homepage
+      write(" can't access my homepage : ", homepage)
+      close(nhttp)
+      nhttp := &null
+      fail
+      }
+   else
+      write("connection to my homepage is up :", homepage )
 end
 
 method do_net()
+   # cve connection
+   every netline( get_net_line(n))
+
+   # homepage connection
+   if \nhttp then
+      every handle_http( get_net_line(nhttp))
+end
+
+# generator that returns all of the available lines on a given connection (con)
+method get_net_line(con)
    static Tsock_pendingin
    local buffer, buffer2
    initial { Tsock_pendingin := table("") }
 
-   if not (buffer2 := Tsock_pendingin[n] || ready(n)) then {
-      # write("do net failed network traffic")
-      write("failed network traffic")
-      n := &null
+   if not (buffer2 := Tsock_pendingin[con] || ready(con)) then {
+      if con===n then write("failed network traffic")
+      con := &null
       fail
       }
-   Tsock_pendingin[n] := ""
+   Tsock_pendingin[con] := ""
    buffer2 ? {
       while buffer := tab(find("\n")) do {
-	 netline(buffer)
+	 suspend (buffer)
 	 move(1)
          }
-      if *(buffer := tab(0)) > 0 then Tsock_pendingin[n] ||:= buffer
+      if *(buffer := tab(0)) > 0 then Tsock_pendingin[con] ||:= buffer
    }
+end
+
+# Manages the data coming from the http server which has the npc homepage
+method handle_http(line)
+   local old_profile_section
+   static infocardDONE, profile_section
+   initial profile_section := ""  #
+
+   old_profile_section := profile_section
+   line ? { # parse line and look for a new section
+      tab(find("<h2>"))
+      case profile_section of{
+         "" :{ if find("id") then profile_section := "id" }
+         "id" :{if find("knowledge") then profile_section := "knowledge"}
+         "knowledge":{if find("behavior") then profile_section := "behavior"}
+         "behavior":{if find("dialogue") then profile_section := "dialogue"}
+         "dialogue":{if find("avatar") then profile_section := "avatar"}
+         "avatar":{}
+         }
+ 	} # parse line
+ 	
+   if profile_section=="" | old_profile_section ~== profile_section then return
+
+   case profile_section of {
+      "" :{  }
+      "id" :{ parse_id(line) }
+      "knowledge":{}
+      "behavior":{}
+      "dialogue":{}
+      "avatar":{}
+      }
+end
+
+method remove_tags(s)
+   local s2, i
+   s2 := ""
+   s ||:="<>"
+   s ? {
+      every i := find("<") do{
+         s2 ||:= tab(i)
+         tab(find(">"))
+         move(1)
+         }
+     } # s
+   return trim(s2,' \t',0)
+end
+
+method parse_id_field(s, a)
+   local data
+   s? {
+      if tab(find(a)+*a) then
+         if tab(find(":")+1) then{
+            data := remove_tags(tab(0))
+         }
+      }
+   /data | return data
+end
+
+method parse_id(s)
+   local d
+   static i
+   initial i:=1
+
+   if d:=parse_id_field(s,"Name") then info_card.name := d
+   else if d:=parse_id_field(s,"Title") then info_card.title := d
+   else if d:=parse_id_field(s,"Home") then info_card.home := d
+   else if d:=parse_id_field(s,"Visits") then info_card.visits := d
+   else if d:=parse_id_field(s,"Dob") | d:=parse_id_field(s,"DOB") then
+      info_card.dob := d
+
+   write("My info :")
+   write("\tName  : ", info_card.name)
+   write("\tTitle : ", info_card.title)
+   write("\tHome  : ", info_card.home)
+   write("\tVisits: ", info_card.visits)
+   write("\tDob   : ", info_card.dob)
 end
 
 #
@@ -60,49 +170,68 @@ method send_command(msg)
 end
 
 #
-# Notused yet.  Under construction.  See src/client/avatar.icn.
-#
-method broadcast_move()
-      local msg
-      msg := moveuidbody || trncReal(x) || " " ||
-	       trncReal(y) || " " || trncReal(z) || " " || trncReal(angle)
-      #put(grouping, msg)
-      # WSync()
-end
-
-#
 # NPC's main loop.  Generally either a network read or an idlefunc.
 #
 method mainloop()
    repeat {
-       if *(L := select([n],1)) > 0 then {
-	   do_net(n)
-	   if /n then break
-       }
-       else
-       if *command_queue > 0 then{
-           flush_commands()
-           }
+      if *(L := select([n],1)) > 0 then {
+	 do_net(n)
+	 if /n then break
+         }
+      else if *command_queue > 0 then{
+         flush_commands()
+         }
        else {
-	   idlefunc()
-       }
-   }
-
+	 idlefunc()
+         }
+      }
 end
 
 method rotatey(a)
    local msg
+   static twoPI
+   initial twoPI := 2 * &pi
    angle +:= a
-   if angle >= 360.0 then angle -:= 360
+   if angle >= twoPI then angle -:= twoPI
    else
-   if angle <= -360.0 then angle +:= 360
+   if angle < 0.0 then angle +:= twoPI
 
    msg := build_action_command("rotate")
    send_command(msg)
 end
 
+
 method say(s)
    writen("\\say " || s)
+end
+
+method conversation(s2)
+   local s, i, new_name_talking_to_me
+   static name_talking_to_me
+   initial name_talking_to_me:=""
+
+   \s2 | fail
+   
+   s2 ? {
+      if i := find(":") then{
+         new_name_talking_to_me := trim(tab(i),' ',0)
+         move(1)
+         msg := tab(0) | ""
+         }
+      } # s2
+      
+   if \new_name_talking_to_me~===name_talking_to_me then
+      name_talking_to_me := new_name_talking_to_me
+      
+   write( " name talking to me:")
+   write("---> ", name_talking_to_me)
+
+   if /name_talking_to_me then
+      say(msg)
+   else{   
+      reply := chat.update(name_talking_to_me, msg)
+      if \reply then say(reply)
+      }
 end
 
 #
@@ -111,12 +240,10 @@ end
 # Returns the command string to be sent over the network.
 #
 method build_action_command(L[])
-   static cmd_movebody
-   initial   cmd_movebody := "\\move " || userid || " body "
-
+   local utterance
    case pop(L) of{
       "rotate" | "move": {
-          return ( cmd_movebody ||
+          return ( "\\move " || userid || " body " ||
                    string(x) || " " || string(y) || " " || string(z) || " " ||
                    string(angle)
                  )
@@ -125,7 +252,7 @@ method build_action_command(L[])
 	   utterance := ""
 	   every utterance ||:= !L
 	   return "\\say " || utterance
-	}
+	   }
 	}
 
 end
@@ -194,4 +321,94 @@ end
       x:= y := z := angle := 0
       command_queue := []
       nearby_avatars := table()
+      chat := Chat()
+      info_card := InfoCard(userid,"","","","")
+end
+#
+#  End of NPC
+#
+
+
+class Chat(
+   avatars_talked_to_me
+   )
+method update(av_name, msg)
+   av_chat := avatars_talked_to_me[av_name]
+   write( " in update")
+   if /av_chat then{
+      av_chat := avatarChatHistory()
+      av_chat.add_msg(msg)
+      avatars_talked_to_me[av_name] := av_chat
+      write( " in if av_chat")
+      return " hey, " || av_name
+      }
+   #if member(avatars_talked_to_me, av_name) then
+     return parse_msg(msg)
+end
+
+method question(msg)
+   write( " in question")
+   msg ? {
+      tab(many(' \t'))
+      case map(tab(many(&letters))) of {
+	 "what" : { 
+            if find("name") then
+               return "my name is " || ( npc.info_card.name |  npc.userid )
+            else if find("visit") then {
+               if \npc.info_card.visits then
+                  return "I live in " || npc.info_card.visits
+               else
+                  return " sometimes, cve. No other place in my mind right now"
+               }
+            else return "excuse me, are you asking me ?"
+            }
+        "how" : { 
+           if find("old") then 
+              return " I am 10 years old " 
+           else
+              return "excuse me!"
+           }
+        "where":{
+            if find("home") | find ("live") then {
+               if \npc.info_card.home then 
+                  return "I live in " || npc.info_card.home
+               else
+                  return " I have no specific place at this moment "
+               }
+            else if find("go") | find("visit") then 
+               if \npc.info_card.visits then 
+                  return "I live in " || npc.info_card.visits
+               else
+                  return " sometimes, cve. No other place in my mind right now"
+               }
+        } # case
+      } # msg
+   
+end
+
+method parse_msg(msg)
+   if \ (reply := question(msg)) then
+      return reply
+   else
+      return msg
+end
+
+initially
+   avatars_talked_to_me := table()
+end
+
+class avatarChatHistory(
+   name,
+   msg_history,
+   last_msg_time
+   )
+method add_msg(s)
+  \s | fail
+  put(msg_history, s)
+  last_msg_time := &time
+end
+
+initially
+   msg_history := list()
+   last_msg_time := 0
 end
