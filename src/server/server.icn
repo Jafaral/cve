@@ -5,7 +5,7 @@ record IDE_fields(IDEOwner,IDEFile,CIDE,PtyOwner,Lusers)#has on and off
 
 record SocketDriver(socket,
                     user,    # Associated user object, or &null if none
-                    type,    # one of "listen", "user", "admin", or "agent"
+                    type,    # one of "listen", "user", "admin", or "agent", or "npc"
                     pending_output, # string containing generated
                                     # output not yet sent across the
                                     # socket barrier. 
@@ -191,7 +191,10 @@ class Server(listen_UDP_sock,
          driver.type := "admin"
       } else {
          addUser(driver, user_id)
-         driver.type := "user"
+         if params[3] then
+            driver.type := "npc"
+         else
+            driver.type := "user"
 
          
          # Tell the user user they logged in OK. Tell everyone
@@ -234,7 +237,8 @@ class Server(listen_UDP_sock,
 
          message := " " || user_id || " " ||
              savedPosition[1] || " " || savedPosition[2] ||
-             " " || savedPosition[3] || " " || savedPosition[4]
+             " " || savedPosition[3] || " " || savedPosition[4] || " " || driver.type
+
 
          # need to calculate who should receive the avatar creation message
          # based on room proximity, similar to how move messages are sent;
@@ -252,7 +256,7 @@ class Server(listen_UDP_sock,
             savedPosition := u.getPosition()            
             message := u.name || " " || savedPosition[1] ||
                 " " || savedPosition[2] || " " ||
-                savedPosition[3] || " " || savedPosition[4]
+                savedPosition[3] || " " || savedPosition[4] || " " || driver.type
             
             sendtoOne(driver.user.name, message, "avatar", u.name)
          }
@@ -367,7 +371,7 @@ class Server(listen_UDP_sock,
                   }
                }
 
-               "admin" | "user" : { # Read from connected, logged-in Users 
+               "admin" | "user" | "npc" : { # Read from connected, logged-in Users 
                   if buffer2 := Tsocket_drivers[sock].pending_input ||
                       ready( sock ) then {
                      Tsocket_drivers[sock].pending_input := ""
@@ -1933,7 +1937,7 @@ end
          return
       }
 
-      message := params[3]               
+      message := params[3]
       i := 4
       while i <= *params do {
          message := message || " " || params[i]
@@ -1949,12 +1953,12 @@ end
             
       if rec_obj := getUser(recipient) then {
          sock_to := Tuser_sock[rec_obj]
-         sendtoOne(recipient, message, "say", source)
+         sendtoOne(recipient, message, "tell", source)
          return
       } else if rec_obj := getAgent(recipient) then {
          rec_obj.told(source, message)
       } else {
-         sendtoOne(source, "no such user is online: " || recipient, "say", source)
+         sendtoOne(source, "no such user is online: " || recipient, "tell", source)
       }
       return
    end
@@ -2073,7 +2077,7 @@ end
          "inform": {
             message := formulate_chat(buffer, command)
          }
-         "say": {
+         "say" | "tell": {
             # is the user we are trying to talk to, ignoring us?
             if to_user.isIgnored(source) = 0 then
                return
@@ -2115,7 +2119,7 @@ end
       old_pos := 1
 
       case command of {
-         "say":   { command2 := "\\" || command || " " ||
+         "say" | "tell":   { command2 := "\\" || command || " " ||
                     (if \sender then (sender.name||":") else "") }
          "":      { command2 := "" }
          "inform":{ command2 := "\\" || command }
@@ -2434,7 +2438,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.9 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.10 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
