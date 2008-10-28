@@ -24,7 +24,8 @@ class User(name,
 	   cveBuilder,
            VoiceState,	# Off, Local, Private, or in the future Group
            IP,
-           VoicePort
+           VoicePort,
+           isNPC
            )
 
    #
@@ -189,7 +190,7 @@ class User(name,
 	 write(fd, firstname)
 	 write(fd, lastname)
 	 write(fd, emailid)
-	 write(fd, affiliation)		
+	 write(fd, affiliation)
          close(fd)
 	 }
 
@@ -246,7 +247,7 @@ class User(name,
    method loadState()
       local db_fd, fd, coordinates, xtemp, ytemp, ztemp, angletemp, currnode
       local tblAvatars := table()
-      
+
       if not (fd := open(state_f, "r")) then {
            # no state file found, load defaults
            setPosition(AVATAR_ORIGIN_X, AVATAR_ORIGIN_Y, AVATAR_ORIGIN_Z,
@@ -257,13 +258,13 @@ class User(name,
 	               # between state and user databases
            fail
       }
-	   
+
       tblAvatars := \(cveBuilder.parseplace("",fd))
-      setPosition( tblAvatars["x"], tblAvatars["y"], tblAvatars["z"], 
-                   tblAvatars["angle"], tblAvatars["node"] ) 
+      setPosition( tblAvatars["x"], tblAvatars["y"], tblAvatars["z"],
+                   tblAvatars["angle"], tblAvatars["node"] )
    end
 
-   initially(this_name,cveBuilder)
+   initially(this_name,cveBuilder, isNPC_in)
       name := this_name
       self.cveBuilder := cveBuilder
       isLoggedIn := afk := 0
@@ -278,4 +279,5 @@ class User(name,
       loadState()
       IP:=""
       VoicePort := 5000
+      isNPC := \isNPC_in | "user"
 end
