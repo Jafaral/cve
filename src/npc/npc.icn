@@ -6,9 +6,9 @@
 
 # The NPC's knowledge of other users' avatars, from \move commands
 record Avatar(name, x, y, z, angle)
-record Quiz(Q, A, score)
 
 record InfoCard(name, title, home, visits, dob)
+record HttpConnection(conn, active, data)
 
 class externalNPC(userid, password,
 		  firstname, lastname,
@@ -16,17 +16,21 @@ class externalNPC(userid, password,
 		  homepage, srvport, netline,
 		  idlefunc,
 		  n,
-		  nhttp,
+		  socket_list,
+#		  nhttp,
+		  http_connection_stack,
 		  x, y, z, angle,
 		  command_queue,
 		  nearby_avatars,
 		  info_card,
-		  chat )
+		  chat,
+		  knowledge)
 
 method login()
+   local nhttp, reply, result
    if not (n := open(srvport, "n")) then
       stop("can't connect to ", image(srvport))
-   write(n, "\\login "||userid||" "||password)
+   write(n, "\\login "||userid||" "||password|| " " || "npc")
    if not match("Valid", reply := read(n)) then {
       if not (n := open(srvport, "n")) then stop("can't connect")
       write(n, "\\login system unicron")
@@ -42,28 +46,45 @@ method login()
    if not match("Valid", reply) then stop("I guess its not Valid...sorry!")
    write("image(n): ", image(n))
 
+   socket_list :=[]
+   put(socket_list, n)
    # try to connect to hompepage through http protocol (mode "m")
-   if not (nhttp := open(homepage, "m")) then {
-      write("can't open: ", image(homepage))
-      fail
-      }
-   if nhttp["Status-Code"]=404 then {   # failed to connect to homepage
-      write(" can't access my homepage : ", homepage)
-      close(nhttp)
-      nhttp := &null
-      fail
-      }
-   else
-      write("connection to my homepage is up :", homepage )
+   nhttp :=  connect_http(homepage)
+   if \nhttp then push_http_connection(nhttp)
 end
 
 method do_net()
+   local b
    # cve connection
    every netline( get_net_line(n))
 
-   # homepage connection
-   if \nhttp then
-      every handle_http( get_net_line(nhttp))
+   # homepage connection(s)
+   if \(b := get_http_line()) then
+      handle_http( b )
+end
+
+method push_http_connection(con)
+   local hcon
+   write("push connection =========== ", image(con) )
+   hcon := HttpConnection(con, 1 ,"")
+   push(http_connection_stack, hcon)
+   put(socket_list, con)
+end
+
+method pop_http_connection()
+   local hcon, i
+   if *http_connection_stack > 0 then
+       hcon := pop(http_connection_stack)
+       i:=2
+       while i <= *socket_list do{
+          if socket_list[i]===hcon.conn then{
+             delete(socket_list, i)
+             break
+             }
+          i+:=1
+          }
+       close(hcon.conn)
+
 end
 
 # generator that returns all of the available lines on a given connection (con)
@@ -73,10 +94,11 @@ method get_net_line(con)
    initial { Tsock_pendingin := table("") }
 
    if not (buffer2 := Tsock_pendingin[con] || ready(con)) then {
-      if con===n then write("failed network traffic")
+      write("failed network traffic :", image(con))
       con := &null
-      fail
+         fail
       }
+
    Tsock_pendingin[con] := ""
    buffer2 ? {
       while buffer := tab(find("\n")) do {
@@ -84,53 +106,90 @@ method get_net_line(con)
 	 move(1)
          }
       if *(buffer := tab(0)) > 0 then Tsock_pendingin[con] ||:= buffer
-   }
+      }
+end
+
+method get_http_line()
+   local buffer, buffer2, hcon, L, b
+
+   if *http_connection_stack=0 then fail
+
+   every hcon := !http_connection_stack do{
+      if \hcon.active then{
+         if *(L:=select(hcon.conn, 5))>0 then{
+            buffer := ready(L[1])
+            if \buffer then
+               hcon.data ||:=  buffer
+            else{
+               hcon.active := &null
+               write("#### EOF :", image(hcon.conn))
+               }
+            }
+         }
+      } # every
+
+   hcon := http_connection_stack[1]
+   if /(hcon.active) & hcon.data=="" then{
+      pop_http_connection()
+      write("done downloading page :", image(hcon.conn))
+      fail
+      }
+   buffer2 := hcon.data
+   buffer2 ? {
+        if \(buffer := tab(find("\n"))) then{
+	   move(1)
+	   if *(b:= tab(0)) > 0 then{
+	      hcon.data := b
+	      }
+	   else
+	      hcon.data := ""
+	   return buffer
+	   }
+	else{
+	    write("finishing conecction", image(hcon.conn))
+	   if /(hcon.active) then hcon.data := ""
+	   }
+         }
+
 end
 
 # Manages the data coming from the http server which has the npc homepage
 method handle_http(line)
-   local old_profile_section
-   static infocardDONE, profile_section
-   initial profile_section := ""  #
+   local word
+   static profile_section, sections
+   initial {
+      profile_section := ""  #
+      sections := set("id", "description", "knowledge", "behavior", "dialogue", "avatar")
+      }
 
-   old_profile_section := profile_section
    line ? { # parse line and look for a new section
-      tab(find("<h2>"))
-      case profile_section of{
-         "" :{ if find("id" | "ID") then profile_section := "id" }
-         "id" :{if find("knowledge") then profile_section := "knowledge"}
-         "knowledge":{if find("behavior") then profile_section := "behavior"}
-         "behavior":{if find("dialogue") then profile_section := "dialogue"}
-         "dialogue":{if find("avatar") then profile_section := "avatar"}
-         "avatar":{}
-         }
- 	} # parse line
- 	
-   if profile_section=="" | old_profile_section ~== profile_section then return
+      if (tab(find("<a" | "<A")+2) & tab(many(' ')) & tab(find("name=")+5)) then{
+         tab(upto('"')+1)
+         word:= map(tab(upto('"')))
+         if member(sections, word) then{
+            if profile_section == "id" & word~=="id" then{
+   		write("My info :")
+    		write("\tName  : ", info_card.name)
+   		write("\tTitle : ", info_card.title)
+   		write("\tHome  : ", info_card.home)
+   		write("\tVisits: ", info_card.visits)
+   		write("\tDob   : ", info_card.dob)
+                }
+            profile_section :=  word
+            write("---------- new section :", profile_section)
+            } # if profile
+         } # if member
+      } # parse line
 
    case profile_section of {
-      "" :{  }
       "id" :{ parse_id(line) }
-      "knowledge":{}
+      "knowledge":{knowledge.parse(line)}
       "behavior":{}
       "dialogue":{}
       "avatar":{}
       } # case
 end
 
-method remove_tags(s)
-   local s2, i
-   s2 := ""
-   s ||:="<>"
-   s ? {
-      every i := find("<") do{
-         s2 ||:= tab(i)
-         tab(find(">"))
-         move(1)
-         }
-     } # s
-   return trim(s2,' \t',0)
-end
 
 method parse_id_field(s, a)
    local data
@@ -154,13 +213,6 @@ method parse_id(s)
    else if d:=parse_id_field(s,"Visits") then info_card.visits := d
    else if \(d:=parse_id_field(s,"Dob")) | (d:=parse_id_field(s,"DOB")) then
       info_card.dob := d
-
-   write("My info :")
-   write("\tName  : ", info_card.name)
-   write("\tTitle : ", info_card.title)
-   write("\tHome  : ", info_card.home)
-   write("\tVisits: ", info_card.visits)
-   write("\tDob   : ", info_card.dob)
 end
 
 #
@@ -174,9 +226,10 @@ end
 # NPC's main loop.  Generally either a network read or an idlefunc.
 #
 method mainloop()
+   local L
    repeat {
-      if *(L := select([n],1)) > 0 then {
-	 do_net(n)
+      if *(L := select(socket_list,1)) > 0 then {
+	 do_net()
 	 if /n then break
          }
       else if *command_queue > 0 then{
@@ -206,13 +259,13 @@ method say(s)
    writen("\\say " || s)
 end
 
-method conversation(s2)
-   local s, i, new_name_talking_to_me
+method conversation(cmd, s2)
+   local s, i, new_name_talking_to_me, msg, reply
    static name_talking_to_me
    initial name_talking_to_me:=""
 
    \s2 | fail
-   
+
    s2 ? {
       if i := find(":") then{
          new_name_talking_to_me := trim(tab(i),' ',0)
@@ -220,16 +273,16 @@ method conversation(s2)
          msg := tab(0) | ""
          }
       } # s2
-      
+
    if \new_name_talking_to_me~===name_talking_to_me then
       name_talking_to_me := new_name_talking_to_me
-      
+
    write( " name talking to me:")
    write("---> ", name_talking_to_me)
 
    if /name_talking_to_me then
       say(msg)
-   else{   
+   else{
       reply := chat.update(name_talking_to_me, msg)
       if \reply then say(reply)
       }
@@ -321,19 +374,72 @@ end
    initially
       x:= y := z := angle := 0
       command_queue := []
+      http_connection_stack := []
       nearby_avatars := table()
       chat := Chat()
+      knowledge := Knowledge()
       info_card := InfoCard(userid,"","","","")
 end
 #
 #  End of NPC
 #
 
+#
+#  removes html tags from s and returns the result trimmed
+#
+procedure remove_tags(s)
+   local s2, i
+   s2 := ""
+   s ||:="<>"
+   s ? {
+      every i := find("<") do{
+         s2 ||:= tab(i)
+         tab(find(">"))
+         move(1)
+         }
+     } # s
+   return trim(s2,' \t',0)
+end
+
+procedure get_first_word(s)
+       s ? {
+         tab(many(' '))
+         while ="<" do{
+            tab(find(">")+1)
+            tab(many(' '))
+            }
+            return tab(many(&letters))
+         } # s
+end
+
+#
+# establishes and return an http connection to "pagelink". or FAILS
+#
+procedure connect_http(pagelink)
+   local con
+   if not (con := open(pagelink, "m")) then {
+      write("can't open: ", image(pagelink))
+      fail
+      }
+   if con["Status-Code"]=404 then {   # failed to connect to homepage
+      write(" can't access page : ", pagelink)
+      close(con)
+      fail
+      }
+   else
+      write("connection to page is up :", pagelink )
+
+   return con
+end
+
+
+
 
 class Chat(
    avatars_talked_to_me
    )
 method update(av_name, msg)
+   local av_chat
    av_chat := avatars_talked_to_me[av_name]
 
    if /av_chat then{
@@ -352,7 +458,7 @@ method question(msg)
    msg ? {
       tab(many(' \t'))
       case map(tab(many(&letters))) of {
-	 "what" : { 
+	 "what" : {
             if find("name") then
                return "my name is " || ( npc.info_card.name |  npc.userid )
             else if find("visit") then {
@@ -363,41 +469,46 @@ method question(msg)
                }
             else if find("doing") then
                return " nothing important!"
+            else if find("knowledge") then
+               return npc.knowledge.description
             else return "excuse me, are you asking me ?"
             }
-        "who":{ 
+        "who":{
            if find("you") then
               return " I am " || ( npc.info_card.name |  npc.userid )
            else return "sorry, I don't know what yo mean! ?"
            }
-        "how" : { 
-           if find("old") then 
-              return " I don't like to talk about my age, but I'm young!" 
+        "how" : {
+           if find("old") then
+              return " I don't like to talk about my age, but I'm young!"
            else
            if find("are") & find("you") then
-              return " I'm fine! you ?" 
+              return " I'm fine! you ?"
            else
               return "excuse me!"
            }
         "where":{
             if find("home") | find ("live") then {
-               if \npc.info_card.home then 
+               if \npc.info_card.home then
                   return "I live in " || npc.info_card.home
                else
                   return " I have no specific place at this moment "
                }
-            else if find("go") | find("visit") then 
-               if \npc.info_card.visits then 
+            else if find("go") | find("visit") then
+               if \npc.info_card.visits then
                   return "I live in " || npc.info_card.visits
                else
                   return " sometimes, cve. No other place in my mind right now"
                }
         } # case
       } # msg
-   
+
 end
 
 method parse_msg(msg)
+   local reply
+   if find("NPCQuest", msg) then
+      return " Are you looking for quests ?"
    if \ (reply := question(msg)) then
       return reply
    else
@@ -407,7 +518,11 @@ end
 initially
    avatars_talked_to_me := table()
 end
+# Chat
 
+#
+#
+#
 class avatarChatHistory(
    name,
    msg_history,
@@ -423,3 +538,263 @@ initially
    msg_history := list()
    last_msg_time := 0
 end
+# class avatarChatHistory
+
+record QuestionAnswer(Q, A)   # question and answer
+
+class Quiz(
+   question_answer_list
+   )
+method add_question_answer(qa)
+   put(question_answer_list, qa)
+end
+   initially
+      question_answer_list := []
+end
+
+#
+#
+#
+class Quest(
+   title,
+   summary,
+   require_list,
+   steps_list,
+   Trewards,
+   quiz,
+   demo,
+   page_link
+   )
+
+method parse(line)
+   local word, cat
+   static parsestate, sections, question, answer
+   initial {
+      parsestate:=""
+      sections := set("name", "summary", "requires", "steps", "rewards", "quiz", "demo" )
+      }
+
+   if find("<dt>", line) then{
+      word := map(get_first_word(line))
+      if member(sections, word) then{
+         parsestate := word
+         write( " parsing.................... ", parsestate)
+         case parsestate of{
+            "quiz" : quiz := Quiz()
+            "demo" : {
+               demo := Quiz()
+               question:= &null
+               answer := &null
+               }
+            }#case
+         return
+         }
+      }
+
+   line ? {
+      case parsestate of{
+         "name" : {
+            title := remove_tags(line)
+            write("quest name", title )
+            }
+         "summary" : {
+            summary := remove_tags(line)
+            write("quest summary", summary )
+            }
+         "requires" : {
+            require_list := remove_tags(line)
+            write("quest requires", require_list )
+            }
+         "steps" : {
+            if find("<li>") then{
+               put(steps_list, remove_tags(line))
+               write("quest step", steps_list[-1] )
+               }
+            }
+         "rewards" : {
+            if tab(find("<dd>")+4) then{
+               cat := trim(tab(upto(':')), ' ', 0)
+               if *cat>0 then{
+                  Trewards[cat] := integer(tab(many(&digits))) | 0
+                  write("quest rewards ", cat, Trewards[cat] )
+                  }
+               }
+            }
+         "quiz" : {
+            if find("</dl>") & \question & \answer then{
+               quiz.add_question_answer(QuestionAnswer(question,answer))
+               write("quest quiz QA")
+               write(question)
+               write(answer)
+               question:= &null
+               answer := &null
+               }
+            else
+            if find("<dt>") then{
+               if \question & \answer then{
+                  quiz.add_question_answer(QuestionAnswer(question,answer))
+                  write("quest quiz QA")
+                  write(question)
+                  write(answer)
+                  question:= &null
+                  answer := &null
+                  }
+               question :=  remove_tags(line)
+               }
+            else
+            if find("<dd>") & \question then
+               answer := remove_tags(line)
+            else if \answer then
+               answer ||:= " " || remove_tags(line)
+            else if \question then
+               question ||:= " " || remove_tags(line)
+            }
+         "demo" : {
+            if find("</dl>") & \question & \answer then{
+               demo.add_question_answer(QuestionAnswer(question,answer))
+               write("quest quiz QA")
+               write(question)
+               write(answer)
+               question:= &null
+               answer := &null
+               }
+            else
+            if find("<dt>") then{
+               if \question & \answer then{
+                  demo.add_question_answer(QuestionAnswer(question,answer))
+                  write("quest quiz QA")
+                  write(question)
+                  write(answer)
+                  question:= &null
+                  answer := &null
+                  }
+               question :=  remove_tags(line)
+               }
+            else
+            if find("<dd>") & \question then
+               answer := remove_tags(line)
+            else if \answer then
+               answer ||:= " " || remove_tags(line)
+            else if \question then
+               question ||:= " " || remove_tags(line)
+            }
+          } # case
+       }
+
+end
+
+   initially
+     title := ""
+     summary := ""
+     require_list := []
+     steps_list := []
+     Trewards := table(0)
+end
+# class Quest
+
+#
+#
+#
+class KnowledgeCategory(
+   title,
+   quest_list
+   )
+method add_quest(q)
+   put(quest_list, q)
+end
+
+   initially
+      quest_list := []
+end
+# class KnowledgeCategory
+
+#
+#
+#
+class Knowledge(
+   current_category,
+   description,
+   Tcategory   #  table of all the categories that the npc knows about
+   )
+#
+# parse input line coming from http connection to the homepage
+#
+method parse(line)
+   local i, s, con
+   static parsestate, category, quest, oldstate
+   initial {
+      parsestate:="description"
+      oldstate:=""
+      }
+
+   if oldstate~==parsestate then{
+      write( " parsing.................... ", parsestate)
+      oldstate := parsestate
+      }
+
+   if i:=find("<dl>", line) & parsestate=="description" then{
+      parsestate := "definition"
+      line := line[i+4:0]
+      }
+
+
+
+   case parsestate of{
+      "description" :{  # we are parsing at the begining of the knowledge section
+         if (s:=remove_tags(line))~==="" then
+            description ||:= s || "\n"
+         return
+         }
+      "definition" :{
+         if i:=find("<dt>", line)  then{
+            category := KnowledgeCategory()
+            category.title := remove_tags(line)
+            add_category(category)
+            write(" new category:", category.title)
+            parsestate := "category"
+            }
+         }
+      "category" :{
+         line ? {
+            if tab(find("<li>")+4) & tab(find("href=")+5) & tab(upto('"')+1) then{
+               quest := Quest()
+               quest.page_link := tab(upto('"'))
+               tab(upto('>')+1)
+               quest.title := trim(tab(upto('<')),' ', 0)
+               write(" new quest:", quest.title)
+               write(" quest link :", quest.page_link)
+               parsestate := "questlink"
+               if \(con := connect_http(quest.page_link) ) then{
+                  category.add_quest(quest)
+                  npc.push_http_connection(con)
+                  }
+               }
+            } # line
+         }
+      "questlink" :{
+         quest.parse(line)
+         }
+      } # case
+
+   line ? {
+
+      }
+end
+
+method add_category(cat)
+   Tcategory[cat.title] := cat
+   current_category := cat
+end
+
+method add_quest(q, cat)
+   /cat :=current_category
+
+   if /cat then fail
+      (Tcategory[cat]).add_quest(q)
+end
+
+   initially
+      Tcategory := table()
+      description:=""
+end
+# class Knowledge
