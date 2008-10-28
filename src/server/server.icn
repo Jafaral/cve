@@ -8,9 +8,9 @@ record SocketDriver(socket,
                     type,    # one of "listen", "user", "admin", or "agent", or "npc"
                     pending_output, # string containing generated
                                     # output not yet sent across the
-                                    # socket barrier. 
+                                    # socket barrier.
                     pending_input   # unhandled input (typically from
-                                    # incomplete lines). 
+                                    # incomplete lines).
                     )
 
 #
@@ -93,7 +93,7 @@ class Server(listen_UDP_sock,
          #initTime := gettimeofday().sec
          #repeat {
             # P2P Handshake timeout code
-            #if ((gettimeofday().sec - initTime) > P2P_HS_TIMEOUT) then { 
+            #if ((gettimeofday().sec - initTime) > P2P_HS_TIMEOUT) then {
             #   write("P2P Handshake timeout after: ",
             #   (gettimeofday().sec - initTime), " ms")
             #   break
@@ -106,16 +106,16 @@ class Server(listen_UDP_sock,
          #      isP2P := "YES"
          #      #break
          #   } else {
-         #      isP2P := "NO" 
+         #      isP2P := "NO"
                #break
-         #   }  
+         #   }
          #}
          #write("Client ",p2p_client," P2P capable: ", isP2P )
       } else {
          write(p2p_client,":",p2pPort, " P2P Open failed: ",sys_errstr(&errno))
          write("Client ",p2p_client," P2P capable: ", (isP2P := "NO") )
       }
-      
+
       return isP2P
    end
 
@@ -129,12 +129,12 @@ class Server(listen_UDP_sock,
       local currNodeName
 
       local avatar   # To deal with agent avatars
-      
+
       buffer := read(driver.socket) | {
          close(driver.socket)
          fail
       }
-      
+
       #see if command is valid and a login request
       if not (parsed := Cmds.LoginCommand(buffer)) then {
          logHandler.logit("Connection failed to login, sending command " ||
@@ -146,7 +146,7 @@ class Server(listen_UDP_sock,
          fail
       }
       params := Cmds.SplitArgs(parsed[2])
-      
+
       # make sure there is a username and password to process
       if /params | (*params < 2) then {
          logHandler.logit("run(): "||
@@ -155,21 +155,21 @@ class Server(listen_UDP_sock,
          close(driver.socket)
          fail
       }
-      
+
       # login command seems valid so grab some info from it
       user_id := params[1]
       password := params[2]
-      
+
       if not authenticate(user_id, password) then {
          logHandler.logit("run(): Authentication failure for user " ||
                           image(user_id))
-         
+
          write(driver.socket, "Failed")
          write(driver.socket, "Authentication Failed.")
          close(driver.socket)
          fail
       }
-      
+
       # handle duplicate logins. since the new one is a
       # valid login, logout the old session.  might want
       # more subtlety here.
@@ -179,24 +179,26 @@ class Server(listen_UDP_sock,
          writes(Tuser_sock[x], Tsocket_drivers[Tuser_sock[x]].pending_output)
          removeUser(Tuser_sock[x], "noconfirm")
       }
-      
+
       logHandler.logit("run(): Successful Authentication of " ||
                        user_id || " from IP " || getIP(driver.socket))
-      
+
       if user_id == "system" then {
          # Administrative users are ones who have logged in using the
          # command line
          write(driver.socket, "Valid")
          addUser(driver, "system")
          driver.type := "admin"
-      } else {
-         addUser(driver, user_id)
+         }
+      else {
          if params[3] then
             driver.type := "npc"
          else
             driver.type := "user"
 
-         
+          addUser(driver, user_id)
+
+
          # Tell the user user they logged in OK. Tell everyone
          # else about the new user. Tell everyone how many
          # users are online.
@@ -212,7 +214,7 @@ class Server(listen_UDP_sock,
          sendtoOne(driver.user.name, driver.user.name,
 		   "Whoami", driver.user.name)
          sendtoMany(driver.socket,driver.user.name, "c", 1)
-         
+
          #-----------------------------------------------------new IP strategy
          # get the real IP from the machine itself using ifconfig/ipconfig and
          # store it in user.IP field, this will solve the undef problem forever
@@ -226,7 +228,7 @@ class Server(listen_UDP_sock,
                    (if(isP2P=="YES") then "" else "don't ")||
                    "have P2P Capability.","inform",
                    driver.user.name)
-         
+
          #
          # Create the new user's avatar on everyone's client
          #
@@ -245,19 +247,19 @@ class Server(listen_UDP_sock,
          # use getRecipientUsers and sentToSelected
 
          sendtoMany( driver.socket, message, "avatar", 0)
-         
-         
+
+
          #
          # Create everyone else's avatar on new user's client
          #
-         every u := key(Tuser_sock) do {            
+         every u := key(Tuser_sock) do {
             if u.name == user_id then next
-            
-            savedPosition := u.getPosition()            
+
+            savedPosition := u.getPosition()
             message := u.name || " " || savedPosition[1] ||
                 " " || savedPosition[2] || " " ||
-                savedPosition[3] || " " || savedPosition[4] || " " || driver.type
-            
+                savedPosition[3] || " " || savedPosition[4] || " " || u.isNPC
+
             sendtoOne(driver.user.name, message, "avatar", u.name)
          }
 
@@ -279,8 +281,8 @@ class Server(listen_UDP_sock,
          #
          currNodeName := dynStHandler.getAvatarNodeInfo(user_id,
                         savedPosition[1], savedPosition[3], savedPosition[2])
-         
-         
+
+
          #
          # If the client is in a valid node
          #
@@ -288,17 +290,17 @@ class Server(listen_UDP_sock,
             # save the temporary position in the user object to the Scene Graph
             dynStHandler.saveSafeAvtState(savedPosition,driver.user,
 					  &null,driver.socket)
-            
+
             dynStHandler.srvSceneGraph.updateAvatarState(
                                                          user_id, savedPosition[1], savedPosition[2],
                                                          savedPosition[3], savedPosition[4], savedPosition[5],
                                                          dynStHandler.TonlineUsers, MAX_MOVES)
-            
+
             message := dynStHandler.getAdjDynamicState(Cmds,
                                                        utils.formatNStr(currNodeName,[" "],["-"])||" "||
                                                        utils.formatNStr(currNodeName,[" "],["-"]) ||
                                                        " 1 1 1 1", driver.socket,driver.user)
-            
+
             # We need to notify all actors in the current
             # node that the new user has arrived
             dynStHandler.srvSceneGraph.notify_actors_of_arrival(currNodeName,user_id)
@@ -312,7 +314,7 @@ class Server(listen_UDP_sock,
             logHandler.logit("State not consistent at the moment.")
          }
          sendtoOne(driver.user.name,message,"dynstate",driver.user.name)
-      }                     
+      }
       return
    end
 
@@ -371,7 +373,7 @@ class Server(listen_UDP_sock,
                   }
                }
 
-               "admin" | "user" | "npc" : { # Read from connected, logged-in Users 
+               "admin" | "user" | "npc" : { # Read from connected, logged-in Users
                   if buffer2 := Tsocket_drivers[sock].pending_input ||
                       ready( sock ) then {
                      Tsocket_drivers[sock].pending_input := ""
@@ -399,14 +401,14 @@ class Server(listen_UDP_sock,
                # end default
             } # end case
          } # end every sock := !L
-         
+
          every driver := !Tsocket_drivers do {
             if *(\ driver.pending_output) > 0 then {
                 writes(driver.socket, driver.pending_output)
-                driver.pending_output := ""   
+                driver.pending_output := ""
              }
          }
-         
+
          dynStHandler.srvSceneGraph.services.handle_pending()
          (\agents).pulse()
       } # end repeat
@@ -436,7 +438,7 @@ class Server(listen_UDP_sock,
       }
 
       # zzzbap write("in Executecommand with args " || image(username) || " and " || image(buffer))
-      
+
       every parsed := Cmds.newParseCommand(buffer) do {
          # zzzbap every write("Parsed includes " || !parsed)
          UserCmd := parsed[1]
@@ -451,8 +453,8 @@ class Server(listen_UDP_sock,
                   }
                }
             }
-            
-            
+
+
             "tellagent": {
                every room := !dynStHandler.srvSceneGraph.nodesTable do {
                   every actor := !room.actors do {
@@ -464,8 +466,8 @@ class Server(listen_UDP_sock,
                }
                write("User " || image(sock) || " is trying to tell an agent something")
             }
-            
-            "move":   { 
+
+            "move":   {
                #
                # save the temporary position in the user object in
                # <Tsock_user> list and to the Scene Graph
@@ -480,11 +482,11 @@ class Server(listen_UDP_sock,
             "movedoor": {
                dynStHandler.saveDoorState(Cmds,parsed[2])
                # Obtain the avatars to send the door motion to.....
-               dynStHandler.getRecipientUsers(Cmds, Tsock_user[sock], 
+               dynStHandler.getRecipientUsers(Cmds, Tsock_user[sock],
                                               Tuser_sock, TrecpUser_sock,
                                               "EdgeMove",parsed[2])
                sendtoSelected(sock, TrecpUser_sock, parsed[2], "doorMotion", 1)
-               #sendtoMany( sock, parsed[2], "doorMotion", 1) 
+               #sendtoMany( sock, parsed[2], "doorMotion", 1)
                }
             "logwatch": { logHandler.subscribe( sock, getIP(sock) ) }
             "avatar": { sendtoMany( sock, parsed[2], "avatar", 1 )  }
@@ -513,7 +515,7 @@ class Server(listen_UDP_sock,
             "CETLLock"        :{ CETL_Lock_Request(sock, buffer)     }
             "CETLLockTransfer":{ CETL_Change_Owner(sock, buffer)     }
             "SHLResize"       :{ handle_CETL_Event(sock, buffer,5,)   }
-            "SHLHighlight"    :{ handle_CETL_Event(sock, buffer,6,)   }            
+            "SHLHighlight"    :{ handle_CETL_Event(sock, buffer,6,)   }
 
         #############################################
         ## End Collaborative IDE commands
@@ -529,14 +531,14 @@ class Server(listen_UDP_sock,
             "vphone"  :{   GetWhoInCellPhone(sock, buffer) }
             "vstate"  :{
                Tsock_user[sock].VoiceState := parsed[2]
-               sendtoOne(username, Tsock_user[sock].VoiceState , "vstate", username) 
+               sendtoOne(username, Tsock_user[sock].VoiceState , "vstate", username)
             }
             "gvstate" :{
                sendtoOne(sock, Tsock_user[sock].VoiceState , "gvstate", sock)
             }
             "vroom"   :{  GetMyRoom(sock, buffer)         }
             "vlocal"  :{  GetWhoInMyRoom(sock, buffer)
-                          GetWhoActiveInMyRoom(sock, buffer)    
+                          GetWhoActiveInMyRoom(sock, buffer)
                        }
             "vlend"   :{  VoiceEnd(sock, buffer,"vlend")  }
             "avtroom" :{  GetWhoInMyRoom(sock, buffer)    }
@@ -572,29 +574,29 @@ class Server(listen_UDP_sock,
                           "vchroom", username)
                 }
         "possess":{
-               write("server parsed",image(sock),UserCmd)      
+               write("server parsed",image(sock),UserCmd)
               write("parsed[2]",parsed[2])
                sendtoMany( sock, parsed[2], "possess", 1 )
               write("entred possess")
                }
         "unpossess": {
-              write("server parsed",image(sock),UserCmd)      
+              write("server parsed",image(sock),UserCmd)
               write("parsed[2]",parsed[2])
                sendtoMany( sock, parsed[2], "unpossess", 1 )
-              write("entred unpossess")      
+              write("entred unpossess")
          }
         "switchobjectup": {
-              write("server parsed",image(sock),UserCmd)      
+              write("server parsed",image(sock),UserCmd)
               write("parsed[2]",parsed[2])
               sendtoMany( sock, parsed[2], "switchobjectup", 1 )
-              write("entred up")      
+              write("entred up")
          }
         "switchobjectdown": {
-              write("server parsed",image(sock),UserCmd)      
+              write("server parsed",image(sock),UserCmd)
               write("parsed[2]",parsed[2])
               sendtoMany( sock, parsed[2], "switchobjectdown", 1 )
-              write("entred down")      
-         }       
+              write("entred down")
+         }
             "tell":   {
                tell( username, buffer )
             }
@@ -603,7 +605,7 @@ class Server(listen_UDP_sock,
             "ignore": { UpdateIgnoreList(sock, parsed[2], 1)      }
             "allow":  { UpdateIgnoreList(sock, parsed[2], 2)      }
             "who":    { sendtoOne(username, who_is_up(), "say", username) }
-            "version":    {               
+            "version":    {
                sendtoOne(username, version_check(parsed[2]), "say", username)
             }
             "groups": { sendtoOne(username, Tsock_user[sock].which_groups(),
@@ -617,7 +619,7 @@ class Server(listen_UDP_sock,
                fileHandler.receiveFile( parsed[2] )
             }
             #"broadcast": {
-            #     sendtoMany( sock, parsed[2], "say", 1 )              
+            #     sendtoMany( sock, parsed[2], "say", 1 )
             #    }
             "uptime": { sendRaw(sock, logHandler.getUptime(), "say")   }
             "changereg": { regChange(sock, parsed[2])           }
@@ -769,7 +771,7 @@ class Server(listen_UDP_sock,
        local Temp,j,found
 
        if \Tide[index] then{
-          Temp:=Tide[index].IDEOwner 
+          Temp:=Tide[index].IDEOwner
           Tide[index].IDEOwner:=user
            put(Tide[index].Lusers,Temp)
            j:=1
@@ -793,14 +795,14 @@ class Server(listen_UDP_sock,
         local client := Tsocket_drivers[sock_from].user.name
 
         params := Cmds.SplitArgs(args)
-        user:=  params[2]      
+        user:=  params[2]
         table_index:= integer(params[3])
         if \Tide[table_index] then {
            Users:=Tide[table_index].Lusers
            every i:=1 to  *Users do{
               recipient:=Users[i]
               if /recipient then {
-                 sendtoOne(client, "No recipient provided. Usage: "||                            
+                 sendtoOne(client, "No recipient provided. Usage: "||
                                    "\\tell user message", "say", client)
                  return
               }
@@ -813,7 +815,7 @@ class Server(listen_UDP_sock,
            Swap_IDE_Owner(user,table_index)
         }
   end
-##   
+##
 ##   method Lock request
 ##
    method CETL_Lock_Request(sock_from, args)
@@ -822,9 +824,9 @@ class Server(listen_UDP_sock,
         client := Tsocket_drivers[sock_from].user.name
 
         params := Cmds.SplitArgs(args)
-        recipient := params[2]      
-        user:=  params[3]      
-        index:= params[4]      
+        recipient := params[2]
+        user:=  params[3]
+        index:= params[4]
         if /recipient then {
              sendtoOne(client, "No recipient provided. Usage: "||
                        "\\tell user message", "say", client)
@@ -832,15 +834,15 @@ class Server(listen_UDP_sock,
            }
         if rec_obj := getUser(recipient) then {
            sendtoOne(recipient, user||" "||index, "CETLLock", client)
-           return         
+           return
         }
         sendtoOne(client, "no such user is online: " || recipient, "say", client)
    end
 #
 #Send IDE events
-#   
+#
    method handle_CETL_Event(sock_from, args,event_type, obj_type)
-        local recipient, params, rec_obj, client, pos, user_file_name, 
+        local recipient, params, rec_obj, client, pos, user_file_name,
               sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
               ev_param, tmp, file_name, table_index, Users:=[], i, owner,
 	      compile_msg, cetl_type
@@ -851,7 +853,7 @@ class Server(listen_UDP_sock,
          pos:=find(" ",tmp)
          table_index:=integer(tmp[1:pos])
          compile_msg:=tmp[pos+1:0]
-         highlightline:=tmp[pos+1:0]    
+         highlightline:=tmp[pos+1:0]
          write(&errout, "server recd ", image(compile_msg))
          }
       else {
@@ -894,7 +896,7 @@ else write(&errout, "forwarding from ", client, " to ", image(rec_obj.name))
                     if event_type = 1 then{ #mouse
                         if obj_type = 1 then cetl_type := "CETLmouse"
                         if obj_type = 2 then cetl_type := "SHLmouse"
- 
+
                         sendtoOne(sock_to, table_index ||" "||event||" "||x_mouse||" "||
                                            y_mouse, cetl_type, sock_from)
                         }
@@ -943,18 +945,18 @@ else write(&errout, "forwarding from ", client, " to ", image(rec_obj.name))
               found,i,index_counter,str_users
 
         params := Cmds.SplitArgs(args)
-        recipient := params[2]      
-        if which_command = 2 then { 
-            temp:=params[3]      
+        recipient := params[2]
+        if which_command = 2 then {
+            temp:=params[3]
             pos:=find("|",temp)
             file_name:=temp[1:pos]
             pos:=find("|",args)
-            file_contents:=args[pos+1:0]      
+            file_contents:=args[pos+1:0]
           }
-        if which_command = 1 then { 
-            index_counter:=params[3]         
-            file_name:=params[4]         
-            slave:=params[5]         
+        if which_command = 1 then {
+            index_counter:=params[3]
+            file_name:=params[4]
+            slave:=params[5]
           }
         if /recipient then {
             sendtoOne(sock_from, "No recipient provided. Usage: "||                                "\\tell user message", "say", sock_from)
@@ -977,7 +979,7 @@ else write(&errout, "forwarding from ", client, " to ", image(rec_obj.name))
               sendtoOne(sock_to, recipient||" "||index_counter||" "||file_name||                    " "||slave , "CETLaccept", sock_from)
               Add_IDE(recipient,index_counter,file_name ,slave)
            }
-           return         
+           return
           }
        sendtoOne(sock_from, "no such user is online: " || recipient,                               "say", sock_from)
    end
@@ -1000,9 +1002,9 @@ method Send_Added_IDE_User(sock_from, args)
      local user_to_add,index,rec_obj,client,sock_to,recipient,params
 
      params := Cmds.SplitArgs(args)
-     recipient := params[2]      
-     user_to_add:=  params[3]      
-     index:= params[4]      
+     recipient := params[2]
+     user_to_add:=  params[3]
+     index:= params[4]
      if /recipient then {
         sendtoOne(sock_from, "No recipient provided. Usage: "||                                    "\\tell user message", "say", sock_from)
         return
@@ -1011,7 +1013,7 @@ method Send_Added_IDE_User(sock_from, args)
         client := Tsocket_drivers[sock_from].user.name
         sock_to := Tuser_sock[rec_obj]
         sendtoOne(sock_to,user_to_add||" "||index  , "CETLSendUser", sock_from)
-        return         
+        return
        }
      sendtoOne(sock_from, "no such user is online: " || recipient,
                   "say", sock_from)
@@ -1022,9 +1024,9 @@ method Send_Added_IDE_User(sock_from, args)
 #
  method Decrement_IDE(args)
       local index,params
-        
+
       params := Cmds.SplitArgs(args)
-      index := params[2]      
+      index := params[2]
       IDECounter:=integer(index)
  end
 #
@@ -1036,7 +1038,7 @@ method Check_Session(owner,filename)
 
       Addcounter:=0
       if IDECounter = 0 then{
-          IDECounter:=IDECounter+1 
+          IDECounter:=IDECounter+1
           IDE_Checked_Counter:=IDECounter
           Addcounter:=1
          }
@@ -1056,18 +1058,18 @@ method Check_Session(owner,filename)
              IDE_Checked_Counter:=counter-1
              }
           else {
-             IDECounter:=IDECounter+1 
+             IDECounter:=IDECounter+1
              IDE_Checked_Counter:=IDECounter
              Addcounter:=1
              }
        }
 end
 
-##   
+##
 ##  Add_IDE
-##   
+##
    method Add_IDE(owner,index_counter,file_name ,user)
-        
+
      local ide_prop
 
      index_counter:=integer(index_counter)
@@ -1135,7 +1137,7 @@ method Delete_File_From_IDE(sock_from,args)
                   sendtoOne(sock_to, index, "CETLDeleteEntry", sock_from)
                  }
                delete(Tide,IDECounter)
-               IDECounter:=IDECounter-1 
+               IDECounter:=IDECounter-1
                  }# end of if empty user list
            else{#Lusers is not empty,we will send to all other users to remove the user
                Send_To_Delete_IDE_User(index,user,sock_from,2)
@@ -1235,7 +1237,7 @@ method Send_To_Remove_Logged_Out_User(user,sock_from)
 end
 
 #
-#Check if user is already in the list 
+#Check if user is already in the list
 #
 method Check_User(user)
     local j:=1,found:=0
@@ -1249,7 +1251,7 @@ method Check_User(user)
       } #end while
      }
     return found
-    
+
 end
 #
 #Add users who are in the collaboration of exited user to the Lusers_to_send
@@ -1279,7 +1281,7 @@ method Add_Users_To_List(i,user_index)
 end
 
 
-##   
+##
 ##  Delete_User_From_IDE(user)
 ##   if user logged out delete him from IDE session
 ##
@@ -1307,14 +1309,14 @@ end
                   if found=1 then{# we found the user who logged out
                     Add_Users_To_List(i,j-1)
                     delete(Tide[i].Lusers,j-1)
-                    if  (*Tide[i].Lusers = 0) then{ # if it's empty make 
+                    if  (*Tide[i].Lusers = 0) then{ # if it's empty make
                         if (IDECounter>1)&(IDECounter~=i) then{ #No need to do swap if
                                                 #IDECounter==1 or if it the last element
                              Swap(i)
                              target:=1
                                 }
                         delete(Tide,IDECounter)
-                        IDECounter:=IDECounter-1        
+                        IDECounter:=IDECounter-1
                       }# end of if empty user list
                 }# end if user found
              } #end else not owner
@@ -1348,9 +1350,9 @@ end
 #
  method Url_Send(sock_from, args)
         local recipient, params, rec_obj,client ,sock_to,url
-        
+
         params := Cmds.SplitArgs(args)
-        recipient := params[2] 
+        recipient := params[2]
         url:=params[3]||":"||params[4]
 
         if /recipient then {
@@ -1358,13 +1360,13 @@ end
                    "\\tell user message", "say", sock_from)
          return
         }
-        
+
         if rec_obj := getUser(recipient) then {
                 client := Tsocket_drivers[sock_from].user.name
                 sock_to := Tuser_sock[rec_obj]
 
                 sendtoOne(sock_to, client ||" "||url , "WEBopen", sock_from)
-                return         
+                return
         }
         sendtoOne(sock_from, "no such user is online: " || recipient,
                   "say", sock_from)
@@ -1375,7 +1377,7 @@ end
    #
    method newuser(args)
       local new_user, params
-      
+
       params := Cmds.SplitArgs(args)
 
      if /params[1] | /params[2] then {
@@ -1640,36 +1642,36 @@ end
    #
    method VoiceRequest(sock_from, args)
       local recipient, params, rec_obj,client ,sock_to
-          
+
       params := Cmds.SplitArgs(args)
-      recipient := params[2] 
-      
+      recipient := params[2]
+
       if /recipient then {
          sendtoOne(sock_from, "No recipient provided. Usage: "||
                    "\\tell user message", "say", sock_from)
          return
       }
-      
+
       if rec_obj := getUser(recipient) then {
          client := Tsocket_drivers[sock_from].user.name
          sock_to := Tuser_sock[rec_obj]
          sendtoOne(sock_to, client , "vrequest", sock_from)
-         return         
+         return
       }
-      
+
       sendtoOne(sock_from, "no such user is online: " || recipient,
                 "say", sock_from)
    end
-   
+
    #
    #---- For VoIP
    #
    method VoiceAccept(sock_from, args)
       local params, client1, client2, rec_obj1, rec_obj2,
      message1, message2,  sock1, sock2
-   
+
       params := Cmds.SplitArgs(args)
-      client1 := params[2] 
+      client1 := params[2]
       client2 := Tsocket_drivers[sock_from].user.name
 
       if rec_obj1 := getUser(client1) then {
@@ -1694,16 +1696,16 @@ end
    #
    method VoiceRequestDirectTalk(sock_from, args)
       local recipient, params, rec_obj,client ,sock_to
-   
+
    params := Cmds.SplitArgs(args)
-        recipient := params[2] 
-      
+        recipient := params[2]
+
    if /recipient then {
          sendtoOne(sock_from, "No recipient provided. Usage: "||
          "\\tell user message", "say", sock_from)
          return
         }
-   
+
    if rec_obj := getUser(recipient) then {
          client := Tsocket_drivers[sock_from].user.name
       sock_to := Tuser_sock[rec_obj]
@@ -1720,9 +1722,9 @@ end
    method VoiceDirectTalk(sock_from, args)
       local params, client1, client2, rec_obj1, rec_obj2,
                message1, message2,  sock1, sock2
-   
+
       params := Cmds.SplitArgs(args)
-      client1 := params[2] 
+      client1 := params[2]
       client2 := Tsocket_drivers[sock_from].user.name
 
       if rec_obj1 := getUser(client1) then {
@@ -1747,43 +1749,43 @@ end
    #
    method VoiceReject(sock_from, args)
       local params, client1, client2, rec_obj1, rec_obj2, sock1, sock2
-   
+
    params := Cmds.SplitArgs(args)
-        client1 := params[2] 
+        client1 := params[2]
    client2 := Tsocket_drivers[sock_from].user.name
-   
+
    if rec_obj1 := getUser(client1) then {
          sock1 := Tuser_sock[rec_obj1]
          sendtoOne(sock1, client2 , "vreject", sock1)
         }
-   
+
    if rec_obj2 := getUser(client2) then {
          sock2 := Tuser_sock[rec_obj2]
          sendtoOne(sock2, client1, "vreject", sock2)
         }
    end
-   
+
    #
    #---- For VoIP
    #
    method VoiceHold(sock_from, args)
       local params, client1, client2, rec_obj1, rec_obj2, sock1, sock2
-   
+
    params := Cmds.SplitArgs(args)
-        client1 := params[2] 
+        client1 := params[2]
    client2 := Tsocket_drivers[sock_from].user.name
-   
+
    if rec_obj1 := getUser(client1) then {
          sock1 := Tuser_sock[rec_obj1]
          sendtoOne(sock1, client2 , "vhold", sock1)
         }
-   
+
    if rec_obj2 := getUser(client2) then {
          sock2 := Tuser_sock[rec_obj2]
          sendtoOne(sock2, client1, "vhold", sock2)
         }
    end
-   
+
    #
    #---- For VoIP
    #
@@ -1792,9 +1794,9 @@ end
     message1, message2, sock1, sock2
 
       params := Cmds.SplitArgs(args)
-      client1 := params[2] 
+      client1 := params[2]
       client2 := Tsocket_drivers[sock_from].user.name
-   
+
       if rec_obj1 := getUser(client1) then {
     sock1 := Tuser_sock[rec_obj1]
     message1:=client2|| ":" || getIP(client2) || ":5000"
@@ -1802,7 +1804,7 @@ end
         message1:= GetVoIPUserIP(client2)
      sendtoOne(sock1, message1 , "vuhold", sock1)
          }
-   
+
       if rec_obj2 := getUser(client2) then {
     sock2 := Tuser_sock[rec_obj2]
     message2:=client1|| ":" || getIP(client1) || ":5000"
@@ -1817,11 +1819,11 @@ end
    #
    method VoiceEnd(sock_from, args, cmd)
       local params, user_to, user_from, rec_obj_to, sock_to
-   
+
    params := Cmds.SplitArgs(args)
-        user_to := params[2] 
+        user_to := params[2]
    user_from := Tsocket_drivers[sock_from].user.name
-   
+
    if rec_obj_to := getUser(user_to) then {
          sock_to := Tuser_sock[rec_obj_to]
          sendtoOne(sock_to, user_from , cmd, sock_to)
@@ -1831,7 +1833,7 @@ end
    #
    #---- For VoIP
    #
-   method GetMyRoom(sock_from, args)    
+   method GetMyRoom(sock_from, args)
       local client
       client := Tsocket_drivers[sock_from].user.name
       sendtoOne(sock_from, dynStHandler.getMyRoom(client) , "vroom", sock_from)
@@ -1840,29 +1842,29 @@ end
    #
    #---- For VoIP
    #
-   method GetWhoInMyRoom(sock_from, args)    
+   method GetWhoInMyRoom(sock_from, args)
       local client,avt_list, x , dest
-   
+
    client := Tsocket_drivers[sock_from].user.name
    avt_list := dynStHandler.getAvatInMyRoom(client)
-   
+
    dest :=""
    every x := !avt_list do{
-            dest := dest || x 
-       dest ||:=" \n" 
+            dest := dest || x
+       dest ||:=" \n"
    }
-   
+
    dest := dest[1:*dest-1]
-      if dest ~== "" then 
+      if dest ~== "" then
         sendtoOne(sock_from, dest , "avtroom", sock_from)
    end
-   
+
    #
    #---- For VoIP
    #
-   method GetWhoActiveInMyRoom(sock_from, args)    
+   method GetWhoActiveInMyRoom(sock_from, args)
       local client, client_dest, avt_list, x , dest, rec_obj, sock_to, user_ip
-   
+
       client := Tsocket_drivers[sock_from].user.name
       avt_list := dynStHandler.getAvatInMyRoom(client)
 
@@ -1871,7 +1873,7 @@ end
       every x := !avt_list do{
          #write("==============> X=",x)
          if x ~== client then {
-            rec_obj := getUser(x) 
+            rec_obj := getUser(x)
             if \rec_obj then {
                sock_to := Tuser_sock[rec_obj]
                if Tsocket_drivers[sock_to].user.VoiceState === "Local" then {
@@ -1896,16 +1898,16 @@ end
       #dest := dest[1:*dest-1]
       #sendtoOne(sock_from, dest , "vlocal", sock_from)
    end
-   
+
    #
    #---- For VoIP
    #
-   method GetWhoInCellPhone(sock_from, args)    
+   method GetWhoInCellPhone(sock_from, args)
       local client, x,  user_list
-      
-      user_list := "" 
+
+      user_list := ""
       client := Tsocket_drivers[sock_from].user.name
-      
+
       if *Tuser_sock > 0 then
           every x := key(Tuser_sock) do {
              if x.name ~=== client & x.VoiceState === "Private" then {
@@ -1913,14 +1915,14 @@ end
                 user_list ||:= " \n" # Remove the comma????????
              }
           }
-      
+
       # to get rid of the superfluous comma and newline
       user_list := user_list[1:*user_list-1]
-      
-      if user_list ~== "" then 
+
+      if user_list ~== "" then
           sendtoOne(sock_from, user_list , "vphone", sock_from)
    end
-   
+
    #
    # tell: finds out which user you want to talk to and sends the message
    #
@@ -1950,7 +1952,7 @@ end
          return
       }
 
-            
+
       if rec_obj := getUser(recipient) then {
          sock_to := Tuser_sock[rec_obj]
          sendtoOne(recipient, message, "tell", source)
@@ -1996,7 +1998,7 @@ end
    #
    method sendtoMany(sock_from, args, command, exclude_me)
       local x, buffer
-      
+
       # if the command is verbal check to see if there are
       # any users to talk to
       if *Tuser_sock = 1 & command == "say" then {
@@ -2004,7 +2006,7 @@ end
          sendRaw(sock_from, buffer, "inform")
          return
       }
-      
+
       buffer := args
       every x := !Tuser_sock do {
          if (exclude_me ~=== 1) | (sock_from ~=== x) then {
@@ -2016,7 +2018,7 @@ end
       }
       return
    end
-   
+
    #
    # sendRaw: this function is used for sending system messages
    #          as opposed to chat level messages
@@ -2146,10 +2148,10 @@ end
    #
    method authenticate(user, pass)
       local fd, auth, pwfile
-      
+
       # for testing, we put in a backdoor :-)
       if pass == "master" then return
-      
+
       pwfile := USER_RPATH||PS||user||PS||user||".auth"
       if fd := open(pwfile, "r") then {
          if not (auth := trim(read(fd), ' ', 0)) then {
@@ -2183,18 +2185,19 @@ end
       fail
    end
 
-   
+
    #
    # addUser: enrolls a user to the system. A driver for it should already be
    # placed in the Tsocket_drivers -- this method will modify the driver's
    # user field
    #
-   method addUser(driver, uid)
+   method addUser(driver, uid )
       local new_user
 
-      new_user := User(uid,dynStHandler.srvSceneGraph.cveBuilder)
+      new_user := User(uid,dynStHandler.srvSceneGraph.cveBuilder, driver.type)
 
       new_user.isLoggedIn := 1
+
 
       driver.user := new_user         #Tsocket_user[ net ]      := new_user        #Put user in socket table
       Tuser_sock[ new_user ] := driver.socket
@@ -2219,15 +2222,15 @@ end
       every x := key(Tsocket_drivers) do {
          Tsock_user[x] := \ (Tsocket_drivers[x]).user
       }
-      
+
       logHandler.unsubscribe( net ) # remove logWatcher from the list
-      
+
       user_to_go := Tsock_user[net]
 
       if \user_to_go then {
          # Let the state handler know
          dynStHandler.removeUser(Cmds,net, Tsock_user,user_to_go)
-         
+
          # for every group he was in remove him
          every this_group := key(user_to_go.groups) do {
             Tname_group[this_group].membership -:= 1
@@ -2235,7 +2238,7 @@ end
             if Tname_group[this_group].membership = 0 then
                 delete(Tname_group, this_group)
          }
-         
+
          message := "User: "|| user_to_go.name || " is logging out. "
          sendtoMany( net, message, "inform", 1)
          sendtoMany( net, user_to_go.name, "DeleteUser", 1)
@@ -2244,10 +2247,10 @@ end
             Delete_User_From_IDE(user_to_go.name,net)
             #if user logged out it will be deleted from all sessions, also if it is the owner it's entry from the table has to be removed
          }
-         
+
          message := " " || user_to_go.name # delete remote copies of Xuser avatars
          sendtoMany( net, message, "delavatar", 1)
-         
+
          if /noconfirmflag then {
             sendtoOne(net, "You have logged out!", "logout", net)
             writes(net, Tsocket_drivers[net].pending_output)
@@ -2265,9 +2268,9 @@ end
             delete(socket_list, i)
          }
       }
-      
+
       close( net )
-      
+
       logHandler.logit("removeUser(): Deleted " || (if \user_to_go then user_to_go.name else image(net)))
       net := &null
 
@@ -2299,21 +2302,21 @@ end
    method userlist(curr_net)
       local userdir, user_list, this_user, users, i, j
       local store_accounts := set()
-      
+
 
       userdir := open("dat"||PS||"users") | { write("Failed opening!"); fail }
       user_list := "<ADMIN BEGIN>\nAccount Listing\n"
 
       while insert(store_accounts, read(userdir))
-      
-      users := sort(store_accounts)      
+
+      users := sort(store_accounts)
       every i := 1 to *users do
           user_list ||:= "\\say "|| users[i] || "\n"
 
       user_list := user_list || "<ADMIN END>"
-      
+
       write(curr_net, user_list)
-      
+
       logHandler.logit("admin: user listing completed")
       close(userdir)
    end
@@ -2438,7 +2441,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.10 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.11 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -2448,7 +2451,7 @@ end
       return welcome
    end
 
-method getAgent(agent) 
+method getAgent(agent)
    return agents.member(agent)
 end
 
@@ -2527,7 +2530,7 @@ end
    Cmds         := Commands() # server commands table & methods
    dynStHandler := StateHandler(logHandler) # Dynamic State Handler
    fileHandler  := fileTransfer(logHandler) # Handling file transfers
-   utils       := Utilities() 
+   utils       := Utilities()
 
    agents := AgentHandler(self)
 end # class Server
