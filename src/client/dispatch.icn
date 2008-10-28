@@ -189,18 +189,18 @@ method do_netline(buffer)
 	       	  world.nsh_dialog.write_to_chat_win( msg )
     		  case shape of {
 		     "dog": {
-			avat := dog( u[1], real(u[2]), real(u[3]),
-				    real(u[4]), real(u[5]),  world) |
+			(avat := dog( u[1], real(u[2]), real(u[3]),
+				    real(u[4]), real(u[5]), u[6] )) |
 			   write(&errout, "avatar failed")
 			}
 			"penguin":{
                  		avat := penguinj( u[1], real(u[2]), real(u[3]),
-			    		real(u[4]), real(u[5]),  world) |
+			    		real(u[4]), real(u[5]), u[6]) |
 					write(&errout, "avatar failed")
                     		}
 	       		"human": {
 	    			avat := avatron( u[1], real(u[2]), real(u[3]),
-			    		real(u[4]), real(u[5]),  world) |
+			    		real(u[4]), real(u[5]), u[6]) |
 					write(&errout, "avatar failed")
 			       	}
 	       		     }
@@ -226,17 +226,17 @@ method do_netline(buffer)
 	   case shape of {
 	   	"dog": {
 	    		avat := dog( u[1], real(u[2]), real(u[3]),
-			    	real(u[4]), real(u[5]),  world) |
+			    	real(u[4]), real(u[5]), u[6]) |
 				write(&errout, "avatar failed")
                     	}
 		"penguin":{
                 	avat := penguinj( u[1], real(u[2]), real(u[3]),
-			    	real(u[4]), real(u[5]),  world) |
+			    	real(u[4]), real(u[5]), u[6]) |
 				write(&errout, "avatar failed")
                 	}
 	       	"human": {
 	    		avat := avatron( u[1], real(u[2]), real(u[3]),
-			    	real(u[4]), real(u[5]),  world) |
+			    	real(u[4]), real(u[5]),  u[6]) |
 				write(&errout, "avatar failed")
                        	}
 	          }
@@ -306,6 +306,18 @@ method do_netline(buffer)
          }
 
       "say"    : { world.nsh_dialog.write_to_chat_win(parsed[2] ) }
+      "tell"    : {
+          parsed[2] ? {
+             tab(many(' '))
+             msg_from := tab(upto(':'))
+             move(1)
+             if \msg_from then
+                msg_in := msg_from ||" whispers: "|| tab(0)
+             else
+                msg_in:=tab(0)
+             }
+          world.nsh_dialog.write_to_chat_win(msg_in ) 
+       }
       "inform" : {
 	 #session.checkP2P(parsed[2])
 	 parsed[2] ? {
@@ -925,11 +937,20 @@ end
      &lpress:{
         if (not &pick) | /&pick then next
         picked_object := &pick
+          
+          every write(&pick)
 
         picked_object ? {
                  if tab(find("avatar:")+7) then{
                     picked_avatar := tab(upto("-"))
-                    world.nsh_dialog.write_to_chat_win(" heey! this is me, ", picked_avatar)
+                    if \picked_avatar then{
+                       if find("npchalo") then
+                          session.Write("\\tell "|| picked_avatar || " NPCQuest")
+                       else
+                          world.nsh_dialog.write_to_chat_win(" heey! this is me, ", picked_avatar)
+                       }
+                       
+                       
                     }
                  else if tab(find("door")+4) then
                     picked_door_id := integer(tab(many(&digits)))
