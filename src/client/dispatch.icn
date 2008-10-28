@@ -178,8 +178,7 @@ method do_netline(buffer)
          # sysop is 'mute' user. No avatar needed.
          if u[1] == "sysop" then
             fail
-	shape:=world.parser( DAT || PS || "users" ||
-			    PS || u[1] || PS || u[1] || ".avt")
+
          # should this use world.avatar_create????
          if /(world.TAvatars[ u[1] ])  then {
             if not stat( DAT || PS || "users" ||
@@ -187,42 +186,17 @@ method do_netline(buffer)
                if \createavatarfile(u[1]) then {
 		  msg := " creating avatar " ||u[1]|| " from remote user."
 	       	  world.nsh_dialog.write_to_chat_win( msg )
-    		  case shape of {
-		     "dog": {
-			(avat := dog( u[1], real(u[2]), real(u[3]),
-				    real(u[4]), real(u[5]), u[6] )) |
-			   write(&errout, "avatar failed")
-			}
-			"penguin":{
-                 		avat := penguinj( u[1], real(u[2]), real(u[3]),
-			    		real(u[4]), real(u[5]), u[6]) |
-					write(&errout, "avatar failed")
-                    		}
-	       		"human": {
-	    			avat := avatron( u[1], real(u[2]), real(u[3]),
-			    		real(u[4]), real(u[5]), u[6]) |
-					write(&errout, "avatar failed")
-			       	}
-	       		     }
-	    	     avat.initialize()
-	    	     if /world.nsh_dialog.avatar then {
-	       		world.nsh_dialog.avatar := avat
-	       		world.setPos(avat.X, avat.Y+1.5, avat.Z)
-	       		#world.cam.angle := avat.angle
-	       		world.cam.looky := avat.Y + 1.5
-	       		avat.cam_follows()
-               		}
-	    	    else { # someone else's avatar; render immediately (for now)
-	       		avat.render()
-               		}
 		    }
-                 else {
-			msg := " Cannot create avatar " ||u[1]|| " from remote user."
-	       		world.nsh_dialog.write_to_chat_win( msg )
-    		   }
-			world.TAvatars[avat.uid] := avat
-	       return
+               else {
+		   msg := " Cannot create avatar " ||u[1]|| " from remote user."
+	       	   world.nsh_dialog.write_to_chat_win( msg )
+	       	   fail
+	       	   }
 	     }
+
+  	   shape:=world.parser( DAT || PS || "users" ||
+  	                PS || u[1] || PS || u[1] || ".avt")
+
 	   case shape of {
 	   	"dog": {
 	    		avat := dog( u[1], real(u[2]), real(u[3]),
@@ -309,15 +283,14 @@ method do_netline(buffer)
       "tell"    : {
           parsed[2] ? {
              tab(many(' '))
-             msg_from := tab(upto(':'))
-             if \msg_from then{
+             if \(msg_from := tab(upto(':'))) then{    # someone is telling me
                 move(1)
                 msg_in := msg_from ||" whispers: "|| tab(0)
                 }
-             else
+             else 					# I'm telling myself!!
                 msg_in:=tab(0)
              }
-          world.nsh_dialog.write_to_chat_win(msg_in ) 
+          world.nsh_dialog.write_to_chat_win(msg_in )
        }
       "inform" : {
 	 #session.checkP2P(parsed[2])
@@ -938,7 +911,7 @@ end
      &lpress:{
         if (not &pick) | /&pick then next
         picked_object := &pick
-          
+
           every write(&pick)
 
         picked_object ? {
@@ -950,8 +923,8 @@ end
                        else
                           world.nsh_dialog.write_to_chat_win(" heey! this is me, ", picked_avatar)
                        }
-                       
-                       
+
+
                     }
                  else if tab(find("door")+4) then
                     picked_door_id := integer(tab(many(&digits)))
