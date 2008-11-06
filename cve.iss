@@ -2,16 +2,16 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 [Setup]
-AppName=Windows Unicron
-AppVerName=Windows Unicron Version 0.3
-AppPublisher=NMSU Unicron Project
+AppName=Windows CVE
+AppVerName=Windows CVE Version 0.3
+AppPublisher=NMSU/UIDAHO  CVE Project
 AppPublisherURL=http://www.cs.nmsu.edu/nmvcsc/
 AppSupportURL=http://www.cs.nmsu.edu/nmvcsc/
 AppUpdatesURL=http://www.cs.nmsu.edu/nmvcsc/
-DefaultDirName=C:\Program Files\Unicron
-DefaultGroupName=Unicron
+DefaultDirName=C:\Program Files\CVE
+DefaultGroupName=CVE
 AllowNoIcons=yes
-AlwaysCreateUninstallIcon=yes
+;;;AlwaysCreateUninstallIcon=yes
 ; uncomment the following line if you want your installation to run on NT 3.51 too.
 ; MinVersion=4,3.51
 
@@ -19,33 +19,65 @@ AlwaysCreateUninstallIcon=yes
 Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "Additional icons:"; MinVersion: 4,4
 
 [Files]
-Source: "\unicron\bin\*.exe"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
-Source: "\unicron\bin\*.dll"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
-Source: "\unicron\bin\*.cmd"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
-Source: "\unicron\wiconx.exe"; DestDir: "{app}"; CopyMode: alwaysoverwrite
-Source: "\unicron\libjpeg.6.dll"; DestDir: "{app}"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\help\*.*"; DestDir: "{app}\dat\help"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\textures\*.*"; DestDir: "{app}\dat\textures"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\textures\sh107\*.*"; DestDir: "{app}\dat\textures\sh107"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\texsmall\*.*"; DestDir: "{app}\dat\texsmall"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\nodes\*.*"; DestDir: "{app}\dat\nodes"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\edges\*.*"; DestDir: "{app}\dat\edges"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\avatars\*.*"; DestDir: "{app}\dat\avatars"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\avatars\letters\*.*"; DestDir: "{app}\dat\avatars\letters"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\images\*.*"; DestDir: "{app}\dat\images"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\nmsulogo.gif"; DestDir: "{app}\dat"; CopyMode: alwaysoverwrite
-Source: "\unicron\dat\whiteboards\*.*"; DestDir: "{app}\dat\whiteboards"; CopyMode: alwaysoverwrite
+Source: "\cve\bin\*.exe"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
+Source: "\cve\bin\*.dll"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
+Source: "\cve\bin\*.cmd"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
+Source: "\cve\bin\wiconx.exe"; DestDir: "{app}"; CopyMode: alwaysoverwrite
+Source: "\cve\bin\libjpeg.6.dll"; DestDir: "{app}"; CopyMode: alwaysoverwrite
+
+Source: "\cve\dat\*.*"; DestDir: "{app}\dat"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\help\*.*"; DestDir: "{app}\dat\help"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\textures\*.*"; DestDir: "{app}\dat\textures"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\images\*.*"; DestDir: "{app}\dat\images"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\images\letters\*.*"; DestDir: "{app}\dat\images\letters"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\3dmodels\*.*"; DestDir: "{app}\dat\3dmodels"; CopyMode: alwaysoverwrite
+
+Source: "\cve\dat\nmsu\agents\echo\*.*"; DestDir: "{app}\dat\nmsu\agents\echo"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\agents\gc\*.*"; DestDir: "{app}\dat\nmsu\agents\gc"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\agents\secretary\*.*"; DestDir: "{app}\dat\nmsu\agents\secretary"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\avatars\*.*"; DestDir: "{app}\dat\nmsu\avatars"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\edges\*.*"; DestDir: "{app}\dat\nmsu\edges"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\images\*.*"; DestDir: "{app}\dat\nmsu\images"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\sounds\*.*"; DestDir: "{app}\dat\nmsu\sounds"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\texsmall\*.*"; DestDir: "{app}\dat\nmsu\texsmall"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\textures\*.*"; DestDir: "{app}\dat\nmsu\textures"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\textures\sh107\*.*"; DestDir: "{app}\dat\nmsu\textures\sh107"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\textures\sh113\*.*"; DestDir: "{app}\dat\nmsu\textures\sh113"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\textures\sh125\*.*"; DestDir: "{app}\dat\nmsu\textures\sh125"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\\nmsu\whiteboards\*.*"; DestDir: "{app}\dat\nmsu\whiteboards"; CopyMode: alwaysoverwrite
+
+Source: "\cve\dat\uidaho\*.*"; DestDir: "{app}\dat\uidaho"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\images\*.*"; DestDir: "{app}\dat\uidaho\images"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\basement\*.*"; DestDir: "{app}\dat\uidaho\room\basement"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\corridor1\*.*"; DestDir: "{app}\dat\uidaho\room\corridor1"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\corridor2\*.*"; DestDir: "{app}\dat\uidaho\room\corridor2"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\corridor3\*.*"; DestDir: "{app}\dat\uidaho\room\corridor3"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\csac\*.*"; DestDir: "{app}\dat\uidaho\room\csac"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\elevator\*.*"; DestDir: "{app}\dat\uidaho\room\elevator"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\ground\*.*"; DestDir: "{app}\dat\uidaho\room\ground"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb013\*.*"; DestDir: "{app}\dat\uidaho\room\jeb013"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb025\*.*"; DestDir: "{app}\dat\uidaho\room\jeb025"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb104\*.*"; DestDir: "{app}\dat\uidaho\room\jeb104"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb221\*.*"; DestDir: "{app}\dat\uidaho\room\jeb221"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb222\*.*"; DestDir: "{app}\dat\uidaho\room\jeb222"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb230\*.*"; DestDir: "{app}\dat\uidaho\room\jeb230"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb236\*.*"; DestDir: "{app}\dat\uidaho\room\jeb236"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb237\*.*"; DestDir: "{app}\dat\uidaho\room\jeb237"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb328\*.*"; DestDir: "{app}\dat\uidaho\room\jeb328"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jeb331\*.*"; DestDir: "{app}\dat\uidaho\room\jeb331"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\room\jebstair\*.*"; DestDir: "{app}\dat\uidaho\room\jebstair"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\textures\*.*"; DestDir: "{app}\dat\uidaho\textures"; CopyMode: alwaysoverwrite
 
 
 [INI]
 Filename: "{app}\WU.url"; Section: "InternetShortcut"; Key: "URL"; String: "http://www.cs.nmsu.edu/nmvcsc"
 
 [Icons]
-Name: "{group}\Windows Unicron"; Filename: "{app}\bin\unicron.exe"
-Name: "{userdesktop}\Windows Unicron"; Filename: "{app}\bin\unicron.exe"; MinVersion: 4,4; Tasks: desktopicon
+Name: "{group}\Windows CVE"; Filename: "{app}\bin\cve.exe"
+Name: "{userdesktop}\Windows CVE"; Filename: "{app}\bin\cve.exe"; MinVersion: 4,4; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\bin\unicron.exe"; Description: "Launch Windows Unicron"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\bin\cve.exe"; Description: "Launch Windows Unicron"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\WU.url"
