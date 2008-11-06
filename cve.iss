@@ -23,15 +23,15 @@ Source: "\cve\bin\*.exe"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
 Source: "\cve\bin\*.dll"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
 Source: "\cve\bin\*.cmd"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
 Source: "\cve\bin\wiconx.exe"; DestDir: "{app}"; CopyMode: alwaysoverwrite
-Source: "\cve\bin\libjpeg.6.dll"; DestDir: "{app}"; CopyMode: alwaysoverwrite
 
 Source: "\cve\dat\*.*"; DestDir: "{app}\dat"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\3dmodels\*.*"; DestDir: "{app}\dat\3dmodels"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\help\*.*"; DestDir: "{app}\dat\help"; CopyMode: alwaysoverwrite
-Source: "\cve\dat\textures\*.*"; DestDir: "{app}\dat\textures"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\images\*.*"; DestDir: "{app}\dat\images"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\images\letters\*.*"; DestDir: "{app}\dat\images\letters"; CopyMode: alwaysoverwrite
-Source: "\cve\dat\3dmodels\*.*"; DestDir: "{app}\dat\3dmodels"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\textures\*.*"; DestDir: "{app}\dat\textures"; CopyMode: alwaysoverwrite
 
+Source: "\cve\dat\nmsu\*.*"; DestDir: "{app}\dat\nmsu"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\agents\echo\*.*"; DestDir: "{app}\dat\nmsu\agents\echo"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\agents\gc\*.*"; DestDir: "{app}\dat\nmsu\agents\gc"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\agents\secretary\*.*"; DestDir: "{app}\dat\nmsu\agents\secretary"; CopyMode: alwaysoverwrite
@@ -47,6 +47,8 @@ Source: "\cve\dat\nmsu\textures\sh125\*.*"; DestDir: "{app}\dat\nmsu\textures\sh
 Source: "\cve\dat\\nmsu\whiteboards\*.*"; DestDir: "{app}\dat\nmsu\whiteboards"; CopyMode: alwaysoverwrite
 
 Source: "\cve\dat\uidaho\*.*"; DestDir: "{app}\dat\uidaho"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\avatars\*.*"; DestDir: "{app}\dat\uidaho\avatars"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\edges\*.*"; DestDir: "{app}\dat\uidaho\edges"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\images\*.*"; DestDir: "{app}\dat\uidaho\images"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\room\basement\*.*"; DestDir: "{app}\dat\uidaho\room\basement"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\room\corridor1\*.*"; DestDir: "{app}\dat\uidaho\room\corridor1"; CopyMode: alwaysoverwrite
@@ -67,6 +69,8 @@ Source: "\cve\dat\uidaho\room\jeb328\*.*"; DestDir: "{app}\dat\uidaho\room\jeb32
 Source: "\cve\dat\uidaho\room\jeb331\*.*"; DestDir: "{app}\dat\uidaho\room\jeb331"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\room\jebstair\*.*"; DestDir: "{app}\dat\uidaho\room\jebstair"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\textures\*.*"; DestDir: "{app}\dat\uidaho\textures"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\uidaho\users\guest\*.*"; DestDir: "{app}\dat\uidaho\users\guest"; CopyMode: alwaysoverwrite
+
 
 
 [INI]
