@@ -5,7 +5,17 @@
 #
 
 # The NPC's knowledge of other users' avatars, from \move commands
-record Avatar(name, x, y, z, angle)
+class Avatar(name, x, y, z, angle, current_quest_id, current_quest, level, score )
+
+   method get_next_quest_id()
+      current_quest_id +:= 1 
+      return current_quest_id
+   end
+   
+   initially
+     current_quest_id := 0 
+   
+end
 
 record InfoCard(name, title, home, visits, dob)
 record HttpConnection(conn, active, data)
@@ -21,7 +31,7 @@ class externalNPC(userid, password,
 		  http_connection_stack,
 		  x, y, z, angle,
 		  command_queue,
-		  nearby_avatars,
+		  Tnearby_avatars,
 		  info_card,
 		  chat,
 		  knowledge)
@@ -259,6 +269,59 @@ method say(s)
    writen("\\say " || s)
 end
 
+method tell(avat_name, s)
+   writen("\\tell " || avat_name ||" " || s)
+end
+
+method parse_npc_command(av_name, msg)
+   local reply, quest, chat_state
+   static avat_quest_table
+   initial avat_quest_table := table()
+   msg ? {
+      tab(many(' \t'))
+      if ="NPCQuest" then{
+         chat_state := "look4quest"
+         tell(av_name, "NPCQuestHalo" )
+         reply := "Click on the diamond to see the next available quest..."
+         }
+      else if ="NPCGiveMeQuest" then{
+         quest := knowledge.get_quest()
+         if /quest | /(quest.page_link) then
+            reply := "Sorry I do not have any quests right now! pleast try again later"
+         else{
+            reply := "NPCQuestURL " || quest.page_link
+            avat_quest_table[av_name]:=quest
+            }
+         }
+      else if ="NPCAcceptQuest" then{
+         quest := avat_quest_table[av_name]
+         if \quest then{
+            reply := "Good luck in your new quest: " || \(quest.title)
+            delete(avat_quest_table, av_name)
+            }
+         else
+            reply := " I can't seem to know this quest!"
+         }
+      else if ="NPCCancelQuest" then{
+         quest := avat_quest_table[av_name]
+         if \quest then{
+            reply := " Hope you take the quest (" || \(quest.title) || " ) soon"
+            delete(avat_quest_table, av_name)
+            }
+         else
+            reply := " I can't seem to know this quest!"
+         }
+
+      #else if find("yes", msg) & chat_state==="look4quest" then{
+
+      } # msg
+      
+   if \reply then{
+      tell(av_name, reply)
+      return
+      }
+end
+
 method conversation(cmd, s2)
    local s, i, new_name_talking_to_me, msg, reply
    static name_talking_to_me
@@ -272,19 +335,27 @@ method conversation(cmd, s2)
          move(1)
          msg := tab(0) | ""
          }
-      } # s2
+         } # s2
 
    if \new_name_talking_to_me~===name_talking_to_me then
-      name_talking_to_me := new_name_talking_to_me
+   name_talking_to_me := new_name_talking_to_me
 
+   
    write( " name talking to me:")
    write("---> ", name_talking_to_me)
+   
 
    if /name_talking_to_me then
       say(msg)
+   else if parse_npc_command(name_talking_to_me, msg) then return
    else{
-      reply := chat.update(name_talking_to_me, msg)
-      if \reply then say(reply)
+      every reply := chat.update(name_talking_to_me, msg) do
+         if \reply then{
+            if cmd=="say" then
+               say(reply)
+            else
+               tell(name_talking_to_me, reply)
+            }
       }
 end
 
@@ -351,21 +422,21 @@ method close_to_avatar(avat)
 end
 
 method already_nearby(avatname)
-   return member(nearby_avatars, avatname)
+   return member(Tnearby_avatars, avatname)
 end
 
 method check_nearby(avat)
    if already_nearby(avat.name) then{
       if close_to_avatar(avat) then
-         nearby_avatars[avat.name] := avat
+         Tnearby_avatars[avat.name] := avat
       else
-         delete(nearby_avatars, avat.name)
+         delete(Tnearby_avatars, avat.name)
 
       write("---------------------------update " || avat.name)
       }
    else
    if close_to_avatar(avat) then{
-      nearby_avatars[avat.name] := avat
+      Tnearby_avatars[avat.name] := avat
       say("hello " || avat.name)
       write("---------------------------hello " || avat.name)
       }
@@ -375,7 +446,7 @@ end
       x:= y := z := angle := 0
       command_queue := []
       http_connection_stack := []
-      nearby_avatars := table()
+      Tnearby_avatars := table()
       chat := Chat()
       knowledge := Knowledge()
       info_card := InfoCard(userid,"","","","")
@@ -433,24 +504,26 @@ procedure connect_http(pagelink)
 end
 
 
-
+record ChatMessage(msg, typ, info)
 
 class Chat(
-   avatars_talked_to_me
+   Tavatars_talked_to_me,
+   avatar_talking_to_me,
+   chat_state
    )
 method update(av_name, msg)
-   local av_chat
-   av_chat := avatars_talked_to_me[av_name]
+   local av_chat, cmsg, reply
+   av_chat := Tavatars_talked_to_me[av_name]
+   avatar_talking_to_me := av_name
 
    if /av_chat then{
       av_chat := avatarChatHistory()
-      av_chat.add_msg(msg)
-      avatars_talked_to_me[av_name] := av_chat
-      write( " in if av_chat")
-      return " hey, " || av_name
+      Tavatars_talked_to_me[av_name] := av_chat
+      suspend " hey, " || av_name
       }
    #if member(avatars_talked_to_me, av_name) then
-     return parse_msg(msg)
+     every reply := parse_msg(msg) do
+        suspend reply
 end
 
 method question(msg)
@@ -496,7 +569,7 @@ method question(msg)
                }
             else if find("go") | find("visit") then
                if \npc.info_card.visits then
-                  return "I live in " || npc.info_card.visits
+                  return "I go to " || npc.info_card.visits
                else
                   return " sometimes, cve. No other place in my mind right now"
                }
@@ -507,16 +580,16 @@ end
 
 method parse_msg(msg)
    local reply
-   if find("NPCQuest", msg) then
-      return " Are you looking for quests ?"
-   if \ (reply := question(msg)) then
-      return reply
-   else
-      return msg
+
+      if \ (reply := question(msg)) then
+         return reply
+      else
+         return msg
+
 end
 
 initially
-   avatars_talked_to_me := table()
+   Tavatars_talked_to_me := table()
 end
 # Chat
 
@@ -540,16 +613,59 @@ initially
 end
 # class avatarChatHistory
 
+
+class ChatBox(Tpattern)
+
+
+initially
+   Tpattern := table()
+end
+
+
+
+
+
 record QuestionAnswer(Q, A)   # question and answer
 
 class Quiz(
-   question_answer_list
+   question_answer_list,
+   current_question_index,
+   current_question
    )
+
+method get_next_question()
+   if current_question_index=*question_answer_list then fail
+   current_question_index +:= 1
+   current_question := question_answer_list[current_question_index]
+   
+   if \current_question then return current_question.Q
+end
+
+method get_previous_question()
+   if current_question_index=0 then fail
+   current_question_index -:= 1
+   current_question := question_answer_list[current_question_index]
+   
+   if \current_question then return current_question.Q
+end
+
+method get_answer()
+   if /current_question then fail
+   return current_question.A
+end
+
+method check_answer(ans)
+   if /current_question | /ans then fail
+   
+   return current_question.A === ans
+end
+
 method add_question_answer(qa)
    put(question_answer_list, qa)
 end
    initially
       question_answer_list := []
+      current_question_index := 0
 end
 
 #
@@ -565,6 +681,23 @@ class Quest(
    demo,
    page_link
    )
+
+
+method get_next_question()
+   return quiz.get_next_question() 
+end
+
+method get_previous_question()
+   return quiz.get_previous_question() 
+end
+
+method get_answer()
+   return quiz.get_answer() 
+end
+
+method check_answer(ans)
+   return quiz.check_answer(ans)
+end
 
 method parse(line)
    local word, cat
@@ -613,7 +746,8 @@ method parse(line)
             }
          "rewards" : {
             if tab(find("<dd>")+4) then{
-               cat := trim(tab(upto(':')), ' ', 0)
+               cat := trim(tab(upto(':')), ' ', 0) | ""
+               tab(many(': ' ))
                if *cat>0 then{
                   Trewards[cat] := integer(tab(many(&digits))) | 0
                   write("quest rewards ", cat, Trewards[cat] )
@@ -697,14 +831,23 @@ end
 #
 class KnowledgeCategory(
    title,
-   quest_list
+   quest_list,
+   quest_table # another way to access quests -> hash them by their titles
    )
 method add_quest(q)
    put(quest_list, q)
+   quest_table[q.title] := q
+end
+
+method get_quest(id)
+   if /id then return ?quest_list
+   if integer(id) then return quest_list[id]   
+   if string(id) then return quest_table[id]
 end
 
    initially
       quest_list := []
+      quest_table := table()
 end
 # class KnowledgeCategory
 
@@ -779,6 +922,14 @@ method parse(line)
    line ? {
 
       }
+end
+
+method get_quest(cat_title, id)
+   if \cat_title then
+      return Tcategory[cat_title].get_quest(id)
+   else if \current_category then
+      return current_category.get_quest(id)
+
 end
 
 method add_category(cat)
