@@ -1,0 +1,281 @@
+import gui
+$include "guih.icn"
+
+class QuestInvitationDialog : Dialog(quest, is_run_quest, border_1, cancelbtn, 
+   requirescontentlbl, requireslbl, stepslbl, summarylbl, titlelbl,
+   rewardscontentlbl, rewardlbl, user_choice, stepscontenttl, summarycontenttl, takequestbtn)
+
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      user_choice := "cancel"
+      init_quest(quest, is_run_quest )
+   end
+
+   method on_cancelbtn(ev)
+      user_choice := "cancel"
+      dispose()
+   end
+
+   method on_takequestbtn(ev)
+      user_choice := "take quest"
+      dispose()
+   end
+   
+   method init_quest(q, isrunquest )
+      local reward, L, i, k
+      
+      if \q then quest:=q
+
+      titlelbl.set_label(\(quest.title) || " Quest"  |"Quest Screen")
+      requirescontentlbl.set_label(\(quest.require_list)|"Not Available")
+      
+      reward := ""
+      every k := key(quest.Trewards) do
+         reward := k ||" : "|| quest.Trewards[k] ||", "
+      if *reward=0 then
+         reward := "Not Available"
+      else
+         reward := trim(reward, ', ')
+         
+      rewardscontentlbl.set_label(reward)
+      
+      if /(quest.summary) then
+         L := ["Not Available"]
+      else
+         L := [quest.summary]
+        
+      summarycontenttl.set_contents(L)
+      
+      L :=[]
+      if *quest.steps_list=0 then
+         put (L, "Not Available" )
+      else
+         every i:=1 to *quest.steps_list do
+            put(L, string(i)|| "- " || quest.steps_list[i] )
+
+      stepscontenttl.set_contents(L)
+    
+      if /isrunquest then
+         takequestbtn.set_label("Take The Quest")
+      else
+         takequestbtn.set_label("Run The Quest")
+   end
+
+   method setup()
+      self.set_attribs("size=514,485")
+      border_1 := Border()
+      border_1.set_pos(0, 0)
+      border_1.set_size(513, 484)
+      border_1.set_attribs("bg=whitish green")
+      border_1.set_internal_alignment("l")
+      requireslbl := Label()
+      requireslbl.set_pos(20, 89)
+      requireslbl.set_size(60, 24)
+      requireslbl.set_attribs("bg=whitish blue")
+      requireslbl.set_internal_alignment("l")
+      requireslbl.set_label(" Requires")
+      border_1.add(requireslbl)
+      rewardlbl := Label()
+      rewardlbl.set_pos("20", "122")
+      rewardlbl.set_size("60", "24")
+      rewardlbl.set_attribs("bg=whitish blue")
+      rewardlbl.set_internal_alignment("l")
+      rewardlbl.set_label(" Rewards")
+      border_1.add(rewardlbl)
+      requirescontentlbl := Label()
+      requirescontentlbl.set_pos("88", 87)
+      requirescontentlbl.set_size(371, 27)
+      requirescontentlbl.set_draw_border()
+      requirescontentlbl.set_attribs("bg=white")
+      requirescontentlbl.set_internal_alignment("l")
+      requirescontentlbl.set_label("")
+      border_1.add(requirescontentlbl)
+      rewardscontentlbl := Label()
+      rewardscontentlbl.set_pos("88", "120")
+      rewardscontentlbl.set_size("371", "27")
+      rewardscontentlbl.set_draw_border()
+      rewardscontentlbl.set_attribs("bg=white")
+      rewardscontentlbl.set_internal_alignment("l")
+      rewardscontentlbl.set_label("")
+      border_1.add(rewardscontentlbl)
+      summarylbl := Label()
+      summarylbl.set_pos("20", "155")
+      summarylbl.set_size("60", "24")
+      summarylbl.set_attribs("bg=whitish blue")
+      summarylbl.set_internal_alignment("l")
+      summarylbl.set_label(" Summary")
+      border_1.add(summarylbl)
+      stepslbl := Label()
+      stepslbl.set_pos("20", "266")
+      stepslbl.set_size("60", "24")
+      stepslbl.set_attribs("bg=whitish blue")
+      stepslbl.set_internal_alignment("l")
+      stepslbl.set_label(" Steps")
+      border_1.add(stepslbl)
+      titlelbl := Label()
+      titlelbl.set_pos("101", "22")
+      titlelbl.set_size("346", "48")
+      titlelbl.set_attribs("bg=whitish blue", "font=serif,bold,22")
+      titlelbl.set_internal_alignment("c")
+      titlelbl.set_label("Quest Screen")
+      border_1.add(titlelbl)
+      summarycontenttl := TextList()
+      summarycontenttl.set_pos(88, 152)
+      summarycontenttl.set_size("369", "103")
+      summarycontenttl.set_draw_border()
+      summarycontenttl.set_attribs("bg=white")
+      summarycontenttl.set_contents([""])
+      border_1.add(summarycontenttl)
+      stepscontenttl := TextList()
+      stepscontenttl.set_pos("89", "263")
+      stepscontenttl.set_size("369", "103")
+      stepscontenttl.set_draw_border()
+      stepscontenttl.set_attribs("bg=white")
+      stepscontenttl.set_contents([""])
+      border_1.add(stepscontenttl)
+      takequestbtn := TextButton()
+      takequestbtn.set_pos("83", "388")
+      takequestbtn.set_size("173", "65")
+      takequestbtn.set_attribs("bg=yellow", "font=serif,bold,18")
+      takequestbtn.connect(self, "on_takequestbtn", ACTION_EVENT)
+      takequestbtn.clear_toggles()
+      takequestbtn.set_label("Accept The Quest")
+      takequestbtn.set_internal_alignment("c")
+      border_1.add(takequestbtn)
+      cancelbtn := TextButton()
+      cancelbtn.set_pos("284", "389")
+      cancelbtn.set_size("173", "65")
+      cancelbtn.set_attribs("bg=whitish red", "font=serif,bold,18")
+      cancelbtn.connect(self, "on_cancelbtn", ACTION_EVENT)
+      cancelbtn.clear_toggles()
+      cancelbtn.set_label("Cancel")
+      cancelbtn.set_internal_alignment("c")
+      border_1.add(cancelbtn)
+      self.add(border_1)
+   end
+
+   initially
+      self.Dialog.initially()
+end
+
+
+
+### Ivib-v2 layout ##
+#class|Canvas|17|Name Table|table|integer|0|13|string|border|integer|1|
+#string|editable_text_list|integer|2|string|label|integer|8|string|name
+#contentslbl|integer|2|string|namelbl|integer|5|string|on_takequestbtn|
+#integer|1|string|summarycontentetl|integer|1|string|summarycontenttl|i
+#nteger|1|string|summarylbl|integer|1|string|takequestbtn|integer|2|str
+#ing|text_button|integer|2|string|text_field|integer|1|string|text_list
+#|integer|1|SuperClass Name|string|Dialog|Import Name|string|gui|Button
+# Groups|class|ButtonGroupSet|2|Parent Canvas|1|Boxes|list|0|Checkbox G
+#roups|class|CheckBoxGroupSet|2|Parent Canvas|1|Boxes|list|0|Gen Indent
+#|integer|3|Gen Main|integer|1|Gen Component Setup|integer|1|Gen Init D
+#ialog|integer|1|Gen Initially|integer|1|Dialog Struct|class|CDialog|4|
+#Min Width|null|Min Height|null|Ticker Rate|null|Attribs|list|0|Name|st
+#ring|QuestInvitationDialog|Width|integer|514|Height|integer|485|Items|
+#list|1|class|CanvasBorder|28|Parent Canvas|1|Name|string|border_1|Clas
+#s Name|string|Border|Import Name|string|gui|X Fix|null|Y Fix|null|W Fi
+#x|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Spe
+#c|integer|0|W Spec|integer|513|H Spec|integer|484|X Align|string|l|Y A
+#lign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|
+#Attribs|list|1|string|bg=whitish green|Tooltip|null|Accel|null|Event H
+#andlers|list|0|Class Variable|integer|1|Parent Component|1|Internal Al
+#ignment|string|l|Children|list|11|class|CanvasLabel|27|Parent Canvas|1
+#|Name|string|requireslbl|Class Name|string|Label|Import Name|string|gu
+#i|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default
+#|null|X Spec|integer|20|Y Spec|integer|89|W Spec|integer|60|H Spec|int
+#eger|24|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Sub
+#class|null|Draw Border|null|Attribs|list|1|string|bg=whitish blue|Tool
+#tip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Par
+#ent Component|10|Label|string| Requires|Internal Align|string|l|class|
+#CanvasLabel|27|Parent Canvas|1|Name|string|rewardlbl|Class Name|string
+#|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|n
+#ull|W Default|null|H Default|null|X Spec|string|20|Y Spec|string|122|W
+# Spec|string|60|H Spec|string|24|X Align|string|l|Y Align|string|t|Is 
+#shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|1|st
+#ring|bg=whitish blue|Tooltip|null|Accel|null|Event Handlers|list|0|Cla
+#ss Variable|integer|1|Parent Component|10|Label|string| Rewards|Intern
+#al Align|string|l|class|CanvasLabel|27|Parent Canvas|1|Name|string|req
+#uirescontentlbl|Class Name|string|Label|Import Name|string|gui|X Fix|n
+#ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
+#pec|string|88|Y Spec|integer|87|W Spec|integer|371|H Spec|integer|27|X
+# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
+#l|Draw Border|integer|1|Attribs|list|1|string|bg=white|Tooltip|null|Ac
+#cel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Compone
+#nt|10|Label|string||Internal Align|string|l|class|CanvasLabel|27|Paren
+#t Canvas|1|Name|string|rewardscontentlbl|Class Name|string|Label|Impor
+#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
+#t|null|H Default|null|X Spec|string|88|Y Spec|string|120|W Spec|string
+#|371|H Spec|string|27|X Align|string|l|Y Align|string|t|Is shaded|null
+#|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|1|string|b
+#g=white|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|i
+#nteger|1|Parent Component|10|Label|string||Internal Align|string|l|cla
+#ss|CanvasLabel|27|Parent Canvas|1|Name|string|summarylbl|Class Name|st
+#ring|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H F
+#ix|null|W Default|null|H Default|null|X Spec|string|20|Y Spec|string|1
+#55|W Spec|string|60|H Spec|string|24|X Align|string|l|Y Align|string|t
+#|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|
+#1|string|bg=whitish blue|Tooltip|null|Accel|null|Event Handlers|list|0
+#|Class Variable|integer|1|Parent Component|10|Label|string| Summary|In
+#ternal Align|string|l|class|CanvasLabel|27|Parent Canvas|1|Name|string
+#|stepslbl|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y 
+#Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|st
+#ring|20|Y Spec|string|266|W Spec|string|60|H Spec|string|24|X Align|st
+#ring|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bo
+#rder|null|Attribs|list|1|string|bg=whitish blue|Tooltip|null|Accel|nul
+#l|Event Handlers|list|0|Class Variable|integer|1|Parent Component|10|L
+#abel|string| Steps|Internal Align|string|l|class|CanvasLabel|27|Parent
+# Canvas|1|Name|string|titlelbl|Class Name|string|Label|Import Name|str
+#ing|gui|X Fix|integer|1|Y Fix|null|W Fix|null|H Fix|null|W Default|nul
+#l|H Default|null|X Spec|string|101|Y Spec|string|22|W Spec|string|346|
+#H Spec|string|48|X Align|string|l|Y Align|string|t|Is shaded|null|Is B
+#utton Subclass|null|Draw Border|null|Attribs|list|2|string|bg=whitish 
+#blue|string|font=serif,bold,22|Tooltip|null|Accel|null|Event Handlers|
+#list|0|Class Variable|integer|1|Parent Component|10|Label|string|Quest
+# Screen|Internal Align|string|c|class|CanvasTextList|29|Parent Canvas|
+#1|Name|string|summarycontenttl|Class Name|string|TextList|Import Name|
+#string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|
+#H Default|null|X Spec|integer|88|Y Spec|integer|152|W Spec|string|369|
+#H Spec|string|103|X Align|string|l|Y Align|string|t|Is shaded|null|Is 
+#Button Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=wh
+#ite|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integ
+#er|1|Parent Component|10|Select One|null|Select Many|null|Checked|list
+#|1|null|Contents|list|1|string||class|CanvasTextList|29|Parent Canvas|
+#1|Name|string|stepscontenttl|Class Name|string|TextList|Import Name|st
+#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
+#Default|null|X Spec|string|89|Y Spec|string|263|W Spec|string|369|H Sp
+#ec|string|103|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
+#on Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=white|
+#Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1
+#|Parent Component|10|Select One|null|Select Many|null|Checked|list|1|n
+#ull|Contents|list|1|string||class|CanvasTextButton|36|Parent Canvas|1|
+#Name|string|takequestbtn|Class Name|string|TextButton|Import Name|stri
+#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
+#fault|null|X Spec|string|83|Y Spec|string|388|W Spec|string|173|H Spec
+#|string|65|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button 
+#Subclass|integer|1|Draw Border|null|Attribs|list|2|string|bg=yellow|st
+#ring|font=serif,bold,18|Tooltip|null|Accel|null|Event Handlers|list|1|
+#list|2|string|ACTION_EVENT|string|on_takequestbtn|Class Variable|integ
+#er|1|Parent Component|10|Label|string|Accept The Quest|No Keyboard|nul
+#l|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Checked 
+#Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Butto
+#n Group|null|Internal Align|string|c|class|CanvasTextButton|36|Parent 
+#Canvas|1|Name|string|cancelbtn|Class Name|string|TextButton|Import Nam
+#e|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nul
+#l|H Default|null|X Spec|string|284|Y Spec|string|389|W Spec|string|173
+#|H Spec|string|65|X Align|string|l|Y Align|string|t|Is shaded|null|Is 
+#Button Subclass|integer|1|Draw Border|null|Attribs|list|2|string|bg=wh
+#itish red|string|font=serif,bold,18|Tooltip|null|Accel|null|Event Hand
+#lers|list|1|list|2|string|ACTION_EVENT|string|on_cancelbtn|Class Varia
+#ble|integer|1|Parent Component|10|Label|string|Cancel|No Keyboard|null
+#|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Checked F
+#lag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button
+# Group|null|Internal Align|string|c|Title Obj|null|Initial Focus|null|
+#Event Handlers|list|0|
