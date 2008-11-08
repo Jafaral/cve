@@ -24,6 +24,7 @@ all: subdirs
 subdirs:
 	cd src/model && make
 	cd src/ide && make
+	cd src/npc && make
 	cd src/client && make
 	cd src/server && make
 
