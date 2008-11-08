@@ -2,6 +2,8 @@ import gui
 $include "keysyms.icn"
 $include "../defaults.icn"
 
+link "../npc/npc"
+link questinvitationdlg
 #
 # N3Dispatcher is a custom dispatcher.  Currently it knows about 3D
 # subwindows but we will extend it for networked 3D applications.
@@ -14,9 +16,11 @@ class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
                 xdelta, ydelta, lookdelta, utils)
    method add_subwin(sw)
       insert(subwins, sw)
+      if not (!connections === sw) then put(connections, sw)
    end
    method add_net(n)
       insert(nets, n)
+      if not (!connections === n) then put(connections, n)
    end
    method add_pty(n)
       insert(ptys, n)
@@ -90,7 +94,7 @@ class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
 
 # This is the place where the remote users avatars will be downloaded from
 # server and rendered on the fly. Guest files are created with the new user's
-# name for now.
+# name for now.196
 
 method createavatarfile(ravatarname)
    local f1,fd,gifcontent,attribfile,giffile
@@ -129,10 +133,87 @@ method createavatarfile(ravatarname)
 end
 
 
+#
+# establishes and return an http connection to "pagelink". or FAILS
+#
+method connect_http(pagelink)
+   local con
+   if not (con := open(pagelink, "m")) then {
+      write("can't open: ", image(pagelink))
+      fail
+      }
+   if con["Status-Code"]=404 then {   # failed to connect to homepage
+      write(" can't access page : ", pagelink)
+      close(con)
+      fail
+      }
+   else
+      write("connection to page is up :", pagelink )
+
+   return con
+end
+
+# generator that returns all of the available lines on a given connection (con)
+method get_quest(npc_name, pagelink)
+   local buffer, buffer2, con, L, quest, questinvdialog
+
+   if /(con := connect_http(pagelink)) then fail
+
+   buffer2 := ""
+   buffer := ""
+
+   while *(L:=select([con], 100 ))>0 & \buffer do{
+      buffer := ready(L[1])
+      write("buffer:", image(buffer))
+      if \buffer then{
+         buffer2 ||:=  buffer
+         buffer := &null
+         }
+      else{
+         write("#### EOF :", image(con))
+         break
+         }
+      }
+
+   close(con)
+
+   if *buffer2 = 0  then {
+      write("ERR: no data was read from :", image(pagelink))
+      fail
+      }
+
+   quest := Quest()
+   quest.page_link := pagelink
+   quest.title := "Quest" # Until we parse the real title
+
+   buffer2 ? {
+      while buffer := tab(find("\n")) do {
+	 quest.parse(buffer)
+	 move(1)
+         }
+      }
+
+   questinvdialog := QuestInvitationDialog(quest)
+   questinvdialog.show_modal()
+
+   if questinvdialog.user_choice=="take quest" then{
+      if world.user_inventory.add_new_quest(npc_name, quest) then
+         session.Write("\\tell "|| npc_name || " NPCAcceptQuest")
+      }
+   else{
+      world.nsh_dialog.write_to_chat_win(" You chose to dismiss the quest: " || quest.title )
+      session.Write("\\tell "|| npc_name || " NPCCancelQuest")
+      }
+      
+   world.TAvatars[npc_name].hideQuestHalo()
+   return quest
+end
+
+
 method do_netline(buffer)
    local TupdatedAvatars := table(), TupdatedNodes := table(), userarglist
    local UserCmd, parsed, avat, u, msg,whichDoor, doorName, dynStateString, t1
-   local i, j, k,shape, avtname, onn, nnn
+   local i, j, k,shape, avtname, onn, nnn, msg_from, msg_in, quest_web_page, s
 
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
@@ -283,14 +364,33 @@ method do_netline(buffer)
       "tell"    : {
           parsed[2] ? {
              tab(many(' '))
-             if \(msg_from := tab(upto(':'))) then{    # someone is telling me
+             if \(msg_from := tab(upto(':'))) then{    # someone (msg_from) is telling me something (msg_in)
                 move(1)
-                msg_in := msg_from ||" whispers: "|| tab(0)
+                tab(many(' '))
+                if ="NPCQuestHalo" then{
+                   msg_in := &null
+                   world.TAvatars[msg_from].showQuestHalo()
+                   return
+                   }
+                else if ="NPCQuestURL" then{
+                   move(1)
+                   quest_web_page := tab(0)
+                   write(image(quest_web_page))
+
+                   if not(get_quest(msg_from, quest_web_page)) then
+                      world.nsh_dialog.write_to_chat_win(" error : the quest can't be retrieved!" )
+
+                   msg_in := &null
+
+                   return
+                   }
+                else
+                   msg_in := msg_from ||" whispers: "|| tab(0)
                 }
-             else 					# I'm telling myself!!
+             else 					# Am I telling myself!!
                 msg_in:=tab(0)
              }
-          world.nsh_dialog.write_to_chat_win(msg_in )
+          if \msg_in then world.nsh_dialog.write_to_chat_win(msg_in )
        }
       "inform" : {
 	 #session.checkP2P(parsed[2])
@@ -920,6 +1020,8 @@ end
                     if \picked_avatar then{
                        if find("npchalo") then
                           session.Write("\\tell "|| picked_avatar || " NPCQuest")
+                       if find("npcquest") then
+                          session.Write("\\tell "|| picked_avatar || " NPCGiveMeQuest")
                        else
                           world.nsh_dialog.write_to_chat_win(" heey! this is me, ", picked_avatar)
                        }
