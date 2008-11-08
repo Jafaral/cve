@@ -37,9 +37,14 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    moveuid,
    moveuidbody,
 
+
+   isNPC,
+   NPCQuestWS,
+   questWS,
+   isHavingQuest,
+
    # from the OLD avatar class
    uid,
-   isNPC,
 
    lx, lz,                 #  in view mode 2
    fint,  rarm,  larm,
@@ -289,14 +294,38 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       Scale(xsize, height , zsize)
 
       if \isNPC then{
-         WSection("npchalo")
          WAttrib("texmode=off")
+         WSection("npchalo")
+            Fg("yellow")
+            DrawTorus(0, h.headx+h.headr*3, 0, 0.1, h.headr*.6)
+         WSection()
+         NPCQuestWS := WSection("npcquest")
             PushMatrix()
-            DrawTorus(0, h.headx+h.headr*4, 0, 0.1, h.headr*.6)
+               Translate(0, h.headx+h.headr*4, 0)
+               Scale(1.0, 3.0, 1.0)
+               Rotate(45.0, 1.0, 0.0, 0.0)
+               Rotate(45.0, 0.0, 0.0, 1.0)
+               Fg("light blue")
+               DrawCube(0, 0, 0, 0.2)
+               #LLL := WindowContents()
+               #LLL[-1] := ["Noop", 496]
+            PopMatrix()
+         WSection()
+         NPCQuestWS.skip := 1
+         }
+      else{
+         questWS := WSection("havequest")
+         PushMatrix()
+            Translate(0, h.headx+h.headr*5, 0)
+            Scale(1.0, 3.0, 1.0)
+            Rotate(45.0, 1.0, 0.0, 0.0)
+            Rotate(45.0, 0.0, 0.0, 1.0)
+            DrawCube(0, 0, 0, 0.2)
          PopMatrix()
          WSection()
-      }
-               
+         questWS.skip := 1
+         }
+
       if \model3d then{
          #Translate(0.0, -0.2, 0.0)
          #Scale(12, 12, 12)
@@ -318,6 +347,26 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       WAttrib("texmode=on")
       WSection()
    end
+
+method showQuestHalo()
+   isHavingQuest := 1
+   \ro | fail
+   if /isNPC then
+      \questWS.skip:=0
+   else
+      \NPCQuestWS.skip:=0
+end
+
+method hideQuestHalo()
+   isHavingQuest := &null
+   \ro | fail
+   if /isNPC then
+      \questWS.skip:=1
+   else
+      \NPCQuestWS.skip:=1
+end
+
+
 
    #
    # parse(File)
@@ -1031,7 +1080,7 @@ initially(uid_in, x_in, y_in, z_in, ang, isNPC_in) #face_path_in)
    Y := y_in                   #   previously named origx, origy, origx
    Z := z_in
 
-   
+
    if isNPC_in==="npc" then
       isNPC:="npc"
    else
@@ -1531,7 +1580,7 @@ class avatarParts (ps,
 
       letter_path := "dat" || PS || "images" || PS || "letters"
       i:=0
-      ls:=len/*name
+      ls:=len / *name
       interval:=-(x+len/2)
       WAttrib("texmode=off")
       while i < *name do {
@@ -1559,3 +1608,60 @@ class avatarParts (ps,
 
    end
 end
+
+#
+#
+#
+class AvatarInventory(
+   quest_done_table,    # key : npc name || ":" || quest title,  value : quest reward
+   quest_active_table   # key : npc name || ":" || quest title,  value : quest object
+   )
+   
+   method add_new_quest(npc_name, quest)
+      local k
+      k := npc_name || ":" ||quest.title
+      if member(quest_done_table, k) then{
+         world.nsh_dialog.write_to_chat_win(" You have already finished this quest! You can't take it again!" )
+         fail
+         }
+      if member(quest_active_table, k) then{
+         world.nsh_dialog.write_to_chat_win(" You have this quest in your inventory already! You can't take it again!" )
+         fail
+         }
+
+      quest_active_table[k] := quest
+      view.activequeststl.insert_rows([k], view.activequeststl.get_line_count())
+      world.nsh_dialog.write_to_chat_win(" The new quest was added successfully to your inventory!" )
+      return
+   end
+   
+   method get_active_quest(questk)
+      return quest_active_table[questk]
+   end
+   
+   
+   method finish_quest(npc_name, quest)
+      local reward
+      if quest_active_table[npc_name || ":" ||quest.title] then{
+         world.nsh_dialog.write_to_chat_win("you have completed the quest: " || quest.title || 
+                                            " from the npc: " || npc_name || " successfully!")
+         delete( quest_active_table, npc_name || ":" ||quest.title )
+         if *quest.Trewards = 0 then{
+            world.nsh_dialog.write_to_chat_win("No reward is available for this quest")
+            return 0
+            }
+         world.nsh_dialog.write_to_chat_win("You got the following reward(s)...")
+         reward := 0
+         every k := key(quest.Trewards) do{
+            reward +:= quest.Trewards[k]
+            world.nsh_dialog.write_to_chat_win(k || " : " || quest.Trewards[k] )
+            }
+
+         quest_done_table[npc_name || ":" ||quest.title] +:= reward
+      }
+   end
+   
+   initially
+      quest_done_table := table(0)
+      quest_active_table := table()
+end # class AvatarInventory
