@@ -4,10 +4,10 @@ include ../../makedefs
 # makefile for the CVE client
 
 UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
-	nshdlg.u texture.u \
-	cSceneGr.u dispatch.u subwin3d.u \
+	nshdlg.u texture.u cSceneGr.u dispatch.u subwin3d.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
-	version.u mapimage.u penguin.u dog.u
+	version.u mapimage.u penguin.u dog.u \
+	questinvitationdlg.u questdlg.u
 
 SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../cmdhelp.u
 
@@ -32,7 +32,7 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	cSceneGr.icn dispatch.icn subwin3d.icn ../CVESceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
-	CourseTabItem.icn
+	CourseTabItem.icn questinvitationdlg.icn questdlg.icn
 
 exes: shared model ide nsh.cmd cve
 
@@ -46,6 +46,15 @@ model:
 
 ide: 
 	cd ../ide && make
+	
+npc: 
+	cd ../npc && make
+
+questinvitationdlg.u: questinvitationdlg.icn
+	$(UC) -c -u questinvitationdlg
+
+questdlg.u: questdlg.icn
+	$(UC) -c -u questdlg
 
 mapimage.u: mapimage.icn
 	$(UC) -c -u mapimage
@@ -76,7 +85,7 @@ cve.u: cve.icn
 voip.u: voip.icn
 	$(UC) -c -u voip.icn
 
-nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn
+nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.icn questdlg.icn
 	$(UC) -c -u -DNSH nshdlg
 
 ProjectMenubar.u: ProjectMenubar.icn 
