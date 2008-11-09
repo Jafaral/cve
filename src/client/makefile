@@ -34,7 +34,7 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
 	CourseTabItem.icn questinvitationdlg.icn questdlg.icn
 
-exes: shared model ide nsh.cmd cve
+exes: shared model ide npc nsh.cmd cve
 
 $(SHARED): shared
 
