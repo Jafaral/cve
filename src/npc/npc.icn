@@ -4,17 +4,46 @@
 # Date: 10/1/08
 #
 
-# The NPC's knowledge of other users' avatars, from \move commands
-class Avatar(name, x, y, z, angle, current_quest_id, current_quest, level, score )
+# The NPC's knowledge of other users' avatars 
+class NPCAvatar(
+   name, x, y, z, angle,  # from \move commands
+   current_quest_id, current_quest, level, score, 
+   Tcompleted_quests  # key: quest_title    value: quest
+   )
 
    method get_next_quest_id()
       current_quest_id +:= 1 
       return current_quest_id
    end
    
-   initially
-     current_quest_id := 0 
+   method get_current_quest_id()
+      return current_quest_id
+   end
+
+   method go_back_quest_id()
+      current_quest_id -:= 1 
+      return current_quest_id
+   end
    
+   method add_active_quest(quest)
+      current_quest := quest
+   end
+   
+   method cancel_active_quest()
+   end
+
+   method finish_active_quest()
+      local q
+      if /current_quest then fail
+      Tcompleted_quests[current_quest.title]:=current_quest
+      q := current_quest
+      current_quest := &null
+      return q
+   end
+
+   initially
+     current_quest_id := 0
+     Tcompleted_quests := table()
 end
 
 record InfoCard(name, title, home, visits, dob)
@@ -32,6 +61,7 @@ class externalNPC(userid, password,
 		  x, y, z, angle,
 		  command_queue,
 		  Tnearby_avatars,
+		  Tavatars,
 		  info_card,
 		  chat,
 		  knowledge)
@@ -132,6 +162,7 @@ method get_http_line()
                hcon.data ||:=  buffer
             else{
                hcon.active := &null
+               hcon.data ||:=  "EOF\n"
                write("#### EOF :", image(hcon.conn))
                }
             }
@@ -274,46 +305,61 @@ method tell(avat_name, s)
 end
 
 method parse_npc_command(av_name, msg)
-   local reply, quest, chat_state
-   static avat_quest_table
-   initial avat_quest_table := table()
+   local reply, quest, chat_state, qL, quest_id, avat
+   if /av_name then{
+      write("Error: no avatar name! should never be here!")
+      }
+
+   if \(avat := Tavatars[av_name]) then
+      quest:=avat.current_quest
+
    msg ? {
       tab(many(' \t'))
-      if ="NPCQuest" then{
-         chat_state := "look4quest"
-         tell(av_name, "NPCQuestHalo" )
-         reply := "Click on the diamond to see the next available quest..."
-         }
-      else if ="NPCGiveMeQuest" then{
-         quest := knowledge.get_quest()
-         if /quest | /(quest.page_link) then
-            reply := "Sorry I do not have any quests right now! pleast try again later"
-         else{
-            reply := "NPCQuestURL " || quest.page_link
-            avat_quest_table[av_name]:=quest
+      case tab(many(&letters)) of{
+         "NPCQuest": {
+            if /quest then{
+               tell(av_name, "NPCQuestHalo" )
+               reply := "Click on the diamond to see the next available quest..."
+               }
+            else
+               reply := "You have to finish the quest " || 
+                  quest.title|| " you already have first "
             }
-         }
-      else if ="NPCAcceptQuest" then{
-         quest := avat_quest_table[av_name]
-         if \quest then{
-            reply := "Good luck in your new quest: " || \(quest.title)
-            delete(avat_quest_table, av_name)
-            }
-         else
-            reply := " I can't seem to know this quest!"
-         }
-      else if ="NPCCancelQuest" then{
-         quest := avat_quest_table[av_name]
-         if \quest then{
-            reply := " Hope you take the quest (" || \(quest.title) || " ) soon"
-            delete(avat_quest_table, av_name)
-            }
-         else
-            reply := " I can't seem to know this quest!"
-         }
+         "NPCGiveMeQuest" : {
+            /avat := Tavatars[av_name] := NPCAvatar(av_name)
+            quest := knowledge.get_quest(avat.get_next_quest_id())
 
+            if /quest | /(quest.page_link) then{
+               reply := "Sorry I do not have any quests right now! " ||
+                        "pleast try again later"
+               avat.go_back_quest_id()
+            }
+            else{
+               reply := "NPCQuestURL " || quest.page_link
+               avat.add_active_quest(quest)
+               }
+            }
+         "NPCAcceptQuest" : {
+            if \quest then
+               reply := "Good luck in your new quest: " || \(quest.title)
+            else
+               reply := " I can't seem to know this quest!"
+            }
+         "NPCCancelQuest" : {
+            if /avat then fail 
+            if \(quest := avat.cancel_active_quest() ) then
+               reply := " Hope you take the quest (" || \(quest.title) || " ) soon"
+            else
+               reply := " I can't seem to know this quest!"
+            }
+         "NPCDoneQuest" : {
+            if \(quest:=avat.finish_active_quest()) then
+               reply := " Congratulations for completing the quest " || \(quest.title)
+            else
+               reply := " I can't seem to know this quest!"
+            }
       #else if find("yes", msg) & chat_state==="look4quest" then{
-
+         } # case
       } # msg
       
    if \reply then{
@@ -447,6 +493,7 @@ end
       command_queue := []
       http_connection_stack := []
       Tnearby_avatars := table()
+      Tavatars := table()
       chat := Chat()
       knowledge := Knowledge()
       info_card := InfoCard(userid,"","","","")
@@ -625,13 +672,18 @@ end
 
 
 
-record QuestionAnswer(Q, A)   # question and answer
+record QuestionAnswer(Q, A, score)   # question and answer
 
 class Quiz(
    question_answer_list,
    current_question_index,
-   current_question
+   current_question,
+   pass_score
    )
+
+method get_current_question()
+   if \current_question then return current_question.Q
+end
 
 method get_next_question()
    if current_question_index=*question_answer_list then fail
@@ -656,8 +708,35 @@ end
 
 method check_answer(ans)
    if /current_question | /ans then fail
-   
-   return current_question.A === ans
+   if current_question.A === ans then{
+      current_question.score:=1
+      return 1
+      }
+   else
+      return 0
+end
+
+method get_score()
+   local score, q
+   score := 0
+   every q:=!question_answer_list do
+      if \(q.score) then score +:= q.score
+   return score
+end
+
+method is_completed()
+   local d
+   if (d:=get_score()) >= pass_score then return d
+end
+
+method is_last_question()
+   local d
+   if (d:=question_count()) <= current_question_index  then
+      return d
+end
+
+method question_count()
+   return *question_answer_list
 end
 
 method add_question_answer(qa)
@@ -666,6 +745,7 @@ end
    initially
       question_answer_list := []
       current_question_index := 0
+      pass_score := 0
 end
 
 #
@@ -679,12 +759,33 @@ class Quest(
    Trewards,
    quiz,
    demo,
-   page_link
+   page_link,
+   npc_name,
+   id
    )
 
+method get_score()
+  return quiz.get_score()
+end
+
+method is_last_question()
+   return quiz.is_last_question()
+end
+
+method question_count()
+   return quiz.question_count()
+end
+
+method is_completed()
+   return quiz.is_completed()
+end
 
 method get_next_question()
    return quiz.get_next_question() 
+end
+
+method get_current_question()
+   return quiz.get_current_question() 
 end
 
 method get_previous_question()
@@ -700,20 +801,28 @@ method check_answer(ans)
 end
 
 method parse(line)
-   local word, cat
+   local word, cat, d
    static parsestate, sections, question, answer
    initial {
       parsestate:=""
       sections := set("name", "summary", "requires", "steps", "rewards", "quiz", "demo" )
       }
 
-   if find("<dt>", line) then{
+   line ?{
+   if find("<dt>") then{
       word := map(get_first_word(line))
       if member(sections, word) then{
          parsestate := word
          write( " parsing.................... ", parsestate)
          case parsestate of{
-            "quiz" : quiz := Quiz()
+            "quiz" :{
+               quiz := Quiz()
+               tab(upto(&digits))
+               d := tab(many(&digits))
+               write("*************** pass score :", image(d) )
+               if \d then
+                  quiz.pass_score := integer(d)
+               }
             "demo" : {
                demo := Quiz()
                question:= &null
@@ -723,6 +832,7 @@ method parse(line)
          return
          }
       }
+      } # line
 
    line ? {
       case parsestate of{
@@ -875,12 +985,28 @@ method parse(line)
       oldstate := parsestate
       }
 
-   if i:=find("<dl>", line) & parsestate=="description" then{
-      parsestate := "definition"
-      line := line[i+4:0]
-      }
-
-
+   line ? {
+      case parsestate of{
+         "questlink" :{
+            if ="EOF" then{
+               write("============== yohooooooooooo!!!")
+               parsestate := "questend"   # looking for a new quest link
+               }
+            }
+         "questend":{
+             if find("<dt>", line)  then
+                parsestate := "definition"
+             else if find("<li>") then
+                parsestate := "category"
+             }
+         "description":{
+             if tab(find("<dl>")+4) then{
+                parsestate := "definition"
+                line := &subject[&pos:0]
+                }
+             }
+         } # case 
+      } # line
 
    case parsestate of{
       "description" :{  # we are parsing at the begining of the knowledge section
@@ -915,21 +1041,26 @@ method parse(line)
             } # line
          }
       "questlink" :{
-         quest.parse(line)
+          if line=="EOF" then{
+             write("yohooooooooooo!!!")
+             parsestate := "category"   # looking for a new quest link
+             }
+          else
+             quest.parse(line)
          }
       } # case
 
-   line ? {
-
-      }
 end
 
-method get_quest(cat_title, id)
-   if \cat_title then
+method get_quest(id, cat_title)
+   if \cat_title then{
+      write("cat found :", cat_title)
       return Tcategory[cat_title].get_quest(id)
-   else if \current_category then
+      }
+   else if \current_category then{
+      write("cat found :", cat_title)
       return current_category.get_quest(id)
-
+      }
 end
 
 method add_category(cat)
