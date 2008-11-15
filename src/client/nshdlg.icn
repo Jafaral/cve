@@ -1348,7 +1348,7 @@ end
 
 
   method on_activequeststl(ev)
-     local questk, quest, questinvdialog, questdialog
+     local questk, npc_name, quest, questinvdialog, questdialog
      if (questk:= activequeststl.object_get_cursor())==="" then fail
 
      quest := world.user_inventory.get_active_quest(questk)
@@ -1360,10 +1360,12 @@ end
      if questinvdialog.user_choice=="take quest" then{
         questdialog := QuestDialog(quest)
         questdialog.show_modal()
+        if quest.is_completed() then{
+           activequeststl.delete_rows([activequeststl.get_cursor()])
+           session.Write("\\tell " || quest.npc_name || 
+              " NPCDoneQuest " || quest.title  )
+           }
         }
-
-     world.nsh_dialog.write_to_chat_win(questinvdialog.user_choice)
-
   end
 
   method setup()
