@@ -219,6 +219,7 @@ class Server(listen_UDP_sock,
          # get the real IP from the machine itself using ifconfig/ipconfig and
          # store it in user.IP field, this will solve the undef problem forever
          sendtoOne(driver.user.name, " ", "vgetip", driver.user.name)
+         sendtoOne(driver.user.name, DAT, "dat", driver.user.name)
 
          #
          # CHECK P2P CAPABILITY
@@ -802,7 +803,7 @@ class Server(listen_UDP_sock,
            every i:=1 to  *Users do{
               recipient:=Users[i]
               if /recipient then {
-                 sendtoOne(client, "No recipient provided. Usage: "||
+                 sendtoOne(client, "No recipient provided. Usage: " ||
                                    "\\tell user message", "say", client)
                  return
               }
@@ -880,8 +881,8 @@ class Server(listen_UDP_sock,
             every recipient := (!Users | owner) do{
 
                 if /recipient then {
-                    sendtoOne(sock_from, "No recipient provided. Usage: "||
-					 "\\tell user message", "say", sock_from)
+                    sendtoOne(sock_from, "No recipient provided. Usage: " ||
+				"\\tell user message", "say", sock_from)
                     next
                  }
                 if rec_obj := getUser(recipient) then {
@@ -889,28 +890,28 @@ class Server(listen_UDP_sock,
                     client := Tsocket_drivers[sock_from].user.name
                     sock_to := Tuser_sock[rec_obj]
 if sock_from === sock_to then {
-   write(&errout, "skipping forwarding message from ", client, " to themself")
+   # skip forwarding message from ", client, " to themself")
    next
 }
-else write(&errout, "forwarding from ", client, " to ", image(rec_obj.name))
+# forwarding from ", client, " to ", image(rec_obj.name))
                     if event_type = 1 then{ #mouse
                         if obj_type = 1 then cetl_type := "CETLmouse"
                         if obj_type = 2 then cetl_type := "SHLmouse"
 
-                        sendtoOne(sock_to, table_index ||" "||event||" "||x_mouse||" "||
-                                           y_mouse, cetl_type, sock_from)
+                        sendtoOne(sock_to, table_index ||" "||event||" "||
+				  x_mouse||" "|| y_mouse, cetl_type, sock_from)
                         }
                     else if event_type = 2 then{ #keypressed
                         if obj_type = 1 then cetl_type := "CETLkey"
                         if obj_type = 2 then cetl_type := "SHLkey"
-
-                        sendtoOne(sock_to, table_index ||" "||event||" "||special_key,cetl_type, sock_from)
+                        sendtoOne(sock_to, table_index ||" "||event||" "||
+				  special_key,cetl_type, sock_from)
                         }
                     else if event_type = 3 then{ #scroll
                         if obj_type = 1 then cetl_type := "CETLscrol"
                         if obj_type = 2 then cetl_type := "SHLscrol"
-
-                        sendtoOne(sock_to, table_index ||" "||event||" "||ev_type||" "||ev_param||
+                        sendtoOne(sock_to, table_index ||" "||event||" "||
+				  ev_type||" "||ev_param||
                                            " "||scrol_type, cetl_type,sock_from)
                         }
                     else if event_type == 4 then{ #compiler
@@ -927,11 +928,13 @@ else write(&errout, "forwarding from ", client, " to ", image(rec_obj.name))
                         if obj_type = 2 then cetl_type := "SHLevent"
 
                         #must send {to_user(user name),table_index,event)
-                        sendtoOne(sock_to, table_index||" "||event,cetl_type, sock_from)
+                        sendtoOne(sock_to, table_index||" "||event,cetl_type,
+				  sock_from)
                         }
                     }
                 else
-                   sendtoOne(sock_from, "no such user is online: " || recipient,"say", sock_from)
+                   sendtoOne(sock_from, "no such user is online: " ||
+			     recipient,"say", sock_from)
              }#end every
           }
    end
@@ -1617,13 +1620,13 @@ end
       return user_list
    end
 
-
    #
    # Version check: check the version of Unicron
    #
    method version_check(clientver)
       if \clientver ~= version() then
-          return "Invalid Version " || version() || "\n"
+          return "Invalid Version, wanted " || version() ||
+	    " you gave " || image(clientver) || "\n"
       else
           return "Valid Version " || version() || "\n"
    end
@@ -2441,7 +2444,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.11 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.12 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
