@@ -30,6 +30,9 @@ class NPCAvatar(
    end
    
    method cancel_active_quest()
+      local q
+      current_quest := &null
+      return q
    end
 
    method finish_active_quest()
@@ -105,7 +108,6 @@ end
 
 method push_http_connection(con)
    local hcon
-   write("push connection =========== ", image(con) )
    hcon := HttpConnection(con, 1 ,"")
    push(http_connection_stack, hcon)
    put(socket_list, con)
@@ -163,7 +165,7 @@ method get_http_line()
             else{
                hcon.active := &null
                hcon.data ||:=  "EOF\n"
-               write("#### EOF :", image(hcon.conn))
+               #write("#### EOF :", image(hcon.conn))
                }
             }
          }
@@ -172,7 +174,7 @@ method get_http_line()
    hcon := http_connection_stack[1]
    if /(hcon.active) & hcon.data=="" then{
       pop_http_connection()
-      write("done downloading page :", image(hcon.conn))
+      #write("done downloading page :", image(hcon.conn))
       fail
       }
    buffer2 := hcon.data
@@ -187,7 +189,7 @@ method get_http_line()
 	   return buffer
 	   }
 	else{
-	    write("finishing conecction", image(hcon.conn))
+	    #write("finishing conecction", image(hcon.conn))
 	   if /(hcon.active) then hcon.data := ""
 	   }
          }
@@ -672,7 +674,7 @@ end
 
 
 
-record QuestionAnswer(Q, A, score)   # question and answer
+record QuestionAnswer(Q, A, user_ans, user_score)   # question and answer
 
 class Quiz(
    question_answer_list,
@@ -686,7 +688,7 @@ method get_current_question()
 end
 
 method get_next_question()
-   if current_question_index=*question_answer_list then fail
+   if current_question_index>=*question_answer_list then fail
    current_question_index +:= 1
    current_question := question_answer_list[current_question_index]
    
@@ -694,7 +696,7 @@ method get_next_question()
 end
 
 method get_previous_question()
-   if current_question_index=0 then fail
+   if current_question_index<=1 then fail
    current_question_index -:= 1
    current_question := question_answer_list[current_question_index]
    
@@ -709,24 +711,24 @@ end
 method check_answer(ans)
    if /current_question | /ans then fail
    if current_question.A === ans then{
-      current_question.score:=1
+      current_question.user_score:=1
       return 1
       }
    else
       return 0
 end
 
-method get_score()
+method get_user_score()
    local score, q
    score := 0
    every q:=!question_answer_list do
-      if \(q.score) then score +:= q.score
+      if \(q.user_score) then score +:= q.user_score
    return score
 end
 
 method is_completed()
    local d
-   if (d:=get_score()) >= pass_score then return d
+   if (d:=get_user_score()) >= pass_score then return d
 end
 
 method is_last_question()
@@ -764,8 +766,8 @@ class Quest(
    id
    )
 
-method get_score()
-  return quiz.get_score()
+method get_user_score()
+  return quiz.get_user_score()
 end
 
 method is_last_question()
