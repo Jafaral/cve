@@ -45,16 +45,17 @@ class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
          }
    end
 
-   #  called from handle_network_input() which means logout has happened on server
-   #    should the avatar delete stuff move to class world????
+   #  called from handle_network_input() which means logout has happened on
+   #    server. should the avatar delete stuff move to class world????
    method user_logout()
    local avat
 
       # delete other remote avatars visible on this terminal
-      every avat := !world.TAvatars do
-         if avat.uid ~== session.uid then {
+      every avat := !world.TAvatars do {
+	 if avat.uid ~== session.uid then {
 	    world.avatar_delete( avat.uid )
-         }
+	    }
+	 }
 
       # need to broadcast a \delavatar cmd...
       session.disconnect()
@@ -354,6 +355,9 @@ method do_netline(buffer)
            write("userarglist[4]",u[i])
           }
            world.TAvatars[u[2]].switchObjectDown()
+           }
+      "dat": {
+           DAT := parsed[2]
            }
       "delavatar": {
          # write( " handle server cmd delavatar buffer     ", buffer )
