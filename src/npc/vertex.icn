@@ -10,11 +10,12 @@ $define _firstname "Vertex"
 $define _lastname "Model"
 $define _emailid "to.jafar@gmail.com"
 $define _affiliation "Graphics"
-#define _homepage "http://www2.cs.uidaho.edu/~jafar/npc/vertex/"
-$define _homepage "http://www2.cs.uidaho.edu/~jeffery/npc/tux/"
-#$define _homepage "http://www2.cs.uidaho.edu/~hani/npc/profile.html"
+$define _vertexhomepage "http://www2.cs.uidaho.edu/~jafar/npc/vertex/"
+$define _tuxhomepage "http://www2.cs.uidaho.edu/~jeffery/npc/tux/"
+$define _idetuthomepage "http://www2.cs.uidaho.edu/~hani/npc/idetut/"
 
-global npc
+
+global npc , username
 
 procedure cmd(s)
    local cmd , commandL, x, y, z, angle, avat, name
@@ -35,23 +36,29 @@ procedure cmd(s)
     case cmd of{
        "avatar" :{   # new avatar in the cve
           name := pop(commandL)
-          if name===_userid then{  # if this is my npc then update its information
+          if name===username then{  # if this is my npc then update its information
              npc.x := real(pop(commandL))
              npc.y := real(pop(commandL))
              npc.z := real(pop(commandL))
              npc.angle := real(pop(commandL))
              }
+          else
+             npc.add_avatar(name, real(pop(commandL)),
+                                  real(pop(commandL)),
+                                  real(pop(commandL)),
+                                  real(pop(commandL)),
+                                  pop(commandL) )
           }
        "move" :{
           name := pop(commandL)
           if pop(commandL) ==="body" then
-          if name~==_userid then{
+          if name~==username then{
              x := real(pop(commandL))
              y := real(pop(commandL))
              z := real(pop(commandL))
              angle := real(pop(commandL))
              #d := npc.distance_to(x, y, z)
-             avat := Avatar(name, x, y, z, angle)
+             avat := NPCAvatar(name, x, y, z, angle)
              npc.check_nearby(avat)
              }
           }
@@ -65,22 +72,45 @@ end
 procedure idlefunc()
    handle_moves()
    #write(_userid ||" is snoozing")
-   delay(1000)
+   delay(100 * ?10)
 end
 
 procedure handle_moves()
-   npc.rotatey((?50)/100.0)
+   local s
+   s := ((?3-2) * ?50)/100.0
+   if s~=0 then
+      npc.rotatey(s)
 end
 
 procedure main(argv)
-   if argv[1]=="-server" then {
-      srvport := argv[2]
-      }
-   else srvport := "virtual.cs.uidaho.edu:4500"
+   local i, srvport, password, home
+   i:=1
+   while i < *argv do{
+      arg := argv[i]
+      val := argv[i+1]
+      case arg of{
+         "-server" : srvport := val
+         "-user" : username := val
+         "-home" | "-homepage" : home := val
+         "-password" | "-pw" : password := val
+         } # case
+         i +:=2 
+      } # while
 
-   npc := externalNPC(_userid, _password,
+   /srvport := "virtual.cs.uidaho.edu:4500"
+   /username := _userid
+   /password := _password
+   
+   if /home then
+      case map(username) of {
+         "vertex" : home := _vertexhomepage
+         "tux"    : home := _tuxhomepage
+         "idetut" : home := _idetuthomepage
+         }
+
+   npc := externalNPC(username, password,
                          _firstname, _lastname,
-                         _emailid, _affiliation, _homepage,
+                         _emailid, _affiliation, home,
                          srvport, cmd, idlefunc)
    npc.login()
    npc.mainloop()
