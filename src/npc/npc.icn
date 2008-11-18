@@ -6,7 +6,7 @@
 
 # The NPC's knowledge of other users' avatars 
 class NPCAvatar(
-   name, x, y, z, angle,  # from \move commands
+   name, x, y, z, angle, isNPC,  # from \move commands
    current_quest_id, current_quest, level, score, 
    Tcompleted_quests  # key: quest_title    value: quest
    )
@@ -44,7 +44,14 @@ class NPCAvatar(
       return q
    end
 
-   initially
+   initially(av_name, ax, ay, az, ang, is_npc)
+     if \av_name then name := av_name
+     if \ax then x := ax
+     if \ay then y := ay
+     if \az then z := az
+     if \ang then angle := ang
+     if \is_npc then isNPC := is_npc
+     
      current_quest_id := 0
      Tcompleted_quests := table()
 end
@@ -305,6 +312,11 @@ end
 method tell(avat_name, s)
    writen("\\tell " || avat_name ||" " || s)
 end
+
+method add_avatar(av_name, ax, ay, az, ang, is_npc)
+   Tavatars[av_name] := NPCAvatar(av_name, ax, ay, az, ang, is_npc)
+end
+
 
 method parse_npc_command(av_name, msg)
    local reply, quest, chat_state, qL, quest_id, avat
@@ -575,6 +587,12 @@ method update(av_name, msg)
         suspend reply
 end
 
+method get_last_msg()
+local av_chat
+   if \(av_chat := Tavatars_talked_to_me[avatar_talking_to_me]) then
+      av_chat.get_last_msg()
+end
+
 method question(msg)
 
    msg ? {
@@ -632,8 +650,9 @@ method parse_msg(msg)
 
       if \ (reply := question(msg)) then
          return reply
-      else
+      else if get_last_msg()~===msg then 
          return msg
+
 
 end
 
@@ -654,6 +673,10 @@ method add_msg(s)
   \s | fail
   put(msg_history, s)
   last_msg_time := &time
+end
+
+method get_last_msg()
+   return msg_history[-1]
 end
 
 initially
