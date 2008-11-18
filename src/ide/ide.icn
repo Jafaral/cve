@@ -61,7 +61,8 @@ class IDE (events,
    modified,
    filefound,
    ptybuffer,
-   labstracts)
+   labstracts,
+   last_compile_has_errors)
 
    method on_new_btn(ev)
       new_tabitem(,0,"","")
@@ -1118,6 +1119,7 @@ $endif
   method showanyerror(fn, lst)
      local log1, i, s, ln, nerrors := 0
      delay(800)
+     last_compile_has_errors := &null
      if log1 := open(fn, "r") then {
         while put(\lst, read(log1))
            close(log1)
@@ -1149,6 +1151,7 @@ $endif
 
                   goto_line(ln,1)
                   CurrentEditBox().highlight_line(ln)
+                  last_compile_has_errors := ln
                   return
                   }
                }
@@ -1244,7 +1247,7 @@ $endif
   #
   # Run Method
   #
-  method run()
+  method run(noconsole)
      local L, cmd, s, fdir, which
 $ifdef _UNIX
      console:="konsole --vt_sz 70x18 " 
@@ -1295,7 +1298,7 @@ $endif
 
 $ifdef _UNIX
      # path search, see if xterm exists on path, use it
-     if pathfind("xterm", getenv("PATH")) then {
+     if /noconsole & pathfind("xterm", getenv("PATH")) then {
         console :="xterm -hold -e script -c \""
         cmd :=console ||\cmd || " \" " || wiconlog
         }
