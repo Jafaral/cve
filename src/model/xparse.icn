@@ -12,6 +12,8 @@ class XFile(
      current_mesh,
      X_TemplateID,
      
+     current_bone,
+     
      filename,
 
      blockTable
@@ -20,7 +22,7 @@ class XFile(
 
 method load(fname)
   
-    local s, new_frames, fin
+    local s, new_frames, fin, p
 
    filename := fname
 
@@ -28,8 +30,13 @@ method load(fname)
    s := reads(fin, 16) | stop("empty x file?!")
 
    checkHeader(s)
+   
+   if /(p := stat(fin)) then{
+      write("No stat")
+      fail
+    }
 
-   s := reads(fin, 1000000000) | stop("empty x file?!")
+   s := reads(fin, p.size) | stop("empty x file?!")
       
    close(fin)
 
@@ -154,7 +161,11 @@ method Xparse()
          "}"		: {} 		# end of a block ?!
          "template"     : ProcessTemplate()
          "Frame"	: ProcessBone() 
-         "Mesh"		: ProcessMesh()
+         "Mesh"		: {
+             ProcessMesh()
+             #write(" alone : ",image(current_bone))
+             current_mesh.matTransformation.setMatrix(current_bone)
+             }
          "Material"	: ProcessMaterial(1)	# 1:add this material to blockTable
          "AnimationSet"	: ProcessAnimationSets()
          #"{"		:
@@ -289,10 +300,13 @@ method ProcessFrameTransformMatrix() #Frm::Bone* &pB);
    put(Lmat, parse_real() )
    semicolon()
    semicolon()
-      
+
+   jump_after("}")
+
+   current_bone := Lmat
    #current_mesh.matTransformation.setMatrix(Lmat)
    
-   #write("transformation matrix : ", *Lmat)
+   #write("transformation matrix : ", image(Lmat))
 
 #   pB->_TransMatrix = pB->_MatrixPos;
 
@@ -322,7 +336,12 @@ method ProcessBone()
          "{" 	  : Data := tab(find("}")) #cBone->_MeshName = Data; break;
      	 "Frame"  : ProcessBone( ) #cBone); break;
          "FrameTransformMatrix": ProcessFrameTransformMatrix() # cBone); break;
-         "Mesh"   : ProcessMesh()   # ; cBone->_MeshName = _LoadMesh->_Name; break;
+         "Mesh"   : {
+            ProcessMesh()
+            #write(image(current_bone))
+            current_mesh.matTransformation.setMatrix(current_bone)
+            # ; cBone->_MeshName = _LoadMesh->_Name; break;
+            }
          default  :
             if not (AvoidTemplate()) then
                stop("ERROR in AvoidTemplate :Unbalanced template")
