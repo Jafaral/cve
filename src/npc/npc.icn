@@ -533,14 +533,23 @@ procedure remove_tags(s)
    return trim(s2,' \t',0)
 end
 
-procedure get_first_word(s)
+procedure get_first_word(s, count)
+   local w1, w2
        s ? {
          tab(many(' '))
          while ="<" do{
             tab(find(">")+1)
             tab(many(' '))
             }
-            return tab(many(&letters))
+            w1 := tab(many(&letters))
+            if /count then return w1
+             tab(upto(&letters))
+             w2 := tab(many(&letters))
+             
+             if /w1 then fail
+             if /w2 then return w1
+             return w1 || " " || w2             
+            
          } # s
 end
 
@@ -782,11 +791,16 @@ class Quest(
    require_list,
    steps_list,
    Trewards,
+   reading,
    quiz,
    demo,
    page_link,
    npc_name,
-   id
+   id,
+   which_type,
+   program_input,
+   program_output,
+   quest_done   
    )
 
 method get_user_score()
@@ -801,8 +815,21 @@ method question_count()
    return quiz.question_count()
 end
 
+method check_program_output(L)
+   \quest_done := &null
+   if type(L)~=="list" then fail
+   if L[1]===program_output then{
+      quest_done := "done"
+      return # need to be smarter than just string matching   
+      }
+end
+
 method is_completed()
-   return quiz.is_completed()
+   if which_type=="short answer" then
+      return quiz.is_completed()
+   
+   if \quest_done then return
+
 end
 
 method get_next_question()
@@ -826,16 +853,20 @@ method check_answer(ans)
 end
 
 method parse(line)
-   local word, cat, d
+   local word, cat, d, s
    static parsestate, sections, question, answer
    initial {
       parsestate:=""
-      sections := set("name", "summary", "requires", "steps", "rewards", "quiz", "demo" )
+      sections := set("name", "summary", "requires", "steps", "rewards", 
+         "quiz", "demo", "program input", "program output", "reading" )
       }
 
    line ?{
    if find("<dt>") then{
       word := map(get_first_word(line))
+      
+      if word ==="program" then word := map(get_first_word(line, 2))
+
       if member(sections, word) then{
          parsestate := word
          write( " parsing.................... ", parsestate)
@@ -863,20 +894,23 @@ method parse(line)
       case parsestate of{
          "name" : {
             title := remove_tags(line)
-            write("quest name", title )
+            write("quest name: ", title )
             }
          "summary" : {
             summary := remove_tags(line)
-            write("quest summary", summary )
+            write("quest summary: ", summary )
             }
          "requires" : {
             require_list := remove_tags(line)
-            write("quest requires", require_list )
+            write("quest requires: ", require_list )
             }
          "steps" : {
             if find("<li>") then{
                put(steps_list, remove_tags(line))
-               write("quest step", steps_list[-1] )
+               write("quest step: ", steps_list[-1] )
+               if find("submit" | "Submit", steps_list[-1] ) then{
+                   which_type := "java"
+                   }
                }
             }
          "rewards" : {
@@ -885,10 +919,31 @@ method parse(line)
                tab(many(': ' ))
                if *cat>0 then{
                   Trewards[cat] := integer(tab(many(&digits))) | 0
-                  write("quest rewards ", cat, Trewards[cat] )
+                  write("quest rewards: ", cat, ":", Trewards[cat] )
                   }
                }
             }
+         "reading" : {
+            s := remove_tags(line)
+            /s :=""
+            put(reading, s)
+            write(s)
+            }
+
+         "program output" : {
+             if tab(find("<dd>")+4) then{
+                answer := remove_tags(line)
+                /answer := ""
+                }
+             if tab(find("</pre>")) then{
+                program_output := answer
+                write("quest program output: ", answer )
+                }
+             else{
+                s := remove_tags(line)
+                if \s then answer ||:= s
+                }
+            }            
          "quiz" : {
             if find("</dl>") & \question & \answer then{
                quiz.add_question_answer(QuestionAnswer(question,answer))
@@ -955,9 +1010,11 @@ end
    initially
      title := ""
      summary := ""
-     require_list := []
+     require_list := ""
      steps_list := []
      Trewards := table(0)
+     reading := []
+     which_type := "short answer"
 end
 # class Quest
 
@@ -1014,7 +1071,7 @@ method parse(line)
       case parsestate of{
          "questlink" :{
             if ="EOF" then{
-               write("============== yohooooooooooo!!!")
+               write("============== end of quest parsing!!!")
                parsestate := "questend"   # looking for a new quest link
                }
             }
@@ -1067,7 +1124,6 @@ method parse(line)
          }
       "questlink" :{
           if line=="EOF" then{
-             write("yohooooooooooo!!!")
              parsestate := "category"   # looking for a new quest link
              }
           else
