@@ -2,8 +2,9 @@ import gui
 $include "guih.icn"
 
 class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl, answeretl, nextbtn, previousbtn, questionlbl, questiontl, answerlbl, confirmanswerbtn, 
-label_9, okbtn, resultlbl, border_2, 
-label_11, progresslbl, progress_step ,  answerlbl,  answerlbl)
+label_9, okbtn, resultlbl, border_2, submitbtn,
+label_11, progresslbl, progress_step ,  answerlbl,  answerlbl,
+border_3, border_end_screen,  answerlbl,  answerlbl,  answerlbl,  answerlbl)
 
    method component_setup()
       self.setup()
@@ -18,6 +19,22 @@ label_11, progresslbl, progress_step ,  answerlbl,  answerlbl)
          write("Error: No Quest to Show!")
          dispose()
          }
+      
+      titlelbl.set_label(\(quest.title) || " Quest"  |"Quest Screen")
+      
+      if quest.which_type=="short answer" then
+         init_short_answer_quest()
+      else if quest.which_type=="java" then
+         init_java_quest()
+      
+      user_choice := "cancel"
+
+      self.init()
+      self.resize()
+   end
+   
+   method init_short_answer_quest()
+   local q, qn
       q := quest.get_current_question() | quest.get_next_question()
       if /q then{
          questiontl.set_contents(["This quest is not available currently"])
@@ -27,9 +44,8 @@ label_11, progresslbl, progress_step ,  answerlbl,  answerlbl)
       
       q := quest.get_answer()
       if /q then fail
-      answeretl.set_contents([q])
-      
-      titlelbl.set_label(\(quest.title) || " Quest"  |"Quest Screen")
+      answeretl.set_contents([q])    
+
       
       qn := quest.question_count()
       if qn>0 then
@@ -39,19 +55,84 @@ label_11, progresslbl, progress_step ,  answerlbl,  answerlbl)
          progresslbl.set_size(string(integer(d*progress_step)), "100%-4")
       else
          progresslbl.set_size("2", "100%-4")
+   
+   end
+   
+   method on_submitbtn(ev)
+   
+      if view.editor_tab()==="no" then fail
       
-      user_choice := "cancel"
+      if find(".",ide.CurrentTabItem().label) then 
+           ide.save_file(ide.CurrentTabItem().label)
+     else 
+        ide.saveas()
+
+      ide.on_makeexe_btn()
+      
+      self.remove(border_3)
+      init_end_screen()
+   
+   end
+   
+   method init_java_quest()
+      border_3 := Border()
+      border_3.set_pos(0, 1)
+      border_3.set_size(513, 484)
+      border_3.set_attribs("bg=pale blue")
+      border_3.set_internal_alignment("l")
+      
+      submitbtn := TextButton()
+      submitbtn.set_pos(191, 355)
+      submitbtn.set_size("135", 31)
+      submitbtn.set_attribs("font=serif,bold,18")
+
+      submitbtn.connect(self, "on_submitbtn", ACTION_EVENT)
+      submitbtn.clear_toggles()
+      submitbtn.set_label("Submit")
+      submitbtn.set_internal_alignment("c")
+      
+      resultlbl := Label()
+      resultlbl.set_pos("50%", "50%")
+      resultlbl.set_size("100%-12", "200")
+      resultlbl.set_align("c", "c")
+      resultlbl.set_internal_alignment("c")
+      resultlbl.set_attribs("bg=whitish yellow", "font=serif,bold,14")
+
+      if view.editor_tab()==="no" then 
+         resultlbl.set_label("You should have an active file in the ide to run this quest")
+      else{
+         resultlbl.set_label(" The current file in the ide will be submitted for this quest")
+         border_3.add(submitbtn)
+       }
+
+      border_3.add(resultlbl)
+      border_3.add(cancelbtn)
+      border_3.add(titlelbl)
+      
+      
+      self.remove(border_1)
+      self.add(border_3)
       
       self.init()
       self.resize()
+
+
+      
    end
    
    method init_end_screen()
+      local L
+
+      border_end_screen := Border()
+      border_end_screen.set_pos(0, 1)
+      border_end_screen.set_size(513, 484)
+      border_end_screen.set_attribs("bg=pale blue")
+      border_end_screen.set_internal_alignment("l")
+
       
       okbtn := TextButton()
       okbtn.set_pos(191, 355)
-      okbtn.set_size("135", "53")
-      okbtn.set_attribs("bg=light red")
+      okbtn.set_size("135", 31)
       okbtn.connect(self, "on_okbtn", ACTION_EVENT)
       okbtn.clear_toggles()
       okbtn.set_label("OK")
@@ -65,26 +146,34 @@ label_11, progresslbl, progress_step ,  answerlbl,  answerlbl)
       resultlbl.set_internal_alignment("c")
       resultlbl.set_label("")
 
-      border_1.remove(answeretl)
-      border_1.remove(nextbtn)
-      border_1.remove(previousbtn)
-      border_1.remove(questionlbl)
-      border_1.remove(questiontl)
-      border_1.remove(answerlbl)
-      border_1.remove(confirmanswerbtn)
-      border_1.remove(label_9)
-      border_1.remove(label_11)
-      border_1.remove(border_2)
+      if quest.which_type=="short answer" then{
+         if quest.is_completed() then
+            resultlbl.set_label("Congratulations! You have completed this quest")
+         else
+            resultlbl.set_label("The quest is not completed! you can try it again ")
+         }
+      else if quest.which_type=="java" then{
+         if \(ide.last_compile_has_errors) then
+            resultlbl.set_label(" Error at line: "|| 
+            string(ide.last_compile_has_errors)||"  The quest is not completed!")
+         else{
+            ide.run("no console")
+            if \(L := \ide.CurrentMsgBox().get_contents()) then
+                 quest.check_program_output(L[2:0])
 
-      self.remove(border_2)
+            if quest.is_completed() then
+               resultlbl.set_label("Congratulations! You have completed this quest")
+            else
+               resultlbl.set_label(" incorrect output!" ||
+                  ||" The quest is not completed!")
+            }
+         }
 
-      if quest.is_completed() then
-         resultlbl.set_label("Congratulation! You have completed this quest")
-      else
-         resultlbl.set_label("The quest is not completed! you can try it again ")
-
-      border_1.add(okbtn )
-      border_1.add(resultlbl)
+      border_end_screen.add(okbtn )
+      border_end_screen.add(resultlbl)
+      border_end_screen.add(titlelbl)
+      
+      self.add(border_end_screen)
 
       self.init()
       self.resize()
@@ -153,15 +242,28 @@ label_11, progresslbl, progress_step ,  answerlbl,  answerlbl)
    method on_confirmanswerbtn(ev)
 
       #if  quest.is_last_question() then
-         init_end_screen()
+      border_1.remove(answeretl)
+      border_1.remove(nextbtn)
+      border_1.remove(previousbtn)
+      border_1.remove(questionlbl)
+      border_1.remove(questiontl)
+      border_1.remove(answerlbl)
+      border_1.remove(confirmanswerbtn)
+      border_1.remove(label_9)
+      border_1.remove(label_11)
+      border_1.remove(border_2)
+
+      self.remove(border_2)
+
+      init_end_screen()
    end
 
    method setup()
-      self.set_attribs("size=514,485")
+      self.set_attribs("size=510,482")
       border_1 := Border()
-      border_1.set_pos(0, 1)
-      border_1.set_size(513, 484)
-      border_1.set_attribs("bg=whitish green")
+      border_1.set_pos("0", "1")
+      border_1.set_size("513", "484")
+      border_1.set_attribs("bg=pale blue")
       border_1.set_internal_alignment("l")
       questionlbl := Label()
       questionlbl.set_pos("19", "113")
@@ -178,18 +280,18 @@ label_11, progresslbl, progress_step ,  answerlbl,  answerlbl)
        answerlbl.set_label(" Your Answer ")
       border_1.add( answerlbl)
       previousbtn := TextButton()
-      previousbtn.set_pos(25, 355)
-      previousbtn.set_size("135", "53")
-      previousbtn.set_attribs("bg=light yellow")
+      previousbtn.set_pos("25", "355")
+      previousbtn.set_size(135, 31)
+      previousbtn.set_attribs("font=serif,bold,20")
       previousbtn.connect(self, "on_previousbtn", ACTION_EVENT)
       previousbtn.clear_toggles()
-      previousbtn.set_label("Previous Question")
+      previousbtn.set_label("Previous")
       previousbtn.set_internal_alignment("c")
       border_1.add(previousbtn)
       cancelbtn := TextButton()
-      cancelbtn.set_pos(191, 417)
-      cancelbtn.set_size("135", "53")
-      cancelbtn.set_attribs("bg=light red")
+      cancelbtn.set_pos(192, 417)
+      cancelbtn.set_size("135", 31)
+      cancelbtn.set_attribs("font=serif,bold,20")
       cancelbtn.connect(self, "on_cancelbtn", ACTION_EVENT)
       cancelbtn.clear_toggles()
       cancelbtn.set_label("Cancel")
@@ -218,28 +320,28 @@ label_11, progresslbl, progress_step ,  answerlbl,  answerlbl)
       answeretl.set_contents([""])
       border_1.add(answeretl)
       nextbtn := TextButton()
-      nextbtn.set_pos(352, 354)
-      nextbtn.set_size("135", "53")
-      nextbtn.set_attribs("bg=light yellow")
+      nextbtn.set_pos("353", "355")
+      nextbtn.set_size("135", "31")
+      nextbtn.set_attribs("font=serif,bold,20")
       nextbtn.connect(self, "on_nextbtn", ACTION_EVENT)
       nextbtn.clear_toggles()
-      nextbtn.set_label("Next Question")
+      nextbtn.set_label("Next")
       nextbtn.set_internal_alignment("c")
       border_1.add(nextbtn)
       confirmanswerbtn := TextButton()
       confirmanswerbtn.set_pos("191", "355")
-      confirmanswerbtn.set_size("135", "53")
-      confirmanswerbtn.set_attribs("bg=light yellow")
+      confirmanswerbtn.set_size("135", "31")
+      confirmanswerbtn.set_attribs("font=serif,bold,20")
       confirmanswerbtn.connect(self, "on_confirmanswerbtn", ACTION_EVENT)
       confirmanswerbtn.clear_toggles()
-      confirmanswerbtn.set_label("Submit This Quest")
+      confirmanswerbtn.set_label("Submit ")
       confirmanswerbtn.set_internal_alignment("c")
       border_1.add(confirmanswerbtn)
       label_9 := Label()
-      label_9.set_pos(176, 334)
+      label_9.set_pos("176", "334")
       label_9.set_size("252", "13")
       label_9.set_internal_alignment("l")
-      label_9.set_label("Press Finish when you are done")
+      label_9.set_label("Press Submit when you are done")
       border_1.add(label_9)
       border_2 := Border()
       border_2.set_pos("161", "70")
@@ -284,124 +386,122 @@ end
 #nt|integer|3|Gen Main|integer|1|Gen Component Setup|integer|1|Gen Init
 # Dialog|integer|1|Gen Initially|integer|1|Dialog Struct|class|CDialog|
 #4|Min Width|null|Min Height|null|Ticker Rate|null|Attribs|list|0|Name|
-#string|QuestDialog|Width|integer|514|Height|integer|485|Items|list|1|c
+#string|QuestDialog|Width|integer|510|Height|integer|482|Items|list|1|c
 #lass|CanvasBorder|28|Parent Canvas|1|Name|string|border_1|Class Name|s
 #tring|Border|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H
-# Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|intege
-#r|1|W Spec|integer|513|H Spec|integer|484|X Align|string|l|Y Align|str
+# Fix|null|W Default|null|H Default|null|X Spec|string|0|Y Spec|string|
+#1|W Spec|string|513|H Spec|string|484|X Align|string|l|Y Align|string|
+#t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list
+#|1|string|bg=pale blue|Tooltip|null|Accel|null|Event Handlers|list|0|C
+#lass Variable|integer|1|Parent Component|1|Internal Alignment|string|l
+#|Children|list|12|class|CanvasLabel|27|Parent Canvas|1|Name|string|que
+#stionlbl|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y F
+#ix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|str
+#ing|19|Y Spec|string|113|W Spec|string|60|H Spec|string|24|X Align|str
+#ing|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bor
+#der|null|Attribs|list|1|string|bg=whitish blue|Tooltip|null|Accel|null
+#|Event Handlers|list|0|Class Variable|integer|1|Parent Component|10|La
+#bel|string| Question|Internal Align|string|l|class|CanvasLabel|27|Pare
+#nt Canvas|1|Name|string| answerlbl|Class Name|string|Label|Import Name
+#|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null
+#|H Default|null|X Spec|string|19|Y Spec|string|228|W Spec|string|83|H 
+#Spec|string|25|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
+#ton Subclass|null|Draw Border|null|Attribs|list|1|string|bg=whitish bl
+#ue|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|intege
+#r|1|Parent Component|10|Label|string| Your Answer |Internal Align|stri
+#ng|l|class|CanvasTextButton|36|Parent Canvas|1|Name|string|previousbtn
+#|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|
+#null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string
+#|25|Y Spec|string|355|W Spec|integer|135|H Spec|integer|31|X Align|str
+#ing|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Dra
+#w Border|null|Attribs|list|1|string|font=serif,bold,20|Tooltip|null|Ac
+#cel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_pr
+#eviousbtn|Class Variable|integer|1|Parent Component|10|Label|string|Pr
+#evious|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img H
+#eight|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxG
+#roup|null|Parent Button Group|null|Internal Align|string|c|class|Canva
+#sTextButton|36|Parent Canvas|1|Name|string|cancelbtn|Class Name|string
+#|TextButton|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H 
+#Fix|null|W Default|null|H Default|null|X Spec|integer|192|Y Spec|integ
+#er|417|W Spec|string|135|H Spec|integer|31|X Align|string|l|Y Align|st
+#ring|t|Is shaded|null|Is Button Subclass|integer|1|Draw Border|null|At
+#tribs|21|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|A
+#CTION_EVENT|string|on_cancelbtn|Class Variable|integer|1|Parent Compon
+#ent|10|Label|string|Cancel|No Keyboard|null|Img Up|null|Img Down|null|
+#Img Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|n
+#ull|Parent CheckBoxGroup|null|Parent Button Group|null|Internal Align|
+#string|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|titlelbl|Cla
+#ss Name|string|Label|Import Name|string|gui|X Fix|integer|1|Y Fix|null
+#|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|50%
+#|Y Spec|integer|12|W Spec|integer|442|H Spec|integer|48|X Align|string
+#|c|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border
+#|null|Attribs|list|2|string|bg=whitish blue|string|font=serif,bold,22|
+#Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1
+#|Parent Component|10|Label|string|Quest Screen|Internal Align|string|c
+#|class|CanvasTextList|29|Parent Canvas|1|Name|string|questiontl|Class 
+#Name|string|TextList|Import Name|string|gui|X Fix|null|Y Fix|null|W Fi
+#x|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|23|Y Sp
+#ec|integer|138|W Spec|string|470|H Spec|string|75|X Align|string|l|Y A
+#lign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|integ
+#er|1|Attribs|list|2|string|bg=white|string|font=serif,16|Tooltip|null|
+#Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Compo
+#nent|10|Select One|null|Select Many|null|Checked|list|1|null|Contents|
+#list|1|string||class|CanvasTextList|29|Parent Canvas|1|Name|string|ans
+#weretl|Class Name|string|EditableTextList|Import Name|string|gui|X Fix
+#|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X
+# Spec|string|22|Y Spec|string|255|W Spec|string|470|H Spec|string|75|X
+# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
+#l|Draw Border|integer|1|Attribs|list|2|string|bg=white|string|font=ser
+#if,16|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|int
+#eger|1|Parent Component|10|Select One|null|Select Many|null|Checked|li
+#st|1|null|Contents|list|1|string||class|CanvasTextButton|36|Parent Can
+#vas|1|Name|string|nextbtn|Class Name|string|TextButton|Import Name|str
+#ing|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H D
+#efault|null|X Spec|string|353|Y Spec|string|355|W Spec|string|135|H Sp
+#ec|string|31|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butto
+#n Subclass|integer|1|Draw Border|null|Attribs|21|Tooltip|null|Accel|nu
+#ll|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_nextbtn|
+#Class Variable|integer|1|Parent Component|10|Label|string|Next|No Keyb
+#oard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is 
+#Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Pare
+#nt Button Group|null|Internal Align|string|c|class|CanvasTextButton|36
+#|Parent Canvas|1|Name|string|confirmanswerbtn|Class Name|string|TextBu
+#tton|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|nul
+#l|W Default|null|H Default|null|X Spec|string|191|Y Spec|string|355|W 
+#Spec|string|135|H Spec|string|31|X Align|string|l|Y Align|string|t|Is 
+#shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|21|T
+#ooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_EVEN
+#T|string|on_confirmanswerbtn|Class Variable|integer|1|Parent Component
+#|10|Label|string|Submit |No Keyboard|null|Img Up|null|Img Down|null|Im
+#g Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|nul
+#l|Parent CheckBoxGroup|null|Parent Button Group|null|Internal Align|st
+#ring|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_9|Class 
+#Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|n
+#ull|H Fix|null|W Default|null|H Default|null|X Spec|string|176|Y Spec|
+#string|334|W Spec|string|252|H Spec|string|13|X Align|string|l|Y Align
+#|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attr
+#ibs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variabl
+#e|integer|1|Parent Component|10|Label|string|Press Submit when you are
+# done|Internal Align|string|l|class|CanvasBorder|28|Parent Canvas|1|Na
+#me|string|border_2|Class Name|string|Border|Import Name|string|gui|X F
+#ix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null
+#|X Spec|string|161|Y Spec|string|70|W Spec|string|265|H Spec|string|29
+#|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|n
+#ull|Draw Border|null|Attribs|list|1|string|bg=white|Tooltip|null|Accel
+#|null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|
+#10|Internal Alignment|string|l|Children|list|1|class|CanvasLabel|27|Pa
+#rent Canvas|1|Name|string|progresslbl|Class Name|string|Label|Import N
+#ame|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|n
+#ull|H Default|null|X Spec|string|2|Y Spec|string|2|W Spec|string|2|H S
+#pec|string|100%-4|X Align|string|l|Y Align|string|t|Is shaded|null|Is 
+#Button Subclass|null|Draw Border|null|Attribs|list|1|string|bg=red|Too
+#ltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Pa
+#rent Component|49|Label|string||Internal Align|string|l|Title Obj|null
+#|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_11|Class Name|
+#string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H
+# Fix|null|W Default|null|H Default|null|X Spec|integer|65|Y Spec|integ
+#er|73|W Spec|integer|92|H Spec|integer|25|X Align|string|l|Y Align|str
 #ing|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|
-#list|1|string|bg=whitish green|Tooltip|null|Accel|null|Event Handlers|
-#list|0|Class Variable|integer|1|Parent Component|1|Internal Alignment|
-#string|l|Children|list|12|class|CanvasLabel|27|Parent Canvas|1|Name|st
-#ring|questionlbl|Class Name|string|Label|Import Name|string|gui|X Fix|
-#null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X 
-#Spec|string|19|Y Spec|string|113|W Spec|string|60|H Spec|string|24|X A
-#lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|
-#Draw Border|null|Attribs|list|1|string|bg=whitish blue|Tooltip|null|Ac
-#cel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Compone
-#nt|10|Label|string| Question|Internal Align|string|l|class|CanvasLabel
-#|27|Parent Canvas|1|Name|string| answerlbl|Class Name|string|Label|Imp
-#ort Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defa
-#ult|null|H Default|null|X Spec|string|19|Y Spec|string|228|W Spec|stri
-#ng|83|H Spec|string|25|X Align|string|l|Y Align|string|t|Is shaded|nul
-#l|Is Button Subclass|null|Draw Border|null|Attribs|list|1|string|bg=wh
-#itish blue|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variabl
-#e|integer|1|Parent Component|10|Label|string| Your Answer |Internal Al
-#ign|string|l|class|CanvasTextButton|36|Parent Canvas|1|Name|string|pre
-#viousbtn|Class Name|string|TextButton|Import Name|string|gui|X Fix|nul
-#l|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spe
-#c|integer|25|Y Spec|integer|355|W Spec|string|135|H Spec|string|53|X A
-#lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integ
-#er|1|Draw Border|null|Attribs|list|1|string|bg=light yellow|Tooltip|nu
-#ll|Accel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|
-#on_previousbtn|Class Variable|integer|1|Parent Component|10|Label|stri
-#ng|Previous Question|No Keyboard|null|Img Up|null|Img Down|null|Img Wi
-#dth|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Pa
-#rent CheckBoxGroup|null|Parent Button Group|null|Internal Align|string
-#|c|class|CanvasTextButton|36|Parent Canvas|1|Name|string|cancelbtn|Cla
-#ss Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|null
-#|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|19
-#1|Y Spec|integer|417|W Spec|string|135|H Spec|string|53|X Align|string
-#|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Draw B
-#order|null|Attribs|list|1|string|bg=light red|Tooltip|null|Accel|null|
-#Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_cancelbtn|C
-#lass Variable|integer|1|Parent Component|10|Label|string|Cancel|No Key
-#board|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is
-# Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Par
-#ent Button Group|null|Internal Align|string|c|class|CanvasLabel|27|Par
-#ent Canvas|1|Name|string|titlelbl|Class Name|string|Label|Import Name|
-#string|gui|X Fix|integer|1|Y Fix|null|W Fix|null|H Fix|null|W Default|
-#null|H Default|null|X Spec|string|50%|Y Spec|integer|12|W Spec|integer
-#|442|H Spec|integer|48|X Align|string|c|Y Align|string|t|Is shaded|nul
-#l|Is Button Subclass|null|Draw Border|null|Attribs|list|2|string|bg=wh
-#itish blue|string|font=serif,bold,22|Tooltip|null|Accel|null|Event Han
-#dlers|list|0|Class Variable|integer|1|Parent Component|10|Label|string
-#|Quest Screen|Internal Align|string|c|class|CanvasTextList|29|Parent C
-#anvas|1|Name|string|questiontl|Class Name|string|TextList|Import Name|
-#string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|
-#H Default|null|X Spec|integer|23|Y Spec|integer|138|W Spec|string|470|
-#H Spec|string|75|X Align|string|l|Y Align|string|t|Is shaded|null|Is B
-#utton Subclass|null|Draw Border|integer|1|Attribs|list|2|string|bg=whi
-#te|string|font=serif,16|Tooltip|null|Accel|null|Event Handlers|list|0|
-#Class Variable|integer|1|Parent Component|10|Select One|null|Select Ma
-#ny|null|Checked|list|1|null|Contents|list|1|string||class|CanvasTextLi
-#st|29|Parent Canvas|1|Name|string|answeretl|Class Name|string|Editable
-#TextList|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix
-#|null|W Default|null|H Default|null|X Spec|string|22|Y Spec|string|255
-#|W Spec|string|470|H Spec|string|75|X Align|string|l|Y Align|string|t|
-#Is shaded|null|Is Button Subclass|null|Draw Border|integer|1|Attribs|l
-#ist|2|string|bg=white|string|font=serif,16|Tooltip|null|Accel|null|Eve
-#nt Handlers|list|0|Class Variable|integer|1|Parent Component|10|Select
-# One|null|Select Many|null|Checked|list|1|null|Contents|list|1|string|
-#|class|CanvasTextButton|36|Parent Canvas|1|Name|string|nextbtn|Class N
-#ame|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|null|W F
-#ix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|352|Y 
-#Spec|integer|354|W Spec|string|135|H Spec|string|53|X Align|string|l|Y
-# Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Draw Borde
-#r|null|Attribs|list|1|string|bg=light yellow|Tooltip|null|Accel|null|E
-#vent Handlers|list|1|list|2|string|ACTION_EVENT|string|on_nextbtn|Clas
-#s Variable|integer|1|Parent Component|10|Label|string|Next Question|No
-# Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|nul
-#l|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null
-#|Parent Button Group|null|Internal Align|string|c|class|CanvasTextButt
-#on|36|Parent Canvas|1|Name|string|confirmanswerbtn|Class Name|string|T
-#extButton|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
-#x|null|W Default|null|H Default|null|X Spec|string|191|Y Spec|string|3
-#55|W Spec|string|135|H Spec|string|53|X Align|string|l|Y Align|string|
-#t|Is shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs
-#|list|1|string|bg=light yellow|Tooltip|null|Accel|null|Event Handlers|
-#list|1|list|2|string|ACTION_EVENT|string|on_confirmanswerbtn|Class Var
-#iable|integer|1|Parent Component|10|Label|string|Submit This Quest|No 
-#Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null
-#|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|
-#Parent Button Group|null|Internal Align|string|c|class|CanvasLabel|27|
-#Parent Canvas|1|Name|string|label_9|Class Name|string|Label|Import Nam
-#e|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nul
-#l|H Default|null|X Spec|integer|176|Y Spec|integer|334|W Spec|string|2
-#52|H Spec|string|13|X Align|string|l|Y Align|string|t|Is shaded|null|I
-#s Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Ac
-#cel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Compone
-#nt|10|Label|string|Press Finish when you are done|Internal Align|strin
-#g|l|class|CanvasBorder|28|Parent Canvas|1|Name|string|border_2|Class N
-#ame|string|Border|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|n
-#ull|H Fix|null|W Default|null|H Default|null|X Spec|string|161|Y Spec|
-#string|70|W Spec|string|265|H Spec|string|29|X Align|string|l|Y Align|
-#string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attri
-#bs|list|1|string|bg=white|Tooltip|null|Accel|null|Event Handlers|list|
-#0|Class Variable|integer|1|Parent Component|10|Internal Alignment|stri
-#ng|l|Children|list|1|class|CanvasLabel|27|Parent Canvas|1|Name|string|
-#progresslbl|Class Name|string|Label|Import Name|string|gui|X Fix|null|
-#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|
-#string|2|Y Spec|string|2|W Spec|string|2|H Spec|string|100%-4|X Align|
-#string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw 
-#Border|null|Attribs|list|1|string|bg=red|Tooltip|null|Accel|null|Event
-# Handlers|list|0|Class Variable|integer|1|Parent Component|52|Label|st
-#ring||Internal Align|string|l|Title Obj|null|class|CanvasLabel|27|Pare
-#nt Canvas|1|Name|string|label_11|Class Name|string|Label|Import Name|s
-#tring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
-# Default|null|X Spec|integer|65|Y Spec|integer|73|W Spec|integer|92|H 
-#Spec|integer|25|X Align|string|l|Y Align|string|t|Is shaded|null|Is Bu
-#tton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|
-#null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|1
-#0|Label|string|Quest Progress|Internal Align|string|l|Title Obj|null|I
-#nitial Focus|null|Event Handlers|list|0|
+#list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|in
+#teger|1|Parent Component|10|Label|string|Quest Progress|Internal Align
+#|string|l|Title Obj|null|Initial Focus|null|Event Handlers|list|0|
