@@ -42,9 +42,9 @@ border_3, border_end_screen,  answerlbl,  answerlbl,  answerlbl,  answerlbl)
          }
       questiontl.set_contents([q])
       
-      q := quest.get_answer()
-      if /q then fail
-      answeretl.set_contents([q])    
+      q := quest.get_user_answer()
+      if \q then
+         answeretl.set_contents([q])
 
       
       qn := quest.question_count()
@@ -191,18 +191,30 @@ border_3, border_end_screen,  answerlbl,  answerlbl,  answerlbl,  answerlbl)
 
       check_answer()
 
-      if /previous then
+      if /previous then{
          q := quest.get_next_question()
-      else
+         if /q  then{
+            if nextbtn.is_unshaded() then nextbtn.set_is_shaded()
+            }
+         else if previousbtn.is_shaded() then
+            previousbtn.clear_is_shaded()
+         }
+      else{
          q := quest.get_previous_question()
+         if /q  then{
+            if previousbtn.is_unshaded() then previousbtn.set_is_shaded()
+            }
+         else if nextbtn.is_shaded() then
+            nextbtn.clear_is_shaded()
+
+         }
       
       if /q then fail
       questiontl.set_contents([q])
       
-      q := quest.get_answer()
-      if /q then fail
-      answeretl.set_contents([q])
-
+      q := quest.get_user_answer()
+      if \q then
+         answeretl.set_contents([q])
    end
    
    method check_answer()
@@ -240,21 +252,7 @@ border_3, border_end_screen,  answerlbl,  answerlbl,  answerlbl,  answerlbl)
    end
 
    method on_confirmanswerbtn(ev)
-
-      #if  quest.is_last_question() then
-      border_1.remove(answeretl)
-      border_1.remove(nextbtn)
-      border_1.remove(previousbtn)
-      border_1.remove(questionlbl)
-      border_1.remove(questiontl)
-      border_1.remove(answerlbl)
-      border_1.remove(confirmanswerbtn)
-      border_1.remove(label_9)
-      border_1.remove(label_11)
-      border_1.remove(border_2)
-
-      self.remove(border_2)
-
+      self.remove(border_1)
       init_end_screen()
    end
 
