@@ -625,16 +625,18 @@ end
 # Add_User_To_IDE_Session
 # add the new invited user to the user list of all the clients
 #
-method Add_User_To_IDE_Session(args)
-       local user_to_add,table_index, pos
+  method Add_User_To_IDE_Session(args)
+      local user_to_add,table_index, pos
 
-       pos:=find(" ",args)
-       user_to_add:=args[1:pos]
-       table_index:=integer(args[pos+1:0])
-       put(Tidesession[table_index].Lusers,user_to_add)
-       world.nsh_dialog.Add_Node_To_Tree(Tidesession[table_index].IDEFile,user_to_add)
-    
-end
+      pos:=find(" ",args)
+      user_to_add:=args[1:pos]
+      table_index:=integer(args[pos+1:0])
+      if find(hostuser, user_to_add) then {
+         user_to_add ||:= "owner"
+         }
+      put(Tidesession[table_index].Lusers,user_to_add)
+      world.nsh_dialog.Add_Node_To_Tree(Tidesession[table_index].IDEFile,user_to_add)
+  end
 # 
 #Create_New_IDESession
 #create new elemt in Tidesession table
@@ -727,143 +729,149 @@ end
 #Invite_to_IDE()  
 #Called from nshdlg to invite user to IDE session
 #
-method Invite_to_IDE(user_name,file_name)  
+method Invite_to_IDE(user_name,file_name,hostuser)
+   #save tab to use it later
+   Ownertab:=world.nsh_dialog.VCSC_tab.get_which_one().get_children()
+   OwnerMsg := Ownertab[2]
+   Ownertab := Ownertab[1]
 
-        #save tab to to use it later
-      	Ownertab:=world.nsh_dialog.VCSC_tab.get_which_one().get_children()
-        OwnerMsg := Ownertab[2]
-      	Ownertab := Ownertab[1]
-
-	ide.Check_shared_file_contents(Ownertab, OwnerMsg) # check tab contents
-        # get the contents of the file, if it's empty file_contents will be " "
-        if ide_file_contents=="" then{
-             ide_file_contents:="Empty" # No contents in the tab
-            }
-        world.nsh_dialog.write_to_chat_win(" I am asking to open editor with " ||user_name )
-
-        session.Write("\\CETLOpen " || user_name||" "||file_name||"|"||ide_file_contents                      ||"@@"||ide_msgbox_contents)	 
+   ide.Check_shared_file_contents(Ownertab, OwnerMsg) # check tab contents
+   # get the contents of the file, if it's empty file_contents will be " "
+   if ide_file_contents=="" then{
+      ide_file_contents:="Empty" # No contents in the tab
+      }
+   world.nsh_dialog.write_to_chat_win(" I am asking to open editor with "||
+                                      user_name )
+   session.Write("\\CETLOpen " || user_name||" "||file_name||"|"||
+                 ide_file_contents||"@@"||ide_msgbox_contents||"$$"||hostuser) #||"\x1f")
 end
 #
 # Receive_CETL_Event
 # Handle Keyboard and mouse events for the user
 #
 method Receive_CETL_Event(args,event_type,obj_type)
-      local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,coord_value,
-	    new_scrol_event,scroll_only,L,scrol_type,table_index, tab_obj
+   local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,coord_value,
+      new_scrol_event,scroll_only,L,scrol_type,table_index, tab_obj, pos1
 
-      read()
-      scroll_only := 0
-      pos:=find(" ",args)
-      table_index:=integer(args[1:pos])
-      tmp:=args[pos+1:0]
+   scroll_only := 0
+   pos:=find(" ",args)
+   table_index:=integer(args[1:pos])
+   tmp:=args[pos+1:0]
 
-      if \Tidesession[table_index] then{
-         if  \Tidesession[table_index].IDE_Tab then{
-
+   if \Tidesession[table_index] then{
+      if \Tidesession[table_index].IDE_Tab then{
          if obj_type = 1 then mydest := Tidesession[table_index].IDE_Tab
          else mydest := Tidesession[table_index].IDE_MsgBox
-
-      		if event_type = 0 then {#event
-           		e:=args[pos+1:0]
-        		}
-      		if event_type = 2 then {#keyboard
-	   		pos:=find(" ",tmp)
-           		e:=tmp[1:pos]
-	   		shift_pressed:=integer(tmp[pos+1:0])
-          		}
-      		else if event_type = 1 then{ #mouse
-	   		pos:=find(" ",tmp)
-           		e:=integer(tmp[1:pos])
-           		tmp := tmp[pos+1:0]
-	   		pos:=find(" ",tmp)
-           		x_mouse :=integer(tmp[1:pos] )
-	   		y_mouse := integer(tmp[pos+1:0] )
-           		Enqueue(dialog.parent_dialog.win,e , x_mouse, y_mouse,"",0) #pending mouse to 
-								       #event queue
-           		L:=Pending(dialog.parent_dialog.win)
-           		every 1 to 3 do 
-				push(L, pull(L))
-           			Event(dialog.parent_dialog.win)
-        		}# end mouse else
-     		else if event_type = 3 then{ #scroll
-	   		pos:=find(" ",tmp)
-           		coord_value:=tmp[1:pos]
-           		tmp := tmp[pos+1:0]
-           		pos:=find(" ",tmp)
-           		ev_type:=integer(tmp[1:pos])
-           		tmp := tmp[pos+1:0]
-	   		pos:=find(" ",tmp)
-           		ev_param :=integer(tmp[1:pos] )
-	   		scrol_type := tmp[pos+1:0] 
-           		if scrol_type =="v" then {
-               			new_scrol_event:=util::Event(s,ev_type,ev_param)
-               			new_scrol_event.set_source(mydest.vsb)
-               			mydest.on_vsb(new_scrol_event,coord_value,1)
-             		}
-           		else{
-               			new_scrol_event:=util::Event(s,ev_type,ev_param)
-               			new_scrol_event.set_source(mydest.hsb)
-               			mydest.on_hsb(new_scrol_event,coord_value,1)
-             		}
-          		scroll_only:=1
-       		 } # end scroll else 
-     		if scroll_only = 0 then {
-       	  		e:=integer(e)
-      	  	if event_type = 2 then {#keyboard
-              		if shift_pressed = 1 then{
-              	 		shift_pressed :=0
-	     	 		Enqueue(dialog.parent_dialog.win,e ,0 ,0,"s",0)
-             	 		#unicon/ipl/gprocs/Enqueue.icn
-             	 		L:=Pending(dialog.parent_dialog.win)
-             	 		every 1 to 3 do 
-		     			push(L, pull(L))
-                 			Event(dialog.parent_dialog.win)
-				}
-              		else { #keyboard without shift_pressed
-	     	 		Enqueue(dialog.parent_dialog.win,e ,0 ,0,"",0)
-             	 		L:=Pending(dialog.parent_dialog.win)
-             	 		every 1 to 3 do 
-		     			push(L, pull(L))
-               	 			Event(dialog.parent_dialog.win)
-				}
-	     		}
-         	if e === (&lpress | &rpress | &mpress|-1) then#-1
-             		mydest.handle_press(e,1)
-         	else if e === (&ldrag | &rdrag | &mdrag|-12) then #-12
-      	     		mydest.handle_drag(e,1)
-         	else if e === (&lrelease | &rrelease | &mrelease|-4) then #-4
-             		mydest.handle_release(e,1)
-         	else if e =="^^" then #this is space
-             		mydest.handle_default(" ")
-         	else {
-             	    case e of {
-            		Key_Home 			: mydest.handle_key_home(e)
-            		Key_End 			: mydest.handle_key_end(e)
-            		Key_PgUp 			: mydest.handle_key_page_up(e)
-            		Key_PgDn 			: mydest.handle_key_page_down(e)
-            		Key_Up 			        : mydest.handle_key_up(e)
-            		Key_Down 			: mydest.handle_key_down(e)
-            		Key_Left 			: mydest.handle_key_left(e)
-            		Key_Right 			: mydest.handle_key_right(e)
-            		"\b" |"\\b"|"\"\\b\""	: mydest.handle_delete_left(e)
-            		"\r" |"\\r"| "\"\\r\""|"\l"|"\\l": mydest.handle_return(e)
-            		"\^k" |"\\^k"|"\"\\^k\""	: mydest.handle_delete_line(e)
-            		"\^a"|"\\^a"|"\"\\^a\""|"\"\\x01\""|"\\x01":                                                        mydest.handle_select_all(e)
-            		"\^e"|"\\^e" 		: mydest.handle_end_of_line(e)
-            		"\d" | "\^d" |"\"\\^d\""|"\"\\d\""|"\\^d"|"\\d":                                                       mydest.handle_delete_right(e)
-            		"\^x" |"\\^x"|"\"\\^x\""|"\"\\x18\""|"\\x18"  :                                                        mydest.handle_cut(e)
-            		"\^c"|"\\^c"|"\"\\^c\""|"\"\\x03\""|"\\x03"  :                                                         mydest.handle_copy(e)
-            		"\^v"|"\\^v"|"\"\\^v\""|"\"\\x16\""|"\\x16"  :                                                         mydest.handle_paste(e)
-            		"\^z"|"\\^z"|"\"\\^z\""|"\"\\x1a\""|"\\x1a"  :                                                         mydest.handle_undo(e)
-            		"\^y"|"\\^y"|"\"\\^y\""|"\"\\x19\""|"\\x19" :  mydest.handle_redo(e)
-            		default : {        
-		    		e:=string(e)
-		    		mydest.handle_default(e)}  # this will handle all other thing inclding 
-					     #keyboard typing
-					     # and movement of the mouse
-         		}# end case
-            	}# end then
-             }
+         if event_type = 0 then {#event
+            pos1 := find("&",args)
+            e:=args[pos+1:0]
+            }
+         if event_type = 2 then {#keyboard
+            pos:=find(" ",tmp)
+            e:=tmp[1:pos]
+            shift_pressed:=integer(tmp[pos+1:0])
+            }
+         else if event_type = 1 then{ #mouse
+            pos:=find(" ",tmp)
+            e:=integer(tmp[1:pos])
+            tmp := tmp[pos+1:0]
+            pos:=find(" ",tmp)
+            x_mouse :=integer(tmp[1:pos] )
+            y_mouse := integer(tmp[pos+1:0] )
+            Enqueue(dialog.parent_dialog.win,e , 
+                    x_mouse, y_mouse,"",0) #pending mouse to event queue
+            L:=Pending(dialog.parent_dialog.win)
+            every 1 to 3 do 
+               push(L, pull(L))
+            Event(dialog.parent_dialog.win)
+            }# end mouse else
+         else if event_type = 3 then { #scroll
+            pos:=find(" ",tmp)
+            coord_value:=tmp[1:pos]
+            tmp := tmp[pos+1:0]
+            pos:=find(" ",tmp)
+            ev_type:=integer(tmp[1:pos])
+            tmp := tmp[pos+1:0]
+            pos:=find(" ",tmp)
+            ev_param :=integer(tmp[1:pos] )
+            scrol_type := tmp[pos+1:0] 
+            if scrol_type =="v" then {
+               new_scrol_event:=util::Event(s,ev_type,ev_param)
+               new_scrol_event.set_source(mydest.vsb)
+               mydest.on_vsb(new_scrol_event,coord_value,1)
+               }
+            else {
+               new_scrol_event:=util::Event(s,ev_type,ev_param)
+               new_scrol_event.set_source(mydest.hsb)
+               mydest.on_hsb(new_scrol_event,coord_value,1)
+               }
+            scroll_only:=1
+            } # end scroll else 
+         if scroll_only = 0 then {
+            e:=integer(e)
+            if event_type = 2 then {#keyboard
+               if shift_pressed = 1 then{
+                  shift_pressed :=0
+                  Enqueue(dialog.parent_dialog.win,e ,0 ,0,"s",0)
+                  #unicon/ipl/gprocs/Enqueue.icn
+                  L:=Pending(dialog.parent_dialog.win)
+                  every 1 to 3 do 
+                     push(L, pull(L))
+                  Event(dialog.parent_dialog.win)
+                  }
+            else { #keyboard without shift_pressed
+               Enqueue(dialog.parent_dialog.win,e ,0 ,0,"",0)
+               L:=Pending(dialog.parent_dialog.win)
+               every 1 to 3 do 
+                  push(L, pull(L))
+               Event(dialog.parent_dialog.win)
+               }
+            }
+         if e === (&lpress | &rpress | &mpress|-1) then#-1
+            mydest.handle_press(e,1)
+         else if e === (&ldrag | &rdrag | &mdrag|-12) then #-12
+            mydest.handle_drag(e,1)
+         else if e === (&lrelease | &rrelease | &mrelease|-4) then #-4
+            mydest.handle_release(e,1)
+         else if e =="^^" then #this is space
+            mydest.handle_default(" ")
+         else {
+            case e of {
+               Key_Home 		: mydest.handle_key_home(e)
+               Key_End 			: mydest.handle_key_end(e)
+               Key_PgUp 		: mydest.handle_key_page_up(e)
+               Key_PgDn 		: mydest.handle_key_page_down(e)
+               Key_Up 			: mydest.handle_key_up(e)
+               Key_Down 		: mydest.handle_key_down(e)
+               Key_Left 		: mydest.handle_key_left(e)
+               Key_Right 		: mydest.handle_key_right(e)
+               "\b" |"\\b"|"\"\\b\""	: mydest.handle_delete_left(e)
+               "\r" |"\\r"| "\"\\r\""|"\l"|"\\l": mydest.handle_return(e)
+               "\^k" |"\\^k"|"\"\\^k\""	: mydest.handle_delete_line(e)
+               "\^a"|"\\^a"|"\"\\^a\""|"\"\\x01\""|"\\x01":
+               mydest.handle_select_all(e)
+               "\^e"|"\\^e" 		: mydest.handle_end_of_line(e)
+               "\d" | "\^d" |"\"\\^d\""|"\"\\d\""|"\\^d"|"\\d":
+               mydest.handle_delete_right(e)
+               "\^x" |"\\^x"|"\"\\^x\""|"\"\\x18\""|"\\x18"  :
+               mydest.handle_cut(e)
+               "\^c"|"\\^c"|"\"\\^c\""|"\"\\x03\""|"\\x03"  :
+               mydest.handle_copy(e)
+               "\^v"|"\\^v"|"\"\\^v\""|"\"\\x16\""|"\\x16"  :
+               mydest.handle_paste(e)
+               "\^z"|"\\^z"|"\"\\^z\""|"\"\\x1a\""|"\\x1a"  :
+               mydest.handle_undo(e)
+               "\^y"|"\\^y"|"\"\\^y\""|"\"\\x19\""|"\\x19"  :
+               mydest.handle_redo(e)
+               default : {
+                  e:=string(e)
+                  mydest.handle_default(e)
+                  } # this will handle all other 
+                    # things inclding keyboard typing
+                    # and movement of the mouse
+               } # end case
+            }# end then
+            }
             }
           }
 end

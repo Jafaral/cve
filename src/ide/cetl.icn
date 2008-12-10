@@ -16,6 +16,8 @@ $include "guih.icn"
 record undo_rec(undo_type, undo_list, undo_x, undo_y, undoend_x, undoend_y,
 		redo_type, redo_list, redo_x, redo_y, redoend_x, redoend_y)
 
+global clipboard_contents, clipboard_list
+
 #
 # A scrollable editable text area.
 # An CONTENT_CHANGED_EVENT is generated whenever the contents
@@ -46,7 +48,7 @@ class CETL : EditableTextList (
    highlightcolor, # Takent from buffertextlist
    autoindent, # Takent from buffertextlist
    scroll_y,  # Takent from buffertextlist
-   pos,result,counter,found
+   pos,result,found, counter
    )
 
   #
@@ -95,14 +97,25 @@ class CETL : EditableTextList (
    end
 
    method handle_cetl_messages(case_name, e, key, shortcut, cetl_cmd, msg)
-      case case_name of {
+       case case_name of {
           "cut" | "copy" | "paste" | "undo" | "redo"| "select_all" : {
               if (found=0) then{
       	         if find(key,image(e)) then{
         	    e:= shortcut
           	    }
                  if (idesession.Tidesession[counter-1].CIDE == "on") then{
-		    session.Write(cetl_cmd || counter-1||" "||image(e))
+		    if case_name === "paste" then {
+                       #clipboard_contents := get_systemclipboard().get_content()
+
+                       session.Write("\\CETLPaste " || counter-1||" "|| 
+                                           image(clipboard_contents))
+
+                       session.Write("\\CETLhostuser " || counter-1||" "|| 
+                                           image(hostuser))
+
+                       session.Write(cetl_cmd || counter-1||" "||image(e))
+                       }
+                    else session.Write(cetl_cmd || counter-1||" "||image(e))
 		    }
               }
            }
@@ -150,6 +163,7 @@ class CETL : EditableTextList (
                 }
             }
          "default" :{
+ 
             if (found=0) then{
                if (idesession.Tidesession[counter-1].CIDE =="on") then {
                   if (\e ~== "-10") then { # exclude maximize/minimize window events
@@ -160,22 +174,29 @@ class CETL : EditableTextList (
                }
             }
          }
+
    end
 
    method handle_cut(e)
       self.EditableTextList.handle_cut(e)
+      clipboard_contents := get_clipboard().get_content()
       create_msg()
       handle_cetl_messages("cut", e, "record", "\^x", "\\CETLevent ")
    end
 
    method handle_copy(e)
       self.EditableTextList.handle_copy(e)
+      clipboard_contents := get_clipboard().get_content()
       create_msg()
       handle_cetl_messages("copy", e, "record", "\^c", "\\CETLevent ")
    end
 
    method handle_paste(e)
       self.EditableTextList.handle_paste(e)
+      get_clipboard().set_content(clipboard_contents)
+#     get_systemclipboard().set_content(clipboard_contents)
+#      t := get_systemclipboard().get_content()
+#      get_systemclipboard().set_content(\t)
       create_msg()
       handle_cetl_messages("paste", e, "record", "\^v", "\\CETLevent ")
    end
@@ -193,7 +214,7 @@ class CETL : EditableTextList (
 	 }
       m :=  counter-1 ||" "||self.get_areay()||" "||ev.type||" "||image(ev.param)||" "||"v"
       handle_cetl_messages("vsb", ev, "on_vsb", " ", "\\CETLscrol ", m)
-  end
+   end
 
    method on_hsb(ev,x_coor,enter_here)
       local m
@@ -223,7 +244,9 @@ class CETL : EditableTextList (
    end
 
    method handle_press(e,recieved)
-      local m
+      local m, colors
+      colors := [Clone("fg=red"),Clone("fg=green"),Clone("fg=blue")]
+
       if /recieved & \mouse_locked then fail #lock mouse
       self.EditableTextList.handle_press(e)
       create_msg()
@@ -359,6 +382,7 @@ class CETL : EditableTextList (
    method handle_default(e)
       self.EditableTextList.handle_default(e)
       create_msg()
+      if \e === " " then e := "^^"
       handle_cetl_messages("default", e, "handle_default", " ", "\\CETLevent ", counter-1||" "||e)
    end
    #
@@ -621,9 +645,49 @@ class CETL : EditableTextList (
       changed := &null
    end
 
+#-----------------------
+method copy_to_clipboard(l)
+local large_str, i
+   if /l | *l = 0 then fail
+   large_str := l[1] || "\n"
+   every i := 2 to *l do
+      large_str ||:= l[i]
+   #get_systemclipboard().set_content(large_str)
+   WAttrib("selection=" || large_str)
+   return large_str
+end
 
+method get_list_from_clipboard()
+   local large_str, l, str,start,blank1,tab1,p
+   blank1 := ' '
+   tab1 := '\t'
+   start := 1
+   end1 := 1
+   str := ""
+   p := 1
+   large_str := ""
+   large_str := WAttrib("selection") #get_systemclipboard().get_content()
+   if /large_str then fail
+   l := []
+   
+   while end1 := upto("\n",large_str,start,0) do {
+      str := large_str[start:end1]
+      if p := upto(&ascii--blank1,str) then
+         str := str[p:0]
+      put(l, str)
+      start := end1 + 1
+      }
+   str := large_str[start:0]
+   if p := upto(&ascii--blank1--tab1,str) then
+      str := str[p:0]
+   put(l,str)
+   return l
+end
+#-----------------------
    initially(a[])
       self.EditableTextList.initially()
+
+      #clipboard_contents := image(get_systemclipboard().get_content())
 
       self.cursor_x := self.cursor_y := 1
       highlightcolor := "65535,65535,32428"

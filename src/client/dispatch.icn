@@ -74,7 +74,6 @@ class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
    initial { Tsock_pendingin := table("") }
 
    if not (buffer2 := Tsock_pendingin[x] || ready(x)) then {
-      # write("do net failed network traffic")
       world.nsh_dialog.write_to_chat_win( "failed network traffic")
       del_net(session.connID)
       session.disconnect()
@@ -347,7 +346,6 @@ method do_netline(buffer)
            world.TAvatars[u[2]].switchObjectUp()
            }
         "switchobjectdown": {
-         write("ENTERED >>>>>>>>>>>>>>>> down")
          userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
          u := userarglist
          every i:=1 to *u do
@@ -544,6 +542,23 @@ method do_netline(buffer)
         s:=find(" ",msg)
 	highlightline := msg[s+1:0]
         ide.CurrentEditBox().highlight_line(highlightline)
+        }
+     "CETLPaste"   : {
+        msg := parsed[2]
+        s:=find(" ",msg)
+	clipboard_contents := msg[s+1:0]
+
+        clipboard_list := ""
+        \msg ?{
+           tab(find("\"")+1)
+           while not(pos(-1)) do {
+              l := tab(find("\\n" )|-1)
+              move(2)
+              if not(pos(-1)) then clipboard_list ||:= l || "\n"
+              else clipboard_list ||:= l 
+              }
+          }
+        get_clipboard().set_content(clipboard_list)
         }
 
       #

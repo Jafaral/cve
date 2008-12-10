@@ -517,7 +517,7 @@ class Server(listen_UDP_sock,
             "CETLLockTransfer":{ CETL_Change_Owner(sock, buffer)     }
             "SHLResize"       :{ handle_CETL_Event(sock, buffer,5,)   }
             "SHLHighlight"    :{ handle_CETL_Event(sock, buffer,6,)   }
-
+            "CETLPaste"       :{ handle_CETL_Event(sock, buffer,7,)   }
         #############################################
         ## End Collaborative IDE commands
         #############################################
@@ -575,16 +575,14 @@ class Server(listen_UDP_sock,
                           "vchroom", username)
                 }
         "possess":{
-               write("server parsed",image(sock),UserCmd)
+              write("server parsed",image(sock),UserCmd)
               write("parsed[2]",parsed[2])
-               sendtoMany( sock, parsed[2], "possess", 1 )
-              write("entred possess")
+              sendtoMany( sock, parsed[2], "possess", 1 )
                }
         "unpossess": {
               write("server parsed",image(sock),UserCmd)
               write("parsed[2]",parsed[2])
                sendtoMany( sock, parsed[2], "unpossess", 1 )
-              write("entred unpossess")
          }
         "switchobjectup": {
               write("server parsed",image(sock),UserCmd)
@@ -843,19 +841,19 @@ class Server(listen_UDP_sock,
 #Send IDE events
 #
    method handle_CETL_Event(sock_from, args,event_type, obj_type)
-        local recipient, params, rec_obj, client, pos, user_file_name,
+        local recipient, params, rec_obj, client, pos, user_file_name, 
               sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
               ev_param, tmp, file_name, table_index, Users:=[], i, owner,
 	      compile_msg, cetl_type
 
-      if event_type = (4 | 6)then { #Compile
+      if event_type = (4 | 6 | 7)then {
          pos := find(" ",args)
          tmp:=args[pos+1:0]
          pos:=find(" ",tmp)
          table_index:=integer(tmp[1:pos])
          compile_msg:=tmp[pos+1:0]
          highlightline:=tmp[pos+1:0]
-         write(&errout, "server recd ", image(compile_msg))
+         clipboard_contents := tmp[pos+1:0]
          }
       else {
          params := Cmds.SplitArgs(args)
@@ -863,55 +861,56 @@ class Server(listen_UDP_sock,
          event:= params[3]
          }
 
-        if event_type = 1 then{
+      if event_type = 1 then{
             x_mouse:= params[4]
             y_mouse:= params[5]
              }
-        else if event_type = 2 then{ #keypressed
+      else if event_type = 2 then{ #keypressed
             special_key:= params[4]
                 }
-        else if event_type = 3 then{ #scrol
+      else if event_type = 3 then{ #scrol
             ev_type:= params[4]
             ev_param := params[5]
             scrol_type := params[6]
             }
-        if \Tide[table_index] then {
+
+      if \Tide[table_index] then {
             Users:=Tide[table_index].Lusers
 	    owner:=Tide[table_index].IDEOwner
             every recipient := (!Users | owner) do{
-
                 if /recipient then {
-                    sendtoOne(sock_from, "No recipient provided. Usage: " ||
-				"\\tell user message", "say", sock_from)
+                    sendtoOne(sock_from, "No recipient provided. Usage: "||
+					 "\\tell user message", "say", sock_from)
                     next
                  }
                 if rec_obj := getUser(recipient) then {
-
                     client := Tsocket_drivers[sock_from].user.name
                     sock_to := Tuser_sock[rec_obj]
-if sock_from === sock_to then {
-   # skip forwarding message from ", client, " to themself")
-   next
-}
-# forwarding from ", client, " to ", image(rec_obj.name))
+                    if sock_from === sock_to then {
+                       write(&errout, "skipping forwarding message from ", 
+                             client, " to themself")
+                       next
+                       }
+                    else write(&errout, "forwarding from ", client, " to ", 
+                               image(rec_obj.name))
                     if event_type = 1 then{ #mouse
                         if obj_type = 1 then cetl_type := "CETLmouse"
                         if obj_type = 2 then cetl_type := "SHLmouse"
-
-                        sendtoOne(sock_to, table_index ||" "||event||" "||
-				  x_mouse||" "|| y_mouse, cetl_type, sock_from)
+ 
+                        sendtoOne(sock_to, table_index ||" "||event||" "||x_mouse||" "||
+                                           y_mouse, cetl_type, sock_from)
                         }
                     else if event_type = 2 then{ #keypressed
                         if obj_type = 1 then cetl_type := "CETLkey"
                         if obj_type = 2 then cetl_type := "SHLkey"
-                        sendtoOne(sock_to, table_index ||" "||event||" "||
-				  special_key,cetl_type, sock_from)
+
+                        sendtoOne(sock_to, table_index ||" "||event||" "||special_key,cetl_type, sock_from)
                         }
                     else if event_type = 3 then{ #scroll
                         if obj_type = 1 then cetl_type := "CETLscrol"
                         if obj_type = 2 then cetl_type := "SHLscrol"
-                        sendtoOne(sock_to, table_index ||" "||event||" "||
-				  ev_type||" "||ev_param||
+
+                        sendtoOne(sock_to, table_index ||" "||event||" "||ev_type||" "||ev_param||
                                            " "||scrol_type, cetl_type,sock_from)
                         }
                     else if event_type == 4 then{ #compiler
@@ -923,22 +922,27 @@ if sock_from === sock_to then {
                      else if event_type == 6 then{ #highlight
                         sendtoOne(sock_to, table_index ||" "||highlightline,"SHLHighlight", sock_from)
                       }
+                     else if event_type == 7 then{ #clipboard contents
+                        sendtoOne(sock_to, table_index ||" "||clipboard_contents,"CETLPaste", sock_from)
+                      }
+#                     else if event_type == 8 then{ #hostuser
+#                        write("before hostuser -------------------")
+#                        sendtoOne(sock_to, table_index ||" "||hostuser,"CETLhostuser", sock_from)
+#                        write("after hostuser  -------------------")
+#                      }
                     else{#event
                         if obj_type = 1 then cetl_type := "CETLevent"
                         if obj_type = 2 then cetl_type := "SHLevent"
 
                         #must send {to_user(user name),table_index,event)
-                        sendtoOne(sock_to, table_index||" "||event,cetl_type,
-				  sock_from)
+                        sendtoOne(sock_to, table_index||" "||event,cetl_type, sock_from)
                         }
                     }
                 else
-                   sendtoOne(sock_from, "no such user is online: " ||
-			     recipient,"say", sock_from)
+                   sendtoOne(sock_from, "no such user is online: " || recipient,"say", sock_from)
              }#end every
           }
    end
-
 ##
 ##   method CETL_New
 ##
@@ -962,7 +966,8 @@ if sock_from === sock_to then {
             slave:=params[5]
           }
         if /recipient then {
-            sendtoOne(sock_from, "No recipient provided. Usage: "||                                "\\tell user message", "say", sock_from)
+            sendtoOne(sock_from, "No recipient provided. Usage: "||
+                                "\\tell user message", "say", sock_from)
             return
          }
         if rec_obj := getUser(recipient) then {
@@ -976,15 +981,19 @@ if sock_from === sock_to then {
               else{
                  str_users:="No"
                 }
-              sendtoOne(sock_to, client|| " " ||IDE_Checked_Counter||" "||recipient                 ||" "||file_name||"|"||file_contents||&ascii[32]||Addcounter||                    " "||str_users , "CETLOpen", sock_from)
+              sendtoOne(sock_to, client|| " " ||IDE_Checked_Counter||" "||
+              recipient||" "||file_name||"|"||file_contents||&ascii[32]||
+              Addcounter||" "||str_users , "CETLOpen", sock_from)
              }
            if which_command = 1 then{
-              sendtoOne(sock_to, recipient||" "||index_counter||" "||file_name||                    " "||slave , "CETLaccept", sock_from)
+              sendtoOne(sock_to, recipient||" "||index_counter||" "||file_name||
+                        " "||slave , "CETLaccept", sock_from)
               Add_IDE(recipient,index_counter,file_name ,slave)
-           }
+              }
            return
           }
-       sendtoOne(sock_from, "no such user is online: " || recipient,                               "say", sock_from)
+       sendtoOne(sock_from, "no such user is online: " || recipient,
+                 "say", sock_from)
    end
 #
 #Create user list to be send to the invited user
@@ -1874,7 +1883,6 @@ end
       dest :=""
       client_dest := client||":"||getIP(client)
       every x := !avt_list do{
-         #write("==============> X=",x)
          if x ~== client then {
             rec_obj := getUser(x)
             if \rec_obj then {
@@ -2104,11 +2112,10 @@ end
          default: { message := formulate_chat(buffer, command) }
       }
 
-      write("# if we managed to get here we can send the message")
       # if we managed to get here we can send the message
       message := trim(message, ' ', 0)
       write()
-      write("message is : ",message)
+#      write("message is : ",message)
       write()
       (\to_driver).pending_output ||:= message || "\n"
    end
@@ -2444,7 +2451,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.12 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.13 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

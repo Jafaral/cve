@@ -16,7 +16,7 @@ $include "../defaults.icn"
 #
 
 global idesession,ide, maxtime, projectCreated,
-       projectOpened, fileOpened, view, mynsh, projMenu
+       projectOpened, fileOpened, view, mynsh, projMenu, hostuser
 
 class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, ide_session_tree, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl)
 
@@ -231,7 +231,6 @@ end
    end
 
    method on_kp(ev)
-write("did we even get here?")
      gui::dispatcher.do_cve_event()
    end
 
@@ -506,62 +505,68 @@ write("did we even get here?")
 #Received lock request to the owner from a user
 #
   method Received_IDE_Lock_Request(args)
-       local index,user,pos,file_name,oldwindow
-
-       pos:=find(" ",args)
-       user:=args[1:pos]
-       index:=integer(args[pos+1:0])
-       file_name:=idesession.Tidesession[index].IDEFile
-       oldwindow := &window
-       &window := &null
-       if TextDialog("User " || user ||
-			" ask to start editing the "||file_name||" collaborative file.")=="Okay" then {
-            idesession.Change_IDE_Owner(user,index)
-            session.Write("\\CETLLockTransfer "||user||" "||index)
-          }
-       else { 
-           session.Write("\\tell "||user||" sorry, i'm still working on that file ") 
-            }
-       &window := oldwindow
+     local index,user,pos,file_name,oldwindow
+     pos:=find(" ",args)
+     user:=args[1:pos]
+     index:=integer(args[pos+1:0])
+     file_name:=idesession.Tidesession[index].IDEFile
+     oldwindow := &window
+     &window := &null
+        if TextDialog(user ||
+		      " is asking permission to start editing the "||
+                        file_name||" collaborative file.")=="Okay" then {
+           idesession.Change_IDE_Owner(user,index)
+           session.Write("\\CETLLockTransfer "||user||" "||index)
+           }
+        else { 
+           session.Write("\\tell "||user||
+                         " sorry, i'm still working on that file ")
+           }
+     &window := oldwindow
   end
 #
 #Get Lock button
 #
   method on_get_lock_btn(ev)
-       local edit_box_attribute,found:=1,counter:=1,attrib,file_name
+     local edit_box_attribute,found:=1,counter:=1,attrib,file_name, ftab
 
-       if (VCSC_tab.get_which_one()).label == (MODEL_NAME|"Map") then {
-             view.write_to_chat_win("Please Choose a file tab")
-         }
-       else{# It is file Tab 
-             edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
-      	     attrib:=edit_box_attribute[1]
-             file_name:=VCSC_tab.get_which_one().label     
-      	     if find("light yellow",attrib) then{#exit only if it is collaborative file
-                 while (found=1)&(counter <= idesession.Table_Index) do{
-            	    if \idesession.Tidesession[counter] then {
-                        if (idesession.Tidesession[counter].IDEFile==file_name)                                             then{
-                               #it maybe &null for some field for some users
-                               found:=0
-                             }
-                          }
-                         counter:=counter+1
-                     }#end while
-                  if (found=0) then{
-                      if user_me==idesession.Tidesession[counter-1].IDEOwner then{
-                          view.write_to_chat_win(                                                      "You are the owner of the file")
-                        }
-                      else{
+     debugger := 1
 
-		           session.Write("\\CETLLock "||
-                                idesession.Tidesession[counter-1].IDEOwner||             " "||user_me||" "||counter-1)
-                          }
-                   }
+     if (VCSC_tab.get_which_one()).label == (MODEL_NAME|"Map") then
+        view.write_to_chat_win("Please Choose a file tab")
+     else{# It is file Tab 
+        ftab := view.VCSC_tab
+        edit_box_attribute:=ftab.get_which_one().get_children()[1].attribs
+      	attrib:=edit_box_attribute[1]
+        file_name:=VCSC_tab.get_which_one().label     
+        if find("light yellow",attrib) then{
+           #exit only if it is collaborative file
+           while (found=1)&(counter <= idesession.Table_Index) do{
+              if \idesession.Tidesession[counter] then {
+                 if (idesession.Tidesession[counter].IDEFile==file_name) then{
+                    #it maybe &null for some field for some users
+                    found:=0
+                    }
                  }
-             else{
-                 view.write_to_chat_win("This file is not currently in collaboration")
-                }
-          }
+              counter:=counter+1
+              }#end while
+
+        if (found=0) then{
+           if user_me==idesession.Tidesession[counter-1].IDEOwner then {
+              view.write_to_chat_win("You are the owner of the file")
+              }
+           else{
+              session.Write("\\CETLLock "|| 
+                            idesession.Tidesession[counter-1].IDEOwner||
+                            " "||user_me||" "||counter-1)
+              }
+           }
+        }
+        else{
+           view.write_to_chat_win(
+                "This file is not currently in collaboration")
+           }
+     }
   end
 #
 #User exit IDE collaborative session
@@ -573,28 +578,31 @@ write("did we even get here?")
              view.write_to_chat_win("Please Choose a file tab")
          }
        else{# It is file Tab 
-             edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
-      	     attrib:=edit_box_attribute[1]
-             file_name:=VCSC_tab.get_which_one().label     
-      	     if find("light yellow",attrib) then{#exit only if it is collaborative file
-                  while (found=1)&(counter <= idesession.Table_Index) do{
-            	      if \idesession.Tidesession[counter] then {
-                          if (idesession.Tidesession[counter].IDEFile==file_name) then{
-                          #it maybe &null for some field for some users
-                              found:=0
-                           }
-                       }
-                       counter:=counter+1
-                    }#end while
+          edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
+      	  attrib:=edit_box_attribute[1]
+          file_name:=VCSC_tab.get_which_one().label     
+      	  if find("light yellow",attrib) then{#exit only if it is collaborative file
+             while (found=1)&(counter <= idesession.Table_Index) do{
+                if \idesession.Tidesession[counter] then {
+                   if (idesession.Tidesession[counter].IDEFile==file_name) then{
+                      #it maybe &null for some field for some users
+                      found:=0
+                      }
+                   }
+                   counter:=counter+1
+                }#end while
              if (found=0) then{
-		  idesession.White_Background_And_Unlock(                                                                idesession.Tidesession[counter-1])
+		idesession.White_Background_And_Unlock(
+                          idesession.Tidesession[counter-1])
                   idesession.Delete_File_IDESession(counter-1,user_me,1)
-        	  session.Write("\\CETLDeletefile " || user_me||" "||file_name||" "||counter-1)
-               }
-              }
-             else{
-                 view.write_to_chat_win(                                                              "This file is not currently in collaboration")
+        	  session.Write("\\CETLDeletefile " || user_me||" "||
+                                file_name||" "||counter-1)
                 }
+             }
+          else{
+             view.write_to_chat_win(
+                  "This file is not currently in collaboration")
+             }
           }
   end
 
@@ -621,7 +629,6 @@ end
 method add_user_usertab(user)
  	put(session.usersList,user)
 if / (session.WhoIsUpList) then {
-    write("null whoisuplist in ", image(session))
     stop()
 }
 	usersDisplayList.set_contents(session.WhoIsUpList)
@@ -645,10 +652,10 @@ end
 #  if theres no session between the two users, invitation will be send
 
 method on_user_invitation_btn(ev)
-     
      local user_name, index, file_name, found,
 	edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
-     
+     hostuser := user_me
+
      index := usersDisplayList.get_selections()
      if \index & *index > 0 then {   		#index is not empty
      	user_name := session.usersList[index[1]]	
@@ -674,8 +681,8 @@ method on_user_invitation_btn(ev)
 		    is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)      
                     #check if session already exist between these users
                     if (found=0) &(is_owner=1) then {
-                        write("on_user_invitation :  ",user_name, " ", file_name)
-                   	idesession.Invite_to_IDE(user_name,file_name)  
+                       hostuser := user_me
+                       idesession.Invite_to_IDE(user_name,file_name,hostuser)  
               	     }# end if
                     if found=1 then{
                         view.write_to_chat_win(" You already have IDE session with " || user_name )
@@ -685,9 +692,10 @@ method on_user_invitation_btn(ev)
                       }
                      }
                   else{#white backround send invite without check ,also will save the EditBox
-                     idesession.Invite_to_IDE(user_name,file_name)  
+                     hostuser := user_me
+                     idesession.Invite_to_IDE(user_name,file_name,hostuser)  
                     }
-                   #}
+                   #}write("2 Invitwrite("2 Invitation counter is   --ation counter is   --
                   }# end else 
             } # end if
             else{
@@ -705,7 +713,14 @@ end
 method Remove_Owner_In_Tree(file_name,OldOwner)
    local r, root := ide_session_tree.get_root_node()
    r := Search_Tree(file_name, root)
-   node := Search_Tree(OldOwner||" *",r)          
+
+   hostuser := trim(hostuser,"\x1e",0)
+   if hostuser === OldOwner then { #find(hostuser, OldOwner) then {
+      OldOwner ||:= "(owner)"
+      }
+
+   node := Search_Tree(OldOwner||" *",r)
+
    node.label := OldOwner
    ide_session_tree.expand()
 end
@@ -729,8 +744,8 @@ method Search_Tree(file_name,root)
    local found:=0,j:=1
 
    while (j<=*root.subnodes) &(found=0) do{
-        if root.subnodes[j].label ==file_name then{
-                found:=1}
+        if root.subnodes[j].label ==file_name then
+           found:=1
         j:=j+1
      }#end while
      return root.subnodes[j-1]
@@ -739,64 +754,67 @@ end
 #Create IDE session subtree for new invited user
 #
 method Create_Session_SubTree(index,root,user)          
-     local j:=1,child
+   local j:=1,child
 
-     if \idesession.Tidesession[index] then{
-     	while (j<=*idesession.Tidesession[index].Lusers)  do{
-          if idesession.Tidesession[index].Lusers[j]~==user_me then{
-              child:=Node("label="||idesession.Tidesession[index].Lusers[j])
-              root.add(child)
+   if \idesession.Tidesession[index] then{
+      while (j<=*idesession.Tidesession[index].Lusers)  do{
+         if idesession.Tidesession[index].Lusers[j]~==user_me then {
+            child:=Node("label="||idesession.Tidesession[index].Lusers[j])
+            root.add(child)
             }
-           j:=j+1
-       	}#end while
-     	child:=Node("label="||user)
-     	root.add(child)
-     }
-
+         j:=j+1
+      }#end while
+      child:=Node("label="||user)
+      root.add(child)
+      }
 end
 #
 #Create IDE session tree
 #
 method Create_Session_Tree(master,slave,user_me,file_name,found)
-     local root,child1,user,r,flag:=0,r2
+   local root,child1,user,r,flag:=0,r2
 
-     r:=ide_session_tree.get_root_node()
-     if user_me == master then{
-        user:=slave
-        }
-     else{
-        user:=master||" *"
-        }
-     if (found=1) then{
-        root:=Node("label="||file_name)
-        r.add(root)
-        }
-     else if(found>1)&(user_me == master) then{#tree already exist
-        r2:=ide_session_tree.get_root_node()
-        root:=Search_Tree(file_name,r2)          
-        }
-     else if(found>1)&(user_me ~== master) then{#add all users to the tree
-      	root:=Node("label="||file_name)
-        r.add(root)
-        Create_Session_SubTree(found-10,root,user)          
-        flag:=1
-        }
-     if flag=0 then {
-      	child1:=Node("label="||user)
-      	root.add(child1)
-         }
-     ide_session_tree.expand()
+   r:=ide_session_tree.get_root_node()
+
+   if user_me == master then user:=slave
+   else user:=master||" *"
+
+   if not (find(hostuser, user_me)) then
+      user ||:= "(owner)"
+
+   if (found=1) then {
+      root:=Node("label="||file_name)
+      r.add(root)
+      }
+   else if(found>1)&(user_me == master) then {#tree already exist
+      r2:=ide_session_tree.get_root_node()
+      root:=Search_Tree(file_name,r2)          
+      }
+   else if(found>1)&(user_me ~== master) then {#add all users to the tree
+      root:=Node("label="||file_name)
+      r.add(root)
+      Create_Session_SubTree(found-10,root,user)
+      flag:=1
+      }
+   if flag=0 then {
+      child1:=Node("label="||user)
+      root.add(child1)
+      }
+   ide_session_tree.expand()
 end
 
 #
 #Remove $ from recieved user string
 #
 method Generate_Users_List(str_users)
-   local i, L:=[], k:=2, j
+   local i, L:=[], k:=2, j, x
 
    every i:=2 to *str_users do {
        if str_users[i]=="$" then {
-           put(L,str_users[k:i])
+           x := str_users[k:i]
+           if x == hostuser then
+              x ||:= "(owner)"
+           put(L,x)
            k := i+1
            }
      }
@@ -875,92 +893,89 @@ end
 # Create a new tab in the reciever client
 # but ask user before openning the tab
 method CETL_New(args)
-      local pos,user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
-	    Addcounter,found,str_users,Luser,gender,msg,msg_contents
+    local pos,user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
+          Addcounter,found,str_users,Luser,gender,msg,msg_contents
 
-      pos:=find(" ",args)
-      user:=args[1:pos]
+    pos:=find(" ",args)
+    user:=args[1:pos]
 
-      temp:=args[pos+1:0]
-      pos:=find(" ",temp)
-      index_counter:=integer(temp[1:pos])
+    temp:=args[pos+1:0]
+    pos:=find(" ",temp)
+    index_counter:=integer(temp[1:pos])
 
-      temp:=temp[pos+1:0]
-      pos:=find(" ",temp)
-      slave:=temp[1:pos]
+    temp:=temp[pos+1:0]
+    pos:=find(" ",temp)
+    slave:=temp[1:pos]
 
-      temp:=temp[pos+1:0]
-      pos:=find("|",temp)
-      file_name:=temp[1:pos]
+    temp:=temp[pos+1:0]
+    pos:=find("|",temp)
+    file_name:=temp[1:pos]
 
-      temp:=temp[pos+1:0]
-      pos:=find("@@",temp)
-      file_contents:=&ascii[31]||temp[1:pos]
+    temp:=temp[pos+1:0]
+    pos:=find("@@",temp)
+    file_contents:=&ascii[31]||temp[1:pos]
 
-      temp:=temp[pos+1:0]
-      pos:=find("\x1f",temp)
-      msg_contents:=&ascii[31]||temp[2:pos]
+    temp:=temp[pos+1:0]
+    pos:=find("$$",temp)
+    msg_contents:=&ascii[31]||temp[2:pos]
 
-      temp:=temp[pos+1:0]
-      pos:=find(" ",temp)
-      Addcounter:=integer(temp[1:pos])
+    temp:=temp[pos+1:0]
+    pos:=find("\x1f",temp)
+    hostuser:=&ascii[31]||temp[2:pos]
 
-      temp:=temp[pos+1:0]
-      str_users := temp[pos+1:0]
+    temp:=temp[pos+1:0]
+    pos:=find(" ",temp)
+    Addcounter:=integer(temp[1:pos])
 
+    temp:=temp[pos+1:0]
+    str_users := temp[pos+1:0]
 
-      write("user : ",user)
-      write("index_counter : ",index_counter)
-      write("slave : ",slave)
-      write("file_name : ",file_name)
-      write("msg_contents : ",msg_contents)
-      write("file_contents : ",file_contents)
-      write("Addcounter : ",Addcounter)
-      write("str_users : ",str_users)
-
-      idesession.CETL_SetFileContents(file_contents)
-      idesession.CETL_SetMsgBoxContents(msg_contents, 0)
-      oldwindow := &window
-      &window := &null
-      gender:=Check_Gender(user)
-      if gender == "his" then msg:="him" else msg:="her"
-      if TextDialog(user ||
-		     " would like you to look at "||gender||" "||file_name||" with "||msg)=="Okay" then {
+    idesession.CETL_SetFileContents(file_contents)
+    idesession.CETL_SetMsgBoxContents(msg_contents, 0)
+    oldwindow := &window
+    &window := &null
+       gender:=Check_Gender(user)
+       if gender == "his" then msg:="him" else msg:="her"
+       if TextDialog(user ||
+		     " wants you to assist "||msg||" with "||gender||
+                     " "||file_name)=="Okay" then {
           found:=idesession.Check_Session(slave,file_name,index_counter,2)
           if found~=0 then{
-                  view.write_to_chat_win(" You have a file with the name "||file_name||" in collaboration session")
-		  session.Write("\\tell "||user||" You have file with the same name "|| file_name) 
-          	  if Addcounter=1 then{ #session is new one
-             		session.Write("\\RejectIDE "||index_counter-1) #reduce global counter
-                      }
-                  
-               }
-          else{
-         
+             view.write_to_chat_win(" You have a file with the name "||
+                file_name||" in collaboration session")
+             session.Write("\\tell "||user||
+                " You have file with the same name "|| file_name)
+             if Addcounter=1 then  #session is new one
+                session.Write("\\RejectIDE "||index_counter-1) #reduce global counter
+          }
+       else {
           if ide_file_contents ==="Empty" then {
              ide.new_tabitem(,1,file_name,"")
              MsgBox1.set_contents([" "])
-           }
+             }
           else {
              ide.new_tabitem(,1,file_name,ide_file_contents)
              MsgBox1.set_contents(ide_msgbox_contents)
-          } 
-        # If we have list of users already in the collaboration...
+             } 
+          # If we have list of users already in the collaboration
           if str_users ~== "No" then {
              Luser:=Generate_Users_List(str_users)
              Send_user_to_all_IDE(user_me,index_counter,Luser)
              }
           found:=idesession.Create_New_IDESession(index_counter,user,slave,
-					ide.EditBox1, MsgBox1, file_name,"off",user_me,Luser)
+             ide.EditBox1, MsgBox1, file_name,"off",user_me,Luser)
           Create_Session_Tree(user,slave,user_me,file_name,found)
-          session.Write("\\CETLaccept " || user||" "||index_counter||" "||file_name||" "||slave) 
-          session.Write("\\tell "||user || " is accepted to start the collaborative IDE")
+          session.Write("\\CETLaccept " || user||" "||index_counter||
+                        " "||file_name||" "||slave) 
+          session.Write("\\tell "||user || 
+                        " is accepted to start the collaborative IDE")
+          }
            }
-           }
-      else { 
+       else {
           session.Write("\\tell "||user||" sorry, i'm busy ") 
           if Addcounter=1 then{ #session is new one
-             session.Write("\\RejectIDE "||index_counter-1) #reduce global counter
+             session.Write("\\RejectIDE "||
+                           index_counter-1) #reduce global counter
             }
           }
         &window := oldwindow
@@ -1783,7 +1798,6 @@ procedure please(d,TroomsToBeRendered, TavatarsToBeRendered)
        if  node.name == world.curr_room.name then {
         #    write("name",world.curr_room.name)  
             world.curr_room.render_level := 3 }
-   # write("ENTERED HERE")   
         node.render(world)
 #  write("render_level: ", node.render_level)      
  }
