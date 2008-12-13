@@ -4,10 +4,11 @@ include ../../makedefs
 # makefile for the CVE client
 
 UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
-	nshdlg.u texture.u cSceneGr.u dispatch.u subwin3d.u \
+	nshdlg.u texture.u \
+	cSceneGr.u dispatch.u subwin3d.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
-	version.u mapimage.u penguin.u dog.u \
-	questinvitationdlg.u questdlg.u
+	version.u mapimage.u penguin.u dog.u groupsmenu.u forums.u \
+	questdlg.u  questinvitationdlg.u
 
 SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../cmdhelp.u
 
@@ -21,20 +22,20 @@ IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
 	../model/Pen.u ../model/Door.u ../model/Book.u ../model/Box.u \
-	../model/Obstacle.u ../model/Table.u ../model/Wall.u ../model/Attach.u\
+	../model/Obstacle.u ../model/Table.u ../model/Wall.u \
 	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
 	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u \
-	../model/Actor.u ../model/xparse.u ../model/s3dparse.u \
-	../model/Model3D.u ../model/Elevator.u
+	../model/Actor.u ../model/s3dparse.u ../model/Model3D.u
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	texture.icn \
 	cSceneGr.icn dispatch.icn subwin3d.icn ../CVESceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
-	CourseTabItem.icn questinvitationdlg.icn questdlg.icn
+	CourseTabItem.icn groupsmenu.icn forums.icn questdlg.icn \
+	questinvitationdlg.icn
 
-exes: shared model ide npc nsh.cmd cve
+exes: shared model ide nsh.cmd cve
 
 $(SHARED): shared
 
@@ -46,15 +47,6 @@ model:
 
 ide: 
 	cd ../ide && make
-	
-npc: 
-	cd ../npc && make
-
-questinvitationdlg.u: questinvitationdlg.icn
-	$(UC) -c -u questinvitationdlg
-
-questdlg.u: questdlg.icn
-	$(UC) -c -u questdlg
 
 mapimage.u: mapimage.icn
 	$(UC) -c -u mapimage
@@ -85,8 +77,14 @@ cve.u: cve.icn
 voip.u: voip.icn
 	$(UC) -c -u voip.icn
 
-nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.icn questdlg.icn
+nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn
 	$(UC) -c -u -DNSH nshdlg
+
+groupsmenu.u: groupsmenu.icn 
+	$(UC) -c -u groupsmenu
+
+forums.u: forums.icn 
+	$(UC) -c -u forums
 
 ProjectMenubar.u: ProjectMenubar.icn 
 	$(UC) -c -u ProjectMenubar
@@ -108,6 +106,12 @@ session.u: session.icn
 
 avatar.u: avatar.icn
 	$(UC) -c -u avatar
+
+questinvitationdlg.u: questinvitationdlg.icn
+	$(UC) -c -u questinvitationdlg
+
+questdlg.u: questdlg.icn
+	$(UC) -c -u questdlg
 
 nsh-world.u: nsh-world.icn ../defaults.icn 
 	$(UC) -c -u nsh-world
