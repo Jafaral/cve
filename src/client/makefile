@@ -7,7 +7,7 @@ UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	nshdlg.u texture.u \
 	cSceneGr.u dispatch.u subwin3d.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
-	version.u mapimage.u penguin.u dog.u groupsmenu.u forums.u \
+	version.u mapimage.u penguin.u dog.u \
 	questdlg.u  questinvitationdlg.u
 
 SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../cmdhelp.u
@@ -32,8 +32,7 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	cSceneGr.icn dispatch.icn subwin3d.icn ../CVESceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
-	CourseTabItem.icn groupsmenu.icn forums.icn questdlg.icn \
-	questinvitationdlg.icn
+	CourseTabItem.icn questdlg.icn questinvitationdlg.icn
 
 exes: shared model ide nsh.cmd cve
 
@@ -79,12 +78,6 @@ voip.u: voip.icn
 
 nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn
 	$(UC) -c -u -DNSH nshdlg
-
-groupsmenu.u: groupsmenu.icn 
-	$(UC) -c -u groupsmenu
-
-forums.u: forums.icn 
-	$(UC) -c -u forums
 
 ProjectMenubar.u: ProjectMenubar.icn 
 	$(UC) -c -u ProjectMenubar
