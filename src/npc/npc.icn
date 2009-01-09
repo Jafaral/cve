@@ -291,6 +291,29 @@ method mainloop()
       }
 end
 
+#
+# Build commands using "my" class variables.  So far "move" or "rotate" only.
+# L[1] should be the command.
+# Returns the command string to be sent over the network.
+#
+method build_action_command(L[])
+   local utterance
+   case pop(L) of{
+      "rotate" | "move": {
+          return ( "\\move " || userid || " body " ||
+                   string(x) || " " || string(y) || " " || string(z) || " " ||
+                   string(angle)
+                 )
+          }
+	"say": {
+	   utterance := ""
+	   every utterance ||:= !L
+	   return "\\say " || utterance
+	   }
+	}
+
+end
+
 method rotatey(a)
    local msg
    static twoPI
@@ -301,6 +324,17 @@ method rotatey(a)
    if angle < 0.0 then angle +:= twoPI
 
    msg := build_action_command("rotate")
+   send_command(msg)
+end
+
+method move_relative(dx, dy, dz)
+   local msg
+   x +:= dx
+   y +:= dy
+   z +:= dz
+   msg := build_action_command("move")
+   
+   #write("msg:", image(msg))
    send_command(msg)
 end
 
@@ -317,9 +351,22 @@ method add_avatar(av_name, ax, ay, az, ang, is_npc)
    Tavatars[av_name] := NPCAvatar(av_name, ax, ay, az, ang, is_npc)
 end
 
+method tell_npc_command(avat_name, s)
+   writen("\\npcmsg " || avat_name ||" " || s)
+end
 
-method parse_npc_command(av_name, msg)
-   local reply, quest, chat_state, qL, quest_id, avat
+method npc_command(s)
+   local reply, quest, chat_state, qL, quest_id, avat, msg, av_name, i
+   
+   \s | fail
+   s ? {
+      if i := find(":") then{
+         av_name := trim(tab(i),' ',0)
+         move(1)
+         msg := tab(0) | ""
+         }
+         } # s
+   
    if /av_name then{
       write("Error: no avatar name! should never be here!")
       }
@@ -329,17 +376,18 @@ method parse_npc_command(av_name, msg)
 
    msg ? {
       tab(many(' \t'))
+      if ="Quest" then{
       case tab(many(&letters)) of{
-         "NPCQuest": {
+         "LookFor": {
             if /quest then{
-               tell(av_name, "NPCQuestHalo" )
+               tell_npc_command(av_name, "QuestHalo" )
                reply := "Click on the diamond to see the next available quest..."
                }
             else
                reply := "You have to finish the quest " || 
                   quest.title|| " you already have first "
             }
-         "NPCGiveMeQuest" : {
+         "GiveMe" : {
             /avat := Tavatars[av_name] := NPCAvatar(av_name)
             quest := knowledge.get_quest(avat.get_next_quest_id())
 
@@ -349,31 +397,31 @@ method parse_npc_command(av_name, msg)
                avat.go_back_quest_id()
             }
             else{
-               reply := "NPCQuestURL " || quest.page_link
+               tell_npc_command(av_name,"QuestURL " || quest.page_link)
                avat.add_active_quest(quest)
                }
             }
-         "NPCAcceptQuest" : {
+         "Accept" : {
             if \quest then
                reply := "Good luck in your new quest: " || \(quest.title)
             else
                reply := " I can't seem to know this quest!"
             }
-         "NPCCancelQuest" : {
+         "Cancel" : {
             if /avat then fail 
             if \(quest := avat.cancel_active_quest() ) then
                reply := " Hope you take the quest (" || \(quest.title) || " ) soon"
             else
                reply := " I can't seem to know this quest!"
             }
-         "NPCDoneQuest" : {
+         "Done" : {
             if \(quest:=avat.finish_active_quest()) then
                reply := " Congratulations for completing the quest " || \(quest.title)
             else
                reply := " I can't seem to know this quest!"
             }
-      #else if find("yes", msg) & chat_state==="look4quest" then{
          } # case
+         } # if "Quest"
       } # msg
       
    if \reply then{
@@ -407,7 +455,6 @@ method conversation(cmd, s2)
 
    if /name_talking_to_me then
       say(msg)
-   else if parse_npc_command(name_talking_to_me, msg) then return
    else{
       every reply := chat.update(name_talking_to_me, msg) do
          if \reply then{
@@ -418,30 +465,6 @@ method conversation(cmd, s2)
             }
       }
 end
-
-#
-# Build commands using "my" class variables.  So far "move" or "rotate" only.
-# L[1] should be the command.
-# Returns the command string to be sent over the network.
-#
-method build_action_command(L[])
-   local utterance
-   case pop(L) of{
-      "rotate" | "move": {
-          return ( "\\move " || userid || " body " ||
-                   string(x) || " " || string(y) || " " || string(z) || " " ||
-                   string(angle)
-                 )
-          }
-	"say": {
-	   utterance := ""
-	   every utterance ||:= !L
-	   return "\\say " || utterance
-	   }
-	}
-
-end
-
 
 method flush_commands()
    local m, msg
