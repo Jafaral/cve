@@ -599,6 +599,9 @@ class Server(listen_UDP_sock,
             "tell":   {
                tell( username, buffer )
             }
+            "npcmsg":   {
+               npcmsg( username, buffer )
+            }
             "afk":    { Tsock_user[sock].afk := 1                 }
             "back":   { Tsock_user[sock].afk := 0                 }
             "ignore": { UpdateIgnoreList(sock, parsed[2], 1)      }
@@ -1977,6 +1980,47 @@ end
    end
 
    #
+   # npcmsg: finds out which user you want to talk to and sends the message
+   #
+   method npcmsg(source, args)
+      local recipient, message, params, rec_obj, sock_to, i
+
+      params := Cmds.SplitArgs(args)
+
+      recipient := params[2]
+
+      if /recipient then {
+         sendtoOne(source, "No recipient provided. Usage: "|| "\\npcmsg user message", "say", source)
+         return
+      }
+
+      message := params[3]
+      i := 4
+      while i <= *params do {
+         message := message || " " || params[i]
+         i +:= 1
+      }
+
+      if /message then {
+         sendtoOne(source, "No message.  Usage: \\npcmsg user message",
+                   "say", source)
+         return
+      }
+
+
+      if rec_obj := getUser(recipient) then {
+         sock_to := Tuser_sock[rec_obj]
+         sendtoOne(recipient, message, "npcmsg", source)
+         return
+         }
+      else {
+         sendtoOne(source, "no such user is online: " || recipient, "npcmsg", source)
+      }
+      return
+   end
+
+
+   #
    # sendtoSelected: sends a message 'args' to everybody except
    #             self from list TrecpUser_sock
    # This method could be combined with sendtoMany by including a parameter
@@ -2090,7 +2134,7 @@ end
          "inform": {
             message := formulate_chat(buffer, command)
          }
-         "say" | "tell": {
+         "say" | "tell" | "npcmsg": {
             # is the user we are trying to talk to, ignoring us?
             if to_user.isIgnored(source) = 0 then
                return
@@ -2131,10 +2175,10 @@ end
       old_pos := 1
 
       case command of {
-         "say" | "tell":   { command2 := "\\" || command || " " ||
+         "say" | "tell" | "npcmsg":   { command2 := "\\" || command || " " ||
                     (if \sender then (sender.name||":") else "") }
          "":      { command2 := "" }
-         "inform":{ command2 := "\\" || command }
+         #"inform":{ command2 := "\\" || command }
          default: { command2 := "\\" || command }
       }
 
@@ -2451,7 +2495,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.13 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.14 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
