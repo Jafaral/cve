@@ -15,7 +15,7 @@ link printf
 global world, cltSceneGraph, TexSmall
 
 class World(
-   Rooms, RoomsTable, curr_room, cam, TAvatars,
+   Rooms, RoomsTable, curr_room, cam, TAvatars, UpdateSet,
    framefactor,
    avat_step_move, avat_step_rotate,
    cam_step_move, cam_step_rotate,
@@ -311,6 +311,21 @@ class World(
    method get_window()
       return &window
    end
+   
+   method update()
+   local object
+      every object := !UpdateSet do
+         object.update()
+   end
+   
+   method remove_from_update( object )
+      if member(UpdateSet, object ) then
+         delete(UpdateSet, object)
+   end
+
+   method add_for_update(object)
+      insert(UpdateSet, object )
+   end
 
    method render()
       every (!Rooms).render(self)
@@ -407,7 +422,6 @@ class World(
       #
       nsh_dialog.show_modal()
       set_window(nsh_dialog.subwin.cwin.parent) # set back to 2D window
-
    end # method event_loop
 
    #
@@ -476,6 +490,8 @@ initially
    local root
    Rooms     := [ ]      #  prolly should be a table keyed on room name
    RoomsTable:= table()  #  a table keyed on room name
+   
+   UpdateSet := set()
 
    DoorsTable:= table()  #  a table keyed on door name
    curr_room := &null
