@@ -40,6 +40,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
 
    isNPC,
    NPCQuestWS,
+   ROThalo,
    questWS,
    isHavingQuest,
 
@@ -280,6 +281,13 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       actual_render()
       &window := oldwin
    end
+   
+   method update()
+      if \ROThalo then{
+         ROThalo.angle +:=4.0
+         world.NeedsRefresh()
+      }
+   end
 
    #
    # actual_render() depends on &window being set to the subwindow
@@ -292,40 +300,9 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       mv:=Translate(X , Y + 2*height , Z )
       ro:=Rotate(rtod(angle),0,1,0)
       Scale(xsize, height , zsize)
-
-      if \isNPC then{
-         WAttrib("texmode=off")
-         WSection("npchalo")
-            Fg("yellow")
-            DrawTorus(0, h.headx+h.headr*3, 0, 0.1, h.headr*.6)
-         WSection()
-         NPCQuestWS := WSection("npcquest")
-            PushMatrix()
-               Translate(0, h.headx+h.headr*4, 0)
-               Scale(1.0, 3.0, 1.0)
-               Rotate(45.0, 1.0, 0.0, 0.0)
-               Rotate(45.0, 0.0, 0.0, 1.0)
-               Fg("light blue")
-               DrawCube(0, 0, 0, 0.2)
-               #LLL := WindowContents()
-               #LLL[-1] := ["Noop", 496]
-            PopMatrix()
-         WSection()
-         NPCQuestWS.skip := 1
-         }
-      else{
-         questWS := WSection("havequest")
-         PushMatrix()
-            Translate(0, h.headx+h.headr*5, 0)
-            Scale(1.0, 3.0, 1.0)
-            Rotate(45.0, 1.0, 0.0, 0.0)
-            Rotate(45.0, 0.0, 0.0, 1.0)
-            DrawCube(0, 0, 0, 0.2)
-         PopMatrix()
-         WSection()
-         questWS.skip := 1
-         }
-
+      
+      renderHalo()
+      
       if \model3d then{
          #Translate(0.0, -0.2, 0.0)
          #Scale(12, 12, 12)
@@ -355,6 +332,47 @@ method showQuestHalo()
       \questWS.skip:=0
    else
       \NPCQuestWS.skip:=0
+end
+
+method renderHalo()
+      if \isNPC then{
+         WAttrib("texmode=off")
+         WSection("npchalo")
+            Fg("yellow")
+            PushMatrix()
+            ROThalo := Rotate(0.0, 0, 1.0, 0)
+            DrawTorus(0, h.headx+h.headr*3, 0, 0.1, h.headr*0.6)
+
+            #DrawSphere(0, h.headx+h.headr*3, h.headr*0.6, h.headr*0.2  )
+            PopMatrix()
+         WSection()
+         NPCQuestWS := WSection("npcquest")
+            PushMatrix()
+               Translate(0, h.headx+h.headr*4, 0)
+               Scale(1.0, 3.0, 1.0)
+               Rotate(45.0, 1.0, 0.0, 0.0)
+               Rotate(45.0, 0.0, 0.0, 1.0)
+               Fg("light blue")
+               DrawCube(0, 0, 0, 0.2)
+               #LLL := WindowContents()
+               #LLL[-1] := ["Noop", 496]
+            PopMatrix()
+         WSection()
+         NPCQuestWS.skip := 1
+         world.add_for_update(self)
+         }
+      else{
+         questWS := WSection("havequest")
+         PushMatrix()
+            Translate(0, h.headx+h.headr*5, 0)
+            Scale(1.0, 3.0, 1.0)
+            Rotate(45.0, 1.0, 0.0, 0.0)
+            Rotate(45.0, 0.0, 0.0, 1.0)
+            DrawCube(0, 0, 0, 0.2)
+         PopMatrix()
+         WSection()
+         questWS.skip := 1
+         }
 end
 
 method hideQuestHalo()
