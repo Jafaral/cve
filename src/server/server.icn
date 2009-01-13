@@ -235,8 +235,9 @@ class Server(listen_UDP_sock,
          #
          savedPosition := dynStHandler.loadAvatarState(driver.socket,
 						       driver.user)
+
          if savedPosition[4] < 1.5 then
-             savedPosition[4] := 1.5
+            savedPosition[4] := 1.5
 
          message := " " || user_id || " " ||
              savedPosition[1] || " " || savedPosition[2] ||
@@ -646,6 +647,13 @@ class Server(listen_UDP_sock,
                    sendtoOne(username, getIP( parsed[2] ), "say", username)
             }
           "fetchip" :{ sendtoOne(username, getIP( sock ), "fetchip", username) }
+	  "makesig": {
+	      # make a special interest group.
+	      # make a dir?
+    	      # add current (creating) user to the group?
+               message := "Command " || UserCmd || " not implemented yet. "
+               write( sock, message )
+	    }
             default:  {
                if /UserCmd then return
                message := "Command " || UserCmd || " not implemented yet. "
@@ -840,9 +848,10 @@ class Server(listen_UDP_sock,
         }
         sendtoOne(client, "no such user is online: " || recipient, "say", client)
    end
-#
-#Send IDE events
-#
+
+   #
+   #Send IDE events
+   #   
    method handle_CETL_Event(sock_from, args,event_type, obj_type)
         local recipient, params, rec_obj, client, pos, user_file_name, 
               sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
@@ -1683,16 +1692,16 @@ end
    #
    method VoiceAccept(sock_from, args)
       local params, client1, client2, rec_obj1, rec_obj2,
-     message1, message2,  sock1, sock2
+	message1, message2, sock1, sock2
 
       params := Cmds.SplitArgs(args)
       client1 := params[2]
       client2 := Tsocket_drivers[sock_from].user.name
 
       if rec_obj1 := getUser(client1) then {
-    sock1 := Tuser_sock[rec_obj1]
-    message1:=client2|| ":" || getIP(client2) || ":5000"
-    if find("undef", message1) then       #--------------------------------new voip
+	 sock1 := Tuser_sock[rec_obj1]
+	 message1 := client2|| ":" || getIP(client2) || ":5000"
+    if find("undef", message1) then #--------------------------------new voip
         message1:= GetVoIPUserIP(client2)
     sendtoOne(sock1, message1, "vaccept", sock1)
          }
@@ -2495,7 +2504,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.14 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.15 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
