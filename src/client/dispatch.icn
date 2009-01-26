@@ -199,11 +199,11 @@ method get_quest(npc_name, pagelink)
 
    if questinvdialog.user_choice=="take quest" then{
       if world.user_inventory.add_new_quest(npc_name, quest) then
-         session.Write("\\tell "|| npc_name || " NPCAcceptQuest")
+         session.Write("\\npcmsg "|| npc_name || " QuestAccept")
       }
    else{
       world.nsh_dialog.write_to_chat_win(" You chose to dismiss the quest: " || quest.title )
-      session.Write("\\tell "|| npc_name || " NPCCancelQuest")
+      session.Write("\\npcmsg "|| npc_name || " QuestCancel")
       }
       
    world.TAvatars[npc_name].hideQuestHalo()
@@ -370,12 +370,25 @@ method do_netline(buffer)
              if \(msg_from := tab(upto(':'))) then{    # someone (msg_from) is telling me something (msg_in)
                 move(1)
                 tab(many(' '))
-                if ="NPCQuestHalo" then{
+                msg_in := msg_from ||" whispers: "|| tab(0)
+                }
+             else 					# Am I telling myself!!
+                msg_in:=tab(0)
+             }
+          if \msg_in then world.nsh_dialog.write_to_chat_win(msg_in )
+       }
+      "npcmsg"    : {
+          parsed[2] ? {
+             tab(many(' '))
+             if \(msg_from := tab(upto(':'))) then{
+                move(1)
+                tab(many(' '))
+                if ="QuestHalo" then{
                    msg_in := &null
                    world.TAvatars[msg_from].showQuestHalo()
                    return
                    }
-                else if ="NPCQuestURL" then{
+                else if ="QuestURL" then{
                    move(1)
                    quest_web_page := tab(0)
                    write(image(quest_web_page))
@@ -390,10 +403,7 @@ method do_netline(buffer)
                 else
                    msg_in := msg_from ||" whispers: "|| tab(0)
                 }
-             else 					# Am I telling myself!!
-                msg_in:=tab(0)
              }
-          if \msg_in then world.nsh_dialog.write_to_chat_win(msg_in )
        }
       "inform" : {
 	 #session.checkP2P(parsed[2])
@@ -1044,9 +1054,9 @@ end
                     picked_avatar := tab(upto("-"))
                     if \picked_avatar then{
                        if find("npchalo") then
-                          session.Write("\\tell "|| picked_avatar || " NPCQuest")
+                          session.Write("\\npcmsg "|| picked_avatar || " QuestLookFor")
                        if find("npcquest") then
-                          session.Write("\\tell "|| picked_avatar || " NPCGiveMeQuest")
+                          session.Write("\\npcmsg "|| picked_avatar || " QuestGiveMe")
                        else
                           world.nsh_dialog.write_to_chat_win(" heey! this is me, ", picked_avatar)
                        }
