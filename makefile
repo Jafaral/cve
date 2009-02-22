@@ -39,6 +39,7 @@ zip:
 clean:
 	cd src && make clean
 	cd src/model && make clean
+	cd src/npc && make clean
 	cd src/client && make clean
 	cd src/ide && make clean
 	cd src/server && make clean
