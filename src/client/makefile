@@ -34,7 +34,7 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
 	CourseTabItem.icn questdlg.icn questinvitationdlg.icn
 
-exes: shared model ide nsh.cmd cve
+exes: shared model npc ide nsh.cmd cve
 
 $(SHARED): shared
 
@@ -46,6 +46,9 @@ model:
 
 ide: 
 	cd ../ide && make
+
+npc: 
+	cd ../npc && make
 
 mapimage.u: mapimage.icn
 	$(UC) -c -u mapimage
@@ -63,7 +66,7 @@ textest.u: textest.icn
 	$(UC) -c -u textest.icn
 
 nsh.cmd: $(UFILES) $(MODEL) $(IDE) $(SHARED)
-	$(UC) -Z -G -o nsh.cmd  $(UFILES) $(MODEL) $(IDE) $(SHARED)
+	$(UC) -Z -G -o nsh.cmd  $(UFILES) $(MODEL) $(IDE) $(SHARED) ../npc/quest.u
 	$(COPY) nsh.cmd ../../bin
 
 cve: cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u
@@ -76,14 +79,14 @@ cve.u: cve.icn
 voip.u: voip.icn
 	$(UC) -c -u voip.icn
 
-nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn
+nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u questdlg.u
 	$(UC) -c -u -DNSH nshdlg
 
 ProjectMenubar.u: ProjectMenubar.icn 
 	$(UC) -c -u ProjectMenubar
 
-dispatch.u: dispatch.icn
-	$(UC) -c -u dispatch
+dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u
+	$(UC) -c -u dispatch ../npc/quest.u
 
 subwin3d.u: subwin3d.icn
 	$(UC) -c -u subwin3d
