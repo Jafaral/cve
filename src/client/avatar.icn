@@ -1648,6 +1648,7 @@ class AvatarInventory(
          }
 
       quest_active_table[k] := quest
+      # append k (the new quest) to the end of current active quests list
       view.activequeststl.insert_rows([k], view.activequeststl.get_line_count())
       world.nsh_dialog.write_to_chat_win(" The new quest was added successfully to your inventory!" )
       return
@@ -1658,12 +1659,26 @@ class AvatarInventory(
    end
    
    
-   method finish_quest(npc_name, quest)
-      local reward
-      if quest_active_table[npc_name || ":" ||quest.title] then{
+   method finish_quest(npc_name, quest, questk)
+      local reward, L, i
+      /questk := npc_name || ":" ||quest.title
+      if quest_active_table[questk] then{
          world.nsh_dialog.write_to_chat_win("you have completed the quest: " || quest.title || 
                                             " from the npc: " || npc_name || " successfully!")
-         delete( quest_active_table, npc_name || ":" ||quest.title )
+         delete( quest_active_table, questk )
+	 
+	 L := view.activequeststl.get_contents()
+	 # linear search to delete the finished quest! 
+	 # as long as the list is short it shouldn't be a big problem
+	 every i:=1 to *L do
+	    if L[i]==questk then{
+	       delete(L, i)
+	       break
+	       }
+	 
+	 
+	 view.activequeststl.set_contents(L)
+	    
          if *quest.Trewards = 0 then{
             world.nsh_dialog.write_to_chat_win("No reward is available for this quest")
             return 0
@@ -1675,7 +1690,7 @@ class AvatarInventory(
             world.nsh_dialog.write_to_chat_win(k || " : " || quest.Trewards[k] )
             }
 
-         quest_done_table[npc_name || ":" ||quest.title] +:= reward
+         quest_done_table[questk] +:= reward
       }
    end
    
