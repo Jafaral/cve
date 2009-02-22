@@ -86,7 +86,7 @@ ProjectMenubar.u: ProjectMenubar.icn
 	$(UC) -c -u ProjectMenubar
 
 dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u
-	$(UC) -c -u dispatch ../npc/quest.u
+	$(UC) -c -u dispatch
 
 subwin3d.u: subwin3d.icn
 	$(UC) -c -u subwin3d
