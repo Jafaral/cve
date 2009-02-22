@@ -2,8 +2,8 @@ import gui
 $include "keysyms.icn"
 $include "../defaults.icn"
 
-link "../npc/npc"
-link questinvitationdlg
+#link "../npc/quest"
+#link questinvitationdlg
 #
 # N3Dispatcher is a custom dispatcher.  Currently it knows about 3D
 # subwindows but we will extend it for networked 3D applications.
@@ -153,7 +153,7 @@ method connect_http(pagelink)
    return con
 end
 
-# generator that returns all of the available lines on a given connection (con)
+# retrieves the quest resides at pagelink (http connection to pagelink)
 method get_quest(npc_name, pagelink)
    local buffer, buffer2, con, L, quest, questinvdialog
 
@@ -200,6 +200,13 @@ method get_quest(npc_name, pagelink)
    if questinvdialog.user_choice=="take quest" then{
       if world.user_inventory.add_new_quest(npc_name, quest) then
          session.Write("\\npcmsg "|| npc_name || " QuestAccept")
+         questdialog := QuestDialog(quest)
+         questdialog.show_modal()
+         if quest.is_completed() & questdialog.user_choice=="ok" then{
+            world.user_inventory.finish_quest(npc_name, quest)
+            session.Write("\\npcmsg " || quest.npc_name || 
+               " QuestDone " || quest.title  )
+            }
       }
    else{
       world.nsh_dialog.write_to_chat_win(" You chose to dismiss the quest: " || quest.title )
@@ -1154,6 +1161,7 @@ end
 	 else {
 	    do_validate() | do_ticker() | do_nullstep() | delay(idle_sleep)
 	    }
+	 world.update()
 	 world.Refresh()
 	 }
    end
