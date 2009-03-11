@@ -386,9 +386,6 @@ class World(
       #
       gui::dispatcher := N3Dispatcher()
       cam := chat := nsh_dialog := NSHDialog()
-      # Intialize the Client Scene graph here....
-      initSceneGraph()
-      nsh_dialog.teleport_home()
 
       #
       # if we have an avatar, server, and password, go ahead
@@ -402,6 +399,7 @@ class World(
          nsh_dialog.x := AVATAR_ORIGIN_X
          nsh_dialog.z := AVATAR_ORIGIN_Z
          nsh_dialog.angle := AVATAR_ANGLE
+	 change_world_model(DAT)
 	 avatar_create( ["guest", 0.0, 0.0, 0.0, 4.6], 1)
          userId := "guest"
       }
@@ -410,8 +408,6 @@ class World(
       # This is the right place to initialize graphics .... after getting
       # dynamic data from the server
       #
-      cltSceneGraph.determineCurrRoom(\ (nsh_dialog.x),
-				      \ (nsh_dialog.z), \ (nsh_dialog.y))
 
       # close the splash screen
       close(&window)
@@ -484,6 +480,30 @@ class World(
    method setMoodle(uid,pwd)
       moodle := Moodle(uid,pwd)
       #write("Username Password", uid, pwd, image(moodle))
+   end
+   
+   method change_world_model(new_dat)
+      if \new_dat then DAT := new_dat
+      # used to look in .. and ../.. but now we chdir up beforehand
+      texture_path  := []
+
+      # if TexSmall global variable is turned on by config or command line
+      # option, then try texsmall\ before trying textures\ everywhere.
+      if \ TexSmall then
+	 put(texture_path, DAT || PS || "texsmall" || PS)
+	 put(texture_path, DAT || PS || "textures" || PS)
+	 put(texture_path, "dat" || PS || "textures" || PS)
+
+      if stat(DAT || PS || "users") then
+	avatar_path     :=  DAT || PS || "users" || PS
+
+      # Intialize the Client Scene graph here....      
+      initSceneGraph()
+      nsh_dialog.teleport_home()
+      
+      cltSceneGraph.determineCurrRoom(\ (nsh_dialog.x),
+				      \ (nsh_dialog.z), \ (nsh_dialog.y))
+
    end
 
 initially

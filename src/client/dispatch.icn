@@ -223,7 +223,6 @@ method do_netline(buffer)
    local UserCmd, parsed, avat, u, msg,whichDoor, doorName, dynStateString, t1
    local i, j, k,shape, avtname, onn, nnn, msg_from, msg_in, quest_web_page, s
 
-
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
       return
@@ -362,8 +361,9 @@ method do_netline(buffer)
            world.TAvatars[u[2]].switchObjectDown()
            }
       "dat": {
-           DAT := parsed[2]
-           }
+          DAT := parsed[2]
+          world.change_world_model(DAT)
+          }
       "delavatar": {
          # write( " handle server cmd delavatar buffer     ", buffer )
          # write( "                   delavatar  parsed[2] ", parsed[2] )
@@ -1065,7 +1065,7 @@ end
                        if find("npcquest") then
                           session.Write("\\npcmsg "|| picked_avatar || " QuestGiveMe")
                        else
-                          world.nsh_dialog.write_to_chat_win(" heey! this is me, ", picked_avatar)
+                          world.nsh_dialog.write_to_chat_win(" This is ", picked_avatar)
                        }
 
 
@@ -1101,7 +1101,9 @@ end
 
      &ldrag: next # drag in 3D window skipped for now
      &lrelease: next # release in 3D window skipped for now
-     &rpress: next
+     &rpress:{
+	next
+        }
      -12: next # skip CVE update on plain-old mouse move events
 
      default: {
