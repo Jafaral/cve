@@ -31,6 +31,16 @@ class MapImage : Image(
    Filepath
 )
 
+   method set_filename(s)
+      write("oh yeah, setting filename to ", image(s))
+      self$Image.set_filename(s)
+
+      if not (Tfloor[\indx] := Rfloor(nam,ox,oy,s)) then {
+	 write("no Tfloor entry for ", image(s))
+	 }
+
+   end
+
    method owns(x,y,z)
       return Miny <= y < Maxy 
    end
@@ -39,8 +49,8 @@ class MapImage : Image(
    method DrawAvatar()
       local avat
       every avat:=!world.TAvatars do
-         DrawArrow(avat.uid,avat.x,avat.z,avat.scolor,avat.angle)
-   end #method DrawAvatar
+         DrawArrow(avat.uid,avat.X,avat.Z,avat.scolor,avat.angle)
+   end
 
    #Handles events when user is in map tab
    method handle_event(e)
@@ -79,7 +89,7 @@ class MapImage : Image(
 	  }
       }
       CopyArea(cbwin,cwin,self.x,self.y,self.w,self.h,self.x,self.y)
-   end #method handle_event
+   end
 
    # To show the position of avatar in map tab (arrow format)
    # conversion from fhn coordinates to 2 D coordinates
@@ -92,14 +102,19 @@ class MapImage : Image(
       local orgx,orgy,deltax,deltay
       local aspr, aspmax, zoom_w, zoom_h
 
+      if /Tfloor | /(Tfloor[1]) then {
+	 world.nsh_dialog.write_to_chat_win("No map was found for this floor")
+	 fail
+	 }
+
       if filename === Tfloor[1].filepath then {
-            oldX:=Tfloor[1].oldx
-            oldY:=Tfloor[1].oldy   
-      }
+	 oldX:=Tfloor[1].oldx
+	 oldY:=Tfloor[1].oldy
+	 }
       else {
-            oldX:=Tfloor[2].oldx
-            oldY:=Tfloor[2].oldy   
-      }      
+	 oldX:=Tfloor[2].oldx
+	 oldY:=Tfloor[2].oldy
+	 }      
 
       #
       # Resizing the image (Next 19 lines is taken from image.icn)
