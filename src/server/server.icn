@@ -33,7 +33,8 @@ class Server(listen_UDP_sock,
              IDE_Checked_Counter,
              Addcounter,
              Lusers_to_send,
-             agents
+             agents,
+	     Tusername_user
              )
 
    #
@@ -197,6 +198,7 @@ class Server(listen_UDP_sock,
             driver.type := "user"
 
           addUser(driver, user_id)
+	  
 
 
          # Tell the user user they logged in OK. Tell everyone
@@ -1992,7 +1994,7 @@ end
    # npcmsg: finds out which user you want to talk to and sends the message
    #
    method npcmsg(source, args)
-      local recipient, message, params, rec_obj, sock_to, i
+      local recipient, message, params, rec_obj, sock_to, i, quest_title, qscore
 
       params := Cmds.SplitArgs(args)
 
@@ -2020,7 +2022,25 @@ end
       if rec_obj := getUser(recipient) then {
          sock_to := Tuser_sock[rec_obj]
          sendtoOne(recipient, message, "npcmsg", source)
-         return
+	 
+	 message ? {
+	    if ="Quest " then{
+	       if ="Title=" then{		# we have a quest title in this msg
+		  quest_title := tab(many(&letters))
+		  move(1)				# skip the space after the quest title
+		  if ="Accept" then
+		     Tusername_user[source].add_quest(recipient, quest_title)
+		  else if ="Done" then{
+		     =" Score="
+		     qscore := tab(many(&letters)) | 0
+		     Tusername_user[source].complete_quest(recipient, quest_title, qscore)
+		     }
+		  else if ="Cancel" then
+		     Tusername_user[source].cancel_quest(recipient, quest_title)
+		  }
+	       } # if "Quest "
+	    return
+	    } # message ?
          }
       else {
          sendtoOne(source, "no such user is online: " || recipient, "npcmsg", source)
@@ -2167,9 +2187,9 @@ end
 
       # if we managed to get here we can send the message
       message := trim(message, ' ', 0)
-      write()
+      #write()
 #      write("message is : ",message)
-      write()
+      #write()
       (\to_driver).pending_output ||:= message || "\n"
    end
 
@@ -2258,6 +2278,7 @@ end
       local new_user
 
       new_user := User(uid,dynStHandler.srvSceneGraph.cveBuilder, driver.type)
+      Tusername_user[uid] := new_user
 
       new_user.isLoggedIn := 1
 
@@ -2504,7 +2525,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.15 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.16 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -2589,6 +2610,8 @@ end
    Tuser_sock  := table() # - same data in both tables, keyed for
    Tname_group := table() # the group name as key and the group obj as value
    Tide := table()        # all users in IDE session
+   
+   Tusername_user := table()
 
    Cmds         := Commands() # server commands table & methods
    dynStHandler := StateHandler(logHandler) # Dynamic State Handler
