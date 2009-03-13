@@ -12,6 +12,12 @@
 #
 
 $include "../defaults.icn"
+$define INVENTORY_DIR "inventory"
+$define QUESTS_DIR "quests"
+$define ACTIVEQUESTS_DIR "active"
+$define COMPLETEDQUESTS_DIR "completed"
+
+record npc_quest ( npc_name ,title, score, qtime, qdate)
 
 class User(name,
 	   position,
@@ -25,6 +31,8 @@ class User(name,
            VoiceState,	# Off, Local, Private, or in the future Group
            IP,
            VoicePort,
+	   active_quests_table,
+	   quests_path,
            isNPC
            )
 
@@ -195,6 +203,7 @@ class User(name,
 	 }
 
       saveState()
+      check_quests_dir()		# This will create directories used by quest activities
    end
 
    #
@@ -256,12 +265,76 @@ class User(name,
            mkdir(USER_RPATH||PS||name)
            saveState() # added here to maintain referential integrity
 	               # between state and user databases
-           fail
+           check_quests_dir()
+	   fail
+	   
       }
+      
 
+      check_quests_dir()
       tblAvatars := \(cveBuilder.parseplace("",fd))
       setPosition( tblAvatars["x"], tblAvatars["y"], tblAvatars["z"],
                    tblAvatars["angle"], tblAvatars["node"] )
+   end
+   
+   method can_take_quest(npc_name, q_title)
+      return
+   end
+   
+   method cancel_quest(npc_name, q_title)
+      local questfname , f
+      questfname := npc_name || "-" || q_title
+      delete(active_quests_table, questfname)
+      remove(quests_path || ACTIVEQUESTS_DIR || PS || questfname || ".qst")
+   end
+
+   method add_quest(npc_name, q_title)
+      local newquest , f
+      newquest := npc_name || "-" || q_title
+      active_quests_table[newquest] := npc_quest( npc_name, q_title, 0, &clock, &date )
+      f:= open(quests_path || ACTIVEQUESTS_DIR || PS || newquest || ".qst", "c" ) | 
+	    ( write("can't create quest file:", newquest||".qst") & fail )
+      write(f, "score: ", 0) # score
+      write(f, "time started:", active_quests_table[newquest].qtime)
+      write(f, "date started:", active_quests_table[newquest].qdate)     
+      close(f)       
+   end
+   
+   method complete_quest(npc_name, q_title, qscore)
+      local questfname , f
+      questfname := npc_name || "-" || q_title
+      delete(active_quests_table, questfname)
+      remove(quests_path || ACTIVEQUESTS_DIR || PS || questfname || ".qst")
+      f:= open(quests_path || COMPLETEDQUESTS_DIR || PS || questfname || ".qst", "c" ) | 
+	    ( write("can't create quest file:", questfname||".qst") & fail )
+      write(f, "score: ", qscore) # score
+      write(f, "time ended:", &clock)
+      write(f, "date ended:", &date)     
+      close(f)
+   end
+   
+#   
+# Make sure directories used by quest activities exist. Create them if not
+#
+   method check_quests_dir()
+      local user_path, quest_path
+      user_path := USER_RPATH||PS||name||PS
+      quest_path := user_path || INVENTORY_DIR || PS || QUESTS_DIR 
+      stat(user_path || INVENTORY_DIR ) | { 	# if there is no inventory dir then create one
+	 mkdir(user_path || INVENTORY_DIR) | (
+	 write("user.icn: can't open ", user_path || INVENTORY_DIR ) &
+	 fail )
+	 }
+
+      stat(quest_path ) | {	# if there is no quests directories then create them
+	 (mkdir(quest_path ) &
+	  mkdir(quest_path || PS || ACTIVEQUESTS_DIR) & 
+	  mkdir(quest_path || PS || COMPLETEDQUESTS_DIR) ) | 
+	 (
+	 write("user.icn: can't open ", user_path || INVENTORY_DIR || PS || QUESTS_DIR ) &
+	 fail )
+	 }
+      return
    end
 
    initially(this_name,cveBuilder, isNPC_in)
@@ -280,4 +353,8 @@ class User(name,
       IP:=""
       VoicePort := 5000
       isNPC := \isNPC_in | "user"
+      active_quests_table := table()
+      quests_path := USER_RPATH||PS||name || PS || INVENTORY_DIR || PS || QUESTS_DIR || PS
+      
 end
+
