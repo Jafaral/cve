@@ -199,18 +199,20 @@ method get_quest(npc_name, pagelink)
 
    if questinvdialog.user_choice=="take quest" then{
       if world.user_inventory.add_new_quest(npc_name, quest) then
-         session.Write("\\npcmsg "|| npc_name || " QuestAccept")
+         session.Write("\\npcmsg "|| npc_name || " Quest Title=" ||
+				  quest.title || " Accept")
          questdialog := QuestDialog(quest)
          questdialog.show_modal()
          if quest.is_completed() & questdialog.user_choice=="ok" then{
             world.user_inventory.finish_quest(npc_name, quest)
-            session.Write("\\npcmsg " || quest.npc_name || 
-               " QuestDone " || quest.title  )
+	    session.Write("\\npcmsg " || npc_name || 
+			" Quest Title=" || quest.title  || " Done" ||
+			" Score=" || string(quest.get_user_score()))
             }
       }
    else{
       world.nsh_dialog.write_to_chat_win(" You chose to dismiss the quest: " || quest.title )
-      session.Write("\\npcmsg "|| npc_name || " QuestCancel")
+      session.Write("\\npcmsg "|| npc_name ||" Quest Title=" || quest.title || " Cancel")
       }
       
    world.TAvatars[npc_name].hideQuestHalo()
@@ -222,6 +224,7 @@ method do_netline(buffer)
    local TupdatedAvatars := table(), TupdatedNodes := table(), userarglist
    local UserCmd, parsed, avat, u, msg,whichDoor, doorName, dynStateString, t1
    local i, j, k,shape, avtname, onn, nnn, msg_from, msg_in, quest_web_page, s
+   local quest_title
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -390,28 +393,38 @@ method do_netline(buffer)
              if \(msg_from := tab(upto(':'))) then{
                 move(1)
                 tab(many(' '))
-                if ="QuestHalo" then{
-                   msg_in := &null
-                   world.TAvatars[msg_from].showQuestHalo()
-                   return
-                   }
-                else if ="QuestURL" then{
-                   move(1)
-                   quest_web_page := tab(0)
-                   #write(image(quest_web_page))
+		if ="Quest " then{
+		   if ="Title=" then{		# we have a quest title in this msg
+		      quest_title := tab(many(&letters))
+		      write("Title:",quest_title)
+		      move(1)				# skip the space after the quest title
+		      }
+		   case tab(many(&letters)) of{		# get the command and take the action
+		      "Halo" :{
+			 msg_in := &null
+			 world.TAvatars[msg_from].showQuestHalo()
+			 return
+			 }
+		      "URL":{
+			 move(1)			# skip "="
+			 quest_web_page := tab(0)
+			 #write(image(quest_web_page))
 
-                   if not(get_quest(msg_from, quest_web_page)) then
-                      world.nsh_dialog.write_to_chat_win(" error : the quest can't be retrieved!" )
+			 if not(get_quest(msg_from, quest_web_page)) then
+			 world.nsh_dialog.write_to_chat_win(" error : the quest can't be retrieved!" )
 
-                   msg_in := &null
-
-                   return
-                   }
-                else
-                   msg_in := msg_from ||" whispers: "|| tab(0)
-                }
-             }
-       }
+			 msg_in := &null
+			 return
+			 }
+		      default:{			# no need for this step, error checking for now
+			 msg_in := msg_from ||" whispers: "|| msg_in  
+			 world.nsh_dialog.write_to_chat_win(" error :" || msg_in )
+			 }
+		      } # case
+		   } # if "Quest "
+		} # if \(msg_from
+	     } # parsed[2]
+	 }
       "inform" : {
 	 #session.checkP2P(parsed[2])
 	 parsed[2] ? {
@@ -1061,9 +1074,9 @@ end
                     picked_avatar := tab(upto("-"))
                     if \picked_avatar then{
                        if find("npchalo") then
-                          session.Write("\\npcmsg "|| picked_avatar || " QuestLookFor")
+                          session.Write("\\npcmsg "|| picked_avatar || " Quest LookFor")
                        if find("npcquest") then
-                          session.Write("\\npcmsg "|| picked_avatar || " QuestGiveMe")
+                          session.Write("\\npcmsg "|| picked_avatar || " Quest GiveMe")
                        else
                           world.nsh_dialog.write_to_chat_win(" This is ", picked_avatar)
                        }
