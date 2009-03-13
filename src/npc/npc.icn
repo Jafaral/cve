@@ -7,7 +7,8 @@
 # The NPC's knowledge of other users' avatars 
 class NPCAvatar(
    name, x, y, z, angle, isNPC,  # from \move commands
-   current_quest_id, current_quest, level, score, 
+   current_quest_id, current_quest, level, score,
+   Tactive_quests,
    Tcompleted_quests  # key: quest_title    value: quest
    )
 
@@ -26,21 +27,26 @@ class NPCAvatar(
    end
    
    method add_active_quest(quest)
-      current_quest := quest
+      Tactive_quests[quest.title] := quest
    end
    
-   method cancel_active_quest()
+   method get_active_quest(quest_title)
+      return Tactive_quests[quest.title]
+   end
+   
+   method cancel_active_quest(quest_title)
       local q
-      current_quest := &null
-      return q
+      q := Tactive_quests[quest_title]
+      delete(Tactive_quests, quest_title)
+      return q   
    end
 
-   method finish_active_quest()
+   method finish_active_quest(quest_title)
       local q
-      if /current_quest then fail
-      Tcompleted_quests[current_quest.title]:=current_quest
-      q := current_quest
-      current_quest := &null
+      q := Tactive_quests[quest_title]
+      delete(Tactive_quests, quest_title)
+      if /q then fail
+      Tcompleted_quests[quest_title]:=q
       return q
    end
 
@@ -54,6 +60,7 @@ class NPCAvatar(
      
      current_quest_id := 0
      Tcompleted_quests := table()
+     Tactive_quests := table()
 end
 
 record InfoCard(name, title, home, visits, dob)
@@ -357,7 +364,7 @@ method tell_npc_command(avat_name, s)
 end
 
 method npc_command(s)
-   local reply, quest, chat_state, qL, quest_id, avat, msg, av_name, i
+   local reply, quest, quest_title, chat_state, qL, quest_id, avat, msg, av_name, i
    
    \s | fail
    s ? {
@@ -370,60 +377,69 @@ method npc_command(s)
    
    if /av_name then{
       write("Error: no avatar name! should never be here!")
+      fail
       }
-
-   if \(avat := Tavatars[av_name]) then
-      quest:=avat.current_quest
+   avat := Tavatars[av_name]
+   /avat := Tavatars[av_name] := NPCAvatar(av_name)
 
    write("NEW MSG: ", msg)
 
    msg ? {
       tab(many(' \t'))
-      if ="Quest" then{
-      case tab(many(&letters)) of{
-         "LookFor": {
-            if /quest then{
-               tell_npc_command(av_name, "QuestHalo" )
-               reply := "Click on the diamond to see the next available quest..."
-               }
-            else
-               reply := "You have to finish the quest " || 
-                  quest.title|| " you already have first "
-            }
-         "GiveMe" : {
-            /avat := Tavatars[av_name] := NPCAvatar(av_name)
-            quest := knowledge.get_quest(avat.get_next_quest_id())
+      if ="Quest " then{ 
 
-            if /quest | /(quest.page_link) then{
-               reply := "Sorry I do not have any quests right now! " ||
-                        "pleast try again later"
-               avat.go_back_quest_id()
-            }
-            else{
-               tell_npc_command(av_name,"QuestURL " || quest.page_link)
-               avat.add_active_quest(quest)
-               }
-            }
-         "Accept" : {
-            if \quest then
-               reply := "Good luck in your new quest: " || \(quest.title)
-            else
-               reply := " I can't seem to know this quest!"
-            }
-         "Cancel" : {
-            if /avat then fail 
-            if \(quest := avat.cancel_active_quest() ) then
-               reply := " Hope you take the quest (" || \(quest.title) || " ) soon"
-            else
-               reply := " I can't seem to know this quest!"
-            }
-         "Done" : {
-            if \(quest:=avat.finish_active_quest()) then
-               reply := " Congratulations for completing the quest " || \(quest.title)
-            else
-               reply := " I can't seem to know this quest!"
-            }
-         } # case
+	 if ="Title=" then{		# we have a quest title in this msg
+	    quest_title := tab(many(&letters))
+	    move(1)				# skip the space after the quest title
+	    }
+	 
+	 case tab(many(&letters)) of{		# get the command and take the action
+	 "LookFor": {
+	    if /quest then{
+	       tell_npc_command(av_name, "Quest Halo" )
+	       reply := "Click on the diamond to see the next available quest..."
+	       }
+	    else
+	       reply := "You have to finish the quest " || 
+	       quest.title|| " you already have first "
+	    }
+	 "GiveMe" : {
+	    quest := knowledge.get_quest(avat.get_next_quest_id())
+	    if /quest | /(quest.page_link) then{
+	       reply := "Sorry I do not have any quests right now! " ||
+	       "pleast try again later"
+	       avat.go_back_quest_id()
+	       }
+	    else{
+	       tell_npc_command(av_name,"Quest Title=" || quest.title || 
+					" URL=" || quest.page_link)
+	       avat.add_active_quest(quest)
+	       }
+	    }
+	 "Accept" : {
+	    quest:=avat.Tactive_quests[quest_title]	    
+	    if /quest then{
+	       quest := knowledge.get_quest(quest_title)
+	       if \quest then avat.add_active_quest(quest)
+	    }
+	    if \quest then
+	       reply := "Good luck in your new quest: " || \(quest.title)
+	    else
+	       reply := " I can't seem to know this quest! Good luck anyway"
+	    }
+	 "Cancel" : {
+	    if \(quest := avat.cancel_active_quest(quest_title) ) then
+	       reply := " Hope you take the quest (" || \(quest.title) || " ) soon"
+	    else
+	       reply := " I can't seem to know this quest!"
+	    }
+	 "Done" : {
+	    if \(quest:=avat.finish_active_quest(quest_title)) then
+	       reply := " Congratulations for completing the quest " || \(quest.title)
+	    else
+	       reply := " I can't seem to know this quest!"
+	    }
+	 } # case   
          } # if "Quest"
       } # msg
       
@@ -457,7 +473,7 @@ method conversation(cmd, s2)
    
 
    if /name_talking_to_me then
-      say(msg)
+      fail # say(msg)
    else{
       every reply := chat.update(name_talking_to_me, msg) do
          if \reply then{
@@ -523,8 +539,9 @@ method check_nearby(avat)
    else
    if close_to_avatar(avat) then{
       Tnearby_avatars[avat.name] := avat
-      say("hello " || avat.name)
-      write("---------------------------hello " || avat.name)
+      if /(avat.isNPC) then
+         say("hello " || avat.name)
+         #write("---------------------------hello " || avat.name)
       }
 end
 
