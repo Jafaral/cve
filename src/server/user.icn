@@ -189,7 +189,8 @@ class User(name,
    method create_user(new_password,firstname,lastname,emailid,affiliation)
       local db_fd, fd
 
-      mkdir(USER_RPATH||PS||name)
+      mkdir(USER_GLOBALPATH||PS||name)
+      mkdir(USER_LOCALPATH||PS||name)
       if fd := open(auth_f, "w") then {
         write(fd, new_password)
         close(fd)
@@ -210,9 +211,10 @@ class User(name,
    # remove_user: removes this user from the user and state dbs
    #
    method remove_user()
-      delDir(USER_RPATH||PS||name)
-      rename(DAT||PS||"users"||PS||name||PS||name||".avt",
-	     DAT||PS||"users"||PS||name||PS||name||".deleted")
+      delDir(USER_GLOBALPATH||PS||name)
+      delDir(USER_LOCALPATH||PS||name)
+      #rename(DAT||PS||"users"||PS||name||PS||name||".avt",
+      #     DAT||PS||"users"||PS||name||PS||name||".deleted")
    end
 
    method delDir(s)
@@ -262,7 +264,8 @@ class User(name,
            setPosition(AVATAR_ORIGIN_X, AVATAR_ORIGIN_Y, AVATAR_ORIGIN_Z,
 		       AVATAR_ANGLE, AVATAR_ORIGIN_NODE)
 
-           mkdir(USER_RPATH||PS||name)
+           stat(USER_GLOBALPATH||PS||name) | mkdir(USER_GLOBALPATH||PS||name)
+	   stat(USER_LOCALPATH||PS||name)  | mkdir(USER_LOCALPATH||PS||name)
            saveState() # added here to maintain referential integrity
 	               # between state and user databases
            check_quests_dir()
@@ -318,7 +321,7 @@ class User(name,
 #
    method check_quests_dir()
       local user_path, quest_path
-      user_path := USER_RPATH||PS||name||PS
+      user_path := USER_GLOBALPATH||PS||name||PS
       quest_path := user_path || INVENTORY_DIR || PS || QUESTS_DIR 
       stat(user_path || INVENTORY_DIR ) | { 	# if there is no inventory dir then create one
 	 mkdir(user_path || INVENTORY_DIR) | (
@@ -346,15 +349,15 @@ class User(name,
       def_cmd := def_user := def_group := ""
       user_db := USER_DB
       state_db := STATE_DB
-      auth_f := USER_RPATH||PS||name||PS||name||".auth"
-      state_f := USER_RPATH||PS||name||PS||name||".state"
-      reg_f := USER_RPATH||PS||name||PS||name||".reg"
+      auth_f := USER_GLOBALPATH||PS||name||PS||name||".auth"
+      state_f := USER_LOCALPATH||PS||name||PS||name||".state"
+      reg_f := USER_GLOBALPATH||PS||name||PS||name||".reg"
       loadState()
       IP:=""
       VoicePort := 5000
       isNPC := \isNPC_in | "user"
       active_quests_table := table()
-      quests_path := USER_RPATH||PS||name || PS || INVENTORY_DIR || PS || QUESTS_DIR || PS
+      quests_path := USER_GLOBALPATH ||PS|| name ||PS|| INVENTORY_DIR ||PS|| QUESTS_DIR ||PS
       
 end
 
