@@ -484,6 +484,7 @@ class World(
    
    method change_world_model(new_dat)
       if \new_dat then DAT := new_dat
+      USER_LOCALPATH := DAT ||PS|| "users"
       # used to look in .. and ../.. but now we chdir up beforehand
       texture_path  := []
 
@@ -494,20 +495,22 @@ class World(
 	 put(texture_path, DAT || PS || "textures" || PS)
 	 put(texture_path, "dat" || PS || "textures" || PS)
 
-      if stat(DAT || PS || "users") then
-	avatar_path     :=  DAT || PS || "users" || PS
+      #if stat(DAT || PS || "users") then
+	#avatar_path     :=  DAT || PS || "users" || PS
 
       # Intialize the Client Scene graph here....      
       initSceneGraph()
-      nsh_dialog.image_2.set_filename(DAT || PS || "images" || PS ||"logo.gif")
-      nsh_dialog.image_5.set_filename(DAT || PS || "images" || PS || "map.gif")
-      nsh_dialog.image_5.set_scale_up()
+      if \nsh_dialog.image_2 then{
+	 nsh_dialog.image_2.set_filename(DAT || PS || "images" || PS ||"logo.gif")
+	 nsh_dialog.image_5.set_filename(DAT || PS || "images" || PS || "map.gif")
+	 nsh_dialog.image_5.set_scale_up()
+	 world.nsh_dialog.VCSC_tab.children[1].set_label(MODEL_NAME)
+	 }
       nsh_dialog.teleport_home()
-
-      world.nsh_dialog.VCSC_tab.children[1].set_label(MODEL_NAME)
-      
+     
       cltSceneGraph.determineCurrRoom(\ (nsh_dialog.x),
 				      \ (nsh_dialog.z), \ (nsh_dialog.y))
+      NeedsRefresh()
 
    end
 
@@ -562,8 +565,8 @@ initially
    put(texture_path, DAT || PS || "textures" || PS)
    put(texture_path, "dat" || PS || "textures" || PS)
 
-   if stat(DAT || PS || "users") then
-     avatar_path     :=  DAT || PS || "users" || PS
+   if stat(USER_GLOBALPATH) then
+     avatar_path     :=  USER_GLOBALPATH || PS
 
    current_texture :=  &null
 

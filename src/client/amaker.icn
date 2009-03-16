@@ -77,7 +77,7 @@ procedure newuser()
    result := &null
 
    # FILE1: CHECK FOR EXISTENCE OF uid.avt AND GET ITS SIZE
-   avatar_definition := DAT || PS || "users" || PS || username || PS ||
+   avatar_definition := output_path || username || ps ||
        username || ".avt"   
 
    transmit.sendTransfer( avatar_definition,srv ) # send \transfer filename filesize
@@ -593,7 +593,7 @@ method handle_check2(ev)
       fail
     }
    else {
-      txt := DAT || "/users/" || uid || "/" || uid || ".avt"
+      txt := output_path || uid || ps || uid || ".avt"
       if stat(txt) then {
 write("yes, I statted ", txt)
 	 unvalidu := 1
@@ -725,8 +725,9 @@ write("yes, I statted ", txt)
          height:=0.6
       else
          height:=0.8
-      mkdir (DAT || "/users/" || username)
-      txt := DAT || "/users/" || username || "/" || username || ".avt"
+      mkdir ( output_path || username)
+      mkdir ( DAT ||ps|| "users" ||ps|| username)
+      txt := output_path || username ||ps|| username || ".avt"
            
       if f := open(txt, "w") then {
 
@@ -766,8 +767,7 @@ write("yes, I statted ", txt)
 	 facecontent := "There was no face."
 	 }
  
-     facedestination := DAT || PS || "users" || PS ||
-	 username ||PS|| username || ".gif"
+     facedestination := output_path || username ||ps|| username || ".gif"
       if facefile1 := open(facedestination,"uw") then {
 write("writing ", *facecontent, " bytes to ", facedestination)
 	 writes(facefile1,facecontent)
@@ -776,7 +776,7 @@ write("writing ", *facecontent, " bytes to ", facedestination)
 	 }
 	 
 	 if new_3dmodel_filename~=="default" then{
-	    if system("cp " || new_3dmodel_filename || " " || DAT || PS || "users" || PS || username) then
+	    if system("cp " || new_3dmodel_filename || " " || output_path || username) then
 	       write("3D model file copied successfully")
 	    else
 	       write("Error: copying 3D model file failed")
@@ -1289,9 +1289,9 @@ initially(a[])
    $else
       ps := "\\"
    $endif
-   output_path := DAT ||ps||"users"||ps
+   output_path := "dat" ||ps||"users"||ps
    pic_path :=    DAT ||ps||"textures"||ps
-   pass_path :=   DAT ||ps||"users"
+   pass_path :=   "dat" ||ps||"users"
 
    username:=(getenv("USER"|"USERNAME")|"")
    password:="guest"
