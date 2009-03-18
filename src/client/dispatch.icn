@@ -155,7 +155,7 @@ method connect_http(pagelink)
 end
 
 # retrieves the quest resides at pagelink (http connection to pagelink)
-method get_quest(npc_name, pagelink)
+method get_quest(npc_name, pagelink, is_active_quest)
    local buffer, buffer2, con, L, quest, questinvdialog
 
    if /(con := connect_http(pagelink)) then fail
@@ -195,13 +195,19 @@ method get_quest(npc_name, pagelink)
          }
       }
 
+   # already in my inventory, just got it from the server
+   if \is_active_quest then{       
+      world.user_inventory.add_new_quest(npc_name, quest)
+      return quest
+      }
+    
    questinvdialog := QuestInvitationDialog(quest)
    questinvdialog.show_modal()
 
    if questinvdialog.user_choice=="take quest" then{
       if world.user_inventory.add_new_quest(npc_name, quest) then
          session.Write("\\npcmsg "|| npc_name || " Quest Title=" ||
-				  quest.title || " Accept")
+				  quest.title || " Accept " || pagelink)
          questdialog := QuestDialog(quest)
          questdialog.show_modal()
          if quest.is_completed() & questdialog.user_choice=="ok" then{
@@ -225,7 +231,7 @@ method do_netline(buffer)
    local TupdatedAvatars := table(), TupdatedNodes := table(), userarglist
    local UserCmd, parsed, avat, u, msg,whichDoor, doorName, dynStateString, t1
    local i, j, k,shape, avtname, onn, nnn, msg_from, msg_in, quest_web_page, s
-   local quest_title
+   local quest_title, is_active_quest
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -397,7 +403,6 @@ method do_netline(buffer)
 		if ="Quest " then{
 		   if ="Title=" then{		# we have a quest title in this msg
 		      quest_title := tab(many(&letters))
-		      write("Title:",quest_title)
 		      move(1)				# skip the space after the quest title
 		      }
 		   case tab(many(&letters)) of{		# get the command and take the action
@@ -408,10 +413,12 @@ method do_netline(buffer)
 			 }
 		      "URL":{
 			 move(1)			# skip "="
+			 if ="Active "then
+			    is_active_quest := 1
 			 quest_web_page := tab(0)
 			 #write(image(quest_web_page))
 
-			 if not(get_quest(msg_from, quest_web_page)) then
+			 if not(get_quest(msg_from, quest_web_page, is_active_quest)) then
 			 world.nsh_dialog.write_to_chat_win(" error : the quest can't be retrieved!" )
 
 			 msg_in := &null
