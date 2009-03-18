@@ -151,7 +151,7 @@ method get_net_line(con)
 
    if not (buffer2 := Tsock_pendingin[con] || ready(con)) then {
       write("failed network traffic :", image(con))
-      con := &null
+      n := &null
          fail
       }
 
@@ -394,6 +394,20 @@ method npc_command(s)
 	    }
 	 
 	 case tab(many(&letters)) of{		# get the command and take the action
+	 "Info": {   	# info coming from the server about the quest I just gave to the client
+	    move(1)	# for now that means I have to send a new quest
+	    quest := knowledge.get_quest(avat.get_next_quest_id())
+	    if /quest | /(quest.page_link) then{
+	       reply := "Sorry I do not have any quests right now! " ||
+	       "pleast try again later"
+	       avat.go_back_quest_id()
+	       }
+	    else{
+	       tell_npc_command(av_name,"Quest Title=" || quest.title || 
+	       " URL=" || quest.page_link)
+	       avat.add_active_quest(quest)
+	       }
+	    }
 	 "LookFor": {
 	    if /quest then{
 	       tell_npc_command(av_name, "Quest Halo" )
