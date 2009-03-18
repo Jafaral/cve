@@ -251,7 +251,17 @@ class Server(listen_UDP_sock,
          # use getRecipientUsers and sentToSelected
 
          sendtoMany( driver.socket, message, "avatar", 0)
-
+	 
+	 #
+	 # Tell the user about his active quests
+	 #
+	 new_user := Tusername_user[driver.user.name]
+	 every q := !(new_user.active_quests_table) do{
+	    message := "\\npcmsg " || 
+	       (if \q.npc_name then ( q.npc_name||":") else "") ||
+	       "Quest Title="|| q.title || " URL Active " || q.url
+	    driver.pending_output ||:= message || "\n"
+	    }
 
          #
          # Create everyone else's avatar on new user's client
@@ -1995,7 +2005,12 @@ end
    #
    method npcmsg(source, args)
       local recipient, message, params, rec_obj, sock_to, i, quest_title, qscore
-
+   
+      if find("Quest Clear", args) then{
+	 \(Tusername_user[source]).clear_all_quests()
+	 return
+      }
+      
       params := Cmds.SplitArgs(args)
 
       recipient := params[2]
@@ -2028,8 +2043,8 @@ end
 	       if ="Title=" then{		# we have a quest title in this msg
 		  quest_title := tab(many(&letters))
 		  move(1)				# skip the space after the quest title
-		  if ="Accept" then
-		     Tusername_user[source].add_quest(recipient, quest_title)
+		  if ="Accept " then
+		     Tusername_user[source].add_quest(recipient, quest_title, tab(0))
 		  else if ="Done" then{
 		     =" Score="
 		     qscore := tab(many(&letters)) | 0
@@ -2525,7 +2540,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.17 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.18 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
