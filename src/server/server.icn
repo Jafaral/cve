@@ -2032,30 +2032,37 @@ end
                    "say", source)
          return
       }
-
+      
+      message ? {
+	 if ="Quest " then{
+	    if ="Title=" then{		# we have a quest title in this msg
+	       quest_title := tab(many(&letters))
+	       move(1)				# skip the space after the quest title
+	       if ="URL" then{
+		  if reason_cant_take_quest := 
+		     Tusername_user[recipient].can_not_take_quest(source, quest_title)
+		     then{
+			message := "Quest Title=" || quest_title || 
+				    " Info " || reason_cant_take_quest
+			sendtoOne(source, message, "npcmsg",recipient )
+			fail
+		     }
+	       }
+	       else if ="Accept " then
+		  Tusername_user[source].add_quest(recipient, quest_title, tab(0))
+	       else if ="Done" then{
+		  =" Score="
+		  qscore := tab(many(&letters)) | 0
+		  Tusername_user[source].complete_quest(recipient, quest_title, qscore)
+		  }
+	       else if ="Cancel" then
+		  Tusername_user[source].cancel_quest(recipient, quest_title)
+	    } # if ="Title"
+	 } # if ="Quest "
+      } # message ?
 
       if rec_obj := getUser(recipient) then {
-         sock_to := Tuser_sock[rec_obj]
          sendtoOne(recipient, message, "npcmsg", source)
-	 
-	 message ? {
-	    if ="Quest " then{
-	       if ="Title=" then{		# we have a quest title in this msg
-		  quest_title := tab(many(&letters))
-		  move(1)				# skip the space after the quest title
-		  if ="Accept " then
-		     Tusername_user[source].add_quest(recipient, quest_title, tab(0))
-		  else if ="Done" then{
-		     =" Score="
-		     qscore := tab(many(&letters)) | 0
-		     Tusername_user[source].complete_quest(recipient, quest_title, qscore)
-		     }
-		  else if ="Cancel" then
-		     Tusername_user[source].cancel_quest(recipient, quest_title)
-		  }
-	       } # if "Quest "
-	    return
-	    } # message ?
          }
       else {
          sendtoOne(source, "no such user is online: " || recipient, "npcmsg", source)
@@ -2540,7 +2547,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.18 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.19 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
