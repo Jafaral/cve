@@ -9,24 +9,24 @@ procedure main()
    
    logHandler := Logger()
 
-   logHandler.logit("watchdog: unicrond watchdog monitoring initiated")
+   logHandler.logit("watchdog: cved watchdog monitoring initiated")
 
    change_dir()
 
    repeat {
-      # if the unicrond server on localhost
+      # if the cved server on localhost
       # is showing signs of life then leave
       # it alone
       if heartbeat() then {
-         logHandler.logit("watchdog: unicrond is running and healthy")
+         logHandler.logit("watchdog: cved is running and healthy")
       }
       else {
-         logHandler.logit("watchdog: unicrond is not responding")
+         logHandler.logit("watchdog: cved is not responding")
          logHandler.logit("watchdog: attempting to kill it")
-         system("sh stop-unicrond")
+         system("sh stop-cved")
          
          logHandler.logit("watchdog: attempting to restart it")
-         system("sh start-unicrond")
+         system("sh start-cved")
       }
 
       logHandler.logit("watchdog: going to sleep for " ||
@@ -41,9 +41,9 @@ procedure heartbeat()
    if connID := open( "localhost:" || DEFAULT_PORT, "n" ) then {
       logHandler.logit("heartbeat(): some network entity responded")
 
-      logHandler.logit("heartbeat(): probing to find out if it is unicrond")
+      logHandler.logit("heartbeat(): probing to find out if it is cved")
       if uptime := login(connID, SYSTEM_ID, SYSTEM_PASS) then {
-         logHandler.logit("heartbeat(): unicrond identity confirmed; _
+         logHandler.logit("heartbeat(): cved identity confirmed; _
 			  uptime follows")
          logHandler.logit("heartbeat(): " || uptime)
          return
@@ -70,7 +70,7 @@ procedure login(connID, userid, passwd)
       if message == "Valid" then {
          logHandler.logit("login(): login successfull")
          write(connID, "\\uptime ") | 
-            logHandler.logit("login(): write to unicrond failed")
+            logHandler.logit("login(): write to cved failed")
 
          uptime := read(connID)
          if logout(connID) then
