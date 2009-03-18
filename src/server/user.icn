@@ -17,7 +17,7 @@ $define QUESTS_DIR "quests"
 $define ACTIVEQUESTS_DIR "active"
 $define COMPLETEDQUESTS_DIR "completed"
 
-record npc_quest ( npc_name ,title, score, qtime, qdate)
+record npc_quest ( npc_name ,title, score, qtime, qdate, url)
 
 class User(name,
 	   position,
@@ -268,17 +268,70 @@ class User(name,
 	   stat(USER_LOCALPATH||PS||name)  | mkdir(USER_LOCALPATH||PS||name)
            saveState() # added here to maintain referential integrity
 	               # between state and user databases
-           check_quests_dir()
 	   fail
 	   
       }
       
-
-      check_quests_dir()
       tblAvatars := \(cveBuilder.parseplace("",fd))
       setPosition( tblAvatars["x"], tblAvatars["y"], tblAvatars["z"],
                    tblAvatars["angle"], tblAvatars["node"] )
    end
+   
+   method load_active_quests()
+      local activeq_list, f_list, npc_name, q_title, score, qclock, qdate, q, qf, q_url
+      check_quests_dir()
+      /active_quests_table := table()
+      f_list := open ( quests_path || ACTIVEQUESTS_DIR ) |{  
+	 write("Can't open:", quests_path || ACTIVEQUESTS_DIR) 
+	 fail
+	 }
+      
+      
+      every  q := ("." ~== (".." ~== !f_list)) do{
+	 q ? {
+	    npc_name := tab(upto('-'))
+	    write(npc_name)
+	    move(1)
+	    q_title := tab(upto('.'))
+	    write(q_title)
+	    }
+	    
+	 # open the file and read quest data. see the method add_quest below
+	 # to see what format the file has
+	 qf:=open(quests_path || ACTIVEQUESTS_DIR || PS || q, "r")   | { write("can't open :", q); next }
+	 score := read(qf)
+	 score := integer(score[7:0])
+	 qclock := read(qf)
+	 qclock:=qclock[14:0]
+	 qdate := read(qf)	 
+	 qdate:=qdate[14:0]
+	 q_url := read(qf)
+	 close(qf)
+	 
+	 active_quests_table[npc_name||"-"||q_title] := npc_quest( npc_name, q_title, score, qclock, qdate, q_url )
+      }
+	 
+      close(f_list)
+      
+   end
+   
+   method clear_all_quests()
+      active_quests_table := table()
+      clear_quests( quests_path || ACTIVEQUESTS_DIR )
+      clear_quests( quests_path || COMPLETEDQUESTS_DIR )
+   end
+   
+   method clear_quests(qpath)
+      local f_list, q
+      f_list := open ( qpath ) |{  
+	 write("Can't open:", qpath ) 
+	 fail
+	 }
+      every  q:=  ("." ~== (".." ~== !f_list)) do
+	  remove(qpath ||PS|| q)  
+
+      close(f_list)      
+   end   
    
    method can_take_quest(npc_name, q_title)
       return
@@ -291,15 +344,16 @@ class User(name,
       remove(quests_path || ACTIVEQUESTS_DIR || PS || questfname || ".qst")
    end
 
-   method add_quest(npc_name, q_title)
+   method add_quest(npc_name, q_title, q_url)
       local newquest , f
       newquest := npc_name || "-" || q_title
-      active_quests_table[newquest] := npc_quest( npc_name, q_title, 0, &clock, &date )
+      active_quests_table[newquest] := npc_quest( npc_name, q_title, 0, &clock, &date, q_url)
       f:= open(quests_path || ACTIVEQUESTS_DIR || PS || newquest || ".qst", "c" ) | 
 	    ( write("can't create quest file:", newquest||".qst") & fail )
-      write(f, "score: ", 0) # score
+      write(f, "score:", 0) # score
       write(f, "time started:", active_quests_table[newquest].qtime)
       write(f, "date started:", active_quests_table[newquest].qdate)     
+      write(f, q_url)
       close(f)       
    end
    
@@ -355,9 +409,8 @@ class User(name,
       loadState()
       IP:=""
       VoicePort := 5000
-      isNPC := \isNPC_in | "user"
-      active_quests_table := table()
+      isNPC := \isNPC_in | "user"      
       quests_path := USER_GLOBALPATH ||PS|| name ||PS|| INVENTORY_DIR ||PS|| QUESTS_DIR ||PS
-      
+      load_active_quests()      
 end
 
