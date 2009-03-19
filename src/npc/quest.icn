@@ -481,8 +481,22 @@ method parse(line)
             write(s)
             }
 
+         "session" : {
+             if tab(find("<pre>")+5) then{
+                answer := remove_tags(line)
+                /answer := ""
+                }
+             if tab(find("</pre>")) then{
+                program_output := answer
+                write("quest session output: ", answer )
+                }
+             else if \answer then{
+                s := remove_tags(line)
+                if \s then answer ||:= s
+                }
+             }
          "program output" : {
-             if tab(find("<dd>")+4) then{
+             if tab(find("<pre>")+5) then{
                 answer := remove_tags(line)
                 /answer := ""
                 }
@@ -490,9 +504,9 @@ method parse(line)
                 program_output := answer
                 write("quest program output: ", answer )
                 }
-             else{
+             else if \answer then {
                 s := remove_tags(line)
-                if \s then answer ||:= s
+                if \s & \answer then answer ||:= s
                 }
             }            
          "quiz" : {
