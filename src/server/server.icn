@@ -259,7 +259,7 @@ class Server(listen_UDP_sock,
 	 every q := !(new_user.active_quests_table) do{
 	    message := "\\npcmsg " || 
 	       (if \q.npc_name then ( q.npc_name||":") else "") ||
-	       "Quest Title="|| q.title || " URL Active " || q.url
+	       "Quest Title("|| q.title || ") URL Active " || q.url
 	    driver.pending_output ||:= message || "\n"
 	    }
 
@@ -2035,15 +2035,15 @@ end
       
       message ? {
 	 if ="Quest " then{
-	    if ="Title=" then{		# we have a quest title in this msg
-	       quest_title := tab(many(&letters))
-	       move(1)				# skip the space after the quest title
+	    if ="Title(" then{		# we have a quest title in this msg
+	       quest_title := tab(upto(')'))
+	       move(2)				# skip ") " after the quest title
 	       if ="URL" then{
 		  if reason_cant_take_quest := 
 		     Tusername_user[recipient].can_not_take_quest(source, quest_title)
 		     then{
-			message := "Quest Title=" || quest_title || 
-				    " Info " || reason_cant_take_quest
+			message := "Quest Title(" || quest_title || 
+				    ") Info " || reason_cant_take_quest
 			sendtoOne(source, message, "npcmsg",recipient )
 			fail
 		     }
@@ -2547,7 +2547,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.19 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.20 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
