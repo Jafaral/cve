@@ -206,20 +206,20 @@ method get_quest(npc_name, pagelink, is_active_quest)
 
    if questinvdialog.user_choice=="take quest" then{
       if world.user_inventory.add_new_quest(npc_name, quest) then
-         session.Write("\\npcmsg "|| npc_name || " Quest Title=" ||
-				  quest.title || " Accept " || pagelink)
+         session.Write("\\npcmsg "|| npc_name || " Quest Title(" ||
+				  quest.title || ") Accept " || pagelink)
          questdialog := QuestDialog(quest)
          questdialog.show_modal()
          if quest.is_completed() & questdialog.user_choice=="ok" then{
             world.user_inventory.finish_quest(npc_name, quest)
 	    session.Write("\\npcmsg " || npc_name || 
-			" Quest Title=" || quest.title  || " Done" ||
+			" Quest Title(" || quest.title  || ") Done" ||
 			" Score=" || string(quest.get_user_score()))
             }
       }
    else{
       world.nsh_dialog.write_to_chat_win(" You chose to dismiss the quest: " || quest.title )
-      session.Write("\\npcmsg "|| npc_name ||" Quest Title=" || quest.title || " Cancel")
+      session.Write("\\npcmsg "|| npc_name ||" Quest Title(" || quest.title || ") Cancel")
       }
       
    world.TAvatars[npc_name].hideQuestHalo()
@@ -401,9 +401,9 @@ method do_netline(buffer)
                 move(1)
                 tab(many(' '))
 		if ="Quest " then{
-		   if ="Title=" then{		# we have a quest title in this msg
-		      quest_title := tab(many(&letters))
-		      move(1)				# skip the space after the quest title
+		   if ="Title(" then{		# we have a quest title in this msg
+		      quest_title := tab(upto(')'))
+		      move(2)				# skip ") " after the quest title
 		      }
 		   case tab(many(&letters)) of{		# get the command and take the action
 		      "Halo" :{
