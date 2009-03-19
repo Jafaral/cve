@@ -23,10 +23,13 @@ procedure main()
       else {
          logHandler.logit("watchdog: cved is not responding")
          logHandler.logit("watchdog: attempting to kill it")
-         system("sh stop-cved")
+         i := system("sh stop-cved")
+         logHandler.logit("stop-cved returned " || image(i))
          
          logHandler.logit("watchdog: attempting to restart it")
-         system("sh start-cved")
+
+         ii := system("sh start-cved")
+         logHandler.logit("start-cved returned " || image(ii))
       }
 
       logHandler.logit("watchdog: going to sleep for " ||
@@ -72,7 +75,11 @@ procedure login(connID, userid, passwd)
          write(connID, "\\uptime ") | 
             logHandler.logit("login(): write to cved failed")
 
-         uptime := read(connID)
+         if not (uptime := read(connID)) then {
+	    logHandler.logit("net reset when uptime was requested")
+	    close(connID)
+	    fail
+	    }
          if logout(connID) then
             return uptime
       }
