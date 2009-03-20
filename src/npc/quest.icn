@@ -414,11 +414,11 @@ method parse(line)
       }
 
    line ?{
-   if find("<dt>") then{
+   if find("<dt>") then{   # we might be entering a new section
       write ("########## : ", line)
-      word := map(get_first_word(line))
-      
-      if word ==="program" then word := map(get_first_word(line, 2))
+      word := map(\get_first_word(line))
+      #write (" WORD is :", image(word))
+      if word ==="program" then word := map(\get_first_word(line, 2))
 
       if member(sections, word) then{
          parsestate := word
@@ -431,10 +431,11 @@ method parse(line)
                write("*************** pass score :", image(d) )
                if \d then
                   quiz.pass_score := integer(d)
+	       which_type := "short answer"
                }
-            "demo" : {
-               demo := Quiz()
-               }
+            "demo" : { demo := Quiz(); which_type := "short answer" }
+	    "program output" : { which_type := "java" }
+	    "session" : { which_type := "session" }
             }#case
          return
          }
@@ -459,9 +460,6 @@ method parse(line)
             if find("<li>") then{
                put(steps_list, remove_tags(line))
                write("quest step: ", steps_list[-1] )
-               if find("submit" | "Submit", steps_list[-1] ) then{
-                   which_type := "java"
-                   }
                }
             }
          "rewards" : {
@@ -481,43 +479,33 @@ method parse(line)
             write(s)
             }
 
-         "session" : {
+         "program output" | "session" : {
              if tab(find("<pre>")+5) then{
                 answer := remove_tags(line)
                 /answer := ""
                 }
              if tab(find("</pre>")) then{
                 program_output := answer
-                write("quest session output: ", answer )
-                }
-             else if \answer then{
-                s := remove_tags(line)
-                if \s then answer ||:= s
-                }
-             }
-         "program output" : {
-             if tab(find("<pre>")+5) then{
-                answer := remove_tags(line)
-                /answer := ""
-                }
-             if tab(find("</pre>")) then{
-                program_output := answer
-                write("quest program output: ", answer )
+		write(parsestate || " Done : ", answer )
                 }
              else if \answer then {
                 s := remove_tags(line)
-                if \s & \answer then answer ||:= s
+                if \s & \answer then answer ||:= "\n" || s
                 }
             }            
          "quiz" : {
 	    if quiz.parse(line) === "done" then{
+	       write("quiz parsing done--------------------------------------------------------")
 	       parsestate :=""
 	       if quiz.pass_score=-1 then 
 		  quiz.pass_score := quiz.question_count()
 	       }
             }
          "demo" : {
-	    if demo.parse(line) === "done" then parsestate :=""
+	    if demo.parse(line) === "done" then{
+	       parsestate :=""
+	       write("demo parsing done==========================================================")
+	    }
 	    }
           } # case
        }
