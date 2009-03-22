@@ -96,19 +96,19 @@ method parse(line)
 	 else{
 	    if \ansOption then{ 
 	       put(mcOption_list, ansOption)
-	       write("MC Option : ", ansOption, "    *MC:", *mcOption_list)
+	       #write("MC Option : ", ansOption, "    *MC:", *mcOption_list)
 	       ansOption := &null
 	       }
 	    add_question_answer(QuestionAnswer(question,answer, mcOption_list, "MC"))
 	    }
-	 write("-----------------------------------------------------")
-	 write("quest quiz QA:", image(mc_flag))
-	 write( "QUESTION:", question)
-	 write("ANSWER: ", answer)
-	 if  \mc_flag then{ 
-	    write("    *MC :", *mcOption_list)
-	    every write( " - " , !mcOption_list)
-	    }
+	 #write("-----------------------------------------------------")
+	 #write("quest quiz QA:", image(mc_flag))
+	 #write( "QUESTION:", question)
+	 #write("ANSWER: ", answer)
+	 #if  \mc_flag then{ 
+	 #   write("    *MC :", *mcOption_list)
+	 #   every write( " - " , !mcOption_list)
+	 #   }
 	 }
       parsestate := "question"
       question := &null
@@ -145,7 +145,7 @@ method parse(line)
 		  question := question[1:i-1]
 		  mc_flag := 1
 		  mcOption_list := []
-		  write("multiple choice question!!!!!!")
+		  #write("multiple choice question!!!!!!")
 		  }
 	       }
 	    }
@@ -404,7 +404,50 @@ method check_answer(ans)
    return quest_source.check_answer(ans)
 end
 
+#
+# break down line to multiple lines by inserting 
+# \n before each item in the set linesep
+#
+method split(line)
+   local tmp, sep, is_sep
+   static linesep
+   initial linesep := set("<dt>", "<dd>", "<pre>")
+
+   line ? {
+      tmp := tab(upto('<') | 0)
+      while not(pos(0)) do{
+	 every sep := !linesep do
+	    if =sep then{ 
+	       tmp ||:= "\n" || sep
+	       is_sep := 1
+	       break
+	       }
+	    
+	 if \is_sep then
+	    is_sep := &null 
+	 else{
+	    tmp ||:=move(1)
+	 }
+	 tmp ||:= tab(upto('<') | 0)
+	 }# while
+      } # line ?
+   
+   return trim(tmp, " \n", 0)
+end
+
 method parse(line)
+   local line2
+   line := split(line)
+   line ? {
+      while not(pos(0)) do{
+	 line2 := tab(upto('\n') | 0)
+         if \line2 then parse2(line2)
+	 move(1)
+	 }
+      }
+end
+
+method parse2(line)
    local word, cat, d, s
    static parsestate, sections, answer
    initial {
@@ -415,7 +458,7 @@ method parse(line)
 
    line ?{
    if find("<dt>") then{   # we might be entering a new section
-      write ("########## : ", line)
+      #write ("########## : ", line)
       word := map(\get_first_word(line))
       #write (" WORD is :", image(word))
       if word ==="program" then word := map(\get_first_word(line, 2))
