@@ -5,9 +5,9 @@
 #
 
 #
-#  removes html tags from s and returns the result trimmed
+#  removes html tags from s and returns the result trimmed if trim_set is given
 #
-procedure remove_tags(s)
+procedure remove_tags(s, trim_set)
    local s2, i
    s2 := ""
    s ||:="<>"
@@ -18,7 +18,10 @@ procedure remove_tags(s)
          move(1)
          }
      } # s
-   return trim(s2,' \t',0)
+
+   if \trim_set then return trim(s2,trim_set,0)
+
+   return s2
 end
 
 #
@@ -83,16 +86,18 @@ class Quiz(
    )
 
 method parse(line)
-   local i
+   local i, s
    static parsestate, question, answer, mcOption_list, mc_flag, ansOption
    initial {
       parsestate:=""
       }
-   
+
     if find("/dl" | "<dt>", line) then{
        if \question & ( \answer | \mcOption_list) then{
-	 if /mc_flag then
-	    add_question_answer(QuestionAnswer(question,answer))
+	 if /mc_flag then{
+	    if trim(question, ' \t')~==="" & trim(question, ' \t')~==="" then
+	       add_question_answer(QuestionAnswer(question,answer))
+	    }
 	 else{
 	    if \ansOption then{ 
 	       put(mcOption_list, ansOption)
@@ -120,7 +125,7 @@ method parse(line)
 	 return "done"	 
       }
    else if find("<dd>", line) & \question then{
-      if /mc_flag then 
+      if /mc_flag then
 	 parsestate := "answer"
       else if \ansOption then{ 
 	 put(mcOption_list, ansOption)
@@ -133,10 +138,9 @@ method parse(line)
       case parsestate of{
 	 "question" : {
 	    if /question then
-	       question := remove_tags(line)
-	    else
-	       question ||:= " " ||  remove_tags(line)
-	    
+	       question := remove_tags(line, ' \t')
+	    else	       
+	       question ||:= " " || remove_tags(line, ' \t')
 	    if question[-1] ===")" then{
 	       i:=*question-1
 	       while i>1 & question[i]~=="(" do i-:=1
@@ -151,15 +155,15 @@ method parse(line)
 	    }
 	 "answer": {
 	    if /answer then 
-	       answer := remove_tags(line)
+	       answer := remove_tags(line, ' \t')
 	    else 
-	       answer ||:= " " || remove_tags(line)
+	       answer ||:= " " || remove_tags(line, ' \t')
 	    }
 	 "mc" : {
 	    if /ansOption then 
-	       ansOption := remove_tags(line)
+	       ansOption := remove_tags(line, ' \t')
 	    else 
-	       ansOption ||:= " " || remove_tags(line)
+	       ansOption ||:= " " || remove_tags(line, ' \t')
 
 	    if ansOption[-1] ===")" then{
 	       i:=*ansOption-1
@@ -219,6 +223,8 @@ end
 
 method check_answer(ans)
    local setA, setAns, setRes, word
+   static set_exclude
+   initial set_exclude := set("the", "a", "or", "and", "it", "at", "an")
    if /current_question | /ans then fail
    
    current_question.user_ans := ans
@@ -252,7 +258,7 @@ method check_answer(ans)
          }
       } # ans ?
 
-   setRes := setA -- setAns -- set("the", "a", "or", "and", "it", "at", "an")
+   setRes := setA -- setAns -- set_exclude
 
    if (*setA - *setRes) / *setA > 0.66 then 	# (correct answer!)
       # if the user's answer is .66 or more similar to the question answer
@@ -411,7 +417,7 @@ end
 method split(line)
    local tmp, sep, is_sep
    static linesep
-   initial linesep := set("<dt>", "<dd>", "<pre>")
+   initial linesep := set("<dt>", "<dd>")
 
    line ? {
       tmp := tab(upto('<') | 0)
@@ -432,11 +438,15 @@ method split(line)
 	 }# while
       } # line ?
    
-   return trim(tmp, " \n", 0)
+   return trim(tmp, '\n', 1)	# we don't want "\n" at the beginning of the line
 end
 
 method parse(line)
    local line2
+   if line=="" then { 
+      parse2(line)
+      return
+      }
    line := split(line)
    line ? {
       while not(pos(0)) do{
@@ -488,20 +498,26 @@ method parse2(line)
    line ? {
       case parsestate of{
          "name" : {
-            title := remove_tags(line)
-            write("quest name: ", title )
-            }
+            
+	    s := remove_tags(line, ' \t')
+	    if s~==="" then{
+	       title :=s
+	       write("quest name: ", title )
+	       }
+	    }
          "summary" : {
-            summary := remove_tags(line)
+            s := remove_tags(line)
+	    if \s then summary ||:= " " || s
             write("quest summary: ", summary )
             }
          "requires" : {
-            require_list := remove_tags(line)
+	    s := remove_tags(line, ' \t')
+	    if \s then require_list ||:= " " || s
             write("quest requires: ", require_list )
             }
          "steps" : {
             if find("<li>") then{
-               put(steps_list, remove_tags(line))
+	       put(steps_list, remove_tags(line, ' \t'))
                write("quest step: ", steps_list[-1] )
                }
             }
@@ -519,12 +535,12 @@ method parse2(line)
             s := remove_tags(line)
             /s :=""
             put(reading, s)
-            write(s)
+            #write("quest reading: ",s)
             }
 
          "program output" | "session" : {
              if tab(find("<pre>")+5) then{
-                answer := remove_tags(line)
+		answer := remove_tags(line, ' \t')
                 /answer := ""
                 }
              if tab(find("</pre>")) then{
@@ -532,7 +548,7 @@ method parse2(line)
 		write(parsestate || " Done : ", answer )
                 }
              else if \answer then {
-                s := remove_tags(line)
+		s := remove_tags(line, ' \t')
                 if \s & \answer then answer ||:= "\n" || s
                 }
             }            
