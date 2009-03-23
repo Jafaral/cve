@@ -508,17 +508,17 @@ method parse2(line)
          "summary" : {
             s := remove_tags(line)
 	    if \s then summary ||:= " " || s
-            write("quest summary: ", summary )
+            #write("quest summary: ", summary )
             }
          "requires" : {
 	    s := remove_tags(line, ' \t')
 	    if \s then require_list ||:= " " || s
-            write("quest requires: ", require_list )
+            #write("quest requires: ", require_list )
             }
          "steps" : {
             if find("<li>") then{
 	       put(steps_list, remove_tags(line, ' \t'))
-               write("quest step: ", steps_list[-1] )
+               #write("quest step: ", steps_list[-1] )
                }
             }
          "rewards" : {
@@ -527,7 +527,7 @@ method parse2(line)
                tab(many(': ' ))
                if *cat>0 then{
                   Trewards[cat] := integer(tab(many(&digits))) | 0
-                  write("quest rewards: ", cat, ":", Trewards[cat] )
+                  #write("quest rewards: ", cat, ":", Trewards[cat] )
                   }
                }
             }
@@ -545,7 +545,9 @@ method parse2(line)
                 }
              if tab(find("</pre>")) then{
                 program_output := answer
-		write(parsestate || " Done : ", answer )
+		write(parsestate || " output : ", answer )
+		write(parsestate || " parsing done------------------------------------------")
+		parsestate := ""
                 }
              else if \answer then {
 		s := remove_tags(line, ' \t')
@@ -554,7 +556,7 @@ method parse2(line)
             }            
          "quiz" : {
 	    if quiz.parse(line) === "done" then{
-	       write("quiz parsing done--------------------------------------------------------")
+	       write("quiz parsing done----------------------------------------------------")
 	       parsestate :=""
 	       if quiz.pass_score=-1 then 
 		  quiz.pass_score := quiz.question_count()
@@ -563,7 +565,7 @@ method parse2(line)
          "demo" : {
 	    if demo.parse(line) === "done" then{
 	       parsestate :=""
-	       write("demo parsing done==========================================================")
+	       write("demo parsing done====================================================")
 	    }
 	    }
           } # case
