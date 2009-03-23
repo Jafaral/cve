@@ -35,8 +35,8 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
 	     init_end_screen()
 	     }
          }
-      else if quest.which_type=="java" then
-         init_java_quest()
+      else if quest.which_type==("java"|"session") then
+         init_submit_quest()
       
       user_choice := "cancel"
 
@@ -141,27 +141,31 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
    
       if view.editor_tab()==="no" then fail
       
-      if find(".",ide.CurrentTabItem().label) then 
-           ide.save_file(ide.CurrentTabItem().label)
-     else 
-        ide.saveas()
+      if quest.which_type=="java" then{ 
+	 if find(".",ide.CurrentTabItem().label) then 
+	    ide.save_file(ide.CurrentTabItem().label)
+	 else 
+	    ide.saveas()
+	 
+	 ide.on_makeexe_btn()
+	 }
 
-      ide.on_makeexe_btn()
+      
       
       self.remove(border_3)
       init_end_screen()
    
    end
    
-   method init_java_quest()
+   method init_submit_quest()
       border_3 := Border()
       border_3.set_pos(0, 1)
-      border_3.set_size(513, 484)
+      border_3.set_size(625, 567)
       border_3.set_attribs("bg=pale blue")
       border_3.set_internal_alignment("l")
       
       submitbtn := TextButton()
-      submitbtn.set_pos(191, 355)
+      submitbtn.set_pos("50%-68", "50%+150")
       submitbtn.set_size("135", 31)
       submitbtn.set_attribs("font=serif,bold,18")
 
@@ -177,10 +181,15 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       resultlbl.set_internal_alignment("c")
       resultlbl.set_attribs("bg=whitish yellow", "font=serif,bold,14")
 
-      if view.editor_tab()==="no" then 
-         resultlbl.set_label("You should have an active file in the ide to run this quest")
+      if view.editor_tab()==="no" then{ 
+         resultlbl.set_label("You should have an active "||
+	    (if quest.which_type=="java" then "file" else "session") || 
+	    " in the ide to run this quest")
+	 }
       else{
-         resultlbl.set_label(" The current file in the ide will be submitted for this quest")
+         resultlbl.set_label(" The current "||
+	    (if quest.which_type=="java" then "file" else "session") || 
+	    " in the ide will be submitted for this quest")
          border_3.add(submitbtn)
        }
 
@@ -247,7 +256,19 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
                   ||" The quest is not completed!")
             }
          }
+	 else if quest.which_type=="session" then{
+	    if \(L := \ide.CurrentMsgBox().get_contents()) then
+	       quest.check_program_output(L[2:0])
+	       
+	       if quest.is_completed() then
+		  resultlbl.set_label("Congratulations! You have completed this quest")
+		  else
+		     resultlbl.set_label(" incorrect output!" ||
+		     ||" The quest is not completed!")
+		     
 
+	 }
+	 
       border_end_screen.add(okbtn )
       border_end_screen.add(resultlbl)
       border_end_screen.add(titlelbl)
