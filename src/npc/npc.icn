@@ -178,7 +178,7 @@ method get_http_line()
                hcon.data ||:=  buffer
             else{
                hcon.active := &null
-               hcon.data ||:=  "EOF\n"
+               hcon.data ||:=  "\nEOF\n"
                #write("#### EOF :", image(hcon.conn))
                }
             }
@@ -582,8 +582,10 @@ procedure connect_http(pagelink)
       write("can't open: ", image(pagelink))
       fail
       }
-   if con["Status-Code"]=404 then {   # failed to connect to homepage
-      write(" can't access page : ", pagelink)
+      
+   if con["Status-Code"]>=300 then {   # failed to connect to homepage
+      write(" Connecting To: ", pagelink)
+      write("Error, can't access page: ", con["Status-Code"]," ", con["Reason-Phrase"] | "")
       close(con)
       fail
       }
@@ -762,7 +764,7 @@ class Knowledge(
 #
 method parse(line)
    local i, s, con
-   static parsestate, category, quest, oldstate
+   static parsestate, category, quest, oldstate, new_quest_link
    initial {
       parsestate:="description"
       oldstate:=""
@@ -813,28 +815,29 @@ method parse(line)
          }
       "category" :{
          line ? {
-            if tab(find("<li>")+4) & tab(find("href=")+5) & tab(upto('"')+1) then{
+            if tab(find("<li>")+4) then new_quest_link := 1
+	    if \new_quest_link & tab(find("href=")+5) & tab(upto('"')+1) then{
+	       new_quest_link := &null
                quest := Quest()
                quest.page_link := tab(upto('"'))
                tab(upto('>')+1)
                quest.title := trim(tab(upto('<')),' ', 0)
-               write(" new quest:", quest.title)
-               write(" quest link :", quest.page_link)
-               parsestate := "questlink"
+               write(" NPC page, new quest:", quest.title)
+               write(" NPC page quest link :", quest.page_link)               
                if \(con := connect_http(quest.page_link) ) then{
                   category.add_quest(quest)
                   npc.push_http_connection(con)
+		  parsestate := "questlink"
                   }
                }
             } # line
          }
       "questlink" :{
-          if line=="EOF" then{
-             parsestate := "category"   # looking for a new quest link
-             }
-          else
-             quest.parse(line)
-         }
+	 if ="EOF" then
+	    parsestate := "questend"   # looking for a new quest link
+	 else
+	    quest.parse(line)
+	 }
       } # case
 
 end
