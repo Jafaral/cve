@@ -123,7 +123,7 @@ class Server(listen_UDP_sock,
 
    method login(driver)
       local parsed, params, user_id, password
-      local buffer, x
+      local buffer, x, new_user, q
       local savedPosition,u
 
       local temp1, isP2P, message     # Used for VoIP initialization
@@ -2005,6 +2005,7 @@ end
    #
    method npcmsg(source, args)
       local recipient, message, params, rec_obj, sock_to, i, quest_title, qscore
+      local reason_cant_take_quest
    
       if find("Quest Clear", args) then{
 	 \(Tusername_user[source]).clear_all_quests()
@@ -2282,6 +2283,9 @@ end
       local user
 
       if /uid then fail
+	 
+      if \(user := Tusername_user [uid] ) then
+	 return user
 
       every user := key(Tuser_sock) do {
          if user.name == uid then
@@ -2334,41 +2338,48 @@ end
       user_to_go := Tsock_user[net]
 
       if \user_to_go then {
-         # Let the state handler know
-         dynStHandler.removeUser(Cmds,net, Tsock_user,user_to_go)
-
-         # for every group he was in remove him
-         every this_group := key(user_to_go.groups) do {
-            Tname_group[this_group].membership -:= 1
-            # if group empty, then disband
-            if Tname_group[this_group].membership = 0 then
-                delete(Tname_group, this_group)
-         }
-
-         message := "User: "|| user_to_go.name || " is logging out. "
-         sendtoMany( net, message, "inform", 1)
-         sendtoMany( net, user_to_go.name, "DeleteUser", 1)
-
-         if IDECounter>0 then {
-            Delete_User_From_IDE(user_to_go.name,net)
-            #if user logged out it will be deleted from all sessions, also if it is the owner it's entry from the table has to be removed
-         }
-
-         message := " " || user_to_go.name # delete remote copies of Xuser avatars
-         sendtoMany( net, message, "delavatar", 1)
-
-         if /noconfirmflag then {
-            sendtoOne(net, "You have logged out!", "logout", net)
-            writes(net, Tsocket_drivers[net].pending_output)
-         }
-      }
+	 
+	 delete(Tusername_user, user_to_go.name)
+	 
+	 if user_to_go.name ~== "system" then{
+	    # Let the state handler know
+	    dynStHandler.removeUser(Cmds,net, Tsock_user,user_to_go)
+	    
+	    # for every group he was in remove him
+	    every this_group := key(user_to_go.groups) do {
+	       Tname_group[this_group].membership -:= 1
+	       # if group empty, then disband
+	       if Tname_group[this_group].membership = 0 then
+		  delete(Tname_group, this_group)
+	    }
+	    
+	    
+	    message := "User: "|| user_to_go.name || " is logging out. "
+	    sendtoMany( net, message, "inform", 1)
+	    sendtoMany( net, user_to_go.name, "DeleteUser", 1)
+	    
+	    if IDECounter>0 then {
+	       Delete_User_From_IDE(user_to_go.name,net)
+	       #if user logged out it will be deleted from all sessions, also if it is the owner it's entry from the table has to be removed
+	    }
+	    
+	    message := " " || user_to_go.name # delete remote copies of Xuser avatars
+	    sendtoMany( net, message, "delavatar", 1)
+	    
+	    if /noconfirmflag then {
+	       sendtoOne(net, "You have logged out!", "logout", net)
+	       writes(net, Tsocket_drivers[net].pending_output)
+	    }
+	 }
+      } # \user.to_go
+      
       Tsocket_drivers[net].pending_output := ""
       #  this command goes back to originator like an ack and
       #  does the actual work on the client side
 
       delete( Tsocket_drivers, net  )
       delete( Tuser_sock, user_to_go )
-
+      
       every i := 1 to *socket_list do {
          if socket_list[i] === net then {
             delete(socket_list, i)
@@ -2387,17 +2398,19 @@ end
    # Status: logs fun stuff about the server status
    #
    method Status()
-      local count_users, count_admins, count_services, x
-      count_users := count_admins := count_services := 0
+      local count_users, count_admins, count_services, x, count_npcs
+      count_users := count_admins := count_services := count_npcs := 0
       every x := key(Tsocket_drivers) do {
          case Tsocket_drivers[x].type of {
             "admin": {       count_admins+:=1 }
             "user": { count_users +:= 1 }
             "listen": {  }
+	    "npc" : { count_npcs +:= 1 }
             default: { write("Unknown type of socket " || image(Tsocket_drivers[x].type) || " in Status()") }
          }
       }
-      logHandler.logit("Users: " || count_users || " Sockets: " ||  *Tsocket_drivers || " System Logins: " || count_admins)
+      logHandler.logit("Users: " || count_users || "  NPCs: " ||count_npcs ||
+		     " Sockets: " ||  *Tsocket_drivers || " System Logins: " || count_admins)
    end
 
    #
@@ -2547,7 +2560,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.20 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.21 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
