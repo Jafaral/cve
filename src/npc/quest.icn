@@ -354,16 +354,21 @@ method question_count()
 end
 
 method check_program_output(L)  # jave quest
+   local ans
    \quest_done := &null
-   #write("check answer-----")
-   #write("stored:", image(program_output))
+   write("check answer-----")
+   write("stored:", image(program_output))
    
    if type(L)~=="list" then fail
    #write("new:", image(L[1]))
-   if L[1]===program_output then{
-      quest_done := "done"
-      return "done" # need to be smarter than just string matching   
-      }
+
+   every ans := !L do{
+      write("ans:", ans)
+      if ans===program_output then{
+	 quest_done := "done"
+	 return "done" # need to be smarter than just string matching   
+	 }
+   }
 end
 
 method is_completed()
@@ -548,7 +553,7 @@ method parse2(line)
                 /answer := ""
                 }
              if tab(find("</pre>")) then{
-                program_output := answer
+                program_output := trim(answer, '\n', 0)
 		write(parsestate || " output : ", answer )
 		write(parsestate || " parsing done------------------------------------------")
 		parsestate := ""
