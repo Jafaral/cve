@@ -36,15 +36,18 @@ class NPCAvatar(
    
    method cancel_active_quest(quest_title)
       local q
-      q := Tactive_quests[quest_title]
-      delete(Tactive_quests, quest_title)
-      return q   
+      if \(q := Tactive_quests[quest_title]) then{
+	 delete(Tactive_quests, quest_title)
+	 go_back_quest_id()
+	 return q   
+	 }
    end
 
    method finish_active_quest(quest_title)
       local q
       q := Tactive_quests[quest_title]
       delete(Tactive_quests, quest_title)
+      /q := npc.knowledge.get_quest(quest_title)
       if /q then fail
       Tcompleted_quests[quest_title]:=q
       return q
@@ -442,10 +445,8 @@ method npc_command(s)
 	       reply := " I can't seem to know this quest! Good luck anyway"
 	    }
 	 "Cancel" : {
-	    if \(quest := avat.cancel_active_quest(quest_title) ) then
-	       reply := " Hope you take the quest (" || \(quest.title) || " ) soon"
-	    else
-	       reply := " I can't seem to know this quest!"
+	    quest := avat.cancel_active_quest(quest_title)
+	    reply := " Hope you take the quest (" || quest_title || " ) soon"
 	    }
 	 "Done" : {
 	    if \(quest:=avat.finish_active_quest(quest_title)) then
