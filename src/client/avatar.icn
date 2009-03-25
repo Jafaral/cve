@@ -338,22 +338,25 @@ method renderHalo()
       if \isNPC then{
          WAttrib("texmode=off")
          WSection("npchalo")
-            Fg("yellow")
+            Fg("diffuse transparent yellow")
             PushMatrix()
+	    Translate(0, h.headx+h.headr*3, 0)
             ROThalo := Rotate(0.0, 0, 1.0, 0)
-            DrawTorus(0, h.headx+h.headr*3, 0, 0.1, h.headr*0.6)
-
+            DrawTorus(0, 0, 0, 0.1, h.headr*0.6)
+	    Rotate(90.0, 1.0, 0.0, 0)
+	    DrawTorus(0, 0, 0, 0.1, h.headr*0.6)
             #DrawSphere(0, h.headx+h.headr*3, h.headr*0.6, h.headr*0.2  )
             PopMatrix()
          WSection()
          NPCQuestWS := WSection("npcquest")
             PushMatrix()
                Translate(0, h.headx+h.headr*4, 0)
-               Scale(1.0, 3.0, 1.0)
+               Scale(1.0, 2.0, 1.0)
                Rotate(45.0, 1.0, 0.0, 0.0)
                Rotate(45.0, 0.0, 0.0, 1.0)
-               Fg("light blue")
-               DrawCube(0, 0, 0, 0.2)
+               #Fg("light blue")
+	       Fg("diffuse transparent red")
+	       DrawSphere(0, 0, 0, 0.2)
                #LLL := WindowContents()
                #LLL[-1] := ["Noop", 496]
             PopMatrix()
@@ -1660,7 +1663,7 @@ class AvatarInventory(
    
    
    method finish_quest(npc_name, quest, questk)
-      local reward, L, i
+      local reward, L, i, k
       /questk := npc_name || ":" ||quest.title
       if quest_active_table[questk] then{
          world.nsh_dialog.write_to_chat_win("you have completed the quest: " || quest.title || 
