@@ -358,7 +358,10 @@ method tell(avat_name, s)
 end
 
 method add_avatar(av_name, ax, ay, az, ang, is_npc)
-   Tavatars[av_name] := NPCAvatar(av_name, ax, ay, az, ang, is_npc)
+    if not member(Tavatars, av_name) then{
+      Tavatars[av_name] := NPCAvatar(av_name, ax, ay, az, ang, is_npc)
+       }
+       tell_npc_command(av_name, "Quest Halo" )
 end
 
 method tell_npc_command(avat_name, s)
@@ -412,13 +415,13 @@ method npc_command(s)
 	       }
 	    }
 	 "LookFor": {
-	    if /quest then{
+	    #if /quest then{
 	       tell_npc_command(av_name, "Quest Halo" )
-	       reply := "Click on the diamond to see the next available quest..."
-	       }
-	    else
-	       reply := "You have to finish the quest " || 
-	       quest.title|| " you already have first "
+	       #reply := "Click on the diamond to see the next available quest..."
+	     #  }
+	    #else
+	     #  reply := "You have to finish the quest " || 
+	      # quest.title|| " you already have first "
 	    }
 	 "GiveMe" : {
 	    quest := knowledge.get_quest(avat.get_next_quest_id())
@@ -443,10 +446,13 @@ method npc_command(s)
 	       reply := "Good luck in your new quest: " || \(quest.title)
 	    else
 	       reply := " I can't seem to know this quest! Good luck anyway"
+	       
+	    tell_npc_command(av_name, "Quest Halo" )
 	    }
 	 "Cancel" : {
 	    quest := avat.cancel_active_quest(quest_title)
 	    reply := " Hope you take the quest (" || quest_title || " ) soon"
+	    tell_npc_command(av_name, "Quest Halo" )
 	    }
 	 "Done" : {
 	    if \(quest:=avat.finish_active_quest(quest_title)) then
