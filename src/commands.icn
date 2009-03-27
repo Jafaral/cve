@@ -6,8 +6,7 @@
 
 link strings
 
-class Commands( 
-               commands,   # list of valid commands
+class Commands(commands,   # list of valid commands
                wchar )     # set of valid chars in a command string
    
    ######  CLIENT + SERVER COMMANDS
@@ -28,17 +27,19 @@ class Commands(
       if dgram[1] == "\\"  &  member(commands, parsed[1]) then
          return parsed
       else {
-     	 #write(&errout, "Command Parse Error: Your software seems to be out of date. _
+     	 # "Command Parse Error: Your software seems to be out of date. _
      	 #		Can't recognize this command:",parsed[1])
          #fail
-	  }
+	 }
    end 
 
-   # This is similar to ParseCommand, but is a generator instead, to handle multiple
-   # commands in the same datagram. Each time it suspends a list of two items:
+   #
+   # This is similar to ParseCommand, but is a generator instead, to handle
+   # multiple commands in the same datagram. It appears to be used by the
+   # server. Each time it suspends a list of two items:
    #  1. Command  (minus the initial backslash)
-   #  2. Args  (one string -- the data following the first space until end of string
-   #     or the next commadn)   
+   #  2. Args  (one string -- the data following the first space until end of
+   #     string or the next commadn)   
    method newParseCommand( datagram )
       local position := 1         
       local space_pos, dtg
@@ -121,8 +122,9 @@ class Commands(
       # bpalmer: I added : to the list of acceptable wchar; what
       # implications does this have? Benefits are that it'd let us
       # specify times without the : being replaced by whitespace
-      
-      wchar := &letters ++ &digits ++ ':.-_/^' ++ '\\' ++ '\'' ++ '\"' ++ '!@$%&*()' ++ '~+=?<>#[]{}|;,' # valid chars 
+
+      # valid chars 
+      wchar := &letters ++ &digits ++ ':.-_/^\\\'\"!@$%&*()~+=?<>#[]{}|;,'
       
       commands :=
 	 set("admin:list", "admin:add", "admin:remove", "admin:quit",
@@ -135,7 +137,8 @@ class Commands(
 	     "getip", "give", "group", "groups", "gvstate", "hand",
 	     "ignore", "inform", "invite","join","kill",
 	     "loc", "lock", "log", "logwatch", "login", "logout",
-	     "move", "moveavatar", "movedoor", "newuser", "nodechange",
+	     "move", "moveavatar", "movedoor",
+	     "newuser", "nodechange", "npcmsg",
 	     "passwd", "pen", "possess",
 	     "quit!", "redraw", "request",
 	     "say","server","set","setip","sound","stop", "stoplogwatch",
@@ -153,7 +156,7 @@ class Commands(
 	     "RejectIDE","Whoami","CETLDeletefile","CETLDeleteEntry",
 	     "CETLSendUser","CETLLock","CETLLockTransfer","CETLRemoveUser",
 	     "SHLHighlight","CETLPaste","CETLhostuser",
-	     "SHLResize","npcmsg" ,"^k"
+	     "SHLResize","^k"
 	     )
 
       #
@@ -178,4 +181,4 @@ class Commands(
       #   re-work \say  -  stays in mode till changed
       #           modes  \say room  \say all  \say group \say class  \say uid
       #  "whoami"               
-end  # class Commands
+end
