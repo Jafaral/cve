@@ -318,7 +318,8 @@ class Quest(
    program_input,
    program_output,
    quest_done,
-   quest_source		#  "quiz" or "demo" . "done" (default) if no source
+   quest_source,	#  "quiz" or "demo" . "done" (default) if no source
+   sections		#  what section names could a quest possibly has
    )
 
 method set_quest_source( qsource )
@@ -426,7 +427,7 @@ end
 method split(line)
    local tmp, sep, is_sep
    static linesep
-   initial linesep := set("<dt>", "<dd>")
+   initial linesep := set("<dt>", "<dd>", "</dl>")
 
    line ? {
       tmp := tab(upto('<') | 0)
@@ -468,11 +469,10 @@ end
 
 method parse2(line)
    local word, cat, d, s
-   static parsestate, sections, answer
+   static parsestate, answer
    initial {
       parsestate:=""
-      sections := set("name", "summary", "requires", "steps", "rewards", 
-         "quiz", "demo", "program input", "program output", "reading", "session" )
+      
       }
 
    line ?{
@@ -483,6 +483,7 @@ method parse2(line)
       if word ==="program" then word := map(\get_first_word(line, 2))
 
       if member(sections, word) then{
+	 delete(sections, word)
          parsestate := word
          write( " parsing.................... ", parsestate)
          case parsestate of{
@@ -591,5 +592,7 @@ end
      reading := []
      which_type := "short answer"
      quest_source := "done"
+     sections := set("name", "summary", "requires", "steps", "rewards", 
+		      "quiz", "demo", "program input", "program output", "reading", "session" )
 end
 # class Quest
