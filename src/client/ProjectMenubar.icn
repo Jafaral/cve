@@ -2,7 +2,7 @@
 #
 # File:       ProjectMenubar.icn
 #
-# Subject:    Main Unicron System Menubar
+# Subject:    Main CVE Client Menubar
 #
 # Description: Class ProjectMenubar is where the overall main
 # menubar GUI and its functionality are implemented and added into
@@ -17,8 +17,6 @@ $include "../defaults.icn"
 link graphics
 link io
 
-#------------------------------------------
-
 $ifdef _UNIX
    $define PATHSEP "/"
 $else # implies Windows for now
@@ -27,15 +25,7 @@ $endif
 
 $define lpr "enscript -b \" \" -1 -Plexnormal"
 
-#------------------------------------------
-
-
-global uname,pass1,pass2
-global unamer,passr,fname,lname,aff,eid
-global tablabel,  lst
-
-
-
+global uname,pass1,pass2, unamer, passr, fname, lname, aff, eid, tablabel, lst
 
 # change password
 procedure changepass()
@@ -46,7 +36,6 @@ local result
 				      " requested for user " || uname)
    result := session.Read()
 end
-
 
 procedure changereg_info()
 local result
@@ -118,8 +107,6 @@ class passchange : Dialog(Okbutton,usertext,oldpasstext,newpasstext,
       connect(self, "dispose", CLOSE_BUTTON_EVENT)
    end
 end
-
-
 
 #this is the dialog provided to change the sregistration information 
 class regchange: Dialog(Okbutton,ftext,ltext,etext,atext,overlay_set,
@@ -724,20 +711,20 @@ class ProjectMenubar(new_Project,
    end
 
 
-method on_ui_programming_envi(ev)
+   method on_ui_programming_envi(ev)
    handle_help("doc/unicon/utr7.htm",
                "http://www.cs.arizona.edu/icon/docs/ipd271.htm")
-end
+   end
 
-method on_tutorial_overview(ev)
+   method on_tutorial_overview(ev)
    handle_help("doc/icon/ipd266.htm",
                "http://www.cs.arizona.edu/icon/docs/ipd266.htm")
-end
+   end
 
-method on_ivib_interface_builder()
+   method on_ivib_interface_builder()
    handle_help("doc/unicon/utr6.html",
                "http://unicon.sourceforge.net/utr/utr6.html")
-end
+   end
 
    method handle_help(filename, URL)
       local URL2 := "", f
@@ -763,23 +750,21 @@ $endif
    end
 
 
-method on_users_guide(ev)
-   if view.users_guide_file === 0 then {
-      view.new_browsing_tabitem(,HELP_PATH||PS||"userguide.html",2)
-      ##view.on_send_url()
-      (view.VCSC_tab.get_which_one()).set_label("User's Guide")
-      }
-   view.users_guide_file +:= 1
-end
+   method on_users_guide(ev)
+      if view.users_guide_file === 0 then {
+	 view.new_browsing_tabitem(,HELP_PATH||PS||"userguide.html",2)
+	 view.VCSC_tab.get_which_one().set_label("User's Guide")
+	 }
+      view.users_guide_file +:= 1
+   end
 
-method on_command_reference(ev)
-   if view.commands_file === 0 then {
-      view.new_browsing_tabitem(,HELP_PATH||PS||"commands.html",2)
-      #view.on_send_url()
-     (view.VCSC_tab.get_which_one()).set_label("Commands Reference")
-    }
-   view.commands_file+:=1
-end
+   method on_command_reference(ev)
+      if view.commands_file === 0 then {
+	 view.new_browsing_tabitem(,HELP_PATH||PS||"commands.html", 2)
+	 view.VCSC_tab.get_which_one().set_label("Commands Reference")
+	 }
+      view.commands_file +:= 1
+   end
 
    method on_open_web(ev)
      view.opened_files_num:=0
@@ -792,7 +777,7 @@ method on_new_CProject(ev)
    if \projectname then {
       newProject := CProject(projectname)
       newProject.show_modal()
-      pname:=file_name(projectname)
+      pname := file_name(projectname)
       chdir(filedirectory)
       view.uide.handle_openfile(ev,filedirectory||pname||".uprj")
      }
@@ -836,8 +821,8 @@ method on_new_ConsoleApp(ev)
       newJPro.show_modal()
       pname:=file_name(projectname)
       chdir(filedirectory)
-      view.uide.handle_openfile(ev,filedirectory||pname||".uprj")
-     }
+      view.uide.handle_openfile(ev, filedirectory||pname||".uprj")
+      }
    projecttype :="Java"
    makeCPP_compileJava.set_label("Compile Java")
 end
@@ -849,7 +834,7 @@ method on_new_UniconProject(ev)
       newUPro.show_modal()
       pname:=file_name(projectname)
       view.uide.handle_openfile(ev,filedirectory||pname||".uprj")
-     }
+      }
    projecttype :="Unicon"
    makeCPP_compileJava.set_label("Make Unicon")
 end
@@ -891,12 +876,6 @@ end
 method on_open_Project(ev)
    view.uide.handle_openfile(ev)
    projectOpened := "TRUE"
-#   local x:=getenv("OS"), sav
-#   write("OS===============> ",x)
-#      sav := &window
-#      &window  := &null
-#      Notice("This feature is not done yet")
-#      &window := sav
 end
 
 method on_network_connect()
@@ -998,7 +977,7 @@ method on_make_clean()
    pname := view.uide.CurrentTabItem().label
    pname2 := pname[1:*pname-4]||".exe"
 
-   if (projectCreated| projectOpened) == "TRUE" then {
+   if (projectCreated | projectOpened) == "TRUE" then {
       if \projecttype == "Java" then {
          chdir(filedirectory)
          system("rm *.class"||" &> "||"output.txt"||" 2>&1",lst,1)
@@ -1022,7 +1001,7 @@ method on_make_clean_all()
    local pname, pname2
    lst :=[]
    pname := view.uide.CurrentTabItem().label
-   pname2 := pname[1:*pname-4]||".exe"
+   pname2 := pname[1:*pname-4] || ".exe"
 
    if projectCreated == "TRUE" then {
       if \projecttype == "Java" then {
@@ -1065,20 +1044,15 @@ method on_face_change()
 end
 
 method on_reg_change()
-   local reg
-   reg := regchange()
-   reg.show_modal()
+   regchange().show_modal()
 end
-
-
-
-######################################################################
 
 method Menu_Bar()
     menu_bar_1 := MenuBar()
     menu_bar_1.set_pos("0", "0")
     menu_bar_1.set_size("100%", "4.5%")
-    menu_bar_1.set_attribs("bg=very light whitish gray", "font=sans,bold,15", "resize=on")
+    menu_bar_1.set_attribs("bg=very light whitish gray",
+			   "font=sans,bold,15", "resize=on")
     menu_1 := Menu()
     menu_1.set_label("File")
     new_file := TextMenuItem()
@@ -1389,8 +1363,6 @@ method Menu_Bar()
     debugging.add(debuggIt)
     menu_bar_1.add(debugging)
 
-
-
     menu_net := Menu()
     menu_net.set_label("Network")
     connect_menu := TextMenuItem()
@@ -1409,13 +1381,7 @@ method Menu_Bar()
     pswd_menu.connect(self, "on_pswd_change", ACTION_EVENT)
     menu_act.add(pswd_menu)
     avt_menu := TextMenuItem()
-    #avt_menu.set_label("Edit .avt file")
-    #avt_menu.connect(self, "on_avt_change", ACTION_EVENT)
-    #menu_act.add(avt_menu)
-    #face_menu := TextMenuItem()
-    #face_menu.set_label("Edit face file")
-    #face_menu.connect(self, "on_face_change", ACTION_EVENT)
-    #menu_act.add(face_menu)
+
     reg_menu := TextMenuItem()
     reg_menu.set_label("Edit registration")
     reg_menu.connect(self, "on_reg_change", ACTION_EVENT)
@@ -1441,7 +1407,8 @@ method Menu_Bar()
     menu_2.add(tutorial_overview)
     ivib_interface_builder := TextMenuItem()
     ivib_interface_builder.set_label("IVIB Interface Builder")
-    ivib_interface_builder.connect(self, "on_ivib_interface_builder", ACTION_EVENT)
+    ivib_interface_builder.connect(self, "on_ivib_interface_builder",
+				   ACTION_EVENT)
     menu_2.add(ivib_interface_builder)
     about_menu:= TextMenuItem()
     about_menu.set_label("About")

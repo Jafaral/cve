@@ -17,7 +17,9 @@ $include "guih.icn"
 $include "../defaults.icn"
 
 global session, ide_file_contents, ide_msgbox_contents
-record IDE_Properties(IDEOwner,IDE_Tab,IDE_MsgBox,IDEFile,CIDE,PtyOwner,Lusers)#has on and off values
+
+#has on and off values
+record IDE_Properties(IDEOwner,IDE_Tab,IDE_MsgBox,IDEFile,CIDE,PtyOwner,Lusers)
 
 #
 # The generic session class.  All sessions have a "name" (unique id).
@@ -61,6 +63,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
    end
 
    method deluser(user)
+   local i
       if usersList[i := 1 to *usersList] == user then delete(usersList, i)
    end
 
@@ -106,41 +109,8 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
          listen_P2P_sock := open(":" || p2pPort, "nl") |
           stop("localhost:", p2pPort, " ", image(listen_P2P_sock),
           " P2P Open failed: ", sys_errstr(&errno))
-      }
-      #write("Checking P2P capability ...")
-      #if (p2p_sock := select(\listen_P2P_sock)) then {
-      #  buffer := read(listen_P2P_sock)
-      #  write(buffer)
-      #}
-      #listen_P2P_sock := &null
-      #initTime := gettimeofday().sec
+         }
 
-      #repeat {
-         # P2P Handshake timeout code
-         #if ((gettimeofday().sec - initTime) > P2P_HS_TIMEOUT) then { 
-         #   write("P2P Handshake timeout after: ",
-         #    (gettimeofday().sec - initTime), " ms")
-         #   isP2P := "NO"
-         #   break
-         #}
-         #if not (p2p_sock := select( listen_P2P_sock )) then (write("no conn"))#next
-         #if \p2p_sock then {
-         #   write(image(sock := !p2p_sock))
-         #   buffer := read(sock) | {listen_P2P_sock := &null}
-         #   write(buffer)
-         #   if buffer == "SYNCP2P" then
-         #      write(listen_P2P_sock,"ACKP2P")
-         #   else if buffer == "CONFP2P" then {
-         #      isP2P := "YES"
-         #      break
-         #   } else {
-         #      isP2P := "NO" 
-         #      break
-         #   } 
-         #}
-      #}
-      #listen_P2P_sock := &null
-      #write("P2P Capability enabled: ", isP2P )
    end   
 
    # connect to the server
@@ -158,8 +128,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
       
       if not (connect()) then {
          uid := ""
-         (\ world).write_chat(
-                              "Failed to connect to server " || server || ":" || port)
+         (\ world).write_chat("Failed to connect to " || server || ":" || port)
          fail
       }
 
@@ -196,16 +165,8 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 #               fail
 #            }
 
-            
-            #
-            # create new avatar with the updated positions
-            #
-            # world.avatar_create(userarglist,0)
-            #
-            # create avatar on other logged users
-            #
-            # world.avatar_create_remote(userarglist)
-         } else {
+         }
+	 else {
             while (\ world).write_chat( read(connID))
             disconnect()
             uid := ""
@@ -228,7 +189,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
    end
 
    method Write(argv[])
-      local built := ""
+   local built := ""
       case type(!argv) of {
          "string": { while built ||:= pop(argv); built ||:= "\n" }
          "list": {
@@ -282,7 +243,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
    end
 
    method login(userid, passwd)
-      local message, f
+   local message, f
       \userid | runerr(501, userid)
       \passwd | runerr(501, passwd)
 
@@ -335,9 +296,9 @@ initially(new_srv, new_port)
    usersList := [ ]
 end
 
-########################################################################
-############        Collaborative IDESession Class   ###################
-########################################################################
+#
+# Collaborative IDESession Class
+#
 # class IDESession : Session
 class IDESession(dialog ,
    shift_pressed,
@@ -351,6 +312,7 @@ class IDESession(dialog ,
    OwnerMsg,
    index_counter
    )
+
    #
    #Change TextList background to white (not collaborative)
    #and unlock the keyboard
@@ -381,11 +343,11 @@ class IDESession(dialog ,
             put(Tidesession[index].Lusers,Temp)
             j:=1
             found:=0
-            while (j<= *Tidesession[index].Lusers) &(found=0) do{
+            while (j<= *Tidesession[index].Lusers) &(found=0) do {
                if Tidesession[index].Lusers[j]==user then found:=1
-               j:=j+1
-               } #end while
-            if (found=1) then{
+               j +:= 1
+               }
+            if found = 1 then{
                delete(Tidesession[index].Lusers,j-1)
                }
             }
@@ -408,35 +370,37 @@ class IDESession(dialog ,
      else{
         world.nsh_dialog.Remove_Owner_In_Tree(Tidesession[index].IDEFile,
                                               Tidesession[index].IDEOwner)
-        world.nsh_dialog.Swap_User_Owner_In_Tree(Tidesession[index].IDEFile,user)
+        world.nsh_dialog.Swap_User_Owner_In_Tree(Tidesession[index].IDEFile,
+						 user)
         Swap_User_Owner(index,user)
         }
    end
-#
-#Ulock the IDE because this user is the owner now
-#
- method Unlock_IDE(T,M)
 
-     if \T then{
-      	T.init()
-      	T.display()
-      	T.set_accepts_focus()
-        T.mouse_locked:=&null
-        T.scroll_locked:=&null
+   #
+   #Ulock the IDE because this user is the owner now
+   #
+   method Unlock_IDE(T,M)
+
+   if \T then {
+      T.init()
+      T.display()
+      T.set_accepts_focus()
+      T.mouse_locked:=&null
+      T.scroll_locked:=&null
       }
-     if \M then{
+   if \M then{
       	M.init()
       	M.display()
       	M.set_accepts_focus()
         M.mouse_locked:=&null
         M.scroll_locked:=&null
       }
+   end
 
- end
 #
 #Lock IDE file
 #
- method Lock_IDE(Tab, Msg)
+method Lock_IDE(Tab, Msg)
 
      if \Tab then{
        	Tab.init()
@@ -456,19 +420,21 @@ class IDESession(dialog ,
       }
 
  end
-#
-#Transfer file lock into another user
-#
- method Change_IDE_Owner(user,index)
-       local Temp,j,found
 
-       Lock_IDE(Tidesession[index].IDE_Tab, Tidesession[index].IDE_MsgBox)
-       Swap_User_Owner(index,user)
-       world.nsh_dialog.Swap_User_Owner_In_Tree(Tidesession[index].IDEFile,user)
-       if \Tidesession[index] then{
-           Tidesession[index].CIDE:="off" 
-        }
+   #
+   # Transfer file lock into another user
+   #
+   method Change_IDE_Owner(user,index)
+      local Temp,j,found
+
+      Lock_IDE(Tidesession[index].IDE_Tab, Tidesession[index].IDE_MsgBox)
+      Swap_User_Owner(index,user)
+      world.nsh_dialog.Swap_User_Owner_In_Tree(Tidesession[index].IDEFile,user)
+      if \Tidesession[index] then {
+	 Tidesession[index].CIDE:="off" 
+	 }
  end
+
 # 
 #Swap IDE table elemnt i with the last element
 #
@@ -483,16 +449,16 @@ end
 #
 #remove user who closed the file from the IDE table
 #
-method Remove_User_From_List(args)
-      local pos,counter,user,j,found
+   method Remove_User_From_List(args)
+   local pos,counter,user,j,found
 
-       pos:=find(" ",args)
+      pos := find(" ",args)
        counter:=integer(args[1:pos])
        user:=args[pos+1:0]
        j:=1
        found:=0
        if \Tidesession[counter] then{
-       	while (j<= *Tidesession[counter].Lusers) &(found=0) do{
+       	while (j<= *Tidesession[counter].Lusers) &(found=0) do {
            if Tidesession[counter].Lusers[j]==user then{
               found:=1
                 }
@@ -500,10 +466,12 @@ method Remove_User_From_List(args)
        	} #end while
       	if (found=1) then{
            delete(Tidesession[counter].Lusers,j-1)
-	   world.nsh_dialog.Delete_Node_From_Tree(idesession.Tidesession[counter].IDEFile,                                        user,2)
+	   world.nsh_dialog.Delete_Node_From_Tree(
+		idesession.Tidesession[counter].IDEFile, user, 2)
          }
         }
 end
+
 #
 #Delete user entry from Tidesession table
 #
@@ -517,9 +485,11 @@ method Delete_Tidesession_Entry(table_length,counter)
        delete(Tidesession,Table_Index) 
        Table_Index:=Table_Index-1		
 end
+
 # 
 #Delete_File_IDESession
-#If user closed the collaborative file immediately remove his entry from the Tidesession
+# If user closed the collaborative file immediately remove his entry
+# from the Tidesession
 #
   method Delete_File_IDESession(counter,user_me,remove_entry)
     	local i,found,j,owner,table_length,target
@@ -527,7 +497,8 @@ end
 
       	table_length:=Table_Index
       	if \Tidesession[counter] then {
-	    world.nsh_dialog.Delete_Node_From_Tree(idesession.Tidesession[counter].IDEFile                                        ,user_me,1)
+	    world.nsh_dialog.Delete_Node_From_Tree(
+		idesession.Tidesession[counter].IDEFile, user_me, 1)
             if Tidesession[counter].IDEOwner==user_me then{
 		Delete_Tidesession_Entry(table_length,counter)
              }
@@ -546,8 +517,8 @@ end
                   } #end while
                 if (found=1) then{
          	    delete(Tidesession[counter].Lusers,j-1)
-                    if  (*Tidesession[counter].Lusers =0) then{ # if it's empty make 
-								#background white
+                    if  (*Tidesession[counter].Lusers =0) then {
+		       # if it's empty make background white
                         Delete_Tidesession_Entry(table_length,counter)
                       }
                   }
@@ -556,12 +527,11 @@ end
         }          
   end
 
-###
 #
-#Closed_File_Delete_IDE_Session
-#If Owner closed the file all slave users must end the collaboration
-#If the user was the only user in the collaboration and he closed the file, we send to #the owner to close the collaboration
-#
+# Closed_File_Delete_IDE_Session()
+# If Owner closed the file all slave users must end the collaboration
+# If the user was the only user in the collaboration and he closed the
+# file, we send to the owner to close the collaboration
 #
 method Closed_File_Delete_IDE_Session(args)
      local i,found,j,owner,table_length,user,counter
@@ -569,7 +539,8 @@ method Closed_File_Delete_IDE_Session(args)
      counter:=integer(args)
      table_length:=Table_Index
      if \Tidesession[counter] then{
-        world.nsh_dialog.Delete_Node_From_Tree(idesession.Tidesession[counter].IDEFile,,1)
+        world.nsh_dialog.Delete_Node_From_Tree(
+		idesession.Tidesession[counter].IDEFile,,1)
         White_Background_And_Unlock(Tidesession[counter]) 
            if (table_length>1)&(counter~=table_length) then{ #No need to do swap if 
                Swap(counter)
@@ -583,8 +554,8 @@ end
 #Delete_User_IDESession
 #If user logged out end the collaboration session
 #
-  method Delete_User_IDESession(args)
-       local i:=1,found,j,owner,table_length,user,target
+   method Delete_User_IDESession(args)
+   local i:=1,found,j,owner,table_length,user,target
 
        user:=args
        while i<=Table_Index do{
@@ -593,8 +564,8 @@ end
            target:=0
            if \Tidesession[i] then {
              if Tidesession[i].IDEOwner ~== user then{
-               while (j<= *Tidesession[i].Lusers) &(found=0) do{
-                   if Tidesession[i].Lusers[j]==user then{
+               while (j<= *Tidesession[i].Lusers) &(found=0) do {
+                   if Tidesession[i].Lusers[j]==user then {
                      found:=1
                    }
                    j:=j+1
@@ -602,10 +573,13 @@ end
              if (found=1) then{
                delete(Tidesession[i].Lusers,j-1)
                if  \Tidesession[i] then{ 
-                  if  (*Tidesession[i].Lusers =0) then{ # if it's empty make background white
-              	     world.nsh_dialog.Delete_Node_From_Tree(                                                 idesession.Tidesession[i].IDEFile,,1)
+                  if  (*Tidesession[i].Lusers =0) then {
+		     # if it's empty make background white
+              	     world.nsh_dialog.Delete_Node_From_Tree(
+				   idesession.Tidesession[i].IDEFile,,1)
                      White_Background_And_Unlock(Tidesession[i]) 
-                     if (Table_Index > 1)&(Table_Index ~= i) then{ #No need to swap
+                     if (Table_Index > 1)&(Table_Index ~= i) then {
+			  #No need to swap
                           Swap(i)
                          target:=1
              	        }
@@ -613,16 +587,19 @@ end
                      Table_Index:=Table_Index-1		
                 }
                else{#List of users not empty
-              	  world.nsh_dialog.Delete_Node_From_Tree(idesession.Tidesession[i].IDEFile                                       ,user,2)
+              	  world.nsh_dialog.Delete_Node_From_Tree(
+			idesession.Tidesession[i].IDEFile, user, 2)
                  }
                 }
                }
               }
               else{              # who logged out is the owner
-              if  \Tidesession[i] then{ 
-                  world.nsh_dialog.Delete_Node_From_Tree(idesession.Tidesession[i].IDEFile                                        ,,1)
+              if  \Tidesession[i] then { 
+                  world.nsh_dialog.Delete_Node_From_Tree(
+			  idesession.Tidesession[i].IDEFile, , 1)
                   White_Background_And_Unlock(Tidesession[i]) 
-                  if (Table_Index > 1)&(Table_Index ~= i) then{ #No need to do swap if 
+                  if (Table_Index > 1)&(Table_Index ~= i) then {
+			 #No need to do swap if 
                          Swap(i)
                         target:=1
              	    }
@@ -636,6 +613,7 @@ end
             }
          }# end while
   end
+
 #
 # Add_User_To_IDE_Session
 # add the new invited user to the user list of all the clients
@@ -650,13 +628,15 @@ end
          user_to_add ||:= "owner"
          }
       put(Tidesession[table_index].Lusers,user_to_add)
-      world.nsh_dialog.Add_Node_To_Tree(Tidesession[table_index].IDEFile,user_to_add)
+      world.nsh_dialog.Add_Node_To_Tree(Tidesession[table_index].IDEFile,
+					user_to_add)
   end
 # 
 #Create_New_IDESession
 #create new elemt in Tidesession table
 #
-method Create_New_IDESession(table_index,owner,user,Tab, OwnerMsg, fileName,CETL,user_me,Luser)
+method Create_New_IDESession(table_index,owner,user,Tab, OwnerMsg, fileName,
+			     CETL,user_me,Luser)
 
    local new_colored_tab,found,ide_prop
 
@@ -685,8 +665,8 @@ method Create_New_IDESession(table_index,owner,user,Tab, OwnerMsg, fileName,CETL
            }
        Table_Index:=table_index
        put(Tidesession[table_index].Lusers,user)
-       found:=*Tidesession[table_index].Lusers
-       if found>1 then{
+       found := *Tidesession[table_index].Lusers
+       if found>1 then {
           found:=table_index+10
            }
        return found
@@ -702,7 +682,9 @@ method Check_Owner(user_me,file_name,counter)
       is_owner:=0
       while (i<= counter)& (is_owner=0) do{
          if \Tidesession[i] then {
-             if (Tidesession[i].IDEOwner==user_me)&(Tidesession[i].IDEFile==file_name)                                    then{#search for user in the users list
+             if (Tidesession[i].IDEOwner==user_me)&
+	        (Tidesession[i].IDEFile==file_name) then {
+		 #search for user in the users list
               	 is_owner:=1
                 }
            } #end if
@@ -710,6 +692,7 @@ method Check_Owner(user_me,file_name,counter)
        }#end while
       return is_owner
 end
+
 #
 #Check if session already exist between these users
 #
@@ -723,11 +706,13 @@ method Check_Session(invited_user,file_name,counter,which)
          if \Tidesession[i] then {
     	     while (j<= *Tidesession[i].Lusers) &(found=0) do{
            	if (Tidesession[i].Lusers[j]==invited_user)&
-                   (Tidesession[i].IDEFile==file_name) then{#search for user in the users list
+                   (Tidesession[i].IDEFile==file_name) then{
+			 #search for user in the users list
               		 found:=1
                		}
                 if (which=2) then {
-                    if (Tidesession[i].IDEFile==file_name) then{#search for user in the users list
+                    if (Tidesession[i].IDEFile==file_name) then{
+			#search for user in the users list
               		    found:=2
                      }
                  }
@@ -737,9 +722,9 @@ method Check_Session(invited_user,file_name,counter,which)
          i:=i+1
       }#end while
 
-
       return found
 end
+
 #
 #Invite_to_IDE()  
 #Called from nshdlg to invite user to IDE session
@@ -758,14 +743,16 @@ method Invite_to_IDE(user_name,file_name,hostuser)
    world.nsh_dialog.write_to_chat_win(" I am asking to open editor with "||
                                       user_name )
    session.Write("\\CETLOpen " || user_name||" "||file_name||"|"||
-                 ide_file_contents||"@@"||ide_msgbox_contents||"$$"||hostuser) #||"\x1f")
+                 ide_file_contents||"@@"||ide_msgbox_contents||"$$"||hostuser)
 end
-#
-# Receive_CETL_Event
-# Handle Keyboard and mouse events for the user
-#
+
+   #
+   # Receive_CETL_Event
+   # Handle Keyboard and mouse events for the user
+   #
 method Receive_CETL_Event(args,event_type,obj_type)
-   local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,coord_value,
+   local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,
+      coord_value,
       new_scrol_event,scroll_only,L,scrol_type,table_index, tab_obj, pos1
 
    scroll_only := 0
@@ -889,11 +876,13 @@ method Receive_CETL_Event(args,event_type,obj_type)
             }
             }
           }
-end
-# CETL_Received_Accept
-# Other user accept to open CETL tab
-#
-method CETL_Received_Accept(args)
+   end
+
+   #
+   # CETL_Received_Accept
+   # Other user accept to open CETL tab
+   #
+   method CETL_Received_Accept(args)
       local pos,owner,oldwindow,file_name,ide_prop,slave,user_me,found
     
       pos:=find(" ",args) 
@@ -906,13 +895,15 @@ method CETL_Received_Accept(args)
       file_name:=args[1:pos]
       slave:=args[pos+1:0]
       user_me:=world.nsh_dialog.user_me
-      found:=Create_New_IDESession(index_counter,owner,slave,Ownertab,OwnerMsg,file_name,"on",                                   user_me)
+      found:=Create_New_IDESession(index_counter, owner, slave, Ownertab,
+				   OwnerMsg, file_name, "on", user_me)
       world.nsh_dialog.Create_Session_Tree(owner,slave,user_me,file_name,found)
-end
-# CETL_SetFileContents
-# get the file contents to but them in the editableTextList
-#
-method CETL_SetFileContents(FileBuffer)#read file and save it in string
+   end
+
+   # CETL_SetFileContents
+   # get the file contents to but them in the editableTextList
+   #
+   method CETL_SetFileContents(FileBuffer)#read file and save it in string
        local L:=[],i,pos1:=0,pos2:=1, line_contents:=""
 
        i:=0
@@ -926,9 +917,10 @@ method CETL_SetFileContents(FileBuffer)#read file and save it in string
           i:=i+1
         }
        ide_file_contents := L
-end
+   end
 
-method CETL_SetMsgBoxContents(MsgBoxBuffer, flag) #read msgbox and save it in string
+   #read msgbox and save it in string
+   method CETL_SetMsgBoxContents(MsgBoxBuffer, flag)
        local M:=[],i,pos1:=0,pos2:=1, line_contents:="",pos2str
 
        i:=0
@@ -946,7 +938,7 @@ method CETL_SetMsgBoxContents(MsgBoxBuffer, flag) #read msgbox and save it in st
           i:=i+1
         }
         ide_msgbox_contents := M
-end
+   end
 
 initially()
    counter:=0
