@@ -137,9 +137,8 @@ class World(
 	 return
          }
 
-      # user's avatar will have the same uid in both local and
-      #                   network mode and that uid must have
-      #                   a file "uid.avt" in the users subdir
+      # user's avatar will have the same uid in both local and network mode
+      #  and that uid must have a file "uid.avt" in the users subdir
       #
       #This code for the isFirst call may be removed later.. but
       # is kept for the moment for customization if necessary
@@ -148,10 +147,8 @@ class World(
 	 init_y := cam.y - 1.5 #avatArgs[3]
 	 init_z := cam.z # + 3 * cam.lz#avatArgs[4]
 	 init_angle := 0.0
-
-     #                   a file "uid.avt" in the users subdir
-
          }
+
       # Unnecessary code to handle bad database data
       else if avatArgs[2] = 0.0 & avatArgs[3] = 0.0 & avatArgs[4] = 0.0 then {
 	 init_x := cam.x + 3 * cam.lx #avatArgs[2]
@@ -170,39 +167,32 @@ class World(
      	 write("couldn't set position")
          }
 
-      #avat := avatron(uid, nsh_dialog.x, init_y, nsh_dialog.z, init_angle,self)
-      #avat.initialize( ) # 0.0, 1.5, 0.0 )
       shape := parser( world.avatar_path || uid || ".avt")
       
       # default is human 
       case shape of {
-	"dog": {
-                 avat := dog(uid, nsh_dialog.x, init_y, nsh_dialog.z, init_angle,self)
-             }
-	"penguin":{
-                 avat := penguinj(uid, nsh_dialog.x, init_y, nsh_dialog.z, init_angle,self)
-                    }
+	 "dog": {
+	    avat := dog(uid, nsh_dialog.x,init_y,nsh_dialog.z,init_angle,self)
+	    }
+	"penguin": {
+	    avat := penguinj(uid, nsh_dialog.x, init_y, nsh_dialog.z,
+			     init_angle, self)
+	    }
         "human": {
-                 avat := avatron(uid, nsh_dialog.x, init_y, nsh_dialog.z, init_angle,self)
-		    }	      
-             }
+	    avat := avatron(uid, nsh_dialog.x, init_y, nsh_dialog.z,
+			    init_angle,self)
+	    }
+	 }
 
-      avat.initialize( ) # 0.0, 1.5, 0.0 )
+      avat.initialize( )
       TAvatars[avat.uid] := avat
 
-      #   if session.name ~=== "" then {
       # connect users avatar to camera, but not foreign avatars
       # this should only happen at first creation
-#         cam.avatar_id  :=   avat.uid
       cam.avatar     :=   TAvatars[avat.uid]
       cam.reset()
-      #      }
 
-      #sendDoorTableToServer(DoorsTable)
-      # Deliberately sending doorstable at the end so that there is no delay
-      # when setting up the environment
-      #      set_label()
-   end # method avatar_create
+   end
 
 
    method parser(file_name)
@@ -236,24 +226,13 @@ class World(
    #   remote instances of avatar
    method avatar_create_remote(argList)
       local msg, avat
-      #write("avatar create remote")
-      #      every write("\t", image(!argList))
 
       avat := TAvatars[session.uid]
-      
 
       # initially(uid_in ,  x_in, y_in, z_in , world)
       #  world must refer to user on other end's world -
       #     it is added at that point
 
-      ### should include angle here
-      #   msg := "\\avatar " || avat.uid || " " ||
-      #    avat.x   || " " || avat.y || " " || avat.z
-
-#      avat.x := argList[2]
-#      avat.y := argList[3]
-#      avat.z := argList[4]
-#      avat.angle := argList[5]
       avat.actions(1, .001)
 
       msg := "\\avatar " || avat.uid || " " || argList[2] || " " ||
@@ -289,8 +268,7 @@ class World(
       if \TAvatars[ uid ] then { TAvatars[ uid ].derender() }
       TAvatars[ uid ] := &null
       delete(TAvatars, uid )
-      #  cam.view_mode := 1   # cannot attach camera to non-existent avatar
-   end # method avatar_delete
+   end
 
    method get_avatar(uid)  # called from chat network_input move
       local avat
@@ -299,7 +277,7 @@ class World(
 	 return avat
       else
 	 fail
-   end # method get_avatar
+   end
 
    method set_window(win)
       if \win then
@@ -350,14 +328,13 @@ class World(
 	    return fname
 	    }
          }
-      writes( "texture ", tex, " not found on texture_path\n   " )
+      writes( "texture ", tex, " not found on texture_path\n   ")
       every writes(!texture_path, " ")
       write()
    end
 
    method close_cve( msg )
 
-      #if \msg then write ( msg )
       # do any cleanup here
 
       if session.isUp() then {
@@ -479,7 +456,6 @@ class World(
  
    method setMoodle(uid,pwd)
       moodle := Moodle(uid,pwd)
-      #write("Username Password", uid, pwd, image(moodle))
    end
    
    method change_world_model(new_dat)
@@ -494,9 +470,6 @@ class World(
 	 put(texture_path, DAT || PS || "texsmall" || PS)
 	 put(texture_path, DAT || PS || "textures" || PS)
 	 put(texture_path, "dat" || PS || "textures" || PS)
-
-      #if stat(DAT || PS || "users") then
-	#avatar_path     :=  DAT || PS || "users" || PS
 
       # Intialize the Client Scene graph here....      
       initSceneGraph()
@@ -529,7 +502,6 @@ initially
    TAvatars  := table()  # table of avatars -  key = uid, val = avatar
    #  first is ALWAYS the console user, the rest are
    #  from the network -  uid of console user set when
-   #  \login uid  is given from chat_window and can change
 
    # These parms are intended to gather all the global variables and parameters
    # in one place for consistent management. Their initial values should be
@@ -539,14 +511,12 @@ initially
    #  larger framefactor ==> slower movement
 
    avat_step_move    :=    0.15    # default step size when moving avatar-
-   #  slower movement may need smaller steps to
-   #  avoid looking jumpy
+   #  slower movement may need smaller steps to avoid looking jumpy
 
    avat_step_rotate  :=    0.15    # default step size on rotate
 
    cam_step_move     :=    0.10    # default step size when moving camera -
-   #  slower movement may need smaller steps to
-   #  avoid looking jumpy
+   #  slower movement may need smaller steps to avoid looking jumpy
 
    cam_step_rotate   :=    0.01    # default step size on rotate
 
@@ -573,7 +543,6 @@ initially
    # default textures for floor, ceiling, walls
    d_floor_tex :=  find_texture("floor.gif")
    d_wall_tex  :=  find_texture("wall.gif")
-   #d_ceil_tex  :=  d_wall_tex
    d_ceil_tex  :=  find_texture("ceiling.gif")
 
    write(&window,"  session...")
@@ -582,4 +551,4 @@ initially
 
    world := self
    
-end # class World
+end
