@@ -15,58 +15,66 @@ procedure PlayAudio(x)
    return (\PlayAudio)(x)
 end
 
-class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn, VoiceLocal_btn, VoicePhone_btn, Voice_End_btn, Voice_Talk_btn, Voice_users_list
-                    ,Voice_TalkRequest, VoicePhone_overlay_item, VoiceLocal_overlay_item,
-                    CurrentActiveRoom_list, CurrentRoom_list, CurrentRoom_label, Display_list, DialingOut_list, DialingIn_list, Hold_list, Line_list)
+class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
+	   VoiceLocal_btn, VoicePhone_btn, Voice_End_btn, Voice_Talk_btn,
+	   Voice_users_list, Voice_TalkRequest, VoicePhone_overlay_item,
+	   VoiceLocal_overlay_item,
+	   CurrentActiveRoom_list, CurrentRoom_list, CurrentRoom_label,
+	   Display_list, DialingOut_list, DialingIn_list, Hold_list, Line_list)
 
+   method on_VoiceDisabled_btn(ev)
+      if If_Have_Voice() = 1 then {
+	 if session.VoiceState == "Private" then
+	    DisableCellPhone()
+	 if session.VoiceState == "Local" then
+	    DisableLocalRoom()
+	 view.VCSC_tab.set_which_one(view.view_3d)
 
-method on_VoiceDisabled_btn(ev)
-	if If_Have_Voice() = 1 then {
-	if session.VoiceState == "Private" then
-		DisableCellPhone()
-	if session.VoiceState == "Local" then
-		DisableLocalRoom()
-	view.VCSC_tab.set_which_one(view.view_3d)
-	#WAttrib(subwin.cwin, "canvas=normal")
-	view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
-	view.view_3d.set_label(MODEL_NAME)
-	view.restore_3DView()
-	}else
-	{ view.write_to_chat_win("VM has no Voice")
-	check_box_group_1.set_which_one(VoiceDisabled_btn)  }
-        #avatar.actions( "set_talk_off", world.avat_step_move)
-	view.resize()
-end
+	 view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
+	 view.view_3d.set_label(MODEL_NAME)
+	 view.restore_3DView()
+	 }
+      else {
+	 view.write_to_chat_win("VM has no Voice")
+	 check_box_group_1.set_which_one(VoiceDisabled_btn)
+	 }
+      #avatar.actions( "set_talk_off", world.avat_step_move)
+      view.resize()
+   end
 
-method on_VoiceLocal_btn(ev)
-	if If_Have_Voice() = 1 then {
-	view.VCSC_tab.set_which_one(view.view_3d)
-	view.resize_3DView() 
-	#WAttrib(subwin.cwin, "canvas=hidden")
-	view.Science_Hall_overlay.set_which_one(view.VoiceLocal_overlay_item)
-	view.view_3d.set_label("Voice")
-	EnableLocalRoom()
-	}else
-	{ view.write_to_chat_win("VM has no Voice")
-	check_box_group_1.set_which_one(VoiceDisabled_btn)  }
-        view.resize()
-end
+   method on_VoiceLocal_btn(ev)
+      if If_Have_Voice() = 1 then {
+	 view.VCSC_tab.set_which_one(view.view_3d)
+	 view.resize_3DView() 
+	 #WAttrib(subwin.cwin, "canvas=hidden")
+	 view.Science_Hall_overlay.set_which_one(view.VoiceLocal_overlay_item)
+	 view.view_3d.set_label("Voice")
+	 EnableLocalRoom()
+	 }
+      else {
+	 view.write_to_chat_win("VM has no Voice")
+	 check_box_group_1.set_which_one(VoiceDisabled_btn)
+	 }
+      view.resize()
+   end
 
-method on_VoicePhone_btn(ev)
-	if If_Have_Voice() = 1 then {
-	view.VCSC_tab.set_which_one(view.view_3d)
-	view.resize_3DView()  
-	#WAttrib(subwin.cwin, "canvas=hidden")
-	view.Science_Hall_overlay.set_which_one(view.VoicePhone_overlay_item)
-	view.view_3d.set_label("Voice")
-	EnableCellPhone()
-	}else
-	{ view.write_to_chat_win("VM has no Voice")
-	check_box_group_1.set_which_one(VoiceDisabled_btn)    }
-        view.resize()
-end
+   method on_VoicePhone_btn(ev)
+      if If_Have_Voice() = 1 then {
+	 view.VCSC_tab.set_which_one(view.view_3d)
+	 view.resize_3DView()  
+	 #WAttrib(subwin.cwin, "canvas=hidden")
+	 view.Science_Hall_overlay.set_which_one(view.VoicePhone_overlay_item)
+	 view.view_3d.set_label("Voice")
+	 EnableCellPhone()
+	 }
+      else {
+	 view.write_to_chat_win("VM has no Voice")
+	 check_box_group_1.set_which_one(VoiceDisabled_btn)
+	 }
+      view.resize()
+   end
 
- # new voip: talk & end btn's
+   # new voip: talk & end btn's
    method on_Voice_Talk_btn(ev)
       local index, name, L :=[]
       EnableCellPhone()
@@ -74,513 +82,519 @@ end
       #name := session.WhoIsUpList[index]
       name := Voice_users_list.get_contents()
       if \name then {
-	if name ~=="" then { 
-          if name ~=== session.uid then{
-		if Voice_TalkRequest === name then{
-			session.Write("\\vtalk " || Voice_TalkRequest )
-			Voice_TalkRequest := ""
-		}
-		else
-			session.Write("\\vrtalk " || name )
-		view.write_to_chat_win(" I am Talking to>>"||name||" and "||Voice_TalkRequest)
-	    }else
-		view.write_to_chat_win(" you can not talk to yourself !!!:" || name)
-         }else
-	    view.write_to_chat_win(" name is \" \" empty, no selection is done ?"  )
-	}else
-		view.write_to_chat_win(" name is null, no selection is done ?"  )
-end
+	 if name ~=="" then { 
+	    if name ~=== session.uid then {
+	       if Voice_TalkRequest === name then {
+		  session.Write("\\vtalk " || Voice_TalkRequest )
+		  Voice_TalkRequest := ""
+		  }
+	       else
+		  session.Write("\\vrtalk " || name )
+	       view.write_to_chat_win(" I am Talking to>>"||name||" and "||
+				      Voice_TalkRequest)
+	       }
+	    else
+	       view.write_to_chat_win(" you can not talk to yourself !!!:" ||
+				      name)
+	    }
+	 else
+	    view.write_to_chat_win(" name is empty, no selection is done ?")
+	 }
+      else
+	 view.write_to_chat_win(" name is null, no selection is done ?")
+   end
 
-method on_Voice_End_btn(ev)
-	local index, name 
-       	if \session.VoiceSession then{
-		index := Voice_users_list.get_selection()
-		name := session.WhoIsUpList[index]
-		if \name then{
-		    session.Write("\\vend " || name )
-		    VAttrib(session.VoiceSession,"cast-="||name)
-		    view.write_to_chat_win(" I did disconnect " || name ||"?" )
-		}else
-		    view.write_to_chat_win(" name is null, no selection is done ?"  )
-	}
-	else
-		view.write_to_chat_win(" The Voice Session is OFF!" )
-end
+   method on_Voice_End_btn(ev)
+      local index, name 
+      if \session.VoiceSession then {
+	 index := Voice_users_list.get_selection()
+	 name := session.WhoIsUpList[index]
+	 if \name then {
+	    session.Write("\\vend " || name )
+	    VAttrib(session.VoiceSession,"cast-="||name)
+	    view.write_to_chat_win(" I did disconnect " || name ||"?" )
+	    }
+	 else
+	    view.write_to_chat_win(" name is null, no selection is done ?")
+	 }
+      else
+	 view.write_to_chat_win(" The Voice Session is OFF!" )
+   end
 
 #--Virtual Cell Phone
-method CellPhone_Terminate()
-	local x, names_list:=[]
-	if \session.VoiceSession then {
-		names_list := VAttrib(session.VoiceSession,"cast=list(name)")
-		every x := ! names_list do {
-			view.write_to_chat_win(" name = "||x)
-			session.Write("\\vlend " || x )
-			VAttrib(session.VoiceSession,"cast-="||x)
-		}
-	}
-end
+   method CellPhone_Terminate()
+      local x, names_list:=[ ]
+      if \session.VoiceSession then {
+	 names_list := VAttrib(session.VoiceSession,"cast=list(name)")
+	 every x := ! names_list do {
+	    view.write_to_chat_win(" name = "||x)
+	    session.Write("\\vlend " || x )
+	    VAttrib(session.VoiceSession,"cast-="||x)
+	    }
+	 }
+   end
 
-method EnableCellPhone()
-if session.VoiceState ~=== "Private" then{
-	session.VoiceState := "Private"
-	check_box_group_1.set_which_one(VoicePhone_btn)
-	if \session.VoiceSession then {
-	close(session.VoiceSession) # close the other voice session
-	session.VoiceSession := &null
-	}
-	session.Write("\\vstate " || session.VoiceState)
-	session.VoiceSession := open("5000","V")
-	session.Write("\\say My Virtual Cell Phone is ON!")
-	ClearVoiceLists()
-}
-view.write_to_chat_win("Virtual Cell Phone is ON")
-#avatar.actions( "set_talk_on", world.avat_step_move)
-end
+   method EnableCellPhone()
+      if session.VoiceState ~=== "Private" then {
+	 session.VoiceState := "Private"
+	 check_box_group_1.set_which_one(VoicePhone_btn)
+	 if \session.VoiceSession then {
+	    close(session.VoiceSession) # close the other voice session
+	    session.VoiceSession := &null
+	    }
+	 session.Write("\\vstate " || session.VoiceState)
+	 session.VoiceSession := open("5000","V")
+	 session.Write("\\say My Virtual Cell Phone is ON!")
+	 ClearVoiceLists()
+	 }
+      view.write_to_chat_win("Virtual Cell Phone is ON")
+      #avatar.actions( "set_talk_on", world.avat_step_move)
+   end
 
-method DisableCellPhone()
-if session.VoiceState === "Private" then{
-	session.VoiceState := "Off"
-	session.Write("\\vstate " || session.VoiceState)
-	CellPhone_Terminate()
-	if \session.VoiceSession then {
-		close(session.VoiceSession)
-		session.VoiceSession := &null   #To prevent reclosing 
-		session.Write("\\say My Virtual Cell Phone is OFF!")
-	}
-}
-view.write_to_chat_win("Virtual Cell Phone is OFF")
-#avatar.actions( "set_talk_off", world.avat_step_move)
-end
+   method DisableCellPhone()
+      if session.VoiceState === "Private" then {
+	 session.VoiceState := "Off"
+	 session.Write("\\vstate " || session.VoiceState)
+	 CellPhone_Terminate()
+	 if \session.VoiceSession then {
+	    close(session.VoiceSession)
+	    session.VoiceSession := &null   #To prevent reclosing 
+	    session.Write("\\say My Virtual Cell Phone is OFF!")
+	    }
+	 }
+      view.write_to_chat_win("Virtual Cell Phone is OFF")
+      #avatar.actions( "set_talk_off", world.avat_step_move)
+   end
 
-method UpdateDisplayList(WhoIsUp)
-	local oldpos:=1, newpos, name
-	every  newpos := find("\n",WhoIsUp) do {
-		name := WhoIsUp[oldpos:newpos]
-		put(session.WhoIsUpList,name)
-		oldpos := newpos+1
-	}
-	name := WhoIsUp[oldpos:0]
-	put(session.WhoIsUpList,name)
-	Display_list.set_contents(session.WhoIsUpList)
-end
+   method UpdateDisplayList(WhoIsUp)
+      local oldpos:=1, newpos, name
+      every  newpos := find("\n",WhoIsUp) do {
+	 name := WhoIsUp[oldpos:newpos]
+	 put(session.WhoIsUpList,name)
+	 oldpos := newpos+1
+	 }
+      name := WhoIsUp[oldpos:0]
+      put(session.WhoIsUpList,name)
+      Display_list.set_contents(session.WhoIsUpList)
+   end
 
-method FromDialingOut_to_Linelist(address)
-	local L, name, i, pos
-	pos := find(":",address)
-	name := address[1:pos]
-	L := DialingOut_list.get_contents()
-	every i:=1 to *L do
-	if name === L[i] then {
-	delete(L,i)
-	Line_list.set_contents(put(Line_list.get_contents(), name))
-	DialingOut_list.set_contents(L)
-	view.write_to_chat_win(name ||": Opening a VoIP session with you")
-	}
-end
+   method FromDialingOut_to_Linelist(address)
+   local L, name, i, pos
+      pos := find(":",address)
+      name := address[1:pos]
+      L := DialingOut_list.get_contents()
+      every i:=1 to *L do
+	 if name === L[i] then {
+	    delete(L,i)
+	    Line_list.set_contents(put(Line_list.get_contents(), name))
+	    DialingOut_list.set_contents(L)
+	    view.write_to_chat_win(name ||": Opening a VoIP session with you")
+	    }
+   end
 
-method FromDialingOut_to_Holdlist(name)
-	local L, i
-	L := DialingOut_list.get_contents()
-	every i:=1 to *L do
-	if name === L[i] then {
-		delete(L,i)
-		Hold_list.set_contents(put(Hold_list.get_contents(), name))
-		DialingOut_list.set_contents(L)
-		view.write_to_chat_win(name ||
+   method FromDialingOut_to_Holdlist(name)
+   local L, i
+      L := DialingOut_list.get_contents()
+      every i := 1 to *L do
+	 if name === L[i] then {
+	    delete(L,i)
+	    Hold_list.set_contents(put(Hold_list.get_contents(), name))
+	    DialingOut_list.set_contents(L)
+	    view.write_to_chat_win(name ||
 			": Putting you On Hold, he may talk to you later !")
-	}
-end
+	    }
+   end
 
-method FromLineList_to_Holdlist(name)
-	local L, i
-	L := Line_list.get_contents()
-	every i:=1 to *L do
-	if name === L[i] then {
-		view.write_to_chat_win("name=["||name||"]")
-		delete(L,i)
-		Hold_list.set_contents(put(Hold_list.get_contents(), name))
-		Line_list.set_contents(L)
-		VAttrib(session.VoiceSession,"cast-="||name)
-		view.write_to_chat_win(name ||
+   method FromLineList_to_Holdlist(name)
+   local L, i
+      L := Line_list.get_contents()
+      every i:=1 to *L do
+	 if name === L[i] then {
+	    view.write_to_chat_win("name=["||name||"]")
+	    delete(L,i)
+	    Hold_list.set_contents(put(Hold_list.get_contents(), name))
+	    Line_list.set_contents(L)
+	    VAttrib(session.VoiceSession,"cast-="||name)
+	    view.write_to_chat_win(name ||
 			": Putting you On Hold, he may talk to you later !")
-	}
-end
+	    }
+   end
 
-method FromLineList_to_Trash(name)
-	local L, i
-	L := Line_list.get_contents()
-	every i:=1 to *L do
-	if name === L[i] then {
-		delete(L,i)
-		Line_list.set_contents(L)
-		VAttrib(session.VoiceSession,"cast-="||name)
-		view.write_to_chat_win(name ||
+   method FromLineList_to_Trash(name)
+   local L, i
+      L := Line_list.get_contents()
+      every i:=1 to *L do
+	 if name === L[i] then {
+	    delete(L,i)
+	    Line_list.set_contents(L)
+	    VAttrib(session.VoiceSession,"cast-="||name)
+	    view.write_to_chat_win(name ||
 			": Terminating the Voice Session with you!!")
-	}
-end
+	    }
+   end
 
-method FromHoldlist_to_LineList(address)
-	local L, name, i, pos
-	pos := find(":",address)
-	name := address[1:pos]
-	L := Hold_list.get_contents()
-	every i:=1 to *L do
-	if name === L[i] then {
-		view.write_to_chat_win("name=["||name||"]" )
-		delete(L,i)
-		Line_list.set_contents(put(Line_list.get_contents(), name))
-		Hold_list.set_contents(L)
-		view.write_to_chat_win(name||": UnHolding you")
-		}
-end
+   method FromHoldlist_to_LineList(address)
+   local L, name, i, pos
+      pos := find(":",address)
+      name := address[1:pos]
+      L := Hold_list.get_contents()
+      every i:=1 to *L do
+	 if name === L[i] then {
+	    view.write_to_chat_win("name=["||name||"]" )
+	    delete(L,i)
+	    Line_list.set_contents(put(Line_list.get_contents(), name))
+	    Hold_list.set_contents(L)
+	    view.write_to_chat_win(name||": UnHolding you")
+	    }
+   end
 
-method ClearVoiceLists()
-	DialingIn_list.set_contents([])
-	DialingOut_list.set_contents([])
-	Line_list.set_contents([])
-	Hold_list.set_contents([])
-	Display_list.set_selections([])
-	
-	DialingIn_list.set_selections([*(DialingIn_list.get_contents())])
-	DialingOut_list.set_selections([*(DialingOut_list.get_contents())])
-	Line_list.set_selections([*(Line_list.get_contents())])
-	Hold_list.set_selections([*(Hold_list.get_contents())])
-	Display_list.set_selections([*(Display_list.get_contents())])
-end
+   method ClearVoiceLists()
+      DialingIn_list.set_contents([])
+      DialingOut_list.set_contents([])
+      Line_list.set_contents([])
+      Hold_list.set_contents([])
+      Display_list.set_selections([])
 
-method Who_Is_Up()
-	if \session.VoiceSession then {
-		session.WhoIsUpList:=[]
-		Display_list.set_selections([*session.WhoIsUpList])
-		session.Write("\\vphone ") # gets those on the Cell Phone 
-	}else
-		view.write_to_chat_win("The Cell Phone is OFF")
-end
+      DialingIn_list.set_selections([*(DialingIn_list.get_contents())])
+      DialingOut_list.set_selections([*(DialingOut_list.get_contents())])
+      Line_list.set_selections([*(Line_list.get_contents())])
+      Hold_list.set_selections([*(Hold_list.get_contents())])
+      Display_list.set_selections([*(Display_list.get_contents())])
+   end
 
-method Dial()	
-local name, index
-if \session.VoiceSession then {
-index := Display_list.get_selections()
-if \index & *index > 0 then {
-name := session.WhoIsUpList[index[1]]
-if \name then{
-    if name ~=== session.uid then{
-	view.write_to_chat_win(" I am Calling >> " || name )
-	session.Write("\\vrequest " || name )
-	DialingOut_list.set_contents(put(DialingOut_list.get_contents(),name))
-	DialingOut_list.set_selections([*(DialingOut_list.get_contents())])
-	Display_list.set_contents(session.WhoIsUpList)
-    }else
-	view.write_to_chat_win(" you can not talk to yourself !!!" )
-}else
-	view.write_to_chat_win(" No Selection has been made !!!")
-}else
-	view.write_to_chat_win(" No Selection has been made !!!")
-} else
-	view.write_to_chat_win("The Cell Phone is OFF  ")
-end 
+   method Who_Is_Up()
+      if \session.VoiceSession then {
+	 session.WhoIsUpList:=[ ]
+	 Display_list.set_selections([*session.WhoIsUpList])
+	 session.Write("\\vphone ") # gets those on the Cell Phone 
+	 }
+      else
+	 view.write_to_chat_win("The Cell Phone is OFF")
+   end
 
+   method Dial()	
+   local name, index
+      if \session.VoiceSession then {
+	 index := Display_list.get_selections()
+	 if \index & *index > 0 then {
+	    name := session.WhoIsUpList[index[1]]
+	    if \name then {
+	       if name ~=== session.uid then {
+		  view.write_to_chat_win(" I am Calling >> " || name )
+		  session.Write("\\vrequest " || name )
+		  DialingOut_list.set_contents(
+		     put(DialingOut_list.get_contents(),name))
+		  DialingOut_list.set_selections(
+		     [*(DialingOut_list.get_contents())])
+		  Display_list.set_contents(session.WhoIsUpList)
+		  }
+	       else
+		  view.write_to_chat_win(" you can not talk to yourself !!!" )
+	       }
+	    else
+	       view.write_to_chat_win(" No Selection has been made !!!")
+	    }
+	 else
+	    view.write_to_chat_win(" No Selection has been made !!!")
+	 }
+      else
+	 view.write_to_chat_win("The Cell Phone is OFF  ")
+   end 
 
-#new voip: used for a direct calling that is comming from the dispatcher
-method Talkto(user)  #-------------------------------new
-    if user ~=== session.uid then{	
-	if /session.VoiceSession then
-		session.VoiceSession := open("5000","V") 
-	VAttrib(session.VoiceSession,"cast+="||user)
-	view.write_to_chat_win(" I am Talking to >> " || user )
-    }else
-	view.write_to_chat_win(" you can not talk to yourself !!!" )
-end 
+   #new voip: used for a direct calling that is comming from the dispatcher
+   method Talkto(user)
+      if user ~=== session.uid then {
+	 if /session.VoiceSession then
+	    session.VoiceSession := open("5000","V") 
+	 VAttrib(session.VoiceSession,"cast+="||user)
+	 view.write_to_chat_win(" I am Talking to >> " || user )
+	 }
+      else
+	 view.write_to_chat_win(" you can not talk to yourself !!!" )
+   end 
 
+   #new voip: used for a direct calling that is comming from the dispatcher
+   method Talkto_Request(user)	
+   local index
+      Voice_TalkRequest :=""
+      if user ~=== session.uid then {
+	 every index := 1 to *session.WhoIsUpList do
+	    if find(user, session.WhoIsUpList[index]) then {
+	       Voice_users_list.set_selection(index)
+	       Voice_TalkRequest := user
+	       }
+	 view.write_to_chat_win("Hi " || user || " is calling you ?, "||
+				Voice_TalkRequest  )
+	 }
+      else
+	 view.write_to_chat_win(" you can not talk to yourself !!!" )
+   end 
 
-#new voip: used for a direct calling that is comming from the dispatcher
-method Talkto_Request(user)	
-	local index
-	Voice_TalkRequest :=""
-	if user ~=== session.uid then{	
-	   every index:=1 to *session.WhoIsUpList do
-		if find(user, session.WhoIsUpList[index]) then{
-			Voice_users_list.set_selection(index)
-			Voice_TalkRequest := user
-			#if If_Have_Audio() == 1  then
-			#	 PlayAudio(SOUNDPATH ||PS||"cellphone.ogg")
-		}
-	  view.write_to_chat_win( "Hi " || user || " is calling you ?, "|| 
-									Voice_TalkRequest  )
-	}else
-	  view.write_to_chat_win(" you can not talk to yourself !!!" )
-end 
+   method Ignore_PhoneCall()
+   local L:=[], name, index:=&null
+      if \session.VoiceSession then {
+	 index := DialingIn_list.get_selections()
+	 if *index > 0 then {
+	    L := DialingIn_list.get_contents()
+	    name := L[index[1]]
+	    Hold_list.set_contents(put(Hold_list.get_contents(), name))
+	    delete( DialingIn_list.get_contents() ,index[1])
+	    session.Write("\\vreject " || name ) 
+	    }
+	 else
+	    view.write_to_chat_win(" No Selection has been made")
+	 DialingIn_list.set_selections([*(DialingIn_list.get_contents())])
+	 }
+      else
+	 view.write_to_chat_win("The Cell Phone is OFF  ")
+   end
 
-method Ignore_PhoneCall()
-	local L:=[], name, index:=&null
-	if \session.VoiceSession then {
-	index := DialingIn_list.get_selections()
-	if *index > 0 then{
-	L := DialingIn_list.get_contents()
-	name := L[index[1]]
-	Hold_list.set_contents(put(Hold_list.get_contents(), name))
-	delete( DialingIn_list.get_contents() ,index[1])
-	session.Write("\\vreject " || name ) 
-	}else
-	view.write_to_chat_win(" No Selection has been made")
-	DialingIn_list.set_selections([*(DialingIn_list.get_contents())])
-}else
-		view.write_to_chat_win("The Cell Phone is OFF  ")
-end
+   method Accept_PhoneCall()
+   local L:=[], name, index
+      if \session.VoiceSession then {
+	 index := DialingIn_list.get_selections()
+	 if *index > 0 then {
+	    L := DialingIn_list.get_contents()
+	    name := L[index[1]]
+	    Line_list.set_contents(put(Line_list.get_contents(), name))
+	    delete( DialingIn_list.get_contents() ,index[1])
+	    session.Write("\\vaccept " || name )
+	    }
+	 else
+	    view.write_to_chat_win("No Selection has been made")
+	 DialingIn_list.set_selections([*(DialingIn_list.get_contents())])
+	 }
+      else
+	 view.write_to_chat_win("The Cell Phone is OFF  ")
+   end
 
-method Accept_PhoneCall()
-	local L:=[], name, index
-	if \session.VoiceSession then {
-	index := DialingIn_list.get_selections()
-	if *index > 0 then{
-		L := DialingIn_list.get_contents()
-		name := L[index[1]]
-		Line_list.set_contents(put(Line_list.get_contents(), name))
-		delete( DialingIn_list.get_contents() ,index[1])
-		session.Write("\\vaccept " || name )
-	}
-	else
-	view.write_to_chat_win("No Selection has been made")
-	DialingIn_list.set_selections([*(DialingIn_list.get_contents())])
-	}
-	else
-	view.write_to_chat_win("The Cell Phone is OFF  ")
-end
+   method PutOnLine()
+   local L:=[], name, index
+      if \session.VoiceSession then {
+	 index := Hold_list.get_selections()
+	 if *index > 0 then {
+	    L := Hold_list.get_contents()
+	    name := L[index[1]]
+	    Line_list.set_contents(put(Line_list.get_contents(), name))
+	    delete( Hold_list.get_contents() ,index[1])
+	    view.write_to_chat_win("name=["||name||"]" )
+	    session.Write("\\vuhold " || name )
+	    }
+	 else
+	    view.write_to_chat_win(" No Selection has been made")
+	 Hold_list.set_selections([*(Hold_list.get_contents())])
+	 }
+      else
+	 view.write_to_chat_win("The Cell Phone is OFF")
+   end
 
-method PutOnLine()
-	local L:=[], name, index
-	if \session.VoiceSession then {
-	index := Hold_list.get_selections()
-	if *index > 0 then{
-		L := Hold_list.get_contents()
-		name := L[index[1]]
-		Line_list.set_contents(put(Line_list.get_contents(), name))
-		delete( Hold_list.get_contents() ,index[1])
-		view.write_to_chat_win("name=["||name||"]" )
-		session.Write("\\vuhold " || name )
-	}
-	else
-	view.write_to_chat_win(" No Selection has been made")
-	Hold_list.set_selections([*(Hold_list.get_contents())])
-	}
-	else
-	view.write_to_chat_win("The Cell Phone is OFF")
-end
+   method PutOnHold()
+   local L, name, index
+      if \session.VoiceSession then {
+	 index := Line_list.get_selections()
+	 if *index > 0 then {
+	    L := Line_list.get_contents()
+	    name := L[index[1]]
+	    Hold_list.set_contents(put(Hold_list.get_contents(), name))
+	    delete( Line_list.get_contents() ,index[1])
+	    view.write_to_chat_win("name=["||name||"]" )
+	    session.Write("\\vhold " || name )
+	    VAttrib(session.VoiceSession,"cast-="||name)
+	    }
+	 else
+	    view.write_to_chat_win(" No Selection has been made")
+	 Line_list.set_selections([*(Line_list.get_contents())])
+	 }
+      else
+	 view.write_to_chat_win("The Cell Phone is OFF  ")
+   end
 
-method PutOnHold()
-	local L, name, index
-	if \session.VoiceSession then {
-	index := Line_list.get_selections()
-	if *index > 0 then{
-		L := Line_list.get_contents()
-		name := L[index[1]]
-		Hold_list.set_contents(put(Hold_list.get_contents(), name))
-		delete( Line_list.get_contents() ,index[1])
-		view.write_to_chat_win("name=["||name||"]" )
-		session.Write("\\vhold " || name )
-		VAttrib(session.VoiceSession,"cast-="||name)
-	}
-	else
-	view.write_to_chat_win(" No Selection has been made")
-	Line_list.set_selections([*(Line_list.get_contents())])
-	}
-	else
-	view.write_to_chat_win("The Cell Phone is OFF  ")
-end
+   method RemoveFromLineList()
+   local L, name, index
+      if \session.VoiceSession then {
+	 index := Line_list.get_selections()
+	 if *index > 0 then {
+	    L := Line_list.get_contents()
+	    name := L[index[1]]
+	    FromLineList_to_Trash(name)
+	    session.Write("\\vpend " || name )
+	    }
+	 else
+	    view.write_to_chat_win(" No Selection has been made")
+	 Line_list.set_selections([*(Line_list.get_contents())])
+	 }
+      else
+	 view.write_to_chat_win("The Cell Phone is OFF  ")
+   end
 
-method RemoveFromLineList()
-	local L, name, index
-	if \session.VoiceSession then {
-	index := Line_list.get_selections()
-	if *index > 0 then{
-		L := Line_list.get_contents()
-		name := L[index[1]]
-		FromLineList_to_Trash(name)
-		session.Write("\\vpend " || name )
-	}
-	else
-	view.write_to_chat_win(" No Selection has been made")
-	Line_list.set_selections([*(Line_list.get_contents())])
-	}
-	else
-	view.write_to_chat_win("The Cell Phone is OFF  ")
-end
 #-------------------------- VoIP local Room ---------------------
 
-method LocalRoom_Terminate()
-	local x, names_list:=[]
-	if \session.VoiceSession then {
-		names_list := VAttrib(session.VoiceSession,"cast=list(name)")
-		every x := ! names_list do {
-			view.write_to_chat_win(" name = "||x)
-			session.Write("\\vlend " || x )
-			VAttrib(session.VoiceSession,"cast-="||x)
-		}
-		close(session.VoiceSession) # close the other voice session
-		session.VoiceSession := &null
-	}
-	CurrentRoom_list.set_contents([])
-	CurrentActiveRoom_list.set_contents([])
-end
+   method LocalRoom_Terminate()
+   local x, names_list:=[]
+      if \session.VoiceSession then {
+	 names_list := VAttrib(session.VoiceSession,"cast=list(name)")
+	 every x := ! names_list do {
+	    view.write_to_chat_win(" name = "||x)
+	    session.Write("\\vlend " || x )
+	    VAttrib(session.VoiceSession,"cast-="||x)
+	    }
+	 close(session.VoiceSession) # close the other voice session
+	 session.VoiceSession := &null
+	 }
+      CurrentRoom_list.set_contents([])
+      CurrentActiveRoom_list.set_contents([])
+   end
 
-method LocalRoom_NewConnect()
-	# Open new Room-Based Voice Session
-	session.VoiceSession := open("5000","V")
-	session.Write("\\vlocal ")
-end
+   method LocalRoom_NewConnect()
+      # Open new Room-Based Voice Session
+      session.VoiceSession := open("5000","V")
+      session.Write("\\vlocal ")
+   end
 
-method LocalRoom_Update(room)
-	LocalRoom_Terminate() 
-	CurrentRoom_label.set_label(room)
-	LocalRoom_NewConnect()
-end
+   method LocalRoom_Update(room)
+      LocalRoom_Terminate() 
+      CurrentRoom_label.set_label(room)
+      LocalRoom_NewConnect()
+   end
 
-method LocalRoom_addActiveUser(user)
-	local name
-	
-	VAttrib(session.VoiceSession,"cast+="||user||":5000")
-	name := user[1: find(":",user)]
-	CurrentActiveRoom_list.set_contents(
+   method LocalRoom_addActiveUser(user)
+   local name
+
+      VAttrib(session.VoiceSession,"cast+="||user||":5000")
+      name := user[1: find(":",user)]
+      CurrentActiveRoom_list.set_contents(
 		put(CurrentActiveRoom_list.get_contents(), name))
-	view.write_to_chat_win("LOCAL ROOM: "||user||" added")
-end
+      view.write_to_chat_win("LOCAL ROOM: "||user||" added")
+   end
 
-method LocalRoom_UpdateUsers(WhoIsInRoom)
-local oldpos:=1, newpos, name
-every  newpos := find("\n",WhoIsInRoom) do {
-name := WhoIsInRoom[oldpos:newpos]
-CurrentRoom_list.set_contents(put(CurrentRoom_list.get_contents(),name))
-oldpos := newpos+1
-}
-name := WhoIsInRoom[oldpos:0]
-CurrentRoom_list.set_contents(put(CurrentRoom_list.get_contents(), name))
-end
+   method LocalRoom_UpdateUsers(WhoIsInRoom)
+   local oldpos:=1, newpos, name
+      every  newpos := find("\n",WhoIsInRoom) do {
+	 name := WhoIsInRoom[oldpos:newpos]
+	 CurrentRoom_list.set_contents(
+		put(CurrentRoom_list.get_contents(),name))
+	 oldpos := newpos+1
+	 }
+      name := WhoIsInRoom[oldpos:0]
+      CurrentRoom_list.set_contents(put(CurrentRoom_list.get_contents(), name))
+   end
 
-method LocalRoom_deleteActiveUser(user)
-	local L:=[],i
-	VAttrib(session.VoiceSession,"cast-="||user)
-	L:= CurrentActiveRoom_list.get_contents()
-	every i:=1 to *L do{
-		if user === L[i] then {
-			delete(L,i)
-			CurrentActiveRoom_list.set_contents(L)
-		}
-	}
-	LocalRoom_deleteUser(user)
-end
+   method LocalRoom_deleteActiveUser(user)
+   local L:=[],i
+      VAttrib(session.VoiceSession,"cast-="||user)
+      L:= CurrentActiveRoom_list.get_contents()
+      every i:=1 to *L do {
+	 if user === L[i] then {
+	    delete(L,i)
+	    CurrentActiveRoom_list.set_contents(L)
+	    }
+	 }
+      LocalRoom_deleteUser(user)
+   end
 
-method LocalRoom_deleteUser(user)
-	local L:=[],i
-	L:= CurrentRoom_list.get_contents()
-	every i:=1 to *L do{
-		if user === L[i] then {
-			delete(L,i)
-			CurrentRoom_list.set_contents(L)
-		}
-	}
-	
-end
+   method LocalRoom_deleteUser(user)
+   local L:=[],i
+      L:= CurrentRoom_list.get_contents()
+      every i := 1 to *L do {
+	 if user === L[i] then {
+	    delete(L,i)
+	    CurrentRoom_list.set_contents(L)
+	    }
+	 }
+   end
 
-method EnableLocalRoom()
-	session.VoiceState := "Local"
-	session.Write("\\vstate " || session.VoiceState)
-	CurrentRoom_list.set_contents([])
-	CurrentActiveRoom_list.set_contents([])
-	LocalRoom_Update(world.curr_room.name)
-        #avatar.actions( "set_talk_on", world.avat_step_move)
-end
+   method EnableLocalRoom()
+      session.VoiceState := "Local"
+      session.Write("\\vstate " || session.VoiceState)
+      CurrentRoom_list.set_contents([])
+      CurrentActiveRoom_list.set_contents([])
+      LocalRoom_Update(world.curr_room.name)
+      #avatar.actions( "set_talk_on", world.avat_step_move)
+   end
 
-method DisableLocalRoom()
-	LocalRoom_Terminate()
-	session.VoiceState := "Off"
-	session.Write("\\vstate " || session.VoiceState)
-        #avatar.actions( "set_talk_off", world.avat_step_move)
-end
+   method DisableLocalRoom()
+      LocalRoom_Terminate()
+      session.VoiceState := "Off"
+      session.Write("\\vstate " || session.VoiceState)
+      #avatar.actions( "set_talk_off", world.avat_step_move)
+   end
 
-method If_Have_Voice()
-	local f
-	every f:= &features do {
-		if find("Voice",f) then
-			return 1
-	}
-	return 0;
-end
+   method If_Have_Voice()
+      if find("Voice",&features) then
+	 return 1
+      return 0
+   end
 
-method If_Have_Audio()
-	local f
-	every f:= &features do {
-		if find("Audio",f) then
-			return 1
-	}
-	return 0;
-end
+   method If_Have_Audio()
+      if find("Audio",&features) then
+	 return 1
+      return 0;
+   end
 
-method on_Dial_btn(ev)
-	Dial()
-end
+   method on_Dial_btn(ev)
+      Dial()
+   end
 
-method on_DialingIn_to_Hold_btn(ev)
-	Ignore_PhoneCall()
-end
+   method on_DialingIn_to_Hold_btn(ev)
+      Ignore_PhoneCall()
+   end
 
-method on_DialingIn_to_Line_btn(ev)
-	Accept_PhoneCall()
-end
+   method on_DialingIn_to_Line_btn(ev)
+      Accept_PhoneCall()
+   end
 
-method on_Hold_to_Line_btn(ev)
-	PutOnLine()
-end
+   method on_Hold_to_Line_btn(ev)
+      PutOnLine()
+   end
 
-method on_Line_to_Hold_btn(ev)
-	PutOnHold()
-end
+   method on_Line_to_Hold_btn(ev)
+      PutOnHold()
+   end
 
-method on_Off_btn(ev)
-	DisableCellPhone()
-	check_box_group_1.set_which_one(VoiceDisabled_btn)
-	#WAttrib(subwin.cwin, "canvas=normal")
-	view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
-	view.restore_3DView()
-	view.view_3d.set_label(MODEL_NAME)
-	view.resize()
-end
+   method on_Off_btn(ev)
+      DisableCellPhone()
+      check_box_group_1.set_which_one(VoiceDisabled_btn)
+      #WAttrib(subwin.cwin, "canvas=normal")
+      view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
+      view.restore_3DView()
+      view.view_3d.set_label(MODEL_NAME)
+      view.resize()
+   end
 
-method on_Who_btn(ev)
-	Who_Is_Up()
-end
+   method on_Who_btn(ev)
+      Who_Is_Up()
+   end
 
-method on_HidePhone_btn(ev)
-	#WAttrib(subwin.cwin, "canvas=normal")
-	view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
-	view.restore_3DView()
-	view.view_3d.set_label(MODEL_NAME)
-	view.resize()
-end
+   method on_HidePhone_btn(ev)
+      #WAttrib(subwin.cwin, "canvas=normal")
+      view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
+      view.restore_3DView()
+      view.view_3d.set_label(MODEL_NAME)
+      view.resize()
+   end
 
+   method on_RemoveLine_btn(ev)
+      RemoveFromLineList()
+   end
 
-method on_RemoveLine_btn(ev)
-	RemoveFromLineList()
-end
+   method on_Local_Hide_btn(ev)
+      #WAttrib(subwin.cwin, "canvas=normal")
+      view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
+      view.restore_3DView()
+      view.view_3d.set_label(MODEL_NAME)
+      view.resize()
+   end
 
-method on_Local_Hide_btn(ev)
-	#WAttrib(subwin.cwin, "canvas=normal")
-	view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
-	view.restore_3DView()
-        view.view_3d.set_label(MODEL_NAME)
-	view.resize()
-end
+   method on_Local_Off_btn(ev)
+      DisableLocalRoom()
+      check_box_group_1.set_which_one(VoiceDisabled_btn)
+      #WAttrib(subwin.cwin, "canvas=normal")
+      view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
+      view.restore_3DView(view.view_3d.set_label(MODEL_NAME))
+      view.resize()
+   end
 
-method on_Local_Off_btn(ev)
-	DisableLocalRoom()
-	check_box_group_1.set_which_one(VoiceDisabled_btn)
-	#WAttrib(subwin.cwin, "canvas=normal")
-	view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
-	view.restore_3DView(view.view_3d.set_label(MODEL_NAME))
-	view.resize()
-end
-
-method VoIP_toolbar()
-
+   method VoIP_toolbar()
     voice_toolbar := Panel()
     voice_toolbar.set_pos("3%", "65%")
     voice_toolbar.set_size("95%", "33%")
