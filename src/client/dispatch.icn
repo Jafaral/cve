@@ -40,9 +40,9 @@ class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
       delete(nets, n)
       if /connections then write("null connections?")
       every i := 1 to *\connections do {
-     x := pop(connections)
-     if x ~=== n then put(connections, x)
-         }
+	 x := pop(connections)
+	 if x ~=== n then put(connections, x)
+	 }
    end
 
    #  called from handle_network_input() which means logout has happened on
@@ -68,33 +68,35 @@ class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
        (\ (whiteboards[x])).update_whiteboard()
    end
 
+   #
+   # Handle input on network connection x.
+   #
    method do_net(x)
    static Tsock_pendingin
    local buffer, buffer2
    initial { Tsock_pendingin := table("") }
 
-   if not (buffer2 := Tsock_pendingin[x] || ready(x)) then {
-      world.nsh_dialog.write_to_chat_win( "failed network traffic")
-      del_net(session.connID)
-      session.disconnect()
-      session.logout()
-      # write("after removing:")
-      # every write("\t", image(!nets))
-      fail
-      }
-   Tsock_pendingin[x] := ""
-   buffer2 ? {
-      while buffer := tab(find("\n")) do {
-	 do_netline(buffer)
-	 move(1)
-         }
-      if *(buffer := tab(0)) > 0 then Tsock_pendingin[x] ||:= buffer
-   }
+      # Call ready(), append new input to pending input from previous packets.
+      if not (buffer2 := Tsock_pendingin[x] || ready(x)) then {
+	 world.nsh_dialog.write_to_chat_win( "failed network traffic")
+	 del_net(session.connID)
+	 session.disconnect()
+	 session.logout()
+	 fail
+	 }
+      Tsock_pendingin[x] := ""
+      buffer2 ? {
+	 while buffer := tab(find("\n")) do {
+	    do_netline(buffer)
+	    move(1)
+            }
+	 if *(buffer := tab(0)) > 0 then Tsock_pendingin[x] ||:= buffer
+	 }
    end
 
-# This is the place where the remote users avatars will be downloaded from
-# server and rendered on the fly. Guest files are created with the new user's
-# name for now.196
+   # This is the place where the remote users' avatars will be downloaded from
+   # server and rendered on the fly. Guest files are created with the new
+   # user's name for now.
 
 method createavatarfile(ravatarname)
    local f1,fd,gifcontent,attribfile,giffile
@@ -145,7 +147,8 @@ method connect_http(pagelink)
       }
    if con["Status-Code"]>=300 then {   # failed to connect to homepage
       write(" Connecting To: ", pagelink)
-      write("Error, can't access page: ", con["Status-Code"]," ", con["Reason-Phrase"] | "")
+      write("Error, can't access page: ", con["Status-Code"]," ",
+	    con["Reason-Phrase"] | "")
       close(con)
       fail
       }
@@ -164,7 +167,7 @@ method get_quest(npc_name, pagelink, is_active_quest)
    buffer2 := ""
    buffer := ""
 
-   while *(L:=select([con], 100 ))>0 & \buffer do{
+   while *(L:=select([con], 100 ))>0 & \buffer do {
       buffer := ready(L[1])
       #write("buffer:", image(buffer))
       if \buffer then{
@@ -219,8 +222,10 @@ method get_quest(npc_name, pagelink, is_active_quest)
             }
       }
    else{
-      world.nsh_dialog.write_to_chat_win(" You chose to dismiss the quest: " || quest.title )
-      session.Write("\\npcmsg "|| npc_name ||" Quest Title(" || quest.title || ") Cancel")
+      world.nsh_dialog.write_to_chat_win(" You chose to dismiss the quest: " ||
+					 quest.title )
+      session.Write("\\npcmsg "|| npc_name ||" Quest Title(" || quest.title ||
+		    ") Cancel")
       }
       
    return quest
@@ -253,11 +258,6 @@ method do_netline(buffer)
                avat.move( real(u[3]), real(u[4]), real(u[5]), real(u[6]))
                }
             else if  u[2] == "part" then {
-               #  write("chat network move call avat.move_part" )
-               #  write(" type( u[3] ) u[3] ", type(u[3])," ",u[3] )
-               #  write(" type( u[4] ) u[4] ", type(u[4])," ",u[4] )
-               #  write(" type( u[5] ) u[5] ", type(u[5])," ",u[5] )
-               #  write("  u[3 4 5 ] ",u[3]," ",u[4]," ",real(u[5]) )
                avat.move_part( u[3], u[4], real(u[5]) )
                }
             else if u[2] == "part2" then
@@ -286,13 +286,13 @@ method do_netline(buffer)
 	       	  world.nsh_dialog.write_to_chat_win( msg )
 		    }
                else {
-		   msg := " Cannot create avatar " ||u[1]|| " from remote user."
+		   msg :=" Cannot create avatar " ||u[1]|| " from remote user."
 	       	   world.nsh_dialog.write_to_chat_win( msg )
 	       	   fail
 	       	   }
 	     }
 
-  	   shape:=world.parser(USER_GLOBALPATH ||PS|| u[1] ||PS|| u[1] ||".avt")
+  	   shape:=world.parser(USER_GLOBALPATH||PS|| u[1] ||PS|| u[1] ||".avt")
 
 	   case shape of {
 	   	"dog": {
@@ -346,16 +346,15 @@ method do_netline(buffer)
        "unpossess": {
          userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
          u := userarglist
-         every i:=1 to *u do
-          {
-           write("userarglist[2]",u[i])        }
+         every i:=1 to *u do {
+           write("userarglist[2]",u[i])
+	   }
            world.TAvatars[u[2]].unpossess()
            }
          "switchobjectup": {
          userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
          u := userarglist
-         every i:=1 to *u do
-          {
+         every i:=1 to *u do {
            write("userarglist[3]",u[i])
           }
            world.TAvatars[u[2]].switchObjectUp()
@@ -363,8 +362,7 @@ method do_netline(buffer)
         "switchobjectdown": {
          userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
          u := userarglist
-         every i:=1 to *u do
-          {
+         every i:=1 to *u do {
            write("userarglist[4]",u[i])
           }
            world.TAvatars[u[2]].switchObjectDown()
@@ -375,8 +373,6 @@ method do_netline(buffer)
           world.change_world_model(DAT)
           }
       "delavatar": {
-         # write( " handle server cmd delavatar buffer     ", buffer )
-         # write( "                   delavatar  parsed[2] ", parsed[2] )
          if *parsed[2] > 0 then  {  world.avatar_delete( parsed[2] ) }
          }
 
@@ -384,7 +380,8 @@ method do_netline(buffer)
       "tell"    : {
           parsed[2] ? {
              tab(many(' '))
-             if \(msg_from := tab(upto(':'))) then{    # someone (msg_from) is telling me something (msg_in)
+             if \(msg_from := tab(upto(':'))) then{
+		# someone (msg_from) is telling me something (msg_in)
                 move(1)
                 tab(many(' '))
                 msg_in := msg_from ||" whispers: "|| tab(0)
@@ -397,15 +394,15 @@ method do_netline(buffer)
       "npcmsg"    : {
           parsed[2] ? {
              tab(many(' '))
-             if \(msg_from := tab(upto(':'))) then{
+             if \(msg_from := tab(upto(':'))) then {
                 move(1)
                 tab(many(' '))
-		if ="Quest " then{
-		   if ="Title(" then{		# we have a quest title in this msg
+		if ="Quest " then {
+		   if ="Title(" then {	# we have a quest title in this msg
 		      quest_title := tab(upto(')'))
-		      move(2)				# skip ") " after the quest title
+		      move(2)		# skip ") " after the quest title
 		      }
-		   case tab(many(&letters)) of{		# get the command and take the action
+		   case tab(many(&letters)) of { # get command and take action
 		      "Halo" :{
 			 msg_in := &null
 			 world.TAvatars[msg_from].showQuestHalo()
@@ -418,15 +415,18 @@ method do_netline(buffer)
 			 quest_web_page := tab(0)
 			 #write(image(quest_web_page))
 
-			 if not(get_quest(msg_from, quest_web_page, is_active_quest)) then
-			 world.nsh_dialog.write_to_chat_win(" error : the quest can't be retrieved!" )
+			 if not(get_quest(msg_from, quest_web_page,
+					  is_active_quest)) then
+			 world.nsh_dialog.write_to_chat_win(
+			    " error : the quest can't be retrieved!" )
 
 			 msg_in := &null
 			 return
 			 }
-		      default:{			# no need for this step, error checking for now
+		      default:{	# no need for this step, error checking for now
 			 msg_in := msg_from ||" whispers: "|| msg_in  
-			 world.nsh_dialog.write_to_chat_win(" error :" || msg_in )
+			 world.nsh_dialog.write_to_chat_win(" error :" ||
+							    msg_in )
 			 }
 		      } # case
 		   } # if "Quest "
@@ -471,26 +471,29 @@ method do_netline(buffer)
       "vreject":{ #write("vreject= Parsed[2] ="|| parsed[2])
                   world.nsh_dialog.Voice.FromDialingOut_to_Holdlist(parsed[2])
 		}
-      "vhold"  :{ world.nsh_dialog.Voice.FromLineList_to_Holdlist(parsed[2])     }
-      "vuhold" :{ write("vuhold= Parsed[2] ="|| parsed[2])
-		  if find("undef",parsed[2]) then{
-	 	       world.nsh_dialog.write_to_chat_win("vuhold : undef")
-	          }else
-		   {
-		      VAttrib(session.VoiceSession,"cast+="||parsed[2])
-                      world.nsh_dialog.Voice.FromHoldlist_to_LineList(parsed[2])
-		   }
-		}
-      "vpend"   :{ world.nsh_dialog.Voice.FromLineList_to_Trash(parsed[2])       }
+      "vhold"  :{ world.nsh_dialog.Voice.FromLineList_to_Holdlist(parsed[2]) }
+      "vuhold" :{
+	 write("vuhold= Parsed[2] ="|| parsed[2])
+	 if find("undef",parsed[2]) then {
+	    world.nsh_dialog.write_to_chat_win("vuhold : undef")
+	    }
+	 else {
+	    VAttrib(session.VoiceSession,"cast+="||parsed[2])
+            world.nsh_dialog.Voice.FromHoldlist_to_LineList(parsed[2])
+	    }
+	 }
+      "vpend"   :{ world.nsh_dialog.Voice.FromLineList_to_Trash(parsed[2]) }
       "vphone" :{  write("vphone : Parsed[2] ="|| parsed[2])
-      		    world.nsh_dialog.Voice.UpdateDisplayList( parsed[2] )        }
+      		    world.nsh_dialog.Voice.UpdateDisplayList( parsed[2] ) }
       "vstate" :{ world.nsh_dialog.write_to_chat_win( "vstate=" || parsed[2]) }
       "avtroom":{
                   world.nsh_dialog.write_to_chat_win( "avtroom=" || parsed[2] )
-                  world.nsh_dialog.Voice.LocalRoom_UpdateUsers(parsed[2])        }
-      "vlocal" :{ world.nsh_dialog.Voice.LocalRoom_addActiveUser(parsed[2])      }
-      "vlend"  :{  world.nsh_dialog.write_to_chat_win( "vlend=" || parsed[2] )
-                   world.nsh_dialog.Voice.LocalRoom_deleteActiveUser(parsed[2])  }
+                  world.nsh_dialog.Voice.LocalRoom_UpdateUsers(parsed[2]) }
+      "vlocal" :{ world.nsh_dialog.Voice.LocalRoom_addActiveUser(parsed[2]) }
+      "vlend"  :{
+	 world.nsh_dialog.write_to_chat_win( "vlend=" || parsed[2] )
+	 world.nsh_dialog.Voice.LocalRoom_deleteActiveUser(parsed[2])
+	 }
       "vchroom":{
 	 if \session.VoiceSession then {
 	    if session.VoiceState === "Local" then {
@@ -503,20 +506,23 @@ method do_netline(buffer)
 	    world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
          }
       "vroom" :{ world.nsh_dialog.write_to_chat_win( parsed[2] )  }
-      "vrtalk"  :{   world.nsh_dialog.Voice.Talkto_Request( parsed[2])     } #-- new voip
+      "vrtalk"  :{   world.nsh_dialog.Voice.Talkto_Request( parsed[2]) }
       "vtalk" : {
-		write("vtalk= Parsed[2] ="|| parsed[2])
-	 if find("undef",parsed[2]) then{
-	    world.nsh_dialog.write_to_chat_win("vaccept : undef ---"|| parsed[2])
+	 write("vtalk= Parsed[2] ="|| parsed[2])
+	 if find("undef",parsed[2]) then {
+	    world.nsh_dialog.write_to_chat_win("vaccept : undef ---"||
+					       parsed[2])
 	    }
 	 else {
-		world.nsh_dialog.Voice.Talkto(parsed[2])
+	    world.nsh_dialog.Voice.Talkto(parsed[2])
 	  }
          }
-	"vend" : {
-		 world.nsh_dialog.write_to_chat_win( " I just disconnected the VoIP with "|| parsed[2])
-		 VAttrib(session.VoiceSession,"cast-="||parsed[2])  }
-        "vgetip": {      world.nsh_dialog.GetLocalIP()      }
+      "vend" : {
+	 world.nsh_dialog.write_to_chat_win(
+		" I just disconnected the VoIP with "|| parsed[2])
+	 VAttrib(session.VoiceSession,"cast-="||parsed[2])
+	 }
+      "vgetip": {      world.nsh_dialog.GetLocalIP()      }
 	# End VoIP
 
      "logout" : {
@@ -690,10 +696,6 @@ end
          }
       every (\((dor := !((\ (world.curr_room)).exits)).delt)) ~= 0 do {
 	 if find("Opening", type(dor)) then {
-#	    write("opening with nonzero delt of ", image(dor.delt))
-#	    write(" connects ")
-#	    every writes(" ", (!(dor.rooms)).name)
-#	    write()
 	    dor.delt := 0
 	    next
 	    }
@@ -701,7 +703,6 @@ end
          else dor.done_opening()
 	 }
       if \moved>0 then {
-         # write("nullstep eye ", world.cam.x,",",world.cam.y,",",world.cam.z)
          world.cam.eye(moved)
          return
          }
@@ -710,7 +711,7 @@ end
 method cam_move(delta)
    local deltax, deltaz, cam, av, t1
 
-t1 := &time
+   t1 := &time
    cam := world.nsh_dialog
    deltax := delta * cam.lx
    deltaz := delta * cam.lz
@@ -814,11 +815,10 @@ end
    #
    method find_Audio()
    local k
-   every k := &features do {
-      #write(k)
-      if find("Audio",k) then
-      return 1   # success
-      }
+      every k := &features do {
+	 if find("Audio",k) then
+	    return 1   # success
+	 }
       fail
    end
 
@@ -969,98 +969,110 @@ end
 						     world.avat_step_move) }
      "\^v" : { world.nsh_dialog.toggle_viewmode() }
      "\^x" : {
-	      ownedObj := 0
-              i:=1
-	       tools:= world.curr_room.tools
-             while i <= *tools do {
-                  if tools[i].allows(world.TAvatars[world.userId].getX(),world.TAvatars[world.userId].getY(),
-                     world.TAvatars[world.userId].getZ())=1 & tools[i].possessed = 0 then {
-                       #write("entered saddasf")
-                       (\ (world.nsh_dialog.avatar)).actions( "possess", tools[i])
-                     	Refresh()
-                        ownedObj := 1    }
-             i:=i+1
-               }
-             if ownedObj = 0  then
-             world.nsh_dialog.write_to_chat_win( " no object found near by " )
+	 ownedObj := 0
+	 i := 1
+	 tools:= world.curr_room.tools
+	 while i <= *tools do {
+	    if tools[i].allows(world.TAvatars[world.userId].getX(),
+			       world.TAvatars[world.userId].getY(),
+			       world.TAvatars[world.userId].getZ())=1 &
+	       tools[i].possessed = 0 then {
+	       (\ (world.nsh_dialog.avatar)).actions( "possess", tools[i])
+	       Refresh()
+	       ownedObj := 1
+	       }
+	    i +:= 1
+	    }
+	 if ownedObj = 0  then
+	    world.nsh_dialog.write_to_chat_win( " no object found near by " )
          }
       "\^c":  {
 	 if *(world.TAvatars[world.userId].object) = 0 then
-	    world.nsh_dialog.write_to_chat_win(  (\ (world.nsh_dialog.avatar.a_name)) , " you are not owned any objects to unpossess " )
+	    world.nsh_dialog.write_to_chat_win(
+		(\ (world.nsh_dialog.avatar.a_name)) ,
+		" you are not owned any objects to unpossess " )
 	 else {
-	    (\ (world.nsh_dialog.avatar)).actions( "unpossess",world.curr_room.tools[world.TAvatars[world.userId].currObjID])
+	    (\ (world.nsh_dialog.avatar)).actions( "unpossess",
+		world.curr_room.tools[world.TAvatars[world.userId].currObjID])
 	    Refresh()
 	    }
          }
      "\^n":  {
-	 if  *(world.TAvatars[world.userId].object) = 0 then
+	 if  *(world.TAvatars[world.userId].object) = 0 then {
 	    world.nsh_dialog.write_to_chat_win(
-			    " SORRY ", (\ (world.nsh_dialog.avatar.a_name)), ", currently you don't possess any objects to switch")
-	 else
-	     if *(world.TAvatars[world.userId].object) = world.TAvatars[world.userId].currObjID   then
+		" SORRY ", (\ (world.nsh_dialog.avatar.a_name)),
+	        ", currently you don't possess any objects to switch")
+	    }
+	 else {
+	    if *(world.TAvatars[world.userId].object) =
+	       world.TAvatars[world.userId].currObjID then {
 		world.nsh_dialog.write_to_chat_win(
-		   (\ (world.nsh_dialog.avatar.a_name)), " you can't switch up as you are holding the most recent object ")
-	     else {
-		(\ (world.nsh_dialog.avatar)).actions("switchObjectUp")
-		Refresh()
-	        }
-              }
-      "\^m":  {
+		   (\ (world.nsh_dialog.avatar.a_name)),
+		   " you can't switch, you are holding the most recent object")
+	       }
+	    else {
+	       (\ (world.nsh_dialog.avatar)).actions("switchObjectUp")
+	       Refresh()
+	       }
+            }
+         }
+      "\^m": {
 	 if  *(world.TAvatars[world.userId].object) = 0 then
 	    world.nsh_dialog.write_to_chat_win(
-			  " SORRY " ,(\ (world.nsh_dialog.avatar.a_name)) , ", currently you don't possess any objects ")
+		" SORRY " ,(\ (world.nsh_dialog.avatar.a_name)) ,
+	        ", currently you don't possess any objects ")
 	 else
-	     if *(world.TAvatars[world.userId].object) > 0 &  world.TAvatars[world.userId].currObjID = 1  then
-		world.nsh_dialog.write_to_chat_win( (\ (world.nsh_dialog.avatar.a_name)), " you can't switch up as you are holding the most oldest object " )
+	     if *(world.TAvatars[world.userId].object) > 0 &
+		  world.TAvatars[world.userId].currObjID = 1  then
+		world.nsh_dialog.write_to_chat_win(
+		 (\ (world.nsh_dialog.avatar.a_name)),
+		 " you can't switch up, you are holding the oldest object ")
 	     else {
                 (\ (world.nsh_dialog.avatar)).actions( "switchObjectDown")
 		Refresh()
 	        }
          }
-      "\^r":  { world.nsh_dialog.write_to_chat_win("The list of objects",(\ (world.nsh_dialog.avatar.a_name)),  "currently have")
-                objID := 1
-                every objName :=  !(world.TAvatars[world.userId].object) do {
-                     world.nsh_dialog.write_to_chat_win(" Object "||objID||"   "|| objName.color, " color ", objName.name)
-                     objID := objID + 1  }
-               }          # this will allow us to play a sound for knocking the door with hand.
+      "\^r":  {
+	 world.nsh_dialog.write_to_chat_win("The list of objects",
+		(\ (world.nsh_dialog.avatar.a_name)),  "currently have")
+	 objID := 1
+	 every objName :=  !(world.TAvatars[world.userId].object) do {
+	    world.nsh_dialog.write_to_chat_win(" Object "||objID||"   "||
+					objName.color, " color ", objName.name)
+	    objID +:= 1
+	    }
+         }
 
-      "\^o":  {
-                  if  find_Audio() then
-                        {
-			          world.nsh_dialog.write_to_chat_win("Door knock sound playing !!!")
-			          PlayAudio(SOUNDPATH ||PS||"knock.ogg")
+      # this will allow us to play a sound for knocking the door with hand.
+      "\^o": {
+	 if find_Audio() then {
+	    world.nsh_dialog.write_to_chat_win("Door knock sound playing !!!")
+	    PlayAudio(SOUNDPATH ||PS||"knock.ogg")
+	    }
+	 else
+	    world.nsh_dialog.write_to_chat_win("Audio unavailable; door knock")
 
-	      		}
-	  		       else
-			          world.nsh_dialog.write_to_chat_win("Audio function is not available for door knock")
+	 }
 
-              }
-          # this will allow us to say helo (it is a male voice.)
+      # this will allow us to say helo (it is a male voice.)
+      "\^a": {
+	 if find_Audio() then {
+	    world.nsh_dialog.write_to_chat_win("Helo sound is playing !!!")
+	    PlayAudio(SOUNDPATH ||PS||"mhello.ogg")
+	    }
+	 else
+	    world.nsh_dialog.write_to_chat_win("Audio unavailable to say helo")
+	 }
 
-      "\^a":  {
-                  if  find_Audio() then
-                        {
-			          world.nsh_dialog.write_to_chat_win("Helo sound is playing !!!")
-			          PlayAudio(SOUNDPATH ||PS||"mhello.ogg")
-
-	      		}
-	  		       else
-			          world.nsh_dialog.write_to_chat_win("Audio function is not available to say helo")
-
-              }
-
-            # this will allow us to say goodbye(It is a female voice)
+      # this will allow us to say goodbye(It is a female voice)
       "\^y":  {
-                  if  find_Audio() then
-                        {
-			          world.nsh_dialog.write_to_chat_win("goodbye sound is playing !!!")
-			          PlayAudio(SOUNDPATH ||PS||"fgoodbye.ogg")
-
-	      		}
-	  		       else
-			          world.nsh_dialog.write_to_chat_win("Audio function is not available to say goodbye")
-
-              }
+	 if find_Audio() then {
+	    world.nsh_dialog.write_to_chat_win("goodbye sound is playing !!!")
+	    PlayAudio(SOUNDPATH ||PS||"fgoodbye.ogg")
+	    }
+	 else
+	    world.nsh_dialog.write_to_chat_win("Audio unavailable; goodbye")
+         }
 
      Key_PgUp|"\^w":     world.cam.looky +:= (lookdelta := 0.05)  #Look Up
      -65493|-161:      lookdelta := 0.0  # Stop Looking Up
@@ -1072,33 +1084,33 @@ end
 	}
      -215 | -211 :  lookdelta := 0
      &lpress:{
-        if (not &pick) | /&pick then next
-        picked_object := &pick
+	 if (not &pick) | /&pick then next
+	 picked_object := &pick
 
-          #every write(&pick)
-
-        picked_object ? {
-                 if tab(find("avatar:")+7) then{
-                    picked_avatar := tab(upto("-"))
-                    if \picked_avatar then{
-		       if find("npcquest") then{
-			  session.Write("\\npcmsg "|| picked_avatar || " Quest GiveMe")
-			  \(world.TAvatars[picked_avatar]).hideQuestHalo()
-		          }
-		       else if find("npchalo") then
-                          session.Write("\\npcmsg "|| picked_avatar || " Quest LookFor")
-                       else
-                          world.nsh_dialog.write_to_chat_win(" This is ", picked_avatar)
-                       }
-
-
-                    }
-                 else if tab(find("door")+4) then
-                    picked_door_id := integer(tab(many(&digits)))
-                 else
-                    world.nsh_dialog.write_to_chat_win("You clicked on :", picked_object)
-                 }
-	if /(picked_door_id) then next
+	 picked_object ? {
+	    if tab(find("avatar:")+7) then {
+	       picked_avatar := tab(find("-"))
+	       if \picked_avatar then {
+		  if find("npcquest") then {
+		     session.Write("\\npcmsg "|| picked_avatar ||
+				   " Quest GiveMe")
+		     \(world.TAvatars[picked_avatar]).hideQuestHalo()
+		     }
+		  else if find("npchalo") then
+		     session.Write("\\npcmsg "|| picked_avatar ||
+				   " Quest LookFor")
+		  else
+		     world.nsh_dialog.write_to_chat_win(" This is ",
+							picked_avatar)
+	          }
+	       }
+	    else if tab(find("door")+4) then
+	       picked_door_id := integer(tab(many(&digits)))
+	    else
+	       world.nsh_dialog.write_to_chat_win("You clicked on :",
+						  picked_object)
+	    }
+	if /picked_door_id then next
 
         picked_door := world.DoorsTable[picked_door_id]
         if /(picked_door) then next
@@ -1109,7 +1121,7 @@ end
         #
         if (picked_door.openness = 0.97 & picked_door.delt = 0.03) then {
             message := "\\movedoor"||" edge"||picked_door.id||
-            " 0.0 0 "||picked_door.direction
+		       " 0.0 0 "||picked_door.direction
             }
         else {
             message := "\\movedoor"||" edge"||picked_door.id||
@@ -1130,18 +1142,18 @@ end
      -12: next # skip CVE update on plain-old mouse move events
 
      default: {
-        if any(&letters++&digits++
-          '~!@#$%^&*()-_+=[{]}\\|:\"<>?/.,;\' \^j\^m\^h', string(ev)) then {
-           if ev == ("\^j"|"\^m") then
-              world.cam.chat_input.handle_return(ev)
-           if ev == "\^h" then
-              world.cam.chat_input.handle_delete_left(ev)
-           else
-          world.cam.chat_input.handle_default(ev)
-           }
-        else if not (integer(ev)<0) then
-           write(image(ev))
-     }
+	 if any(&letters++&digits++
+	     '~!@#$%^&*()-_+=[{]}\\|:\"<>?/.,;\' \^j\^m\^h', string(ev)) then {
+	    if ev == ("\^j"|"\^m") then
+	       world.cam.chat_input.handle_return(ev)
+	    else if ev == "\^h" then
+	       world.cam.chat_input.handle_delete_left(ev)
+	    else
+	       world.cam.chat_input.handle_default(ev)
+	    }
+	 else if not (integer(ev)<0) then
+	    write(image(ev))
+	 }
          }
       cam := world.cam
       world.cam.eye()
