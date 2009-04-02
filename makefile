@@ -28,13 +28,18 @@ subdirs:
 	cd src/client && make
 	cd src/server && make
 
+makedefs:
+	./configure
+
 zip:
-	-$(DEL) view.zip
-	zip view.zip  makefile configure README makedefs.in
-	zip view.zip  src/*.icn src/makefile src/*/*.icn src/*/makefile
-	zip -r view.zip src/server/service
-	zip -r view.zip dat
-	zip view.zip  bin/plink.exe bin/nsh$(EXE)
+	-$(DEL) cve.zip
+	zip cve.zip  makefile configure README makedefs.in
+	zip cve.zip  src/*.icn src/makefile src/*/*.icn src/*/makefile
+	zip -r cve.zip src/server/service
+	zip -r cve.zip dat
+	zip cve.zip bin/start-cved bin/stop-cved
+
+#	zip cve.zip bin/plink.exe bin/nsh$(EXE)
 
 clean:
 	cd src && make clean
