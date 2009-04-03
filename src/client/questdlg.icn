@@ -4,8 +4,8 @@ $include "guih.icn"
 class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
    answeretl, nextbtn, previousbtn, questionlbl, questiontl, confirmanswerbtn, 
    label_9, okbtn, resultlbl, border_2, submitbtn, label_11, progresslbl,
-   progress_step, border_3, border_end_screen,  border_option_list, visible_set,
-   chk1, chk_list, chk2, chk3, chk4,chktmp, answerlbl, check_box_group_1  )
+   progress_step, border_3, border_end_screen, border_option_list, visible_set,
+   chk1, chk_list, chk2, chk3, chk4,chktmp, answerlbl, check_box_group_1 )
 
    method component_setup()
       self.setup()
@@ -81,7 +81,7 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
    end
    
    method init_short_answer_quest()
-   local q, qn
+   local q, qn, d
       q := quest.get_current_question() | quest.get_next_question()
       if /q then{
          questiontl.set_contents(["This quest is not available currently"])
@@ -91,7 +91,7 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       
       q := quest.get_user_answer()
       
-      visible_set := set( answeretl,border_option_list, chk1, chk2, chk3, chk4 )
+      visible_set := set( answeretl,border_option_list, chk1, chk2, chk3, chk4)
       
       chktmp := CheckBox()
       chktmp.set_pos("1000", "1000")
@@ -127,8 +127,8 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       else
          progresslbl.set_size("2", "100%-4")
       
-      label_11.set_label("Quest Progress("|| string(d) || "/" ||
-			 string(qn) || ")")
+      label_11.set_label("Quest Progress("|| 
+			string(d) || "/" || string(qn) ||")")
       
       self.init()
       self.resize()
@@ -182,12 +182,12 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       if view.editor_tab()==="no" then{ 
          resultlbl.set_label("You should have an active "||
 	    (if quest.which_type=="java" then "file" else "session") || 
-	    " in the ide to run this quest")
+	       " in the ide to run this quest")
 	 }
       else{
          resultlbl.set_label(" The current "||
 	    (if quest.which_type=="java" then "file" else "session") || 
-	    " in the ide will be submitted for this quest")
+	       " in the ide will be submitted for this quest")
          border_3.add(submitbtn)
        }
 
@@ -207,7 +207,7 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
    end
    
    method init_end_screen()
-      local L
+      local L, no_error
 
       border_end_screen := Border()
       border_end_screen.set_pos(0, 1)
@@ -232,42 +232,36 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       resultlbl.set_internal_alignment("c")
       resultlbl.set_label("")
 
-      if quest.which_type=="short answer" then{
-         if quest.is_completed() then
-            resultlbl.set_label("Congratulations! You have completed this quest")
-         else
-            resultlbl.set_label("The quest is not completed! you can try it again ")
-         }
-      else if quest.which_type=="java" then{
-         if \(ide.last_compile_has_errors) then
+      if quest.which_type=="java" then{
+         if \(ide.last_compile_has_errors) then{
+	    no_error := 1
             resultlbl.set_label(" Error at line: "|| 
-            string(ide.last_compile_has_errors)||
-	    "  The quest is not completed!")
+			      string(ide.last_compile_has_errors)||
+			      "  The quest is not completed!")
+	    }
          else{
             ide.run("no console")
             if \(L := \ide.CurrentMsgBox().get_contents()) then
                  quest.check_program_output(L[2:0])
-
-            if quest.is_completed() then
-               resultlbl.set_label("Congratulations! You have completed this quest")
-            else
-               resultlbl.set_label(" incorrect output!" ||
-                  " The quest is not completed!")
-            }
+	    }
          }
 	 else if quest.which_type=="session" then{
 	    if \(L := \ide.CurrentMsgBox().get_contents()) then
 	       quest.check_program_output(L[2:0])
-	       
-	       if quest.is_completed() then
-		  resultlbl.set_label("Congratulations! You have completed this quest")
-		  else
-		     resultlbl.set_label(" incorrect output!" ||
-		     " The quest is not completed!")
-		     
-
 	 }
 	 
+      if /no_error then{
+      if quest.is_completed() then
+	 resultlbl.set_label("Congratulations! You have completed this quest")
+      else
+	 if quest.which_type=="short answer" then
+	    resultlbl.set_label(
+	    "The quest is not completed! you can try it again ")
+	 else
+	    resultlbl.set_label(
+	       " incorrect output! The quest is not completed!")
+      }
+	    
       border_end_screen.add(okbtn )
       border_end_screen.add(resultlbl)
       border_end_screen.add(titlelbl)
@@ -276,7 +270,6 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
 
       self.init()
       self.resize()
-
 
    end
 
@@ -319,7 +312,7 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
    end
    
    method check_answer()
-      local q, L, ans, s, d
+      local q, L, ans, s, d, i
       
       q := quest.get_answer()
       if /q then fail
@@ -509,7 +502,7 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       progresslbl := Label()
       progresslbl.set_pos("2", "2")
       progresslbl.set_size("2", "100%-4")
-      progresslbl.set_attribs("bg=red")
+      progresslbl.set_attribs("bg=dark green")
       progresslbl.set_internal_alignment("l")
       progresslbl.set_label("")
       border_2.add(progresslbl)
@@ -728,22 +721,22 @@ end
 #|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec
 #|string|2|Y Spec|string|2|W Spec|string|2|H Spec|string|100%-4|X Align
 #|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw
-# Border|null|Attribs|list|1|string|bg=red|Tooltip|null|Accel|null|Even
-#t Handlers|list|0|Class Variable|integer|1|Parent Component|65|Label|s
-#tring||Internal Align|string|l|Title Obj|null|class|CanvasLabel|27|Par
-#ent Canvas|1|Name|string|label_11|Class Name|string|Label|Import Name|
-#string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|
-#H Default|null|X Spec|integer|50|Y Spec|integer|75|W Spec|integer|126|
-#H Spec|integer|30|X Align|string|l|Y Align|string|t|Is shaded|null|Is 
-#Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Acce
-#l|null|Event Handlers|list|0|Class Variable|integer|1|Parent Component
-#|12|Label|string|Quest Progress|Internal Align|string|l|class|CanvasTe
-#xtList|29|Parent Canvas|1|Name|string|answeretl|Class Name|string|Edit
-#ableTextList|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H
-# Fix|null|W Default|null|H Default|null|X Spec|string|22|Y Spec|string
-#|255|W Spec|integer|584|H Spec|string|75|X Align|string|l|Y Align|stri
-#ng|t|Is shaded|null|Is Button Subclass|null|Draw Border|integer|1|Attr
-#ibs|list|2|string|bg=white|string|font=serif,16|Tooltip|null|Accel|nul
-#l|Event Handlers|list|0|Class Variable|integer|1|Parent Component|12|S
-#elect One|null|Select Many|null|Checked|list|1|null|Contents|list|1|st
-#ring||Title Obj|null|Initial Focus|null|Event Handlers|list|0|
+# Border|null|Attribs|list|1|string|bg=dark green|Tooltip|null|Accel|nu
+#ll|Event Handlers|list|0|Class Variable|integer|1|Parent Component|65|
+#Label|string||Internal Align|string|l|Title Obj|null|class|CanvasLabel
+#|27|Parent Canvas|1|Name|string|label_11|Class Name|string|Label|Impor
+#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
+#t|null|H Default|null|X Spec|integer|50|Y Spec|integer|75|W Spec|integ
+#er|126|H Spec|integer|30|X Align|string|l|Y Align|string|t|Is shaded|n
+#ull|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|nu
+#ll|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Co
+#mponent|12|Label|string|Quest Progress|Internal Align|string|l|class|C
+#anvasTextList|29|Parent Canvas|1|Name|string|answeretl|Class Name|stri
+#ng|EditableTextList|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix
+#|null|H Fix|null|W Default|null|H Default|null|X Spec|string|22|Y Spec
+#|string|255|W Spec|integer|584|H Spec|string|75|X Align|string|l|Y Ali
+#gn|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|integer
+#|1|Attribs|list|2|string|bg=white|string|font=serif,16|Tooltip|null|Ac
+#cel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Compone
+#nt|12|Select One|null|Select Many|null|Checked|list|1|null|Contents|li
+#st|1|string||Title Obj|null|Initial Focus|null|Event Handlers|list|0|
