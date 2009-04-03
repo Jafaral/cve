@@ -44,9 +44,9 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
    CONFIG := "dat"||PS||"config.cve"
    MODEL_NAME := "Science Hall"
    if fin := open(CONFIG) then {
-       DAT := "dat"||PS|| (read(fin) ? (="model " & tab(0)))
-       close(fin)
-   }
+      DAT := "dat"||PS|| (read(fin) ? (="model " & tab(0)))
+      close(fin)
+      }
 
    # if any new-* files are left around from a previous patchrun,
    # try to rename them here.
@@ -66,7 +66,7 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
       }
 
     if &fail & (&window := open("NMSU CS", "g", "canvas=hidden",
-		      "image=" || DAT ||PS|| "textures "||PS||"splash.gif")) then {
+		 "image=" || DAT ||PS|| "textures "||PS||"splash.gif")) then {
       if w2 := open("NMSU CS", "g", "size=100,100", "pos=0,0") then {
 	 WAttrib(w2, "width="||(displayw-8), "height="||(displayh-64))
          Zoom(&window,w2,0,0,WAttrib("width"),WAttrib("height"),0,0,
@@ -99,86 +99,85 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
       damaker := amaker()
       damaker.show_modal() 
  
-               dl.password := damaker.getPassword()
-               dl.user := damaker.getUsername()
-               dl.server := dl.getServername()
-               # invoke server new user commands
-             newuser() 
-
-            }
-
+      dl.password := damaker.getPassword()
+      dl.user := damaker.getUsername()
+      dl.server := dl.getServername()
+      # invoke server new user commands
+      newuser() 
+      }
 
    if / (dl.user | dl.password) then {
 $ifdef _UNIX
-       system("iconx bin"||PS||"nsh.cmd &")
+      system("iconx bin"||PS||"nsh.cmd &")
 $else
-       system("wiconx bin"||PS||"nsh.cmd &")
+      system("wiconx bin"||PS||"nsh.cmd &")
 $endif
       }
-   else
-   system( # "bin/" ||
+   else system( # "bin/" ||
 $ifdef _UNIX
       "iconx" ||
 $else
       "wiconx" ||
 $endif
-      " bin"||PS||"nsh.cmd -user " || \ (dl.user) || " -password " || \ (dl.password) ||
-	  " -server " || \ (dl.server) || " &")
+      " bin"||PS||"nsh.cmd -user " || \ (dl.user) ||
+      " -password " || \ (dl.password) ||
+      " -server " || \ (dl.server) || " &")
 end
 
 
 class dialogtable()
-method show_modal()
+   method show_modal()
    local d, L, platform, dir, N
-   d := UnicronProgressBar()
-   d.show_modeless()
 
-   platform :=
+      d := UnicronProgressBar()
+      d.show_modeless()
+
+      platform :=
 $ifdef _UNIX
-      "linux"
+	 "linux"
 $else
-      "windows"
+	 "windows"
 $endif
 
-   N := 0
-   every dir := (platform | "shared") do {
-      d.syncdir := dir
-      
-      if *(L := d.check()) > 0 then {
-	 N +:= *L
-	 handle_updates(L, d)
-	 }
-      }
-   if N = 0 then {
-      d.message("no files updated")
-      delay(500)
-      d.dispose()
-      }
-   else {
-      d.message((N/3) || " files updated")
-      delay(3500)
-      d.dispose()
-      }
-end
+      N := 0
+      every dir := (platform | "shared") do {
+	 d.syncdir := dir
 
-method handle_updates(L, d)
-local fn, reason, size, errs, nerrs
-   errs := ""   
-   nerrs := 0
-   while fn := pop(L) do {
-      reason := pop(L)
-      size := pop(L)
-      errs ||:= d.update(fn, reason, size) || " "
-      }
-   if errs ~== "" then {
-      d.message("exiting because: " || errs)
-      dispatcher.message_loop(d)
-      exit(-1)
-      }
-   d.message("updated " || fn || ", continuing")
-   delay(800)
-   return
-end
+	 if *(L := d.check()) > 0 then {
+	    N +:= *L
+	    handle_updates(L, d)
+	    }
+	 }
+      if N = 0 then {
+	 d.message("no files updated")
+	 delay(500)
+	 d.dispose()
+	 }
+      else {
+	 d.message((N/3) || " files updated")
+	 delay(3500)
+	 d.dispose()
+	 }
+   end
+
+   method handle_updates(L, d)
+   local fn, reason, size, errs, nerrs
+      errs := ""   
+      nerrs := 0
+      while fn := pop(L) do {
+	 reason := pop(L)
+	 size := pop(L)
+	 errs ||:= d.update(fn, reason, size) || " "
+	 }
+      if errs ~== "" then {
+	 d.message("exiting because: " || errs)
+	 dispatcher.message_loop(d)
+	 exit(-1)
+	 }
+      d.message("updated " || fn || ", continuing")
+      delay(800)
+      return
+   end
 end
 
 
@@ -262,16 +261,16 @@ class UnicronProgressBar : _Dialog(lab, fnlab, pb, closebtn, syncdir)
       message("checking... opened " || url)
       L := []
       while r := read(db)  do {
-         if (r == "") | (r[1] == "#") | match("filename ",r) then next
-         r ? {
-            filen := tab(upto(" \t"))|write("no filename in ", image(r))
+	 if (r == "") | (r[1] == "#") | match("filename ",r) then next
+	 r ? {
+            filen := tab(upto(' \t'))|write("no filename in ", image(r))
             tab(many(' \t'))
             size := numeric(tab(many(&digits)))|
 		write("no filesize in ", image(r))
             tab(many(' \t'))
             mtime := numeric(tab(many(&digits)))|
 		write("no mtime in ", image(r))
-         }
+	    }
          message("checking " || filen)
          if not (fs := stat(filen)) then {
             put(L, filen, "because it is a new file", size)
@@ -284,12 +283,12 @@ class UnicronProgressBar : _Dialog(lab, fnlab, pb, closebtn, syncdir)
             put(L, filen, "because it is newer ("||mtime||
 	        ") than ours (" || fs.mtime || ")", size)
          }
-         else {
-    	     #write("don't think we updated ", filen)
-	     #write("\tbecause ", image(fs.size), " = ", image(size))
-	     #write("\tbecause ", image(fs.mtime), " >= ", image(mtime))
+	 else {
+	    #write("don't think we updated ", filen)
+	    #write("\tbecause ", image(fs.size), " = ", image(size))
+	    #write("\tbecause ", image(fs.mtime), " >= ", image(mtime))
+	    }
 	 }
-         }
       close(db)
       return L
    end
@@ -322,11 +321,11 @@ class UnicronProgressBar : _Dialog(lab, fnlab, pb, closebtn, syncdir)
          }
       total := 0
       while writes(fo, s := reads(fetcher, 1024)) do {
-	  total +:= *s
-	  percent := 100 * total / size
-	  if percent > 100 then percent := 100
-	  pb.set_percentage(percent)
-      }
+	 total +:= *s
+	 percent := 100 * total / size
+	 if percent > 100 then percent := 100
+	 pb.set_percentage(percent)
+	 }
       close(fo)
       if match("new-", fn) then {
          s := "couldn't write " || fn[4:0] ||

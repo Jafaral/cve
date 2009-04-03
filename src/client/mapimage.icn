@@ -29,7 +29,7 @@ class MapImage : Image(
    Name,
    Miny,Maxy,
    Filepath
-)
+   )
 
    method set_filename(s)
       write("oh yeah, setting filename to ", image(s))
@@ -38,7 +38,6 @@ class MapImage : Image(
       if not (Tfloor[\indx] := Rfloor(nam,ox,oy,s)) then {
 	 write("no Tfloor entry for ", image(s))
 	 }
-
    end
 
    method owns(x,y,z)
@@ -48,7 +47,7 @@ class MapImage : Image(
    #For each avatar calling DrawArrow()
    method DrawAvatar()
       local avat
-      every avat:=!world.TAvatars do
+      every avat := !world.TAvatars do
          DrawArrow(avat.uid,avat.X,avat.Z,avat.scolor,avat.angle)
    end
 
@@ -61,33 +60,33 @@ class MapImage : Image(
             display(1)
 	    world.nsh_dialog.avatar.actions("move_forward", 0.15)
 	    DrawAvatar()
-	}
+	    }
 	 Key_Down: {
 	    EraseArea(cbwin)
 	    display(1)
 	    world.nsh_dialog.avatar.actions("move_backward", -0.15)
 	    DrawAvatar()
-	 }
+	    }
 	 Key_Right: {
 	    EraseArea(cbwin)
 	    display(1)
 	    world.nsh_dialog.avatar.actions("turn_right", 0.15)
 	    DrawAvatar()
-	 }
+	    }
 	 Key_Left: {
 	    EraseArea(cbwin)
 	    display(1)
 	    world.nsh_dialog.avatar.actions("turn_left", 0.15)
 	    DrawAvatar()
-	 }
+	    }
 	 "n": {
-	    if /ar then ar:=1
-	    if ar === 1 then ar:=0
-	    else ar:=1
+	    if /ar then ar := 1
+	    if ar === 1 then ar := 0
+	    else ar := 1
 	    EraseArea(cbwin)
 	    display(1)
-	  }
-      }
+	    }
+	 }
       CopyArea(cbwin,cwin,self.x,self.y,self.w,self.h,self.x,self.y)
    end
 
@@ -108,12 +107,12 @@ class MapImage : Image(
 	 }
 
       if filename === Tfloor[1].filepath then {
-	 oldX:=Tfloor[1].oldx
-	 oldY:=Tfloor[1].oldy
+	 oldX := Tfloor[1].oldx
+	 oldY := Tfloor[1].oldy
 	 }
       else {
-	 oldX:=Tfloor[2].oldx
-	 oldY:=Tfloor[2].oldy
+	 oldX := Tfloor[2].oldx
+	 oldY := Tfloor[2].oldy
 	 }      
 
       #
@@ -124,12 +123,13 @@ class MapImage : Image(
 	 write("no image cache entry for ", image(filename))
 	 fail
 	 }
+
       img_w := WAttrib(imwin, "width")         # actual image width
       img_h := WAttrib(imwin, "height")        # actual image height
       aspr := real(img_w) / real(img_h)        # Aspect ratio of original image
       aspmax := real(self.w) / real(self.h)    # Aspect ratio of resized image
 
-      # if co-ordinates of original image are less than or equal to resized image
+      # if coordinates of original image are <= to resized image
       # No change in co-ordinates
       # else
       # Change as per Aspect ratio
@@ -137,49 +137,50 @@ class MapImage : Image(
       if /self.scale_up_flag & (img_w <= self.w) & (img_h <= self.h) then {
          zoom_w := img_w
 	 zoom_h := img_h
-      }
+	 }
       else {
 	 if aspr > aspmax then {
 	    zoom_w := self.w
 	    zoom_h := integer(self.w / aspr)
-	 }
+	    }
 	 else {
 	    zoom_w := integer(self.h * aspr)
 	    zoom_h := self.h
+	    }
 	 }
-      }
+
       # calculating deltax and deltay
-      deltax:=real(zoom_w)/real(oldX) # newx by oldx #432
-      deltay:=real(zoom_h)/real(oldY) # newy by oldy #412
+      deltax := real(zoom_w)/real(oldX) # newx by oldx #432
+      deltay := real(zoom_h)/real(oldY) # newy by oldy #412
 
       #
       #removing leftside gap
       #
-      orgx:=real(self.w-zoom_w)/real(2.0)
-      orgy:=real(self.h-zoom_h)/real(2.0)
+      orgx := real(self.w-zoom_w)/real(2.0)
+      orgy := real(self.h-zoom_h)/real(2.0)
+
       #
       # calculating originx and originy
       #
-      originx:=self.x+orgx+real(32*deltax)
-      originy:=self.y+orgy+real(16*deltay)
+      originx := self.x+orgx+real(32*deltax)
+      originy := self.y+orgy+real(16*deltay)
+
       #
       #showing origin
       #
-      #Fg(cbwin,"red")
-      #FillCircle(cbwin,originx,originy,4)
-      x:=x/onePixelMt
-      y:=y/onePixelMt
-      x:=real(x*deltax)+originx
-      y:=real(y*deltay)+originy
+      x := x/onePixelMt
+      y := y/onePixelMt
+      x := real(x*deltax)+originx
+      y := real(y*deltay)+originy
       # (p1x,p1y) (p2x,p2y) (p3x,p3y) (p4x,p4y) are 4 cordinates to map Arrow
-      p1x:=x
-      p1y:=y
-      p2x:=10*sin(angle+dtor(140))+x
-      p2y:=10*cos(angle+dtor(140))+y
-      p3x:=10*sin(angle+dtor(0))+x
-      p3y:=10*cos(angle+dtor(0))+y
-      p4x:=10*sin(angle+dtor(220))+x
-      p4y:=10*cos(angle+dtor(220))+y
+      p1x := x
+      p1y := y
+      p2x := 10*sin(angle+dtor(140))+x
+      p2y := 10*cos(angle+dtor(140))+y
+      p3x := 10*sin(angle+dtor(0))+x
+      p3y := 10*cos(angle+dtor(0))+y
+      p4x := 10*sin(angle+dtor(220))+x
+      p4y := 10*cos(angle+dtor(220))+y
       Fg(cbwin,color)
       FillPolygon(cbwin,p1x,p1y,p2x,p2y,p3x,p3y,p4x,p4y)
       # For user name
@@ -189,28 +190,28 @@ class MapImage : Image(
 	 FillRectangle(cbwin,x+10,y-12,TextWidth(cbwin,uid),12)
 	 Fg(cbwin,color)
 	 DrawString(cbwin,x+10,y,uid)
-      }
-      end #method DrawArrow
+	 }
+   end
 
    # display method is first called when map tab is pressed
    # It calls DrawAvatar()
    method display(bflag)
       self$Image.display(bflag)
       DrawAvatar()
-   end #method display       	
+   end
 
-   # initial values
-   initially(indx,nam,filepat,ox,oy,miny,maxy)
-      local t
-      /Tfloor:=table()
-      self.Image.initially()
-      onePixelFt:= 0.82
-      onePixelMt:= onePixelFt/3.281
-      Miny:=miny
-      Maxy:=maxy
-      Name:=nam
-      Filepath:=filepat
-      if not (Tfloor[\indx] := Rfloor(nam,ox,oy,filepat)) then {
-	 write("no Tfloor entry for ", image(filepat))
-	 }
+# initial values
+initially(indx,nam,filepat,ox,oy,miny,maxy)
+   local t
+   /Tfloor := table()
+   self.Image.initially()
+   onePixelFt := 0.82
+   onePixelMt := onePixelFt/3.281
+   Miny := miny
+   Maxy := maxy
+   Name := nam
+   Filepath := filepat
+   if not (Tfloor[\indx] := Rfloor(nam,ox,oy,filepat)) then {
+      write("no Tfloor entry for ", image(filepat))
+      }
 end
