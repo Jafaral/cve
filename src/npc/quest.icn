@@ -24,6 +24,27 @@ procedure remove_tags(s, trim_set)
    return s2
 end
 
+procedure replace_href(s)
+   local s2, i, href
+   if /s then fail
+   s2 := ""
+   s ? {
+      every i := find("<a href=\"") do{	 
+         s2 ||:= tab(i)
+	 move(9)
+	 href := tab(find("\""))
+	 write("^^^^^^^^^^^^^^^^^:", image(href))
+         s2 ||:= " (" || href  || " ) "
+         tab(find(">")+1)
+         }
+	 s2 ||:= tab(0)
+     } # s
+
+   return s2
+
+end
+
+
 #
 # returns the first word in s after skipping any tags. 
 # if count is not null the second word will be returned instead
@@ -48,6 +69,11 @@ procedure get_first_word(s, count)
          } # s
 end
 
+#
+# Holds a question (Q) and an answer (A). (A) is a string in case of short answer
+# question, or an integer which points to the correct answer in mcOptions_list
+# in case of mulitple choice question
+#
 class QuestionAnswer(Q, A,			# question and answer
 		     mcOptions_list,
 		     question_type, 		#  SA :short answer, MC: Multiple choice
@@ -76,7 +102,7 @@ class QuestionAnswer(Q, A,			# question and answer
 end
 
 #
-# Class Quiz
+# Class Quiz : Holds all Info about a quiz, and it is current state (if running)
 #
 class Quiz(
    question_answer_list,
@@ -427,7 +453,7 @@ end
 method split(line)
    local tmp, sep, is_sep
    static linesep
-   initial linesep := set("<dt>", "<dd>", "</dl>")
+   initial linesep := set("<dt>", "<dd>", "</dl>", "<br>")
 
    line ? {
       tmp := tab(upto('<') | 0)
@@ -451,6 +477,10 @@ method split(line)
    return trim(tmp, '\n', 1)	# we don't want "\n" at the beginning of the line
 end
 
+#
+# This function breaks line into multiple lines if neccessary
+# and pass each new line (line2) to parse2
+#
 method parse(line)
    local line2
    if line=="" then { 
@@ -467,6 +497,9 @@ method parse(line)
       }
 end
 
+#
+# Parse all predefined sections in the set (sections) and fill in all the data
+#
 method parse2(line)
    local word, cat, d, s
    static parsestate, answer
@@ -527,7 +560,8 @@ method parse2(line)
             }
          "steps" : {
             if find("<li>") then{
-	       put(steps_list, remove_tags(line, ' \t'))
+	       s:=replace_href(line)
+	       put(steps_list, remove_tags(s, ' \t'))
                #write("quest step: ", steps_list[-1] )
                }
             }
@@ -542,7 +576,8 @@ method parse2(line)
                }
             }
          "reading" : {
-            s := remove_tags(line)
+	    s:=replace_href(line)
+	    s := remove_tags(s)
             /s :=""
             put(reading, s)
             #write("quest reading: ",s)
