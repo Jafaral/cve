@@ -4,157 +4,140 @@
 #
 
 class XFile(
+   majorVersion,
+   minorVersion,
+   current_frame,
+   current_mesh,
+   X_TemplateID,
+   current_bone,
+   filename,
+   blockTable
+   )
 
-     majorVersion,
-     minorVersion,
+   method load(fname)
+      local s, new_frames, fin, p
+      filename := fname
+      fin := open(filename) | stop("can't open ", filename)
+      s := reads(fin, 16) | stop("empty x file?!")
 
-     current_frame,
-     current_mesh,
-     X_TemplateID,
-     
-     current_bone,
-     
-     filename,
+      checkHeader(s)
 
-     blockTable
-)
+      if /(p := stat(fin)) then {
+	 write("No stat")
+	 fail
+	 }
+      s := reads(fin, p.size) | stop("empty x file?!")
+      close(fin)
+      #model_3d := m3d
+      current_frame := umFrame()
+      new_frames := list()
+      put(new_frames, current_frame)
 
+      #model_3d.addFrame(newframe)
 
-method load(fname)
-  
-    local s, new_frames, fin, p
+      s ? {
+	 Xparse()
+	 }
+      return new_frames
+   end
 
-   filename := fname
+   # change to less drastic failure than stop()
+   method checkHeader(s)
+      s ? {
+	 ="xof " 		  | stop("Not a .X model file. Aborted...")
+	 integer(move(2)) <= 3 | stop("Major version > 03. Aborted...")
+	 integer( move(2) ) <= 3 | stop("Minor version > 03. Aborted...")
+	 ="txt" 		  | stop(" Not a text file format. Aborted...")
+	 }
+      return
+   end
 
-   fin := open(filename) | stop("can't open ", filename)
-   s := reads(fin, 16) | stop("empty x file?!")
+   # revise this to call stat()
+   method exists(fname)
+      return close(open(fname))
+   end
 
-   checkHeader(s)
-   
-   if /(p := stat(fin)) then{
-      write("No stat")
-      fail
-    }
-
-   s := reads(fin, p.size) | stop("empty x file?!")
-      
-   close(fin)
-
-   #model_3d := m3d
-   current_frame := umFrame()
-   new_frames := list()
-   put(new_frames, current_frame)
-
-   #model_3d.addFrame(newframe)
-
-   s ? {         
-      Xparse()
-      }
-      
-
-   return new_frames
-end
-
-method checkHeader(s)
-   s ? {
-      ="xof " 		  | stop("Not a .X model file. Aborted...")
-      integer( move(2) ) <= 3 | stop("Major version greater than 03. Aborted...")
-      integer( move(2) ) <= 3 | stop("Minor version greater than 03. Aborted...")
-      ="txt" 		  | stop(" Not a text file format. Aborted...")
-      }
-
-   return
-end
-
-method exists(fname)
-   return close(open(fname))
-end
-
-# parse a bunch of digits
-
-method parse_identifier()
+   # parse a bunch of digits
+   method parse_identifier()
    static letters_
    initial letters_:=&letters ++ &digits ++ '_'
-   return tab(many(letters_))
-end
+      return tab(many(letters_))
+   end
 
-method parse_int()
-   return integer(tab(many(&digits)))
-end
+   method parse_int()
+      return integer(tab(many(&digits)))
+   end
 
-method parse_real()
-     static dig_e
-      initial {
-          dig_e := &digits++'.-e'
+   method parse_real()
+   static dig_e
+   initial {
+      dig_e := &digits++'.-e'
       }
-    return real(tab(many(dig_e)))
-end
+      return real(tab(many(dig_e)))
+   end
 
-method nl()
-    ="\r"
-    ="\n" | fail
-    return
-end
+   method nl()
+      ="\r"
+      ="\n" | fail
+      return
+   end
 
-method nextline()
-   local ch
-   tab(many(' \t'))
-   ch := move(1)
-   move(-1)
-   if ch=="/" | ch=="\n"  then
-      tab(upto('\n'))
-   tab(many(' \r\t\n'))
-end
+   method nextline()
+      local ch
+      tab(many(' \t'))
+      ch := move(1)
+      move(-1)
+      if ch=="/" | ch=="\n" then
+	 tab(upto('\n'))
+      tab(many(' \r\t\n'))
+   end
 
-method ignore_chars(chars)
-   tab(many(chars))
-end
+   method ignore_chars(chars)
+      tab(many(chars))
+   end
 
-method coma()
-    tab(many(' \t'))
-    ="," | fail
-    tab(many(' \t'))
-    return
-end
+   method coma()
+      tab(many(' \t'))
+      ="," | fail
+      tab(many(' \t'))
+      return
+   end
 
-method semicolon()
-    tab(many(' \t'))
-    =";" | fail
-    tab(many(' \t'))
-    return
-end
+   method semicolon()
+      tab(many(' \t'))
+      =";" | fail
+      tab(many(' \t'))
+      return
+   end
 
-method skip_line()
-   tab(find("\n")+1)
-end
+   method skip_line()
+      tab(find("\n")+1)
+   end
 
-method skip_whitespace()
-   tab(many(' \r\n\t'))
-end
+   method skip_whitespace()
+      tab(many(' \r\n\t'))
+   end
 
-method jump_after(ch)
-   tab(find(ch)+1)
-   tab(many(' \r\n\t'))
-end
+   method jump_after(ch)
+      tab(find(ch)+1)
+      tab(many(' \r\n\t'))
+   end
 
-method replace_slash(s)
+   # try map(s,"\\","/")
+   method replace_slash(s)
    local i
-   every i:=1 to *s do
-      if s[i] == "\\" then          
-         s[i]:="/"
-   return s
-end
+      every i := 1 to *s do
+	 if s[i] == "\\" then
+	    s[i]:="/"
+      return s
+   end
 
-
-method Xparse()
- 
-   while not(pos(0)) do{
-      case ProcessBlock() of {
+   method Xparse()
+      while not(pos(0)) do {
+	 case ProcessBlock() of {
          "Error"	:  {
-
                             write(move(400))
                             stop("Stopped processing the file ...")
-
                             }
 
          "Comment"	: {}		# nothing to do
@@ -254,11 +237,11 @@ method AvoidTemplate()
    jump_after("{")
    
    while Token := move(1) do{
-      if (Token == "{")then {
+      if Token == "{" then {
          move(-1)
          AvoidTemplate()
          }
-      if (Token == '}') then
+      if Token == "}" then
          return
       }
 end
@@ -317,7 +300,7 @@ method ProcessBone()
 
    Token := move(1)
    move(-1)
-   if (Token ~== "{") then
+   if Token ~== "{" then
 	cBoneName := parse_identifier()
    else
    	cBoneName := SetUID("B")
@@ -328,7 +311,7 @@ method ProcessBone()
    jump_after("{")
 
    Token := "{"
-   while(Token ~== "}") do{
+   while Token ~== "}" do{
       Token := ProcessBlock()
       case (Token) of{
          "Comment": {}		# used for spaces and other kind of comments
@@ -345,7 +328,6 @@ method ProcessBone()
          default  :
             if not (AvoidTemplate()) then
                stop("ERROR in AvoidTemplate :Unbalanced template")
-
    	 }
       }
 end
@@ -414,18 +396,17 @@ method ProcessMesh()
       #      face.lsVertexIndex[2], "," , face.lsVertexIndex[3] )
       }
       
-   
    Token := "{"
    while(Token ~== "}") do{
       Token := ProcessBlock()
       case Token of {
-         "Comment"		:{} # used for spaces and other kind of comments
-         "}"	  		:  return  # this is the end
-         "MeshNormals"		: ProcessMeshNormals()
-      	 "MeshTextureCoords"	: ProcessMeshTextureCoords()
-         "MeshMaterialList"	: ProcessMeshMaterials()
-         "XSkinMeshHeader"	: AvoidTemplate()
-	 "SkinWeights"		: ProcessSkinWeights()
+         "Comment"	       :{} # used for spaces and other kind of comments
+         "}"	  	       :  return  # this is the end
+         "MeshNormals"	       : ProcessMeshNormals()
+      	 "MeshTextureCoords"   : ProcessMeshTextureCoords()
+         "MeshMaterialList"    : ProcessMeshMaterials()
+         "XSkinMeshHeader"     : AvoidTemplate()
+	 "SkinWeights"	       : ProcessSkinWeights()
          default:
             if not (AvoidTemplate()) then
                stop("ERROR in AvoidTemplate :Unbalanced template")
