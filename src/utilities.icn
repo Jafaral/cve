@@ -2,9 +2,9 @@
 # utilities.icn - various helper procedures
 #
 # Design commentary: this module was started as a "class" for no reason.
-# Its methods were pulled out as procedures, while the class was left in
-# for compatibility purposes.  It should be removed after all references
-# to it are replaced by direct calls to the procedures in question.
+# Its methods were first pulled out as procedures, and then eventually the
+# class was deleted. Afterward, the formNStr procedure was found to be an
+# inefficient variant of the built-in map() procedure.
 #
 
 #
@@ -13,18 +13,6 @@
 #
 $include "defaults.icn"
 
-procedure formNStr(s,Ls,Lr)
-local idx
-
-   if *Ls ~= *Lr then {
-      stop("ERROR:formatNStr(): Length of list parameters should be equal")
-      }		
-   every idx := key(Ls) do {
-      s := replace(s,Ls[idx],Lr[idx])
-      }
-   return s
-end
-   
 #
 # Truncate Reals to only places to the right of decimal point
 # eg. 45.6896 -> 45.6 (places = 1)
@@ -35,17 +23,6 @@ procedure trncReal(r,places:integer:2)
    if s[-2:0] = "99" then s +:= 0.001
    s ?:= tab(find(".")+places+1)
    return numeric(s)
-end
-
-
-class Utilities()
-   method formatNStr(s,Ls,Lr)
-      return formNStr(s,Ls,Lr)
-   end
-   method truncReal(r,places)
-      return trncReal(r,places)
-   end 
-initially
 end
 
 #
