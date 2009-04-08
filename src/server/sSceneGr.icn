@@ -212,20 +212,36 @@ class ServerCVESceneGraph : CVESceneGraph()
 	 #
          # Delete the avatar from the old node
          #
+	 oldNode := nodesTable[oldNodeName]
+	 if /oldNode then {
+	    write(&errout, "oh no, not a third time")
+	    if find(" ", oldNodeName) &
+	       \ (nodesTable[oNodeName := map(oldNodeName," ","-")]) then {
+	       oldNodeName := oNodeName
+	       oldNode := nodesTable[oldNodeName]
+	       }
+	    }
          delete(self.nodesTable[oldNodeName].Tavatars, avatarName)
 	 storeToDisk(2,[oldNodeName],[],TonlineUsers)
          }
+
       #
       # Add the avatar to the new node
       #
-      if (/ (self.nodesTable[newNodeName])) then {
-	 system("mail jeffery@cs.nmsu.edu -s " ||
-		"\"nonexistent node " || newNodeName || "\" </dev/null")
-	 return
+      if / (self.nodesTable[newNodeName]) then {
+	 write(&errout, "nonexistant new node ", image(newNodeName))
+	 if find(" ", newNodeName) &
+	    \ (nodesTable[nNodeName := map(newNodeName," ","-")]) then {
+	    newNodeName := nNodeName
+	    }
+	 else {
+	    system("mail jeffery@cs.uidaho.edu -s " ||
+		   "\"nonexistent node " || newNodeName || "\" </dev/null")
+	    return
+	    }
          }
 
-      nodesTable[newNodeName].Tavatars[avatarName] :=
-          self.avatarTable[avatarName]
+      nodesTable[newNodeName].Tavatars[avatarName] := avatarTable[avatarName]
       storeToDisk(2,[newNodeName],[],TonlineUsers)
 
       #
@@ -297,11 +313,18 @@ class ServerCVESceneGraph : CVESceneGraph()
    # This is done for only 1 level
    #
    method getAvatarsForAvtMove(avatarName)
-      local avtTbl:=table(), avtName, nodeEdge, currNodeName,
+      local avtTbl:=table(), avtName, nodeEdge, currNodeName, cnn,
 	  currNode, nextNode
 
       currNodeName := self.avatarTable[avatarName]["node"]
       currNode := self.nodesTable[currNodeName]
+      if /currNode then {
+	 write(&errout, "oh no, not again")
+	 if find(" ", currNodeName) &
+	    \ (currNode := nodesTable[cnn := map(currNodeName," ","-")]) then {
+	    currNodeName := avatarTable[avatarName]["node"] := cNodeName
+	    }
+	 }
       
       #
       # Add all avatars in the current node
