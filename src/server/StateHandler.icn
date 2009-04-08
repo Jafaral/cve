@@ -1,7 +1,5 @@
 ##############################################################################
 #
-#   Project:  Unicron Collaborative Virtual Environment (uCVE)
-#
 #   File:     StateHandler.icn
 #
 #   Subject:  Handles Dynamic State of the user & manages of the Scene Graph
@@ -87,6 +85,7 @@ class StateHandler(
          saveSafeAvtState([params[3],params[4],params[5],params[6]],
                           userToSave,&null,sock)
          }
+
       # Store the position only after MAX_MOVES to prevent repeated
       # database access.
       if TmoveCounter[sock] >= MAX_MOVES then {
@@ -178,8 +177,8 @@ class StateHandler(
 
       avtName := userToLoad.name
       params := Cmds.SplitArgs(args)
-      oldNodeName := utils.formatNStr(params[1],["-"],[" "])
-      newNodeName := utils.formatNStr(params[2],["-"],[" "])
+      oldNodeName := formNStr(params[1],["-"],[" "])
+      newNodeName := formNStr(params[2],["-"],[" "])
 
       avatarpresentx:=real(params[3]) 
       avatarpresentz:=real(params[4])
@@ -198,7 +197,7 @@ class StateHandler(
       # state to himself again
       #
       delete(TonlineUsers,avtName)
-      dynStateMessage := utils.formatNStr(
+      dynStateMessage := formNStr(
          srvSceneGraph.getAdjDynamicStateForNode(newNodeName, MAX_RENDER_LEVEL,
                                               1,TonlineUsers,theta),[" "],["-"]
                                        )
@@ -249,7 +248,8 @@ class StateHandler(
       else if stateChange == "EdgeMove" then
           avtTable := self.srvSceneGraph.getAvatarsForEdgeMove(params[1])
       else {
-         write("Error: unknown statechange " || image(stateChange) || " for getRecipientUser")
+         write("Error: unknown statechange " || image(stateChange) ||
+	       " for getRecipientUser")
          fail
       }
       every avtName := key(avtTable) do {
