@@ -21,7 +21,7 @@ global operationMode
 
 global Maps,Elevators
 
-class CVEBuilder(opMode,sceneGraph,world,dispatcher,utils)
+class CVEBuilder(opMode,sceneGraph,world,dispatcher)
 #
 # parse a tiny subset of Adobe SVG for whiteboards
 #
@@ -33,7 +33,7 @@ local fieldname, chars, t, val
    while fieldname := tab(many(chars)) do {
       ="=\""
       val := tab(find("\"")|0)
-      t[fieldname] := if numeric(val) then utils.truncReal(val) else val
+      t[fieldname] := if numeric(val) then trncReal(val) else val
       move(1)
       tab(many(' \t'))
       }
@@ -386,7 +386,7 @@ local val
    s ? {
       tab(many(' \t'))
       if val := numeric(tab(many(&digits++"."))) then
-	  return utils.truncReal(val) 
+	  return trncReal(val) 
       else if ="Wall" then return parsewall(tab(0), f)
       else if ="[" then return parselist(tab(0), f)
       else return trim(tab(0))
@@ -421,7 +421,8 @@ method parseelevator(s,f)
    local t,e
    /Elevators := table()
    t:= parseplace(s,f)
-   e:= Elevator(t["name"],t["ground"],(\ (t["rooms"]) | []),t["minx"],t["maxx"],t["minz"],t["maxz"])
+   e:= Elevator(t["name"],t["ground"],(\ (t["rooms"]) | []),
+		t["minx"],t["maxx"],t["minz"],t["maxz"])
    Elevators[t["name"]]:=e
    write("testing table : ",e.ground," ",e.rooms[1]," ",e.minx," ",image(t["name"]))
    return e
@@ -629,11 +630,9 @@ initially(opMode,sceneGraph,world,dispatcher)
    self.sceneGraph := sceneGraph
    self.dispatcher := dispatcher
    self.world  := world
-   self.utils := Utilities()
 end
 
 procedure Pathname(s)                  #: obtain path of filename
-
    local s2
    # global _slash
 
