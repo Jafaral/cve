@@ -835,23 +835,28 @@ class CVESceneGraph(
 
       local listofnodes
       local theta1,theta2,theta3	
-      local currNode,tempnode
+      local currNode, tempnode, cNodeName
       local thetalist,thet
 
       currNode :=self.nodesTable[currNodeName]
       if / currNode then {
          write(&errout, "No nodestable entry for ", image(currNodeName))
+	 if find(" ", currNodeName) then {
+	    write(&errout, "Guessing where this meant...")
+	    cNodeName := map(currNodeName," ","-")
+	    if currNode := self.nodesTable[cNodeName] then {
+	       write(&errout, "Trying to substitute ", image(cNodeName),
+		     " for ", image(currNodeName), ", hope that works out")
+	       currNodeName := cNodeName
+	       }
+	    }
+	 }
+      if / currNode then {
 	 runerr(501,currNodeName)
          }
-    #write("current node x and z value: ", currNode.x," ",currNode.z)
 
-     # write("Table of nodes printed by earlier CVE")
-     getAdjacencyList(currNodeName,TadjList1,endlevel,initlevel)
+      getAdjacencyList(currNodeName,TadjList1,endlevel,initlevel)
 
-     #every  listofnodes:= !(TadjList1) do {
-	#write(listofnodes.name)}
-      #write("End of listing by earlier CVE")
-     
       TadjList1:= table()
 
       # if we have no directionality information, default to "all directions"
