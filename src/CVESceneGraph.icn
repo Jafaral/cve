@@ -66,8 +66,8 @@ global AVATAR_ORIGIN_X,  AVATAR_ORIGIN_Y,  AVATAR_ORIGIN_Z,
 global MODEL_NAME
 
 class CVESceneGraph(
-		    is_server,
-		    services,
+   is_server,
+   services,
    nodesTable,     # The list of all rooms in the cve
    edgesTable,     # The list of all exits in the cve
    directionTable, # The list of all directions in the cve
@@ -76,8 +76,7 @@ class CVESceneGraph(
    edgeRPath,      # directory path where the exits data is stored
    logHandler,     # Logger object
    genDyn,          # Swtich to enable/disable generation of dynamic data
-   cveBuilder,
-   utils
+   cveBuilder
    )
 
    #
@@ -91,10 +90,6 @@ class CVESceneGraph(
       constructStaticData()
       constructDynamicData()
       constructStaticDirectionNodes()
-      #readRenderLevels()
-      #storeToDisk(1,,,self.avatarTable)
-      #printGraph(1)
-
    end
 
    method constructStaticData()        
@@ -205,10 +200,8 @@ class CVESceneGraph(
    end
     
    method constructDynamicData()
-      
       constructDynamicNodeData()    
       constructDynamicEdgeData()    
-      
    end
    
    method constructDynamicNodeData()
@@ -226,7 +219,7 @@ class CVESceneGraph(
 	 nodeDirHandle := open(self.nodeRPath) | {
             (mkdir(self.nodeRPath) & nodeDirHandle := open(self.nodeRPath)) |
 	    stop("constructDynamicData()::can't open "||self.nodeRPath)
-	 }
+	    }
 
 	 every dirName := !nodeDirHandle do { # dat/nodes/room
 
@@ -332,11 +325,11 @@ class CVESceneGraph(
 
 	       write(fin,"name ",TavtInfo["name"])
 	       write(fin,"node ",TavtInfo["node"])
-	       write(fin,"x ",TavtInfo["x"]:=utils.truncReal(TavtInfo["x"]))
-	       write(fin,"y ",TavtInfo["y"]:=utils.truncReal(TavtInfo["y"]))
-	       write(fin,"z ",TavtInfo["z"]:=utils.truncReal(TavtInfo["z"]))
+	       write(fin,"x ",TavtInfo["x"]:=trncReal(TavtInfo["x"]))
+	       write(fin,"y ",TavtInfo["y"]:=trncReal(TavtInfo["y"]))
+	       write(fin,"z ",TavtInfo["z"]:=trncReal(TavtInfo["z"]))
 	       write(fin,"angle ",
-		     TavtInfo["angle"] := utils.truncReal(TavtInfo["angle"]))
+		     TavtInfo["angle"] := trncReal(TavtInfo["angle"]))
 	       close(fin)
 
 	       #
@@ -491,9 +484,9 @@ class CVESceneGraph(
    method createEdgeName(edgeObj)
       #  if /edgeObj | /edgeObj.id then ...   need error checking here
       return ("edge"||edgeObj.id)
-      #return ("edge"||utils.truncReal(edgeObj.x,1)||
-      #        utils.truncReal(edgeObj.y,1)||
-      #        utils.truncReal(edgeObj.z,1)||utils.truncReal(edgeObj.plane,1))
+      #return ("edge"||trncReal(edgeObj.x,1)||
+      #        trncReal(edgeObj.y,1)||
+      #        trncReal(edgeObj.z,1)||trncReal(edgeObj.plane,1))
 
     end
 
@@ -740,10 +733,10 @@ class CVESceneGraph(
                   # Construct the string to be written
                   s := "name " || currAvatar["name"] || "\n" ||
                       "node " || currAvatar["node"] || "\n" ||
-                      "x "||utils.truncReal(currAvatar["x"],2)||"\n"||
-                      "y "||utils.truncReal(currAvatar["y"],2)||"\n"||
-                      "z "||utils.truncReal(currAvatar["z"],2)||"\n"||
-                      "angle "||utils.truncReal(currAvatar["angle"],2)
+                      "x "||trncReal(currAvatar["x"],2)||"\n"||
+                      "y "||trncReal(currAvatar["y"],2)||"\n"||
+                      "z "||trncReal(currAvatar["z"],2)||"\n"||
+                      "angle "||trncReal(currAvatar["angle"],2)
                   
                   #
                   # Write in the current node
@@ -910,21 +903,16 @@ class CVESceneGraph(
          }
             }
        
-    #    write("Table of nodes printed by directional rendering")
-     TadjList:=TadjList1
-     #every  listofnodes:=!(TadjList) do {
-	#write(listofnodes.name)}
-     #write("End of listing by directional rendering CVE")
+     TadjList := TadjList1
 
-     TadjList1:=table()
-#write("Printing corridoors included in the directional rendering list ")
-    getAdjacencyList(currNodeName,TadjList1,endlevel,initlevel)
-    every tempnode:=!(TadjList1) do {
-   
-               if tempnode.name[1:10]=="cooridoor" then {
-                          TadjList[tempnode.name]:=tempnode
-                      }
-    }
+      TadjList1 := table()
+
+      getAdjacencyList(currNodeName,TadjList1,endlevel,initlevel)
+      every tempnode := !TadjList1 do {
+	 if tempnode.name[1:10]=="cooridoor" then {
+	    TadjList[tempnode.name] := tempnode
+	    }
+	 }
 
       #
       # Don't forget to add the current node to the list
@@ -933,7 +921,7 @@ class CVESceneGraph(
 
       #write("TadjList: ",*TadjList)
       every node := !TadjList do {
-    strDynState ||:= getDynStateForNode(node,TonlineUsers) || "|"
+	 strDynState ||:= getDynStateForNode(node,TonlineUsers) || "|"
          }
       TadjList := table()
       #write("strDynState: ",strDynState)
@@ -1065,80 +1053,43 @@ class CVESceneGraph(
       return avat_list
    end
 
-
    method constructStaticDirectionNodes()
-        local adj_node, theta, current_node, node, levelnumeric,level,avatar
-        local adjTable:=table(), rangeTable:=table(),levelTable:=table()
+   local adj_node, theta, current_node, node, levelnumeric,level,avatar
+   local adjTable:=table(), rangeTable:=table(),levelTable:=table()
 
       every current_node := !nodesTable do {
 
-	rangeTable := current_node.rangeTable 
-	levelTable := current_node.levelTable
+	 rangeTable := current_node.rangeTable 
+	 levelTable := current_node.levelTable
 
-      every theta :=!(rangeTable) do
-       {
-			current_node.directionTable[theta] := table()
-	                   every level :=!(levelTable) do {	
-		current_node.directionTable[theta][level] := table()
-	                                                  }
-       }
-	
-       every level:=!(levelTable) do
-       {
-          if level=="one" then
-              levelnumeric:=2
-          else
-          if level=="two" then
-               levelnumeric:=3
-          else
-	  if level=="three" then
-              levelnumeric:=4
-         else
-               levelnumeric :=4
+	 every theta := !rangeTable do {
+	    current_node.directionTable[theta] := table()
+	    every level :=!(levelTable) do {	
+	       current_node.directionTable[theta][level] := table()
+	       }
+	    }
 
+	 every level := !levelTable do {
+	    case level of {
+	       "one": levelnumeric := 2
+	       "two": levelnumeric := 3
+	       "three": levelnumeric := 4
+	       default: levelnumeric := 4
+	       }
 
-	 adjTable:=table()
-         adjTable:=getAdjacencyList(current_node.name,adjTable,levelnumeric)
-         every adj_node:= !adjTable do
-         {
-              every theta :=!(rangeTable) do
-                {
+	    adjTable := table()
+	    adjTable:=getAdjacencyList(current_node.name,adjTable,levelnumeric)
+	    every adj_node := !adjTable do {
+	       every theta := !rangeTable do {
 
-                  if checkForDirection(theta,current_node,adj_node)=1 then
-                     {
+		  if checkForDirection(theta,current_node,adj_node) = 1 then {
+		     current_node.directionTable[theta][level][adj_node.name] := adj_node
 
-                        #write(theta,"#####################",adj_node.name)
-                        #if adj_node.name =="" then
-                         # {
-                          #	adj_node := current_node
-                          #      adj_node.name := current_node.name
-                           #} 
-                         current_node.directionTable[theta][level][adj_node.name] := adj_node
-
-                     } 
-                }
-
-         }
-
-       }
-    }
-    every current_node := !nodesTable do {
-    #	write("currnode: ",current_node.name)
-	every theta := !rangeTable    do 
-         {
-	       # write("	   theta: ",theta)
-                every level:=!(levelTable) do
-		{
-                      #                    write("level ",level)
-
-                 # printnodes(current_node,theta,level)
-		#every node := !(current_node.directionTable[theta][level]) do {
-                 #                                                           write("		",node.name)
-		  #                                                     }
-                 }
+		     } 
+	          }
+	       }
+	    }
 	 }
-    }
-
 end
 
 method checkForDirection(theta,current_node,adj_node)
@@ -1174,6 +1125,5 @@ initially()
    self.avatarTable := table()
    self.nodeRPath   := NODERPATH
    self.edgeRPath   := EDGERPATH  
-   self.utils   := Utilities()
    #logHandler := Logger() # initialize the logging mechanism
 end
