@@ -37,8 +37,7 @@ class StateHandler(
    TmoveCounter, # Table for counting the motions of each logged in user
    TonlineUsers,
    logHandler, # the new logger baby
-   srvSceneGraph, 
-   utils
+   srvSceneGraph
    )
 
    ### MAINTAINENCE Methods #####################
@@ -177,8 +176,8 @@ class StateHandler(
 
       avtName := userToLoad.name
       params := Cmds.SplitArgs(args)
-      oldNodeName := formNStr(params[1],["-"],[" "])
-      newNodeName := formNStr(params[2],["-"],[" "])
+      oldNodeName := map(params[1], "-", " ")
+      newNodeName := map(params[2], "-", " ")
 
       avatarpresentx:=real(params[3]) 
       avatarpresentz:=real(params[4])
@@ -197,10 +196,9 @@ class StateHandler(
       # state to himself again
       #
       delete(TonlineUsers,avtName)
-      dynStateMessage := formNStr(
+      dynStateMessage := map(
          srvSceneGraph.getAdjDynamicStateForNode(newNodeName, MAX_RENDER_LEVEL,
-                                              1,TonlineUsers,theta),[" "],["-"]
-                                       )
+                                              1,TonlineUsers,theta)," ","-" )
       # Add the user back
       TonlineUsers[avtName] := avtName
       return dynStateMessage
@@ -379,5 +377,4 @@ initially(logging)
 
    # Instantiate in server mode
    srvSceneGraph := ServerCVESceneGraph(1,logging)
-   utils := Utilities()
 end
