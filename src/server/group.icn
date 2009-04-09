@@ -19,11 +19,12 @@ class Group(name, owner, members, membership, group_db, file)
    #
    method create_group()
       local db_fd
-      if(/exists()) then {
-         db_fd := open_db(group_db, "db")
-         insert(db_fd, name, group_db)
-         close_db(db_fd)
-      }
+      if /exists() then {
+	 if db_fd := open_db(group_db, "db") then {
+	    insert(db_fd, name, group_db)
+	    close_db(db_fd)
+	    }
+	 }
    end
    
    #
@@ -32,9 +33,10 @@ class Group(name, owner, members, membership, group_db, file)
    method remove_group()
       local db_fd 
       
-      db_fd := open_db(group_db, "db")
-      delete(db_fd, name)
-      close_db(db_fd)      
+      if db_fd := open_db(group_db, "db") then {
+	 delete(db_fd, name)
+	 close_db(db_fd)
+	 }
    end   
    
    #
@@ -80,19 +82,20 @@ class Group(name, owner, members, membership, group_db, file)
    # exists: checks to see if this group exists in the db
    #
    method exists()
-        local db_fd, result
+      local db_fd, result
 
-	db_fd := open_db(group_db, "dr")
-	result := fetch(db_fd, name)
-	close_db(db_fd)
-	return \result
+      if db_fd := open_db(group_db, "dr") then {
+	 result := fetch(db_fd, name)
+	 close_db(db_fd)
+	 }
+      return \result
    end
    
-   initially(grp_name, grp_owner)
-      name := grp_name
-      owner := grp_owner
-      members := table()
-      membership := 0 # Number of members
-      group_db := GROUP_DB
-      file := "not_set_yet"
+initially(grp_name, grp_owner)
+   name := grp_name
+   owner := grp_owner
+   members := table()
+   membership := 0 # Number of members
+   group_db := GROUP_DB
+   file := "not_set_yet"
 end
