@@ -27,7 +27,6 @@ class Server(listen_UDP_sock,
              dynStHandler,    # dynamic state stuff
              fileHandler,     # fileTransfer object
              commandHelper,   # provides help on commands
-             utils,           # provides utilities methods
              Tide,            # Table of users in the IDEsession
              IDECounter,      # IDE session counter
              IDE_Checked_Counter,
@@ -306,18 +305,19 @@ class Server(listen_UDP_sock,
 					  &null,driver.socket)
 
             dynStHandler.srvSceneGraph.updateAvatarState(
-                                                         user_id, savedPosition[1], savedPosition[2],
-                                                         savedPosition[3], savedPosition[4], savedPosition[5],
-                                                         dynStHandler.TonlineUsers, MAX_MOVES)
+                          user_id, savedPosition[1], savedPosition[2],
+                          savedPosition[3], savedPosition[4], savedPosition[5],
+                          dynStHandler.TonlineUsers, MAX_MOVES)
 
             message := dynStHandler.getAdjDynamicState(Cmds,
-                                                       utils.formatNStr(currNodeName,[" "],["-"])||" "||
-                                                       utils.formatNStr(currNodeName,[" "],["-"]) ||
-                                                       " 1 1 1 1", driver.socket,driver.user)
+                          map(currNodeName," ","-")||" "||
+                          map(currNodeName," ","-") ||
+                          " 1 1 1 1", driver.socket,driver.user)
 
             # We need to notify all actors in the current
             # node that the new user has arrived
-            dynStHandler.srvSceneGraph.notify_actors_of_arrival(currNodeName,user_id)
+            dynStHandler.srvSceneGraph.notify_actors_of_arrival(currNodeName,
+								user_id)
          }
          else {
             #
@@ -572,8 +572,8 @@ class Server(listen_UDP_sock,
                 userToLoad := Tsock_user[sock]
                 avtName := userToLoad.name
                 params := Cmds.SplitArgs(parsed[2])
-                oldNodeName := utils.formatNStr(params[1],["-"],[" "])
-                newNodeName := utils.formatNStr(params[2],["-"],[" "])
+                oldNodeName := map(params[1],"-"," ")
+                newNodeName := map(params[2],"-"," ")
                 message := "\\inform "|| avtName || " leaves " ||
                     oldNodeName || " and enters " || newNodeName || "  "
                 logHandler.logUserActivity(avtName, "Left " || oldNodeName ||
@@ -2560,7 +2560,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.21 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.22 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -2651,8 +2651,6 @@ end
    Cmds         := Commands() # server commands table & methods
    dynStHandler := StateHandler(logHandler) # Dynamic State Handler
    fileHandler  := fileTransfer(logHandler) # Handling file transfers
-   utils       := Utilities()
-
    agents := AgentHandler(self)
 end # class Server
 
