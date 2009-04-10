@@ -114,13 +114,11 @@ class fileTransfer(commander, log, xm_ports, connection)
       local parsed_result, packet, tolisten, filename, filesize,sname
             
       log.logit("handleFileTransfer(): trying to download, " || args )
-      if parsed_result := commander.SplitArgs( args ) then
-      {
+      if parsed_result := commander.SplitArgs( args ) then {
          filename := parsed_result[1]
          filesize := parsed_result[2]
          sname := parsed_result[3]
                     
-         #write("servername from receiveFile( args ) is",sname)
          # fix this getIP needs an argument
          if tolisten :=
             ackonTransfer( filename, filesize, sname) then {
@@ -144,14 +142,13 @@ class fileTransfer(commander, log, xm_ports, connection)
    method createFile( filename, data )
       local new_file
 
-      if \(new_file := open(filename, "w")) then
-      {
+      if \(new_file := open(filename, "w")) then {
          writes(new_file, data)
          close(new_file)
          return
          }
 
-      log.logit("fileXfer(): could not open the file for writing " || filename)
+      log.logit("fileXfer(): could not open the file for writing "|| filename)
       fail
    end
 
@@ -165,7 +162,7 @@ class fileTransfer(commander, log, xm_ports, connection)
          if filesize := fileExists(filename) then {
          log.logit("sendTransfer(): the size of " || filename ||
 		   " is " || filesize || " bytes.")
-         connection.Write("\\transfer " || filename || " " || filesize|| " " ||sn)
+         connection.Write("\\transfer " || filename || " "||filesize||" "||sn)
          return
          }
       connection.Write("\\failure file doesn't exist. aborting transfer")
@@ -182,24 +179,23 @@ class fileTransfer(commander, log, xm_ports, connection)
       local file_to_send, size_to_send, srvr_to_send, port_to_send,
 	  parsed_request
 
-      if parsed_request := commander.commandIs( file_request, "request") then {
-//          file_to_send := parsed_request[1]
+      if parsed_request := commander.commandIs(file_request, "request") then {
+         file_to_send := parsed_request[1]
          size_to_send := parsed_request[2]
          srvr_to_send := parsed_request[3]
          port_to_send := parsed_request[4]
          
          log.logit("newuser(): sending with params " || file_to_send || " " ||
-		   size_to_send || " @ " || srvr_to_send || ":" ||port_to_send)
+		  size_to_send || " @ " || srvr_to_send || ":" ||port_to_send)
          
          if not transmitFile(file_to_send, size_to_send, srvr_to_send,
 			     port_to_send) then {
             log.logit("newuser(): file " || file_to_send ||
 		      " did not transmit successfully.")
             fail
-         }
-
+	    }
          return 
-      }
+	 }
 
       log.logit("newuser(): transfer rejected, error " || file_request)
       fail
@@ -217,42 +213,38 @@ class fileTransfer(commander, log, xm_ports, connection)
          log.logit("sendFile(): connecting for transfer to, " || new_server ||
 	     ":" || new_port)
 
-                  #sending acutal contents #
-                 
-          flen := filesize
+	 #sending actual contents
+	 flen := filesize
 
-          j := chunk := 1024*6
-          if flen/chunk == 0 then 
-          {
-              j := chunk := flen
-          }
-          else
-    	  {
-              remainder := flen % chunk
-              write("the remainder is :" || remainder )
-          }
-       
-	   sendto := connectTo(new_server, new_port) | fail 
-           while j <= flen   do 
-          {
-          	#select(sendto,5) 
-           	delay(3)
-           	writes(sendto, data[i+1:j+1])  | write("unable to send file contents")
-           	i +:= chunk
-	   	if i >= flen then 
-	   	break
-           	j +:= chunk
-           	if j>flen then 
-            	j := j-chunk + remainder
-          }
-		
-         log.logit("sendFile(): disconnecting ")
-         xm_ports.releasePort( new_port )
-         disconnect( sendto )
-         
-         log.logit("sendFile(): file " || filename || " trasmitted successfully!")
-         return
-         }
+	 j := chunk := 1024*6
+	 if flen/chunk == 0 then {
+	    j := chunk := flen
+	    }
+	 else {
+	    remainder := flen % chunk
+	    write("the remainder is :" || remainder)
+	    }
+
+	 sendto := connectTo(new_server, new_port) | fail 
+	 while j <= flen do {
+	    delay(3)
+	    writes(sendto, data[i+1:j+1]) |
+		write("unable to send file contents")
+	    i +:= chunk
+	    if i >= flen then
+	       break
+	    j +:= chunk
+	    if j>flen then 
+	       j := j-chunk + remainder
+	    }
+
+	 log.logit("sendFile(): disconnecting ")
+	 xm_ports.releasePort( new_port )
+	 disconnect( sendto )
+
+	 log.logit("sendFile(): file "||filename||" transmitted successfully")
+	 return
+	 }
       fail
    end
 
@@ -262,22 +254,21 @@ class fileTransfer(commander, log, xm_ports, connection)
    #           it assumes that the whole file can fit in memory.
    #
    method loadFile(filename, filesize)
-      local handle, data
+   local handle, data
 
       log.logit("loadFile(): attempting to suck in file, " || filename ||
 		" of size, " || filesize)
       handle := open(filename, "ur") |
-	  { log.logit("loadFile(): could not load file " || filename); fail }
+	 { log.logit("loadFile(): could not load file " || filename); fail }
 
       data := reads(handle, filesize)
       close(handle)
-
       return data
    end
 
    #
    # fileExists(): checks to see if a file exist. If it does
-   #               returns the files size else it fails
+   #               returns the file's size else it fails
    method fileExists(filename)
       local attribs
       if \(attribs := stat(filename)) then
@@ -290,5 +281,4 @@ initially(logging)
    commander := Commands()
    log       := logging
    xm_ports  := portHandler() # tracks ports available for xmission
-     
 end
