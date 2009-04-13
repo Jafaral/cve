@@ -261,7 +261,16 @@ class Server(listen_UDP_sock,
 	       "Quest Title("|| q.title || ") URL Active " || q.url
 	    driver.pending_output ||:= message || "\n"
 	    }
-
+	 #
+	 # Tell the user about all registered users
+	 #
+	 if \(message := get_all_registered_users()) then{
+	    message:= "USERS " || message
+	    #sendtoOne(driver.user.name, message,
+	    #"inform", driver.user.name)
+	    sendtoMany(driver.user.name, message,
+	    "inform", 1)
+	    }
          #
          # Create everyone else's avatar on new user's client
          #
@@ -966,6 +975,14 @@ class Server(listen_UDP_sock,
                    sendtoOne(sock_from, "no such user is online: " || recipient,"say", sock_from)
              }#end every
           }
+   end
+   method get_all_registered_users()
+      local u, alluserslst := ""
+      every u :=("."~==(".."~==("CVS"~==("cvs"~==(!open(USER_GLOBALPATH)))))) do{
+         alluserslst ||:=  u || " "
+         }
+      trim(alluserslst, " ", 0)
+      if alluserslst~=="" then return alluserslst
    end
 ##
 ##   method CETL_New
@@ -2560,7 +2577,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.23 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.24 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
