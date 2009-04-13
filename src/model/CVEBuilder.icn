@@ -122,6 +122,11 @@ local elem
       #write("parseramp is calling")
       put(L, elem)
       }
+      else if ="Object3D" then {
+      elem := parseobject3D(tab(0), f)
+      #write("parseobject3D is calling")
+      put(L, elem)
+      }
       else {
       while elem := trim(tab(find(","))) do {
           put(L, elem)
@@ -244,6 +249,31 @@ method parsetable(s,f)
    s ?:= (tab(many(' \t')) & tab(0))
    if s ~== "}" then parsefield(t, s[1:-1], f)
    w := Table ( self.opMode, (\ (t["coords"]) | []), t["position"], t["color"],t["type"])
+   if (\ t["action"]) then
+       w.action := t["action"]
+   return w
+end
+
+method parseobject3D(s,f)
+   local w, field_s, t := table()
+   #write("parsetable entered")
+   s ? {
+       tab(many(' \t'))
+       ="{"
+       tab(many(' \t'))
+       s := tab(0)
+   }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+       field_s := tab(find("}")|0)
+       if *field_s>0 then {
+       parsefield(t, field_s, f)
+       }
+       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+   }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := Object3D ( self.opMode, (\ (t["coords"]) | []), t["position"], (\ (t["scale"]) | []), t["model3d"]  )
    if (\ t["action"]) then
        w.action := t["action"]
    return w
@@ -451,6 +481,8 @@ method parseroom(s,f)
    local name, pattern, action
 #write("parseroom")
    t := parseplace(s,f)
+   if find(" ", t["name"]) then t["name"] := map(t["name"], " ", "-")
+      
    r := Room(self.opMode,self.world,self.dispatcher,t["name"], t["x"], t["y"], t["z"],
           t["w"], t["h"], t["l"], t["texture"])
    if \ (t["floor"]) then {
@@ -599,6 +631,8 @@ method parsedoor(s,f)
       }
 
    every rn := !t["rooms"] do {
+      if find(" ", rn ) then rn := map(rn, " ", "-")
+	 
       if \ (r := sceneGraph.nodesTable[rn]) then r.add_opening(d)
       else write("parsedoor: no room named ", image(rn))
       }
@@ -618,6 +652,8 @@ method parseopening(s,f)
       write(&errout)
       }
    every r := !t["rooms"] do {
+      if find(" ", r ) then r := map(r, " ", "-")
+	 
       if \ ( sceneGraph.nodesTable[r] ) then
         sceneGraph.nodesTable[r].add_opening(d)
       else write(image(r), " is not in the nodes table.")
