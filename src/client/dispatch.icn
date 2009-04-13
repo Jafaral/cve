@@ -436,7 +436,18 @@ method do_netline(buffer)
       "inform" : {
 	 #session.checkP2P(parsed[2])
 	 parsed[2] ? {
-	    if ="\\inform" & (avtname := tab(find(" leaves"))) &
+	    if = "USERS" then {
+	       tab(many(' '))
+	       while not (pos(0)) do {
+		  tab(many(' '))
+		  if \(word := tab(upto(' ') | 0)) then{
+                     put(world.all_registered_users, word)
+		     }
+                  }
+                  view.users_tree.set_root_node(&null)
+		  view.all_users(&null)
+	       }
+	    else if ="\\inform" & (avtname := tab(find(" leaves"))) &
 		=" leaves " & (onn := tab(find(" and enters "))) &
 		=" and enters " & (nnn := trim(tab(0))) then {
 	       }
@@ -1191,6 +1202,9 @@ end
 	       else if member(whiteboards, x) then do_whiteboard(x)
 	       else write("unknown selector ", image(x))
 
+               view.users_tree.set_root_node(&null)
+               view.all_users(&null)
+               view.curr_user_lbl.set_label(view.user_me)
 	       # do at least one step per select() for smoother animation
 	       # do_nullstep()
 	       }
