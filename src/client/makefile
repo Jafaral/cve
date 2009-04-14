@@ -25,8 +25,8 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Obstacle.u ../model/Table.u ../model/Wall.u \
 	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
 	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u \
-	../model/Actor.u ../model/s3dparse.u ../model/Model3D.u \
-	../model/Elevator.u
+	../model/Actor.u ../model/s3dparse.u ../model/xparse.u ../model/Model3D.u \
+	../model/Elevator.u ../model/Object3D.u
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	texture.icn \
@@ -86,7 +86,7 @@ nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u questdlg.
 ProjectMenubar.u: ProjectMenubar.icn 
 	$(UC) -c -u ProjectMenubar
 
-dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u
+dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u 
 	$(UC) -c -u dispatch
 
 subwin3d.u: subwin3d.icn
