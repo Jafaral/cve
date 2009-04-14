@@ -42,6 +42,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    ROThalo,
    questWS,
    isHavingQuest,
+   npchaloT,
 
    # from the OLD avatar class
    uid,
@@ -73,7 +74,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
 
    method load3dmodel()
    local fullfilename, mdl3d, i , model3d_path
-      model3d_path := "dat" || PS || "3dmodels" || PS
+      model3d_path := MODEL3D_PATH
 
       if  exists(world.avatar_path || uid || PS || model3d_filename) then
          fullfilename := world.avatar_path || uid || PS || model3d_filename
@@ -298,8 +299,10 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    # actual_render() depends on &window being set to the subwindow
    #
    method actual_render()
-      local S
-      avatarWS := WSection("avatar:"||a_name)
+      local S, select_id
+      select_id := select3D.selectable("avatar:"||a_name, "on3d_avatar",
+					select3D.LEFT_CLICK, self)      
+      avatarWS := WSection(select_id)
       PushMatrix()
       height := 0.5
       mv:=Translate(X , Y + 2*height , Z )
@@ -339,13 +342,61 @@ method showQuestHalo()
       \NPCQuestWS.skip:=0
 end
 
+#
+# 3D selection event handling, click on avatar
+#
+method on3d_avatar()
+   world.nsh_dialog.write_to_chat_win("This is: ", image(a_name) )
+end
+
+method on3d_avatar2()
+   world.nsh_dialog.write_to_chat_win("WOW!!! DOUBLE: ", image(a_name) )
+end
+
+#
+# 3D selection event handling, click on npc halo
+#
+method on3d_npchalo()
+   session.Write("\\npcmsg "|| a_name || " Quest LookFor")
+end
+
+method on3d_dragnpchalo()
+   static oldx, oldy
+   initial{
+      oldx := npchaloT.x
+      oldy := npchaloT.y
+   }
+   
+   npchaloT.x +:= (&x - oldx)/500.0
+   npchaloT.y +:= (oldy-&y)/500.0
+   
+   oldx := &x
+   oldy := &y
+
+   #world.nsh_dialog.write_to_chat_win(" Dragging ", a_name )
+   
+end
+
+#
+# 3D selection event handling, click on npc halo
+#
+method on3d_npcquest()   
+      session.Write("\\npcmsg "|| a_name || " Quest GiveMe")
+      hideQuestHalo()
+end
+
 method renderHalo()
+   local select_id 
       if \isNPC then{
          WAttrib("texmode=off")
-         WSection("npchalo")
+	 select_id := select3D.selectable("npchalo", "on3d_npchalo",
+					   select3D.LEFT_CLICK, self)
+	 select3D.add_action(select_id, "on3d_dragnpchalo",
+			      select3D.LEFT_DRAG, self)
+         WSection(select_id)
             Fg("diffuse transparent yellow")
             PushMatrix()
-	    Translate(0, h.headx+h.headr*3, 0)
+	    npchaloT := Translate(0, h.headx+h.headr*3, 0)
             ROThalo := Rotate(0.0, 0, 1.0, 0)
             DrawTorus(0, 0, 0, 0.1, h.headr*0.6)
 	    Rotate(90.0, 1.0, 0.0, 0)
@@ -353,7 +404,9 @@ method renderHalo()
             #DrawSphere(0, h.headx+h.headr*3, h.headr*0.6, h.headr*0.2  )
             PopMatrix()
          WSection()
-         NPCQuestWS := WSection("npcquest")
+	 select_id := select3D.selectable("npcquest", "on3d_npcquest",
+					   select3D.LEFT_CLICK, self)	 
+         NPCQuestWS := WSection(select_id)
             PushMatrix()
                Translate(0, h.headx+h.headr*4, 0)
                Scale(1.0, 2.0, 1.0)
@@ -1168,7 +1221,8 @@ class head : avatarParts(
             initRMatrix()
             WAttrib("texmode=on")
             if not WAttrib("texture="||face) then {
-               WAttrib("texture="|| USER_GLOBALPATH ||PS||"guest" ||PS||"guest.gif")
+               WAttrib("texture="|| USER_GLOBALPATH ||PS||"guest" ||
+			PS||"guest.gif")
 		}
             WAttrib("texcoord=auto")
             Rotate(270,1,0,0)
@@ -1619,18 +1673,21 @@ class AvatarInventory(
       local k
       k := npc_name || ":" ||quest.title
       if member(quest_done_table, k) then{
-         world.nsh_dialog.write_to_chat_win(" You have already finished this quest! You can't take it again!" )
+         world.nsh_dialog.write_to_chat_win(
+	 " You have already finished this quest! You can't take it again!" )
          fail
          }
       if member(quest_active_table, k) then{
-         world.nsh_dialog.write_to_chat_win(" You have this quest in your inventory already! You can't take it again!" )
+         world.nsh_dialog.write_to_chat_win(
+	 " This quest is in your inventory already! You can't take it again!" )
          fail
          }
 
       quest_active_table[k] := quest
       # append k (the new quest) to the end of current active quests list
       view.activequeststl.insert_rows([k], view.activequeststl.get_line_count())
-      world.nsh_dialog.write_to_chat_win(" The new quest was added successfully to your inventory!" )
+      world.nsh_dialog.write_to_chat_win(
+      " The new quest was added successfully to your inventory!" )
       return
    end
    
@@ -1643,8 +1700,8 @@ class AvatarInventory(
       local reward, L, i, k
       /questk := npc_name || ":" ||quest.title
       if quest_active_table[questk] then{
-         world.nsh_dialog.write_to_chat_win("you have completed the quest: " || quest.title || 
-                                            " from the npc: " || npc_name || " successfully!")
+         world.nsh_dialog.write_to_chat_win("you have completed the quest: " ||
+	    quest.title || " from the npc: " || npc_name || " successfully!")
          delete( quest_active_table, questk )
 	 
 	 L := view.activequeststl.get_contents()
@@ -1660,10 +1717,12 @@ class AvatarInventory(
 	 view.activequeststl.set_contents(L)
 	    
          if *quest.Trewards = 0 then{
-            world.nsh_dialog.write_to_chat_win("No reward is available for this quest")
+            world.nsh_dialog.write_to_chat_win(
+	       "No reward is available for this quest")
             return 0
             }
-         world.nsh_dialog.write_to_chat_win("You got the following reward(s)...")
+         world.nsh_dialog.write_to_chat_win(
+	    "You got the following reward(s)...")
          reward := 0
          every k := key(quest.Trewards) do{
             reward +:= quest.Trewards[k]

@@ -2,8 +2,6 @@ import gui
 $include "keysyms.icn"
 $include "../defaults.icn"
 
-#link "../npc/quest"
-#link questinvitationdlg
 #
 # N3Dispatcher is a custom dispatcher.  Currently it knows about 3D
 # subwindows but we will extend it for networked 3D applications.
@@ -152,8 +150,8 @@ method connect_http(pagelink)
       close(con)
       fail
       }
-   else
-      write("connection to page is up :", pagelink )
+   #else
+   #   write("connection to page is up :", pagelink )
 
    return con
 end
@@ -643,7 +641,7 @@ method do_netline(buffer)
       "dynstate" : {
 	 world.write_chat("received ", *parsed[2],
 			   " bytes dynamic state info from server")
-	 dynStateString := map(parsed[2],"-"," ")
+	 dynStateString := parsed[2]
 	 #
 	 # If no dynamic data received populate from the client scene graph
 	 #
@@ -844,7 +842,9 @@ end
    local picked_door_id, picked_door, picked_avatar, picked_object
    # if we are behind, let's try and catch up
    while *Pending()>0 do {
-      case ev := Event() of {
+      ev := Event()
+      select3D.handle_event(ev)
+      case ev of {
       Key_Up: {
 	 xdelta := 0.15
 	 while L[1]===(Key_Up|Key_Up_Release) & (L[1|4]===Key_Up) do {
@@ -1095,33 +1095,19 @@ end
 	}
      -215 | -211 :  lookdelta := 0
      &lpress:{
-	 if (not &pick) | /&pick then next
-	 picked_object := &pick
+	if \pop3D then{
+	   if \(pop3D.is_open) then  pop3D.dispose()
+	   #pop3D := &null
+	}
+       
+        if (not &pick) | /&pick then fail
+	picked_object := &pick
 
-	 picked_object ? {
-	    if tab(find("avatar:")+7) then {
-	       picked_avatar := tab(find("-"))
-	       if \picked_avatar then {
-		  if find("npcquest") then {
-		     session.Write("\\npcmsg "|| picked_avatar ||
-				   " Quest GiveMe")
-		     \(world.TAvatars[picked_avatar]).hideQuestHalo()
-		     }
-		  else if find("npchalo") then
-		     session.Write("\\npcmsg "|| picked_avatar ||
-				   " Quest LookFor")
-		  else
-		     world.nsh_dialog.write_to_chat_win(" This is ",
-							picked_avatar)
-	          }
-	       }
-	    else if tab(find("door")+4) then
-	       picked_door_id := integer(tab(many(&digits)))
-	    else
-	       world.nsh_dialog.write_to_chat_win("You clicked on :",
-						  picked_object)
-	    }
-	if /picked_door_id then next
+        picked_object ? {                
+                 if tab(find("door")+4) then
+                    picked_door_id := integer(tab(many(&digits)))
+                 }
+	if /(picked_door_id) then next
 
         picked_door := world.DoorsTable[picked_door_id]
         if /(picked_door) then next
@@ -1148,7 +1134,20 @@ end
      &ldrag: next # drag in 3D window skipped for now
      &lrelease: next # release in 3D window skipped for now
      &rpress:{
-	next
+	if \pop3D then{
+	   if \(pop3D.is_open) then  pop3D.dispose()
+	   #pop3D := &null
+	}
+	##myw3dpop := Clone(&window, "g", "pos="||string(&x)||","||string(&y), "size=150,200") | next
+	##/pop3D := pop3Ddialog()
+	#pop3D.win := myw3dpop 
+	##pop3D.set_size("150", "300")
+	##pop3D.set_pos(&x, &y)
+	##pop3D.show_modal(myw3dpop)
+	#pop3D.dispose()
+	#pop3D := &null
+	#pop3D_menu()
+	#pop3D.resize()
         }
      -12: next # skip CVE update on plain-old mouse move events
 
@@ -1166,11 +1165,13 @@ end
 	    write(image(ev))
 	 }
          }
+
       cam := world.cam
       world.cam.eye()
       }
    end
-
+   
+	   
    method message_loop(r)
    local L, dialogwins, x
       connections := []
