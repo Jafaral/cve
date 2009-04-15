@@ -69,14 +69,12 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 
    # should check for blanks in test_uid
    method AssignUid( test_uid )
-
       if *test_uid > 0 then {
          uid := test_uid
          return
          }
       else
          fail
-      
    end
    
    method NotLogged(usercmd)
@@ -100,8 +98,6 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
    #
    method p2pHandshake(listen_P2P_sock)
       local sock, p2p_sock, buffer, initTime
-
-
       isP2P := "NO"
       fail
 
@@ -109,70 +105,57 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
          listen_P2P_sock := open(":" || p2pPort, "nl") |
           stop("localhost:", p2pPort, " ", image(listen_P2P_sock),
           " P2P Open failed: ", sys_errstr(&errno))
-         }
-
+	 }
    end   
 
    # connect to the server
    method connect_server(userId, password)
       local avat, message, message2, parsed, servStatus, userarglist,
-     listen_P2P_sock
+         listen_P2P_sock
 
       servStatus := ""
       uid := userId
 
       if *(\world).TAvatars > 1 then {
-         world.write_chat("System Error.  Multiple avatars.")
-         fail
-      }
+	 world.write_chat("System Error.  Multiple avatars.")
+	 fail
+	 }
       
       if not (connect()) then {
-         uid := ""
-         (\ world).write_chat("Failed to connect to " || server || ":" || port)
-         fail
-      }
+	 uid := ""
+	 (\ world).write_chat("Failed to connect to server " ||
+			      server || ":" || port)
+	 fail
+	 }
 
       # get ACK or NAK from server. should block
       if not (message := login(uid, password)) then {
 	 write("login failure for ", image(uid))
 	 fail
-      }
+	 }
 
       (\ world).write_chat( message )
 
       if parsed := commands.SplitArgs( message ) then {
-         servStatus  := parsed[1] # ACK
-         if servStatus == "Valid" then {
-            (\ world).write_chat(  "Logged in as: "|| uid)
-            userarglist := parsed[2:7] #Cmds.SplitArgs( userargs )
-            p2pHandshake(listen_P2P_sock)
+	 servStatus  := parsed[1] # ACK
+	 if servStatus == "Valid" then {
+	    (\ world).write_chat(  "Logged in as: "|| uid)
+	    userarglist := parsed[2:7] #Cmds.SplitArgs( userargs )
+	    p2pHandshake(listen_P2P_sock)
 
-            # Now check versions with the server
-            Write("\\version " || version()) | {
-               write("version write failed")
-               fail
-            }
-#            message := read(connID) | {
-#               write("version check read failed") ;
-#               fail
-#            }
-            
-#            if not match("Valid", message) then {
-#               (\world).write_chat("Invalid version. Run the patcher.")
-#               (\world).write_chat("Versioncheck replied ", image(message))
-#               disconnect()
-#               uid := ""
-#               fail
-#            }
-
-         }
+	    # Now check versions with the server
+	    Write("\\version " || version()) | {
+	       write("version write failed")
+	       fail
+	       }
+	    }
 	 else {
-            while (\ world).write_chat( read(connID))
-            disconnect()
-            uid := ""
-            fail
-         }         
-      }      
+	    while (\ world).write_chat(read(connID))
+	    disconnect()
+	    uid := ""
+	    fail
+	    }
+	 }
       return
    end 
    
@@ -299,7 +282,6 @@ end
 #
 # Collaborative IDESession Class
 #
-# class IDESession : Session
 class IDESession(dialog ,
    shift_pressed,
    Tidesession,
