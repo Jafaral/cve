@@ -1,19 +1,21 @@
 import gui
+$include "../defaults.icn"
 $include "keysyms.icn"
 
 record Rfloor(name,oldx,oldy,filepath)
 global Tfloor
 
 #
-# mapimage class is used to create arrow for each user.
-# mapimage class is a subclass Image class
+# A MapImage is a subclass of the Image class, used to render a map
+# on which is depicted an arrow for each user.
 # This class contains two Methods
 # method DrawAvatar
 # 	  This method calls DrawArrow for every avatar who are logged in.
 # method handle_event
 #	  This method handles the events while in 2D map.
 # method DrawArrow
-#         This method gets x,y and angle  values of the arrow from avatar.x,avatar.z and avatar.angle
+#         This method gets x,y and angle values of the arrow from
+#	  avatar.x,avatar.z and avatar.angle
 #         Converts x,y (meters) to co-ordinates of 2D.
 #         Draws Arrow by using FillPolygon Method.
 # method display
@@ -32,12 +34,16 @@ class MapImage : Image(
    )
 
    method set_filename(s)
-      write("oh yeah, setting filename to ", image(s))
+      if not exists(s) then {
+	 if exists(DAT || PS || s) then {
+	    s := DAT || PS || s
+	  }
+      }
       self$Image.set_filename(s)
 
-      if not (Tfloor[\indx] := Rfloor(nam,ox,oy,s)) then {
-	 write("no Tfloor entry for ", image(s))
-	 }
+#      if not (Tfloor[\indx] := Rfloor(nam,ox,oy,s)) then {
+#	 write("no Tfloor entry for ", image(s))
+#	 }
    end
 
    method owns(x,y,z)
@@ -101,33 +107,45 @@ class MapImage : Image(
       local orgx,orgy,deltax,deltay
       local aspr, aspmax, zoom_w, zoom_h
 
+#write("welcome to DrawArrow...")
+#write("Tfloor: ", image(Tfloor))
+#every write("\t", k := key(\Tfloor), ": ", image(Tfloor[k].filepath))
+#write("filename ", image(filename))
+#write("Maps ", image(Maps))
+
       if /Tfloor | /(Tfloor[1]) then {
 	 world.nsh_dialog.write_to_chat_win("No map was found for this floor")
 	 fail
 	 }
 
-      if filename === Tfloor[1].filepath then {
-	 oldX := Tfloor[1].oldx
-	 oldY := Tfloor[1].oldy
+      if filename === (Tfloor[k := key(Tfloor)].filepath |
+		      (DAT||PS||Tfloor[k].filepath)) then {
+	 oldX := Tfloor[k].oldx
+	 oldY := Tfloor[k].oldy
 	 }
       else {
-	 oldX := Tfloor[2].oldx
-	 oldY := Tfloor[2].oldy
+	 world.nsh_dialog.write_to_chat_win("No map was found for this floor")
+	 fail
+#	 oldX := Tfloor[2].oldx
+#	 oldY := Tfloor[2].oldy
 	 }      
 
       #
       # Resizing the image (Next 19 lines is taken from image.icn)
       #
-      imwin := image_cache[filename]           # actual image
+      if not (imwin := image_cache[filename]) then {           # actual image
+         imwin := WOpen("image=" || \self.filename, "canvas=hidden") | fail
+         insert(image_cache, filename, imwin)
+	 }
       if /imwin then {
 	 write("no image cache entry for ", image(filename))
 	 fail
 	 }
 
-      img_w := WAttrib(imwin, "width")         # actual image width
-      img_h := WAttrib(imwin, "height")        # actual image height
-      aspr := real(img_w) / real(img_h)        # Aspect ratio of original image
-      aspmax := real(self.w) / real(self.h)    # Aspect ratio of resized image
+      img_w := WAttrib(imwin, "width")        # actual image width
+      img_h := WAttrib(imwin, "height")       # actual image height
+      aspr := real(img_w) / real(img_h)       # Aspect ratio of original image
+      aspmax := real(self.w) / real(self.h)   # Aspect ratio of resized image
 
       # if coordinates of original image are <= to resized image
       # No change in co-ordinates
