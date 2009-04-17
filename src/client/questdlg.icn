@@ -5,7 +5,10 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
    answeretl, nextbtn, previousbtn, questionlbl, questiontl, confirmanswerbtn, 
    label_9, okbtn, resultlbl, border_2, submitbtn, label_11, progresslbl,
    progress_step, border_3, border_end_screen, border_option_list, visible_set,
-   chk1, chk_list, chk2, chk3, chk4,chktmp, check_box_group_1 ,  answerlbl,  answerlbl,  answerlbl)
+   chk1, chk_list, chk2, chk3, chk4,chktmp, check_box_group_1 ,  answerlbl, rate_lbl,
+   difficult_lbl, fun_lbl, learn_lbl,
+   difficult_list, fun_list, learn_list,
+   difficult_group, fun_group, learn_group)
 
    method component_setup()
       self.setup()
@@ -206,18 +209,97 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       
    end
    
+   method init_rating()
+      local i, chk, basex, basey
+      basey := 150
+      
+      rate_lbl := Label()
+      rate_lbl.set_pos(30, basey+100)
+      rate_lbl.set_size(430, 50)
+      #rate_lbl.set_draw_border()
+      rate_lbl.set_attribs("font=serif, 18")
+      rate_lbl.set_internal_alignment("l")
+      rate_lbl.set_label("What do you think about this quest? (1:Low, 5:High)")
+      border_end_screen.add(rate_lbl)
+      
+      fun_lbl := Label()
+      fun_lbl.set_pos(30, basey+150)
+      fun_lbl.set_size(100, 30)
+      #fun_lbl.set_draw_border()
+      fun_lbl.set_attribs("font=serif, 16")
+      fun_lbl.set_internal_alignment("l")
+      fun_lbl.set_label("Funosity")
+      border_end_screen.add(fun_lbl)
+      
+      learn_lbl := Label()
+      learn_lbl.set_pos(30, basey+190)
+      learn_lbl.set_size(100, 30)
+      #learn_lbl.set_draw_border()
+      learn_lbl.set_attribs("font=serif, 16")
+      learn_lbl.set_internal_alignment("l")
+      learn_lbl.set_label("Learnosity")
+      border_end_screen.add(learn_lbl)
+      
+      difficult_lbl := Label()
+      difficult_lbl.set_pos(30, basey+240)
+      difficult_lbl.set_size(100, 30)
+      #difficult_lbl.set_draw_border()
+      difficult_lbl.set_attribs("font=serif, 16")
+      difficult_lbl.set_internal_alignment("l")
+      difficult_lbl.set_label("Difficulty")
+      border_end_screen.add(difficult_lbl)
+      
+      difficult_list := []
+      learn_list := []
+      fun_list := []
+      
+      difficult_group := CheckBoxGroup()
+      learn_group := CheckBoxGroup()
+      fun_group := CheckBoxGroup()
+      
+      basex := 120
+      basey+:=10
+      
+      every i:=1 to 5 do{
+	 chk := CheckBox()
+	 chk.set_pos(basex+i*50, basey+150)
+	 chk.set_toggles()
+	 chk.set_label(string(i))
+	 border_end_screen.add(chk)
+	 fun_group.add(chk)
+	 put(fun_list, chk)
+	 
+	 chk := CheckBox()
+	 chk.set_pos(basex+i*50, basey+190)
+	 chk.set_toggles()
+	 chk.set_label(string(i))
+	 border_end_screen.add(chk)
+	 learn_group.add(chk)
+	 put(learn_list, chk)
+	 
+	 chk := CheckBox()
+	 chk.set_pos(basex +i*50, basey+240)
+	 chk.set_toggles()
+	 chk.set_label(string(i))
+	 border_end_screen.add(chk)
+	 difficult_group.add(chk)
+	 put(difficult_list, chk)
+	 }
+   
+   end
+   
    method init_end_screen()
       local L, no_error
 
       border_end_screen := Border()
       border_end_screen.set_pos(0, 1)
-      border_end_screen.set_size(625, 567)
+      border_end_screen.set_size("100%+2", "100%+2")
       border_end_screen.set_attribs("bg=pale blue")
       border_end_screen.set_internal_alignment("l")
 
       
       okbtn := TextButton()
-      okbtn.set_pos(240, 410)
+      okbtn.set_pos(240, 450)
       okbtn.set_size("135", 31)
       okbtn.connect(self, "on_okbtn", ACTION_EVENT)
       okbtn.clear_toggles()
@@ -225,8 +307,8 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       okbtn.set_internal_alignment("c")
 
       resultlbl := Label()
-      resultlbl.set_pos("50%", "50%")
-      resultlbl.set_size("100%-12", "200")
+      resultlbl.set_pos("50%", 150)
+      resultlbl.set_size("100%-12", "100")
       resultlbl.set_align("c", "c")
       resultlbl.set_attribs("bg=whitish yellow", "font=serif,bold,18")
       resultlbl.set_internal_alignment("c")
@@ -251,8 +333,10 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
 	 }
 	 
       if /no_error then{
-      if quest.is_completed() then
+      if quest.is_completed() then{
 	 resultlbl.set_label("Congratulations! You have completed this quest")
+	 init_rating()
+      }
       else
 	 if quest.which_type=="short answer" then
 	    resultlbl.set_label(
@@ -265,6 +349,8 @@ class QuestDialog : Dialog(quest, user_choice, border_1, cancelbtn, titlelbl,
       border_end_screen.add(okbtn )
       border_end_screen.add(resultlbl)
       border_end_screen.add(titlelbl)
+      
+
       
       self.add(border_end_screen)
 
