@@ -37,9 +37,14 @@ zip:
 	zip cve.zip  src/*.icn src/makefile src/*/*.icn src/*/makefile
 	zip -r cve.zip src/server/service
 	zip -r cve.zip dat
+	-zip cve.zip  bin/plink.exe bin/nsh$(EXE)
 	zip cve.zip bin/start-cved bin/stop-cved
 
-#	zip cve.zip bin/plink.exe bin/nsh$(EXE)
+unidoc:
+	UniDoc src/*/icn src/*/*.icn
+
+unibook: unidoc
+	unibook
 
 clean:
 	cd src && make clean
