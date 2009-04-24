@@ -75,8 +75,8 @@ end
 # in case of mulitple choice question
 #
 class QuestionAnswer(Q, A,			# question and answer
-		     mcOptions_list,
 		     question_type, 		#  SA :short answer, MC: Multiple choice
+		     mcOptions_list,
 		     user_ans, user_score	# user's answer and score for this question
 		     )
    method is_multiple_choice()
@@ -85,6 +85,11 @@ class QuestionAnswer(Q, A,			# question and answer
    
    method set_type_multiple_choice()
       question_type=="MC"
+   end
+   
+   method set_type(t)
+      if t == ("SA" | "MC") then
+	 question_type := t
    end
    
    method get_ansOption_list()
@@ -130,16 +135,8 @@ method parse(line)
 	       #write("MC Option : ", ansOption, "    *MC:", *mcOption_list)
 	       ansOption := &null
 	       }
-	    add_question_answer(QuestionAnswer(question,answer, mcOption_list, "MC"))
+	    add_question_answer(QuestionAnswer(question,answer, "MC", mcOption_list))
 	    }
-	 #write("-----------------------------------------------------")
-	 #write("quest quiz QA:", image(mc_flag))
-	 #write( "QUESTION:", question)
-	 #write("ANSWER: ", answer)
-	 #if  \mc_flag then{ 
-	 #   write("    *MC :", *mcOption_list)
-	 #   every write( " - " , !mcOption_list)
-	 #   }
 	 }
       parsestate := "question"
       question := &null
@@ -172,7 +169,7 @@ method parse(line)
 	       while i>1 & question[i]~=="(" do i-:=1
 	       if map(question[i+1:-1])=="multiple choice" then{
 		  parsestate := "mc"
-		  question := question[1:i-1]
+		  question := question[1:i]
 		  mc_flag := 1
 		  mcOption_list := []
 		  #write("multiple choice question!!!!!!")
@@ -195,13 +192,45 @@ method parse(line)
 	       i:=*ansOption-1
 	       while i>1 & ansOption[i]~=="(" do i-:=1
 		  if map(ansOption[i+1:-1])=="true" then{
-		     ansOption := ansOption[1:i-1]
+		     ansOption := ansOption[1:i]
 		     answer := *mcOption_list + 1
 		     }
 	       }
 	    }
 	 } #case
       } # line ?
+end
+
+#
+# export the quiz to the file handler (fout:opened file) in html format
+#
+method export_html(fout)
+   local i, q_a
+   
+   write(fout, "<dt>  Quiz (", pass_score, "/", *question_answer_list, ")" )
+   write(fout, "<dd>")
+   write(fout, "<dl>")
+   
+   every q_a := !question_answer_list do{      
+      if q_a.question_type=="SA" then{		# Short answer question
+	 write(fout, "<dt> ", q_a.Q)
+	 write(fout, "<dd> ", q_a.A)
+	 }
+      else{					# Multiple choice question
+	 write(fout, "<dt> ", q_a.Q, "(Multiple Choice)")
+	 every i:=1 to *(q_a.mcOptions_list) do
+	    write(fout, "<dd> ", q_a.mcOptions_list[i], 
+		      (if i=q_a.A then "(TRUE)" else "" ))
+	 }
+      } # every q_a
+   
+   write(fout, "</dl>")
+   
+end
+
+method set_current_question_answer(qa)
+   if  0 < current_question_index <= *question_answer_list then
+      question_answer_list[current_question_index] := current_question := qa
 end
 
 method get_current_question()
@@ -316,9 +345,29 @@ method question_count()
    return *question_answer_list
 end
 
-method add_question_answer(qa)
-   put(question_answer_list, qa)
+#
+# add new question at position i
+#  if i is null the question is appened at the end
+# if i=0 the question will be inserted after the current question
+method add_question_answer(qa, i)
+   if /i | current_question_index>=*question_answer_list then
+      put(question_answer_list, qa)
+   else if i=0 then 
+      insert(question_answer_list, current_question_index+1, qa)
+      
 end
+
+method delete_current_question()
+   if  0 < current_question_index <= *question_answer_list then{
+      delete(question_answer_list, current_question_index )
+      if current_question_index > *question_answer_list then
+	 current_question_index:= *question_answer_list
+      
+      current_question := question_answer_list[current_question_index]
+      }
+   
+end
+
    initially
       question_answer_list := []
       current_question_index := 0
@@ -331,7 +380,7 @@ end
 class Quest(
    title,
    summary,
-   require_list,
+   requires,
    steps_list,
    Trewards,
    reading,
@@ -347,6 +396,7 @@ class Quest(
    quest_source,	#  "quiz" or "demo" . "done" (default) if no source
    sections		#  what section names could a quest possibly has
    )
+
 
 method set_quest_source( qsource )
    case qsource of{
@@ -398,6 +448,10 @@ method check_program_output(L)  # jave quest
    }
 end
 
+method is_short_answer()
+   return which_type=="short answer"
+end
+
 method is_completed()
 
    if \quest_done then return
@@ -407,7 +461,15 @@ method is_completed()
 end
 
 method consider_it_completed()
-   quest_done := "done"
+      quest_done := "done"
+end
+
+method add_question_answer(qa, i)
+   quest_source.add_question_answer(qa, i)
+end
+
+method set_current_question_answer(qa)
+   quest_source.set_current_question_answer(qa)
 end
 
 method get_next_question()
@@ -444,6 +506,180 @@ end
 
 method check_answer(ans)
    return quest_source.check_answer(ans)
+end
+
+
+
+#
+# establishes and returns an http connection to "pagelink". or fails
+#
+method connect_http(pagelink)
+   local con
+   /pagelink := page_link
+   \pagelink | fail
+   if not (con := open(pagelink, "m")) then {
+      write("can't open: ", image(pagelink))
+      fail
+      }
+   if con["Status-Code"]>=300 then {   # failed to connect to homepage
+      write("Error, can't access page: ", pagelink," ", con["Status-Code"]," ",
+	    con["Reason-Phrase"] | "")
+      close(con)
+      fail
+      }
+   #else
+   #   write("connection to page is up :", pagelink )
+
+   return con
+end
+
+#
+# retrieves the quest file resides at pagelink (http connection to pagelink)
+# returns a raw string of all quest data or fails
+#
+method load_from_http(pagelink)
+local buffer, buffer2, con, L
+
+if /(con := connect_http(pagelink)) then fail
+   
+   buffer2 := ""
+   buffer := ""
+   
+   while *(L:=select([con], 100 ))>0 & \buffer do {
+      buffer := ready(L[1])
+      if \buffer then{
+	 if buffer == "" then break
+	 buffer2 ||:=  buffer
+	 buffer := ""
+	 }
+      } # while
+   
+   close(con)
+
+   page_link := pagelink
+   
+   return buffer2
+end
+
+#
+# load a quest file from local disk
+# returns a raw string of all quest data or fails
+method load_from_file(fname)
+   local fin, p, buffer
+   
+   fin := open(fname, "r") | (write("Can't open file:", image(fname)) & fail )
+   p := stat(fin) | ( write("Can't Stat file:", fname) & fail )
+   buffer := reads(fin, p.size) | ( write("Can't read file:", fname) & fail)
+   close(fin)
+   return buffer   
+end
+
+
+#
+# import quest data from the html file fname
+# fname could be a local file name or a url
+# 
+method import_html_file(fname, try_local)
+   local line, buffer
+   
+   if find("http", fname) then{
+      if /try_local then
+	 buffer := load_from_http(fname) | fail
+      else{
+	 buffer := load_from_file(fname) | load_from_http(fname) | fail 
+	 }
+      }
+   else
+      buffer := load_from_file(fname) | fail
+      
+   *buffer > 0 | ( write("No data was read from :", fname) & fail)
+   
+   buffer ? {
+      while line := tab(find("\n")) do {
+	 parse(line)
+	 move(1)
+      }      
+      if line := tab(0) then
+	 parse(line)
+   }
+end
+
+#
+# export the quest into html file name fname.
+# fname defaults to quest tilte
+#
+method export_html(fname)
+   local fout, qstr, s, s2, i
+   /fname := title || ".html"
+   
+   fout := open(fname, "w")
+      
+   write(fout, "<title>", title, " Quest</title>")
+   
+   write(fout, "<dl>" )
+   write(fout)
+   
+   # Name section
+   write(fout, "<dt> Name")
+   write(fout, "<dd> ", title)
+   write(fout)
+   
+   # Summary section
+   write(fout, "<dt> Summary")
+   write(fout, "<dd> ", summary)
+   write(fout)
+
+   # Requires section
+   if \requires & requires~=="" then{ 
+      write(fout, "<dt> Requires")
+      write(fout, "<dd> ", requires)
+      write(fout)
+      }
+
+   # Steps section
+   write(fout, "<dt> Steps")
+   write(fout, "<dd>")
+   write(fout, "<ol>")
+   every s:= !steps_list do
+      write(fout, "<li> ", s , "</li>")
+   write(fout, "</ol>")
+   write(fout)
+   
+   # Rewards section
+   write(fout, "<dt> Rewards")
+   s2 :=""
+   every s:=key(Trewards) do
+      s2 ||:= s || ":" || Trewards[s] || "; "
+   
+   s2 := trim( s2, '; ')   
+   write(fout, "<dd> ", s2 ) 
+   write(fout)
+   
+   # Reading section
+   write(fout, "<dt> Reading")
+   write(fout, "<dd> ", reading[1]|" ")
+   every i:=2 to *reading do
+      write(fout, reading[i])
+  
+   write(fout)
+      
+   # quiz/demo/java/session sections
+   case which_type of{
+      "short answer" : {
+	 if \quiz then quiz.export_html(fout)
+	 if \demo then demo.export_html(fout)
+	 }
+      "java" : {
+	 }
+      "session" : {
+	 }
+      }
+   
+   write(fout)
+   write(fout, "</dl>")   
+   
+   close(fout)
+   
 end
 
 #
@@ -550,13 +786,15 @@ method parse2(line)
 	    }
          "summary" : {
             s := remove_tags(line)
-	    if \s then summary ||:= " " || s
+	    s:=trim(s,' \t.',0)
+	    if \s & s~==""  then summary ||:= " " || s
             #write("quest summary: ", summary )
             }
          "requires" : {
-	    s := remove_tags(line, ' \t')
-	    if \s then require_list ||:= " " || s
-            #write("quest requires: ", require_list )
+	    s := remove_tags(line, ' \t.')
+	    s:=trim(s,' \t.',0)
+	    if \s & s~=="" then requires ||:= " " || s
+            #write("quest requires: ", requires )
             }
          "steps" : {
             if find("<li>") then{
@@ -567,19 +805,22 @@ method parse2(line)
             }
          "rewards" : {
             if tab(find("<dd>")+4) then{
-               cat := trim(tab(upto(':')), ' ', 0) | ""
-               tab(many(': ' ))
-               if *cat>0 then{
+	       tab(many(' \t'))
+               while cat := tab(many(&letters)) do{
+		  tab(find(":")+1 | 0)
+		  tab(many(' \t'))
                   Trewards[cat] := integer(tab(many(&digits))) | 0
+		  tab(find(";")+1 | 0)
+		  tab(many(' \t'))
                   #write("quest rewards: ", cat, ":", Trewards[cat] )
-                  }
+		  }
                }
             }
          "reading" : {
 	    s:=replace_href(line)
 	    s := remove_tags(s)
-            /s :=""
-            put(reading, s)
+	    if \s & s~=="" then
+	       put(reading, s)
             #write("quest reading: ",s)
             }
 
@@ -621,7 +862,7 @@ end
    initially
      title := ""
      summary := ""
-     require_list := ""
+     requires := ""
      steps_list := []
      Trewards := table(0)
      reading := []
