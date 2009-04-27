@@ -40,7 +40,13 @@ $endif
 
 procedure vgamem()
 local fn, line, mem, pin, fin, results := []
+static hexdigits, memdigits
+initial {
+   hexdigits := &digits ++ 'abcdefABCDEF'
+   memdigits := &digits ++ 'KM'
+   }
 $ifdef _UNIX
+   stat("/sbin/lspci") | fail
    pin := open("/sbin/lspci -v", "p") | fail
    while line := read(pin) do {
       line ? {
@@ -52,7 +58,7 @@ $ifdef _UNIX
 		  tab(many(' \t'))
 		  if ="Memory at" then {
 		     tab(many(' \t')) | next
-		     tab(many(&digits ++ 'abcdefABCDEF')) | next
+		     tab(many(hexdigits)) | next
 		     tab(many(' \t')) | next
 		     ="(" | next
 		     tab(many(&digits)) | next
@@ -63,7 +69,7 @@ $ifdef _UNIX
 		     tab(many(' \t')) | next
 		     ="[" | next
 		     ="size=" | next
-		     mem <:= KMsize(tab(many(&digits++'KM')))
+		     mem <:= KMsize(tab(many(memdigits)))
 		     }
 	          }
 	       }
@@ -107,13 +113,12 @@ end
 # KMsize - convert a string like 64M (64 Megs) into an integer
 #
 procedure KMsize(s)
-    case s[-1] of {
-	"M": return integer(s[1:-1]) * 1024 * 1024
-	"K": return integer(s[1:-1]) * 1024
-	default: return s
-    }
+   case s[-1] of {
+      "M": return integer(s[1:-1]) * 1024 * 1024
+      "K": return integer(s[1:-1]) * 1024
+      default: return s
+   }
 end
-
 
 
 procedure joinsep(arg, sep)
