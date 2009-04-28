@@ -142,7 +142,7 @@ end
    end
    
    method on_courses_btn(ev)
-   local L
+      local L
       courseslist.set_size("125","27" )
       L:=world.moodle.mdl_courses_btn()
       courseslist.set_selection_list(L)
@@ -272,16 +272,16 @@ end
 	 usercmd  := parse[1] | "say"
 	 userargs := parse[2]
 	 }
-   else if input_line[1] ~== "\\" then {
-      userargs := input_line
-      /usercmd := "say"
-      input_line := "\\" || usercmd || " " || input_line
-      }
-   else {
-      write_to_chat_win("[Invalid message not sent to server.]")
-   }
+      else if input_line[1] ~== "\\" then {
+         userargs := input_line
+         /usercmd := "say"
+         input_line := "\\" || usercmd || " " || input_line
+         }
+      else {
+         write_to_chat_win("[Invalid message not sent to server.]")
+         }
 
-   # local commands which affect only client can go here
+      # local commands which affect only client can go here
 
    case usercmd of {
    "redraw": {
@@ -458,52 +458,52 @@ end
 
    end
 
- method on_x(ev)
-   static lastx, lasty
-    
-  while Pending(win)[1] === &ldrag do Event(win)
+   method on_x(ev)
+      static lastx, lasty
+
+      while Pending(win)[1] === &ldrag do Event(win)
       if(&x >=210 & &y >=230 & &x <=(self.w *0.5) & &y <=(self.h *0.5)) then {
-      # determine how much to move everything over by
-      if (deltax := &x - \current_x) & (deltay := &y - \current_y) then {
-	 origx := x_button.get_x_reference()
-	 origy := x_button.get_y_reference()
-	 x_button.set_pos(origx+deltax, origy+deltay)
-	 origx := editarea.get_x_reference()
-	 origy := editarea.get_y_reference()
-	 origw := editarea.get_w_reference()
-	 origh := editarea.get_h_reference()
-	 editarea.set_pos(origx+deltax, origy+deltay)
-	 editarea.set_size("100%-"||(origx+deltax),
-			   "100%-"||(origy+deltay))
-	 origx := chatarea.get_x_reference()
-	 origy := chatarea.get_y_reference()
-	 origw := chatarea.get_w_reference()
-	 origh := chatarea.get_h_reference()   
-	 chatarea.set_pos(origx+deltax, origy)
-	 chatarea.set_size("100%-"||(origx+deltax),
-	 		  (origh+deltay))
-	 origx := browser.get_x_reference()
-	 origy := browser.get_y_reference()
-	 origw := browser.get_w_reference()
-	 origh := browser.get_h_reference()
-	 browser.set_pos(origx, origy+deltay)
-	 browser.set_size((origw+deltax),"100%-"||
-	 		 (origy+deltay))
-	 origx := toolbox.get_x_reference()
-	 origy := toolbox.get_y_reference()
-	 origw := toolbox.get_w_reference()
-	 origh := toolbox.get_h_reference()
-	 toolbox.set_size(origw+deltax, origh+deltay)
-	 resize()
-         display()
+         # determine how much to move everything over by
+         if (deltax := &x - \current_x) & (deltay := &y - \current_y) then {
+	    origx := x_button.get_x_reference()
+	    origy := x_button.get_y_reference()
+	    x_button.set_pos(origx+deltax, origy+deltay)
+	    origx := editarea.get_x_reference()
+	    origy := editarea.get_y_reference()
+	    origw := editarea.get_w_reference()
+	    origh := editarea.get_h_reference()
+	    editarea.set_pos(origx+deltax, origy+deltay)
+	    editarea.set_size("100%-"||(origx+deltax),
+			      "100%-"||(origy+deltay))
+	    origx := chatarea.get_x_reference()
+	    origy := chatarea.get_y_reference()
+	    origw := chatarea.get_w_reference()
+	    origh := chatarea.get_h_reference()   
+	    chatarea.set_pos(origx+deltax, origy)
+	    chatarea.set_size("100%-"||(origx+deltax),
+	    		     (origh+deltay))
+	    origx := browser.get_x_reference()
+	    origy := browser.get_y_reference()
+	    origw := browser.get_w_reference()
+	    origh := browser.get_h_reference()
+	    browser.set_pos(origx, origy+deltay)
+	    browser.set_size((origw+deltax),"100%-"||
+	 		    (origy+deltay))
+	    origx := toolbox.get_x_reference()
+	    origy := toolbox.get_y_reference()
+	    origw := toolbox.get_w_reference()
+	    origh := toolbox.get_h_reference()
+	    toolbox.set_size(origw+deltax, origh+deltay)
+	    resize()
+            display()
+            }
+         current_x := &x
+         current_y := &y
+         if (VCSC_tab.get_which_one()).label ===MODEL_NAME then {
+	    restore_3DView()
+	    }
          }
-      current_x := &x
-      current_y := &y
-      if (VCSC_tab.get_which_one()).label ===MODEL_NAME then {
-	 restore_3DView()
-	 }
-      }
-  end
+   end
 
    method on_press(ev)
       current_x := &x
@@ -519,169 +519,168 @@ end
 #-----------------------------------------------------------------------#
 #----------------------       IDE      ---------------------------------#
 
-#
-#Received lock request to the owner from a user
-#
-  method Received_IDE_Lock_Request(args)
-     local index,user,pos,file_name,oldwindow
-     pos:=find(" ",args)
-     user:=args[1:pos]
-     index:=integer(args[pos+1:0])
-     file_name:=idesession.Tidesession[index].IDEFile
-     oldwindow := &window
-     &window := &null
-        if TextDialog(user ||
-		      " is asking permission to start editing the "||
-                        file_name||" collaborative file.")=="Okay" then {
-           idesession.Change_IDE_Owner(user,index)
-           session.Write("\\CETLLockTransfer "||user||" "||index)
-           }
-        else { 
-           session.Write("\\tell "||user||
-                         " sorry, i'm still working on that file ")
-           }
-     &window := oldwindow
-  end
-#
-#Get Lock button
-#
-  method on_get_lock_btn(ev)
-     local edit_box_attribute,found:=1,counter:=1,attrib,file_name, ftab
+   #
+   # Received lock request to the owner from a user
+   #
+   method Received_IDE_Lock_Request(args)
+      local index,user,pos,file_name,oldwindow
+      pos:=find(" ",args)
+      user:=args[1:pos]
+      index:=integer(args[pos+1:0])
+      file_name:=idesession.Tidesession[index].IDEFile
+      oldwindow := &window
+      &window := &null
+         if TextDialog(user ||
+	 	       " is asking permission to start editing the "||
+                       file_name||" collaborative file.")=="Okay" then {
+            idesession.Change_IDE_Owner(user,index)
+            session.Write("\\CETLLockTransfer "||user||" "||index)
+            }
+         else { 
+            session.Write("\\tell "||user||
+                          " sorry, i'm still working on that file ")
+            }
+      &window := oldwindow
+   end
+   #
+   # Get Lock button
+   #
+   method on_get_lock_btn(ev)
+      local edit_box_attribute,found:=1,counter:=1,attrib,file_name, ftab
 
-     debugger := 1
+      debugger := 1
 
-     if (VCSC_tab.get_which_one()).label == (MODEL_NAME|"Map") then
-        view.write_to_chat_win("Please Choose a file tab")
-     else{# It is file Tab 
-        ftab := view.VCSC_tab
-        edit_box_attribute:=ftab.get_which_one().get_children()[1].attribs
-      	attrib:=edit_box_attribute[1]
-        file_name:=VCSC_tab.get_which_one().label     
-        if find("light yellow",attrib) then{
-           #exit only if it is collaborative file
-           while (found=1)&(counter <= idesession.Table_Index) do{
-              if \idesession.Tidesession[counter] then {
-                 if (idesession.Tidesession[counter].IDEFile==file_name) then{
-                    #it maybe &null for some field for some users
-                    found:=0
-                    }
-                 }
-              counter:=counter+1
-              }#end while
+      if (VCSC_tab.get_which_one()).label == (MODEL_NAME|"Map") then
+         view.write_to_chat_win("Please Choose a file tab")
+      else{# It is file Tab 
+         ftab := view.VCSC_tab
+         edit_box_attribute:=ftab.get_which_one().get_children()[1].attribs
+      	 attrib:=edit_box_attribute[1]
+         file_name:=VCSC_tab.get_which_one().label
+         if find("light yellow",attrib) then{
+            #exit only if it is collaborative file
+            while (found=1)&(counter <= idesession.Table_Index) do{
+               if \idesession.Tidesession[counter] then {
+                  if (idesession.Tidesession[counter].IDEFile==file_name) then{
+                     #it maybe &null for some field for some users
+                     found:=0
+                     }
+                  }
+               counter:=counter+1
+               }#end while
 
-        if (found=0) then{
-           if user_me==idesession.Tidesession[counter-1].IDEOwner then {
-              view.write_to_chat_win("You are the owner of the file")
-              }
-           else{
-              session.Write("\\CETLLock "|| 
-                            idesession.Tidesession[counter-1].IDEOwner||
-                            " "||user_me||" "||counter-1)
-              }
-           }
-        }
-        else{
-           view.write_to_chat_win(
-                "This file is not currently in collaboration")
-           }
-     }
-  end
-#
-#User exit IDE collaborative session
-#
-  method on_exit_session_btn(ev)
-       local counter:=1,found:=1,attrib,edit_box_attribute,file_name
-
-       if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
-             view.write_to_chat_win("Please Choose a file tab")
+         if (found=0) then{
+            if user_me==idesession.Tidesession[counter-1].IDEOwner then {
+               view.write_to_chat_win("You are the owner of the file")
+               }
+            else{
+               session.Write("\\CETLLock "|| 
+                             idesession.Tidesession[counter-1].IDEOwner||
+                             " "||user_me||" "||counter-1)
+               }
+            }
          }
-       else{# It is file Tab 
-          edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
-      	  attrib:=edit_box_attribute[1]
-          file_name:=VCSC_tab.get_which_one().label     
-      	  if find("light yellow",attrib) then{#exit only if it is collaborative file
-             while (found=1)&(counter <= idesession.Table_Index) do{
-                if \idesession.Tidesession[counter] then {
-                   if (idesession.Tidesession[counter].IDEFile==file_name) then{
-                      #it maybe &null for some field for some users
-                      found:=0
-                      }
-                   }
-                   counter:=counter+1
-                }#end while
-             if (found=0) then{
-		idesession.White_Background_And_Unlock(
+         else {
+            view.write_to_chat_win(
+                 "This file is not currently in collaboration")
+            }
+      }
+   end
+   #
+   #User exit IDE collaborative session
+   #
+   method on_exit_session_btn(ev)
+      local counter:=1,found:=1,attrib,edit_box_attribute,file_name
+
+      if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
+         view.write_to_chat_win("Please Choose a file tab")
+         }
+      else {# It is file Tab 
+         edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
+         attrib:=edit_box_attribute[1]
+         file_name:=VCSC_tab.get_which_one().label     
+         if find("light yellow",attrib) then{#exit only if it is collaborative file
+            while (found=1)&(counter <= idesession.Table_Index) do{
+               if \idesession.Tidesession[counter] then {
+                  if (idesession.Tidesession[counter].IDEFile==file_name) then{
+                     #it maybe &null for some field for some users
+                     found:=0
+                     }
+                  }
+                  counter:=counter+1
+               }#end while
+            if (found=0) then{
+               idesession.White_Background_And_Unlock(
                           idesession.Tidesession[counter-1])
-                  idesession.Delete_File_IDESession(counter-1,user_me,1)
-        	  session.Write("\\CETLDeletefile " || user_me||" "||
-                                file_name||" "||counter-1)
-                }
-             }
-          else{
-             view.write_to_chat_win(
-                  "This file is not currently in collaboration")
-             }
-          }
-  end
+               idesession.Delete_File_IDESession(counter-1,user_me,1)
+               session.Write("\\CETLDeletefile " || user_me||" "||
+                             file_name||" "||counter-1)
+               }
+            }
+         else{
+            view.write_to_chat_win(
+                 "This file is not currently in collaboration")
+            }
+         }
+   end
+   #
+   # delete_user_usertab
+   # delete users logged out from the usersDisplayList
+   #
+   method delete_user_usertab(user)
+      local i,found
 
-#delete_user_usertab
-#delete users logged out from the usersDisplayList
-#
-method delete_user_usertab(user)
- 	local i,found
-       
-        i:=0
-        found:=0
-        while (i<= *session.usersList) &(found=0) do{
-           if session.usersList[i]==user then{
-              found:=1
-                }
-           i:=i+1
-           }
-        delete(session.usersList,i-1)
-        usersDisplayList.set_contents(session.usersList)
-end
-#add_user_usertab
-#add new users logged in to the usersDisplayList
-#
-method add_user_usertab(user)
- 	put(session.usersList,user)
-if / (session.WhoIsUpList) then {
-    stop()
-}
-	usersDisplayList.set_contents(session.WhoIsUpList)
-	Voice.Voice_users_list.set_selection_list(session.WhoIsUpList)
-end
+      i:=0
+      found:=0
+      while (i<= *session.usersList) &(found=0) do{
+         if session.usersList[i]==user then {
+            found:=1
+            }
+            i:=i+1
+         }
+      delete(session.usersList,i-1)
+      usersDisplayList.set_contents(session.usersList)
+   end
+   #
+   # add_user_usertab
+   # add new users logged in to the usersDisplayList
+   #
+   method add_user_usertab(user)
+      put(session.usersList,user)
+      if / (session.WhoIsUpList) then {
+         stop()
+         }
+      usersDisplayList.set_contents(session.WhoIsUpList)
+      Voice.Voice_users_list.set_selection_list(session.WhoIsUpList)
+   end
+   #
+   # return this user name
+   #
+   method Whoami(user)
+      user_me:=user
+   end
+   #
+   # on_ide_user_invitation_btn
+   # Send CETL Command to the server
+   # 1-Check if the user choose himself to do collaboration with
+   # 2-Check the tab label if it is acceptable (not Map and not the 3D tab)
+   # 3-Check if session already exist between theses users
+   # 4-Check if the fg = "light yellow"; means a session is already exist
+   # if theres no session between the two users, invitation will be send
+   #
+   method on_user_invitation_btn(ev)
+      local user_name, index, file_name, found,
+	    edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
+      hostuser := user_me
 
-#
-#return this user name
-#
-method Whoami(user)
-   user_me:=user
-end
-
-#on_ide_user_invitation_btn
-#Send CETL Command to the server
-#
-#1-Check if the user choose himself to do collaboration with
-#2-Check the tab label if it is acceptable (not Map and not the 3D tab)
-#3-Check if session already exist between theses users
-#4-Check if the fg = "light yellow"; means a session is already exist
-#  if theres no session between the two users, invitation will be send
-
-method on_user_invitation_btn(ev)
-     local user_name, index, file_name, found,
-	edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
-     hostuser := user_me
-
-     index := usersDisplayList.get_selections()
-     if \index & *index > 0 then {   		#index is not empty
-     	user_name := session.usersList[index[1]]	
-	if (\user_name)&(user_name~==user_me) then{ #user didn't choose himself
+      index := usersDisplayList.get_selections()
+      if \index & *index > 0 then {   		#index is not empty
+     	 user_name := session.usersList[index[1]]	
+	 if (\user_name)&(user_name~==user_me) then{ #user didn't choose himself
       	    if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
-            	view.write_to_chat_win("Please Choose a file tab")
-                 }
-             else{# It is file Tab 
+               view.write_to_chat_win("Please Choose a file tab")
+               }
+            else {# It is file Tab 
       	       edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
       	       attrib:=edit_box_attribute[1]
       	       msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
@@ -692,204 +691,209 @@ method on_user_invitation_btn(ev)
                #if found=2 then{ #has file with the same name
                #view.write_to_chat_win(" You have a file with the name "||file_name||" 
                #in collaboration session")
-                 #      }
-                #if (found~=2) then {
-      		if find("light yellow",attrib) &
-                   find("light yellow",attrib1) then{#send events only to the yellow
-		    is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)      
-                    #check if session already exist between these users
-                    if (found=0) &(is_owner=1) then {
-                       hostuser := user_me
-                       idesession.Invite_to_IDE(user_name,file_name,hostuser)  
-              	     }# end if
-                    if found=1 then{
-                        view.write_to_chat_win(" You already have IDE session with " || user_name )
-                      }
-                    if is_owner=0 then{
-                        view.write_to_chat_win(" Sorry you are not the owner of the file " || file_name )
-                      }
-                     }
-                  else{#white backround send invite without check ,also will save the EditBox
+               #      }
+               #if (found~=2) then {
+      	       if find("light yellow",attrib) &
+                  find("light yellow",attrib1) then{#send events only to the yellow
+		  is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)      
+                  #check if session already exist between these users
+                  if (found=0) &(is_owner=1) then {
                      hostuser := user_me
                      idesession.Invite_to_IDE(user_name,file_name,hostuser)  
-                    }
-                   #}write("2 Invitwrite("2 Invitation counter is   --ation counter is   --
-                  }# end else 
+              	     }# end if
+                  if found=1 then{
+                     view.write_to_chat_win(" You already have IDE session with " || user_name )
+                     }
+                  if is_owner=0 then{
+                     view.write_to_chat_win(" Sorry you are not the owner of the file " || file_name )
+                     }
+                  }
+               else {#white backround send invite without check ,also will save the EditBox
+                  hostuser := user_me
+                  idesession.Invite_to_IDE(user_name,file_name,hostuser)  
+                  }
+                  #}write("2 Invitwrite("2 Invitation counter is   --ation counter is   --
+               }# end else 
             } # end if
-            else{
-                view.write_to_chat_win(" Please select user other than yourself " )
-             }
-        }	
-        else{
-            view.write_to_chat_win(" Please select user from users list " )
-          }
-end
-
-#
-# Remove * from the owner, because he is not the owner anymore
-#
-method Remove_Owner_In_Tree(file_name,OldOwner)
-   local r, root := ide_session_tree.get_root_node()
-   r := Search_Tree(file_name, root)
-
-   hostuser := trim(hostuser,"\x1e",0)
-   if hostuser === OldOwner then { #find(hostuser, OldOwner) then {
-      OldOwner ||:= "(owner)"
-      }
-
-   node := Search_Tree(OldOwner||" *",r)
-
-   node.label := OldOwner
-   ide_session_tree.expand()
-end
-
-#
-# When Give Turn button pressed we transfer the * in the tree
-#  (which shows who can edit the file currently)
-#
-method Swap_User_Owner_In_Tree(file_name,NewOwner)
-   local r, root := ide_session_tree.get_root_node()
-   r := Search_Tree(file_name,root)
-   node := Search_Tree(NewOwner, r)
-   node.label ||:= " *"
-   ide_session_tree.expand()
-end
-
-#
-# Search IDE tree for specific node label
-#
-method Search_Tree(file_name,root)          
-   local found:=0,j:=1
-
-   while (j<=*root.subnodes) &(found=0) do{
-        if root.subnodes[j].label ==file_name then
-           found:=1
-        j:=j+1
-     }#end while
-     return root.subnodes[j-1]
-end
-#
-#Create IDE session subtree for new invited user
-#
-method Create_Session_SubTree(index,root,user)          
-   local j:=1,child
-
-   if \idesession.Tidesession[index] then{
-      while (j<=*idesession.Tidesession[index].Lusers)  do{
-         if idesession.Tidesession[index].Lusers[j]~==user_me then {
-            child:=Node("label="||idesession.Tidesession[index].Lusers[j])
-            root.add(child)
+         else {
+            view.write_to_chat_win(" Please select user other than yourself " )
             }
+         }	
+         else {
+            view.write_to_chat_win(" Please select user from users list " )
+            }
+   end
+   #
+   # Remove * from the owner, because he is not the owner anymore
+   #
+   method Remove_Owner_In_Tree(file_name,OldOwner)
+      local r, root := ide_session_tree.get_root_node()
+      r := Search_Tree(file_name, root)
+
+      hostuser := trim(hostuser,"\x1e",0)
+      if hostuser === OldOwner then { #find(hostuser, OldOwner) then {
+         OldOwner ||:= "(owner)"
+         }
+
+      node := Search_Tree(OldOwner||" *",r)
+
+      node.label := OldOwner
+      ide_session_tree.expand()
+   end
+   #
+   # When Give Turn button pressed we transfer the * in the tree
+   #  (which shows who can edit the file currently)
+   #
+   method Swap_User_Owner_In_Tree(file_name,NewOwner)
+      local r, root := ide_session_tree.get_root_node()
+      r := Search_Tree(file_name,root)
+      node := Search_Tree(NewOwner, r)
+      node.label ||:= " *"
+      ide_session_tree.expand()
+   end
+   #
+   # Search IDE tree for specific node label
+   #
+   method Search_Tree(file_name,root)          
+      local found:=0,j:=1
+
+      while (j<=*root.subnodes) &(found=0) do{
+         if root.subnodes[j].label ==file_name then
+            found:=1
          j:=j+1
-      }#end while
+         }#end while
+      return root.subnodes[j-1]
+   end
+   #
+   # Create IDE session subtree for new invited user
+   #
+   method Create_Session_SubTree(index,root,user)
+      local j:=1,child
+
+      if \idesession.Tidesession[index] then{
+         while (j<=*idesession.Tidesession[index].Lusers)  do{
+            if idesession.Tidesession[index].Lusers[j]~==user_me then {
+               child:=Node("label="||idesession.Tidesession[index].Lusers[j])
+               child.set_bmps([editorimgs("onlineuser"),
+                               editorimgs("onlineuser"),
+                               editorimgs("onlineuser")])
+               root.add(child)
+               }
+            j:=j+1
+            }#end while
+         child:=Node("label="||user)
+         child.set_bmps([editorimgs("onlineuser"),
+                         editorimgs("onlineuser"),
+                         editorimgs("onlineuser")])
+         root.add(child)
+         }
+   end
+   #
+   # Create IDE session tree
+   #
+   method Create_Session_Tree(master,slave,user_me,file_name,found)
+      local root,child1,user,r,flag:=0,r2
+
+      r := ide_session_tree.get_root_node()
+
+      if user_me == master then user:=slave
+      else user:=master||" *"
+
+      if not (find(hostuser, user_me)) then
+         user ||:= "(owner)"
+
+      if (found=1) then {
+         root:=Node("label="||file_name)
+         r.add(root)
+         }
+      else if(found>1)&(user_me == master) then { #tree already exist
+         r2:=ide_session_tree.get_root_node()
+         root:=Search_Tree(file_name,r2)
+         }
+      else if(found>1)&(user_me ~== master) then { #tree is not there
+         root:=Node("label="||file_name)
+         r.add(root)
+         Create_Session_SubTree(found-10,root,user)
+         flag:=1
+         }
+      if flag=0 then {
+         child1:=Node("label="||user)
+         root.add(child1)
+         }
+      ide_session_tree.expand()
+   end
+   #
+   # Remove $ from recieved user string
+   #
+   method Generate_Users_List(str_users)
+      local i, L:=[], k:=2, j, x
+
+      every i:=2 to *str_users do {
+         if str_users[i]=="$" then {
+            x := str_users[k:i]
+            if x == hostuser then
+               x ||:= "(owner)"
+            put(L,x)
+            k := i+1
+            }
+         }
+      put(L,str_users[k:0])
+      return L
+   end
+   #
+   # Send new invited user to all users in the IDE session
+   #
+   method Send_user_to_all_IDE(user_me,index_counter,Luser)
+      local i
+
+      every i:=1 to *Luser do {
+         session.Write("\\CETLSendUser " || Luser[i]||" "||user_me||" "||index_counter) 
+         }
+   end
+   #
+   # add the new invited user to the tree
+   #
+   method Add_Node_To_Tree(file_name,user)
+      local root,child,r
+
+      r:=ide_session_tree.get_root_node()
+      root:=Search_Tree(file_name,r)
       child:=Node("label="||user)
+      child.set_bmps([editorimgs("onlineuser"),
+                      editorimgs("onlineuser"),
+                      editorimgs("onlineuser")])
       root.add(child)
-      }
-end
-#
-#Create IDE session tree
-#
-method Create_Session_Tree(master,slave,user_me,file_name,found)
-   local root,child1,user,r,flag:=0,r2
+      ide_session_tree.expand()
+   end
+   #
+   # Delete the user who closed the file from the tree
+   #
+   method Delete_Node_From_Tree(file_name,user,file_or_user)
+      local root,child,r,r2
 
-   r:=ide_session_tree.get_root_node()
-
-   if user_me == master then user:=slave
-   else user:=master||" *"
-
-   if not (find(hostuser, user_me)) then
-      user ||:= "(owner)"
-
-   if (found=1) then {
-      root:=Node("label="||file_name)
-      r.add(root)
-      }
-   else if(found>1)&(user_me == master) then {#tree already exist
-      r2:=ide_session_tree.get_root_node()
-      root:=Search_Tree(file_name,r2)          
-      }
-   else if(found>1)&(user_me ~== master) then {#add all users to the tree
-      root:=Node("label="||file_name)
-      r.add(root)
-      Create_Session_SubTree(found-10,root,user)
-      flag:=1
-      }
-   if flag=0 then {
-      child1:=Node("label="||user)
-      root.add(child1)
-      }
-   ide_session_tree.expand()
-end
-
-#
-#Remove $ from recieved user string
-#
-method Generate_Users_List(str_users)
-   local i, L:=[], k:=2, j, x
-
-   every i:=2 to *str_users do {
-       if str_users[i]=="$" then {
-           x := str_users[k:i]
-           if x == hostuser then
-              x ||:= "(owner)"
-           put(L,x)
-           k := i+1
-           }
-     }
-   put(L,str_users[k:0])
-   return L
-end
-
-#
-#Send new invited user to all users in the IDE session
-#
-method Send_user_to_all_IDE(user_me,index_counter,Luser)
-    local i
-
-    every i:=1 to *Luser do{
-    	session.Write("\\CETLSendUser " || Luser[i]||" "||user_me||" "||index_counter) 
-             }
-end
-#
-#add the new invited user to the tree
-#
-method Add_Node_To_Tree(file_name,user)
-     local root,child,r
-
-     r:=ide_session_tree.get_root_node()
-     root:=Search_Tree(file_name,r)          
-     child:=Node("label="||user)
-     root.add(child)
-     ide_session_tree.expand()
-end
-#
-#Delete the user who closed the file from the tree
-#
-method Delete_Node_From_Tree(file_name,user,file_or_user)
-     local root,child,r,r2
-
-     r:=ide_session_tree.get_root_node()
-     if file_or_user=1 then{#Remove the file from the tree
-       	root:=Search_Tree(file_name,r)          
-       	r.delete_node(root)
+      r:=ide_session_tree.get_root_node()
+      if file_or_user=1 then {#Remove the file from the tree
+         root:=Search_Tree(file_name,r)          
+         r.delete_node(root)
          }
-     else{#Remove the user from the tree
-       	root:=Search_Tree(file_name,r)          
-       	r2:=Search_Tree(user,root)          
-       	root.delete_node(r2)
+      else {#Remove the user from the tree
+         root:=Search_Tree(file_name,r)          
+         r2:=Search_Tree(user,root)          
+         root.delete_node(r2)
          }
-     ide_session_tree.expand()
-end
-# Check_Gender(user)
-#Check user gender
-#
- method Check_Gender(user)
-   local line, file, i, nm, val, file_path, sex
+      ide_session_tree.expand()
+   end
+   #
+   # Check_Gender(user)
+   # Check user gender
+   #
+   method Check_Gender(user)
+      local line, file, i, nm, val, file_path, sex
 
-   file:= open(world.avatar_path||user||PS||user||".avt") |
-    stop("Checkgender: can't open ",file_path)
-   while line := trim(read(file)) do {
-      if line[1]~=="#" then {
+      file:= open(world.avatar_path||user||PS||user||".avt") |
+      stop("Checkgender: can't open ",file_path)
+      while line := trim(read(file)) do {
+         if line[1]~=="#" then {
             if not (i := find("=", line) + 1) then {
 	       write("avt file format error in ", image(line))
 	       break
@@ -906,102 +910,90 @@ end
       if \sex=="f" then return "her"
       else return "his"
    end
+   #
+   # CETL_New 
+   # Create a new tab in the reciever client
+   # but ask user before openning the tab
+   method CETL_New(args)
+      local user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
+            Addcounter,found,str_users,Luser,gender,msg,msg_contents
 
-# CETL_New 
-# Create a new tab in the reciever client
-# but ask user before openning the tab
-method CETL_New(args)
-    local pos,user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
-          Addcounter,found,str_users,Luser,gender,msg,msg_contents
-
-    pos:=find(" ",args)
-    user:=args[1:pos]
-
-    temp:=args[pos+1:0]
-    pos:=find(" ",temp)
-    index_counter:=integer(temp[1:pos])
-
-    temp:=temp[pos+1:0]
-    pos:=find(" ",temp)
-    slave:=temp[1:pos]
-
-    temp:=temp[pos+1:0]
-    pos:=find("|",temp)
-    file_name:=temp[1:pos]
-
-    temp:=temp[pos+1:0]
-    pos:=find("@@",temp)
-    file_contents:=&ascii[31]||temp[1:pos]
-
-    temp:=temp[pos+1:0]
-    pos:=find("$$",temp)
-    msg_contents:=&ascii[31]||temp[2:pos]
-
-    temp:=temp[pos+1:0]
-    pos:=find("\x1f",temp)
-    hostuser:=&ascii[31]||temp[2:pos]
-
-    temp:=temp[pos+1:0]
-    pos:=find(" ",temp)
-    Addcounter:=integer(temp[1:pos])
-
-    temp:=temp[pos+1:0]
-    str_users := temp[pos+1:0]
-
-    idesession.CETL_SetFileContents(file_contents)
-    idesession.CETL_SetMsgBoxContents(msg_contents, 0)
-    oldwindow := &window
-    &window := &null
-       gender:=Check_Gender(user)
-       if gender == "his" then msg:="him" else msg:="her"
-       if TextDialog(user ||
-		     " wants you to assist "||msg||" with "||gender||
-                     " "||file_name)=="Okay" then {
-          found:=idesession.Check_Session(slave,file_name,index_counter,2)
-          if found~=0 then{
-             view.write_to_chat_win(" You have a file with the name "||
-                file_name||" in collaboration session")
-             session.Write("\\tell "||user||
-                " You have file with the same name "|| file_name)
-             if Addcounter=1 then  #session is new one
-                session.Write("\\RejectIDE "||index_counter-1) #reduce global counter
+       args ? {
+          user := tab(find(" "))
+          &pos +:= 1
+          index_counter := integer(tab(find(" ")))
+          &pos +:= 1
+          slave := tab(find(" "))
+          &pos +:= 1
+          file_name := tab(find("|"))
+          &pos +:= 1
+          file_contents:= "\x1e"||tab(find("@@"))
+          &pos +:= 2
+          msg_contents:= "\x1e"||tab(find("$$"))
+          &pos +:= 2
+          hostuser:= "\x1e"||tab(find("\x1f"))
+          &pos +:= 1
+          Addcounter:= integer(tab(find(" ")))
+          &pos +:= 1
+          str_users:= tab(0)
           }
-       else {
-          if ide_file_contents ==="Empty" then {
-             ide.new_tabitem(,1,file_name,"")
-             MsgBox1.set_contents([" "])
-             }
-          else {
-             ide.new_tabitem(,1,file_name,ide_file_contents)
-             MsgBox1.set_contents(ide_msgbox_contents)
-             } 
-          # If we have list of users already in the collaboration
-          if str_users ~== "No" then {
-             Luser:=Generate_Users_List(str_users)
-             Send_user_to_all_IDE(user_me,index_counter,Luser)
-             }
-          found:=idesession.Create_New_IDESession(index_counter,user,slave,
-             ide.EditBox1, MsgBox1, file_name,"off",user_me,Luser)
-          Create_Session_Tree(user,slave,user_me,file_name,found)
-          session.Write("\\CETLaccept " || user||" "||index_counter||
-                        " "||file_name||" "||slave) 
-          session.Write("\\tell "||user || 
-                        " is accepted to start the collaborative IDE")
-          }
-           }
-       else {
-          session.Write("\\tell "||user||" sorry, i'm busy ") 
-          if Addcounter=1 then{ #session is new one
-             session.Write("\\RejectIDE "||
-                           index_counter-1) #reduce global counter
+
+      idesession.CETL_SetFileContents(file_contents)
+      idesession.CETL_SetMsgBoxContents(msg_contents, 0)
+      oldwindow := &window
+      &window := &null
+         gender:=Check_Gender(user)
+         if gender == "his" then msg:="him" else msg:="her"
+         if TextDialog(user ||
+                       " wants you to assist "||msg||" with "||gender||
+                       " "||file_name)=="Okay" then {
+            found:=idesession.Check_Session(slave,file_name,index_counter,2)
+            if found~=0 then{
+               view.write_to_chat_win(" You have a file with the name "||
+                                      file_name||" in collaboration session")
+               session.Write("\\tell "||user||
+                             " You have file with the same name "|| file_name)
+               if Addcounter=1 then  #session is new one
+                  session.Write("\\RejectIDE "||index_counter-1) 
+                                              #reduce global counter
+               }
+            else {
+               if ide_file_contents ==="Empty" then {
+                  ide.new_tabitem(,1,file_name,"")
+                  MsgBox1.set_contents([" "])
+                  }
+               else {
+                  ide.new_tabitem(,1,file_name,ide_file_contents)
+                  MsgBox1.set_contents(ide_msgbox_contents)
+                  }
+               # If we have list of users already in the collaboration
+               if str_users ~== "No" then {
+                  Luser:=Generate_Users_List(str_users)
+                  Send_user_to_all_IDE(user_me,index_counter,Luser)
+                  }
+               found:=idesession.Create_New_IDESession(index_counter,
+                      user,slave,ide.EditBox1, MsgBox1, file_name,"off",
+                      user_me,Luser)
+               Create_Session_Tree(user,slave,user_me,file_name,found)
+               session.Write("\\CETLaccept " || user||" "||index_counter||
+                             " "||file_name||" "||slave) 
+               session.Write("\\tell "||user || 
+                             " is accepted to start the collaborative IDE")
+               }
             }
-          }
-        &window := oldwindow
-end
-#--------------------------------------------------------------------#
-#---------------------# End Collabortive IDE #-----------------------#
-#--------------------------------------------------------------------#
-#----------------------      IDE     -------------------------------#
+         else {
+            session.Write("\\tell "||user||" sorry, i'm busy ") 
+            if Addcounter=1 then{ #session is new one
+               session.Write("\\RejectIDE "||
+                             index_counter-1) #reduce global counter
+               }
+            }
+      &window := oldwindow
+   end
+   #--------------------------------------------------------------------#
+   #---------------------# End Collabortive IDE #-----------------------#
+   #--------------------------------------------------------------------#
+   #----------------------      IDE      -------------------------------#
 
 
    method on_tab_selection(ev)
@@ -1027,17 +1019,17 @@ end
    end
 
    method on_courseslist(ev, file_contents)
-       world.moodle.mdl_courseslist()
-   end  
+      world.moodle.mdl_courseslist()
+   end 
 
    method on_assignment_btn(ev)
       world.moodle.mdl_assignment_btn(ev)
    end
-
+   #
    # SQL hex string literal from binary .exe string
+   #
    method hstr(s)
    local outs := "0x", i
-
       every i := ord(!s) do {
 	 outs ||:= hch(i / 16)
 	 outs ||:= hch(i % 16)
@@ -1045,114 +1037,107 @@ end
       return outs
    end
 
-method hch(c)
-if c < 0 | c > 15 then stop("c is ", image(c))
-case c of {
-10: return "a"
-11: return "b"
-12: return "c"
-13: return "d"
-14: return "e"
-15: return "f"
-default: return string(c)
-}
-end
+   method hch(c)
+      if c < 0 | c > 15 then stop("c is ", image(c))
+      case c of {
+         10: return "a"
+         11: return "b"
+         12: return "c"
+         13: return "d"
+         14: return "e"
+         15: return "f"
+         default: return string(c)
+         }
+   end
 
+   method on_mdl_grades(ev)
+      system("firefox "|| "www.moodle.org")
+   end
 
-method on_mdl_grades(ev)
-system("firefox "|| "www.moodle.org")
-end
-
-method on_lect_notelist()
+   method on_lect_notelist()
       world.moodle.mdl_lect_notelist()
-end
+   end
 
-method on_assignmentlist()
+   method on_assignmentlist()
       world.moodle.mdl_assignmentlist()
-end  
+   end
 
    # Not yet implemented 
    method CalculateTimeLeft(tm, timedue)
    end
+   #
+   # Web browsing code
+   # Method on_send_url: on button click get the http web page
+   #
+   method on_send_url()
+      local url, url_process, url_name, html_file, pos, j, fname
+      local html_contents:=[]
+      url:=url_field.get_contents() #get the textbox contents
+      # write("web mode",web_mode)
+      if web_mode == 1 then {
+         url_process:="http://"||url
+         url_name:=url_process  #global variable
+         #write("on_send_url  "||url_name)
+         Get_Http_Page(url_name) 
+         }
+      else { # local html file
+         html_file := file_name(url)
+         #write( "html: ",html_file," url: ",url )
+         html_contents:=localHTMLfiles(url)
+         dehtml(html_contents) #send web contents into dehtml.icn
+         EditBox.set_contents(web_result) #web_result
+         #c:= view.VCSC_tab.get_tabitem(view.VCSC_tab.get_which_one().label)
+         #view.VCSC_tab.set_which_one(c)
+         view.VCSC_tab.set_which_one(view.VCSC_tab.which_one)
+         view.resize()
+         }
+   end
 
-#
-#
-#------------Web browsing code
-#Method on_send_url: on button click get the http web page
-#
-#
-method on_send_url()
-   local url, url_process, url_name, html_file, pos, j, fname
-   local html_contents:=[]
-   url:=url_field.get_contents() #get the textbox contents
-   # write("web mode",web_mode)
-   if web_mode == 1 then {
-      url_process:="http://"||url
-      url_name:=url_process  #global variable
-      #write("on_send_url  "||url_name)
-      Get_Http_Page(url_name) 
-    }
-   else { # local html file
-      html_file := file_name(url)
-      #write( "html: ",html_file," url: ",url )
-      html_contents:=localHTMLfiles(url)
-      dehtml(html_contents) #send web contents into dehtml.icn
-      EditBox.set_contents(web_result) #web_result
-#      c:= view.VCSC_tab.get_tabitem(view.VCSC_tab.get_which_one().label)
-#      view.VCSC_tab.set_which_one(c)
-      view.VCSC_tab.set_which_one(view.VCSC_tab.which_one)
-      view.resize()
-    }
-end
+   method localHTMLfiles(filename)
+      local line, nchars, file, found, which_tab
+      local tab_id, c
 
-method localHTMLfiles(filename)
-   local line, nchars, file, found, which_tab
-   local tab_id, c
-
-   if  filename[-2:0]==(".*") then filename := filename[1:-2] 
-   file := open(filename, "ru") | {
+      if  filename[-2:0]==(".*") then filename := filename[1:-2] 
+      file := open(filename, "ru") | {
 	 view.write_to_chat_win("Could not open file: " || filename)
          return
-   }
+         }
 
-   tab_label :=  file_name(filename)
-   found := 1
+      tab_label :=  file_name(filename)
+      found := 1
 
-   file_contents := []
-   while line := read(file) do {
-      if line[-1] == "\^m" then line := line[1:-1]
-      put(file_contents, line)
-     }
+      file_contents := []
+      while line := read(file) do {
+         if line[-1] == "\^m" then line := line[1:-1]
+         put(file_contents, line)
+         }
 
-   put(opened_files_list, tab_label)
-   view.resize()
-   view.is_subwin_hidden()
-   opened_file := filename
-   return file_contents
-end
-
-#
-#Method Get_Http_Page: Putting the web page in the list w
-#and then in the editable textbox
-#
-method Get_Http_Page(url_text)    
-       local w:=[],target:=0,f_read:="s",get_page,f2
-        # write("Get_Http_Page  "||url_text)
-      	get_page:=open(url_text,"m")
-        f2:=open(basename(url_text,"w")) 
-        while (f_read ~== "1") & (target=0) do {
-             f_read:=read(get_page) |  {target:=1
-                      }
-             if (f_read ~== "1") then put(w,f_read)
-           }
-          dehtml(w) #send web contents into dehtml.icn
-          EditBox.set_contents(web_result) #web_result is global list in dehtml.icn
-  end
-#
-#Creating a new Web Browsing Tab.
-#
-  method new_browsing_tabitem(ev,url_txt,mode)
-      
+      put(opened_files_list, tab_label)
+      view.resize()
+      view.is_subwin_hidden()
+      opened_file := filename
+      return file_contents
+   end
+   #
+   # Method Get_Http_Page: Putting the web page in the list w
+   # and then in the editable textbox
+   #
+   method Get_Http_Page(url_text)    
+      local w:=[],target:=0,f_read:="s",get_page,f2
+      # write("Get_Http_Page  "||url_text)
+      get_page:=open(url_text,"m")
+      f2:=open(basename(url_text,"w")) 
+      while (f_read ~== "1") & (target=0) do {
+         f_read:=read(get_page) |  {target:=1}
+         if (f_read ~== "1") then put(w,f_read)
+         }
+      dehtml(w) #send web contents into dehtml.icn
+      EditBox.set_contents(web_result) #web_result is global list in dehtml.icn
+   end
+   #
+   # Creating a new Web Browsing Tab.
+   #
+   method new_browsing_tabitem(ev,url_txt,mode)
       local tab_item_new,send_url,http_label
 
       web_mode:=mode
@@ -1195,24 +1180,21 @@ method Get_Http_Page(url_text)
       resize()
       VCSC_tab.set_which_one(tab_item_new)
       is_subwin_hidden()
-  end
+   end
+   #
+   # method Recieved_Url : recieved url in the other party
+   #
+   method Recieved_Url(args)
+      local indx,url,url_text
 
+      indx := find(" ",args)      #find first space to get url
+      url:= args[indx+1: 0] #length of string, save file name in global variable
+      write_to_chat_win(args)
+      new_browsing_tabitem(,url)
+      Get_Http_Page(url)
+   end
 
-#method Recieved_Url : recieved url in the other party
-#
-method Recieved_Url(args)
-   	local pos,url,url_text
-
-	pos := find(" ",args)      #find first space to get url
-	url:= args[pos+1: 0] #length of string, save file name in global variable
-	write_to_chat_win(args)   
-     	new_browsing_tabitem(,url)
-     	Get_Http_Page(url)
-end
-#
-#
-#
-method restore_3DView()
+   method restore_3DView()
       subwin.set_pos(5, 6)
       subwin.set_size("100%-12", "100%-12")
       subwin_x:=self.parent_dialog.view_border.x+5
@@ -1221,268 +1203,263 @@ method restore_3DView()
       subwin_h:=self.parent_dialog.view_border.h-10  
       WAttrib(subwin.cwin, "pos="||subwin_x||","||subwin_y)
       WAttrib(subwin.cwin, "size="||subwin_w||","||subwin_h)
-end
-#
-#
-#
-method resize_3DView()
-	oldpos := WAttrib(subwin.cwin, "pos")
-	oldsize := WAttrib(subwin.cwin, "pos=0,32", "size=1,1")
-	WAttrib(subwin.cwin, "pos=0,32", "size=1,1")
-	subwin.set_pos(5, 6)
-	subwin.set_size(1, 1)
-end
-#
-#
-#
-method editor_tab()
-   local editor:="yes"
-   if (VCSC_tab.get_which_one()).label===MODEL_NAME then {
+   end
+
+   method resize_3DView()
+      oldpos := WAttrib(subwin.cwin, "pos")
+      oldsize := WAttrib(subwin.cwin, "pos=0,32", "size=1,1")
+      WAttrib(subwin.cwin, "pos=0,32", "size=1,1")
+      subwin.set_pos(5, 6)
+      subwin.set_size(1, 1)
+   end
+
+   method editor_tab()
+      local editor:="yes"
+      if (VCSC_tab.get_which_one()).label===MODEL_NAME then {
          write_to_chat_win("operation not allowed during the 3D mode.")
          editor:="no"
-         
-    }
-   else if (VCSC_tab.get_which_one()).label==="Voice" then {
+         }
+      else if (VCSC_tab.get_which_one()).label==="Voice" then {
          write_to_chat_win("operation not allowed during the Voice mode.")
          editor:="no"
-    } 
-  return editor
- end
-
-
-#method UpdateUserList: update who is in the system at the users tab
-#
+         }
+      return editor
+   end
+   #
+   # method UpdateUserList: update who is in the system at the users tab
+   #
    method UpdateUserList(WhoIsUp)
-	local oldpos:=1, newpos, name, i
-	every  newpos := find("\n",WhoIsUp) do {
-		name := WhoIsUp[oldpos:newpos]
-		put(session.usersList,name)
-		oldpos := newpos+1
-	}
-	name := WhoIsUp[oldpos:0]
-	put(session.usersList,name)
-	usersDisplayList.set_contents(session.usersList)
-#        usersDisplayList2.set_contents(session.usersList)
-	#-- new voip
-	#session.WhoIsUpList := copy(session.usersList)
-        session.WhoIsUpList := session.usersList
-	if find("User",session.WhoIsUpList[1]) then 
-		delete(session.WhoIsUpList,1)
+      local oldpos:=1, newpos, name, i
+      every  newpos := find("\n",WhoIsUp) do {
+         name := WhoIsUp[oldpos:newpos]
+         put(session.usersList,name)
+         oldpos := newpos+1
+         }
+      name := WhoIsUp[oldpos:0]
+      put(session.usersList,name)
+      usersDisplayList.set_contents(session.usersList)
+      #usersDisplayList2.set_contents(session.usersList)
+      #-- new voip
+      #session.WhoIsUpList := copy(session.usersList)
+      session.WhoIsUpList := session.usersList
+      if find("User",session.WhoIsUpList[1]) then
+         delete(session.WhoIsUpList,1)
 
-	every i := 1 to *session.WhoIsUpList do
-		if session.WhoIsUpList[i][-1]=="," then 
-			session.WhoIsUpList[i][-1] := ""
-	Voice.Display_list.set_contents(session.WhoIsUpList)
-	Voice.Voice_users_list.set_selection_list(session.WhoIsUpList)
-end
+      every i := 1 to *session.WhoIsUpList do
+         if session.WhoIsUpList[i][-1]=="," then 
+            session.WhoIsUpList[i][-1] := ""
+      Voice.Display_list.set_contents(session.WhoIsUpList)
+      Voice.Voice_users_list.set_selection_list(session.WhoIsUpList)
+   end
 
-method on_ClassTabSet(ev)
-   if(ClassTabSet.get_which_one()).label === ("Users"|"IDE Users") then
-      who_users()
-end
+   method on_ClassTabSet(ev)
+      if (ClassTabSet.get_which_one()).label === ("Users"|"IDE Users") then
+         who_users()
+   end
 
-  method add_user_node(userid, ustat)
-     local r, node, users_lbl
+   method add_user_node(userid, ustat)
+      local r, node, users_lbl
 
-     r := users_tree.get_root_node()
-     node := Node("label="||userid)
+      r := users_tree.get_root_node()
+      node := Node("label="||userid)
 
-     if (showonline_checked % 2) ~= 0 then {
-        if session.isuser(userid) then {
-           if \ustat == "Busy/Away" then
-              node.set_bmps([editorimgs("busy"),editorimgs("busy"),
-                         editorimgs("busy")])
-           else if \ustat == "Offline" then
-              node.set_bmps([editorimgs("offlineuser"),editorimgs("offlineuser"),
-                             editorimgs("offlineuser")])
-           else
-              node.set_bmps([editorimgs("onlineuser"),editorimgs("onlineuser"),
-                         editorimgs("onlineuser")])
-           put(onlineusers_lst, userid)
-           r.add(node)
-           }
-        }
-     else {
-        if session.isuser(userid) then {
-           if \ustat == "Busy/Away" then
-              node.set_bmps([editorimgs("busy"),editorimgs("busy"),
-                             editorimgs("busy")])
-           else if \ustat == "Offline" then
-              node.set_bmps([editorimgs("offlineuser"),editorimgs("offlineuser"),
-                             editorimgs("offlineuser")])
-           else
-              node.set_bmps([editorimgs("onlineuser"),editorimgs("onlineuser"),
-                             editorimgs("onlineuser")])
-           put(onlineusers_lst, userid)
-           r.add(node)
-           }
-        else {
-           if \ustat == "Busy/Away" then
-              node.set_bmps([editorimgs("busy"),editorimgs("busy"),
-                             editorimgs("busy")])
-           else if \ustat == "Offline" then
-              node.set_bmps([editorimgs("offlineuser"),editorimgs("offlineuser"),
-                             editorimgs("offlineuser")])
-           else
-              node.set_bmps([editorimgs("offlineuser"),editorimgs("offlineuser"),
-                             editorimgs("offlineuser")])
-           r.add(node)
-           }
-        }
-     users_tree.expand()
-  end
+      if (showonline_checked % 2) ~= 0 then {
+         if session.isuser(userid) then {
+            if \ustat == "Busy/Away" then
+               node.set_bmps([editorimgs("busy"),
+                              editorimgs("busy"),
+                              editorimgs("busy")])
+            else if \ustat == "Offline" then
+               node.set_bmps([editorimgs("offlineuser"),
+                              editorimgs("offlineuser"),
+                              editorimgs("offlineuser")])
+            else
+               node.set_bmps([editorimgs("onlineuser"),
+                              editorimgs("onlineuser"),
+                              editorimgs("onlineuser")])
+            put(onlineusers_lst, userid)
+            r.add(node)
+            }
+         }
+      else {
+         if session.isuser(userid) then {
+            if \ustat == "Busy/Away" then
+               node.set_bmps([editorimgs("busy"),
+                              editorimgs("busy"),
+                              editorimgs("busy")])
+            else if \ustat == "Offline" then
+               node.set_bmps([editorimgs("offlineuser"),
+                              editorimgs("offlineuser"),
+                              editorimgs("offlineuser")])
+            else
+               node.set_bmps([editorimgs("onlineuser"),
+                              editorimgs("onlineuser"),
+                              editorimgs("onlineuser")])
+            put(onlineusers_lst, userid)
+            r.add(node)
+            }
+         else {
+            if \ustat == "Busy/Away" then
+               node.set_bmps([editorimgs("busy"),
+                              editorimgs("busy"),
+                              editorimgs("busy")])
+            else if \ustat == "Offline" then
+               node.set_bmps([editorimgs("offlineuser"),
+                              editorimgs("offlineuser"),
+                              editorimgs("offlineuser")])
+            else
+               node.set_bmps([editorimgs("offlineuser"),
+                              editorimgs("offlineuser"),
+                              editorimgs("offlineuser")])
+            r.add(node)
+            }
+         }
+      users_tree.expand()
+   end
 
-  method all_users(ustatus)
-     local usrnode, usrid, r, root, userslst := []
-     local users_lbl, ustat, usrtree_nodes := []
-     users_tree.set_root_node(&null)
-     users_lbl := Node("label=Users")
-     users_tree.set_root_node(users_lbl)
-     every usrid := !world.all_registered_users do {
-        if usrid == view.user_me then
-           ustat := ustatus
-        else ustat := &null
-        add_user_node(usrid, ustat)
-        }
-     users_tree.expand()
-  end
+   method all_users(ustatus)
+      local usrnode, usrid, r, root, userslst := []
+      local users_lbl, ustat, usrtree_nodes := []
+      users_tree.set_root_node(&null)
+      users_lbl := Node("label=Users")
+      users_tree.set_root_node(users_lbl)
+      every usrid := !world.all_registered_users do {
+         if usrid == view.user_me then
+            ustat := ustatus
+         else ustat := &null
+         add_user_node(usrid, ustat)
+         }
+      users_tree.expand()
+   end
 
-  method who_users()
-     #if \session.IDESession then {
-         session.usersList:=[]
-         usersDisplayList.set_selections([*session.usersList])
-         session.Write("\\users") 	
-         return [file_contents,opened_file]
-     #}
-  end
+   method who_users()
+      #if \session.IDESession then {
+          session.usersList:=[]
+          usersDisplayList.set_selections([*session.usersList])
+          session.Write("\\users") 	
+          return [file_contents,opened_file]
+      #}
+   end
 
-
-method GetLocalIP()
-   local fin, str, pos0, pos1, ip:="", substr:=""
+   method GetLocalIP()
+      local fin, str, pos0, pos1, ip:="", substr:=""
 
 $ifdef _UNIX
-   #system("/sbin/ifconfig > ipconfig.txt")
-   fin := open("/sbin/ifconfig","p")
-   while str := read(fin) do{
-      if find("addr:", str) then {
-         pos0 := find(":",str)
-         substr := str[pos0+1:(*str)]
-         pos1 := find(" ",substr)
-         ip := substr[1:pos1]
-         close(fin)
-         session.Write("\\setip " || ip )
-         return 
-      }
-   }
+      #system("/sbin/ifconfig > ipconfig.txt")
+      fin := open("/sbin/ifconfig","p")
+      while str := read(fin) do {
+         if find("addr:", str) then {
+            pos0 := find(":",str)
+            substr := str[pos0+1:(*str)]
+            pos1 := find(" ",substr)
+            ip := substr[1:pos1]
+            close(fin)
+            session.Write("\\setip " || ip )
+            return 
+            }
+         }
 $else
-   #system("ipconfig > ipconfig.txt")
-   fin := open("ipconfig", "p")
-   while str := read(fin) do{
-      if find("IP Address", str) then {
-         pos0 := find(":",str)
-         #pos1 := find("\r",str[pos0:(*str)])
-         ip := str[pos0:(*str)]
-         close(fin)
-         #system("rm -f ipconfig.txt")
-         session.Write("\\setip " || ip )
-         return 
-      }
-   }
+      #system("ipconfig > ipconfig.txt")
+      fin := open("ipconfig", "p")
+      while str := read(fin) do{
+         if find("IP Address", str) then {
+            pos0 := find(":",str)
+            #pos1 := find("\r",str[pos0:(*str)])
+            ip := str[pos0:(*str)]
+            close(fin)
+            #system("rm -f ipconfig.txt")
+            session.Write("\\setip " || ip )
+            return 
+            }
+         }
 $endif
-end
+   end
 
    method InstructorInfo()
       world.moodle.mdl_InstructorInfo(teachername, teacheremail, forumlist)
    end
 
-method on_courselist()
-   world.moodle.mdl_courselist(tablist, courseslist, tabItem, teachername, teacheremail, forumlist, clientIP)
-end
+   method on_courselist()
+      world.moodle.mdl_courselist(tablist, courseslist, tabItem, teachername, teacheremail, forumlist, clientIP)
+   end
 
-method fetchIP(IP)
-	clientIP := IP
-	#write("ClientIP " , clientIP)
-	# late updation of the client IP 
-	# login info is updated into the database here rather than 
-	# near setup()
-	#
-	
-	world.moodle.ClientUserActivity(courseslist, clientIP)
-	#write("fetchIP function")
-end
+   method fetchIP(IP)
+      clientIP := IP
+      #write("ClientIP " , clientIP)
+      # late updation of the client IP 
+      # login info is updated into the database here rather than 
+      # near setup()
+      #
+      world.moodle.ClientUserActivity(courseslist, clientIP)
+      #write("fetchIP function")
+   end
 
-method on_Desc(ev)
-end
+   method on_Desc(ev)
+   end
 
-   
+   method on_username(ev)
+   end
 
-method on_text_button_30(ev)
-end
+   method on_users_btn(ev)
+   end
 
-method on_username(ev)
-end
+   method on_username_1(ev)
+   end
 
-method on_users_btn(ev)
-end
+   method on_courselist_1(ev)
+   end
 
-method on_username_1(ev)
-end
+   method on_open_web(ev)
+      new_browsing_tabitem(,"",1)
+   end
 
-method on_courselist_1(ev)
-end
-
-method on_open_web(ev)
-   new_browsing_tabitem(,"",1)
-end
-
-method on_filebrowser_click(ev)
+   method on_filebrowser_click(ev)
       FileBrowser.handle_press(ev)
-end
+   end
 
-  method on_text_button_33(ev)
-  end
+   method on_text_button_33(ev)
+   end
 
+   method on_activequeststl(ev)
+      local questk, npc_name, quest, questinvdialog, questdialog
+      if (questk:= activequeststl.object_get_cursor())==="" then fail
 
-  method on_activequeststl(ev)
-     local questk, npc_name, quest, questinvdialog, questdialog
-     if (questk:= activequeststl.object_get_cursor())==="" then fail
+      quest := world.user_inventory.get_active_quest(questk)
+      if /quest then fail
 
-     quest := world.user_inventory.get_active_quest(questk)
-     if /quest then fail
+      questinvdialog := QuestInvitationDialog(quest, "run quest")
+      questinvdialog.show_modal()
 
-     questinvdialog := QuestInvitationDialog(quest, "run quest")
-     questinvdialog.show_modal()
-     
-     if questinvdialog.user_choice=="take quest" then{
-        questdialog := QuestDialog(quest)
-        questdialog.show_modal()
-        if quest.is_completed() & questdialog.user_choice=="ok" then{
-	   world.user_inventory.finish_quest(quest.npc_name, quest, questk)
-	   session.Write("\\npcmsg " || quest.npc_name || 
-	   " Quest Title(" || quest.title  || ") Done" ||
-	   " Score=" || string(quest.get_user_score()))
-	   }
-        }
-  end
+      if questinvdialog.user_choice=="take quest" then{
+         questdialog := QuestDialog(quest)
+         questdialog.show_modal()
+         if quest.is_completed() & questdialog.user_choice=="ok" then{
+            world.user_inventory.finish_quest(quest.npc_name, quest, questk)
+            session.Write("\\npcmsg " || quest.npc_name || 
+                          " Quest Title(" || quest.title  || ") Done" ||
+                          " Score=" || string(quest.get_user_score()))
+            }
+         }
+   end
 
-  method on_showonline_chkbx(ev)
-     showonline_checked +:= 1
-     users_tree.set_root_node(&null)
-     all_users(&null)
-     users_tree.tree_structure_changed()
-  end
+   method on_showonline_chkbx(ev)
+      showonline_checked +:= 1
+      users_tree.set_root_node(&null)
+      all_users(&null)
+      users_tree.tree_structure_changed()
+   end
 
-  method on_users_tree(ev)
-  end
+   method on_users_tree(ev)
+   end
 
-  method on_user_status_ddl(ev)
-     local ustatus
-     ustatus := user_status_ddl.selection_list[user_status_ddl.get_selection()]
-     write("ustatus ", image(ustatus))
-     users_tree.set_root_node(&null)
-     all_users(ustatus)
-     users_tree.tree_structure_changed()
-  end
+   method on_user_status_ddl(ev)
+      local ustatus
+      ustatus := user_status_ddl.selection_list[user_status_ddl.get_selection()]
+      write("ustatus ", image(ustatus))
+      users_tree.set_root_node(&null)
+      all_users(ustatus)
+      users_tree.tree_structure_changed()
+   end
 
   method setup()
     local View_3D_overlay_item, border_14, class_browser_tab_item, users_tab_item, view_3d
@@ -1849,17 +1826,16 @@ initially
 end
 
 $ifndef NSH
-procedure main()
-local d
-world := World()
-#
-# overwrite the system dispatcher with one that knows about subwindows
-#
-gui::dispatcher := N3Dispatcher()
-d := NSHDialog()
-d.show_modal()
-end
-
+   procedure main()
+      local d
+      world := World()
+      #
+      # overwrite the system dispatcher with one that knows about subwindows
+      #
+      gui::dispatcher := N3Dispatcher()
+      d := NSHDialog()
+      d.show_modal()
+   end
 $endif
 
 global world
@@ -1878,232 +1854,232 @@ global xdelta, ydelta, lookdelta
 
 global Rooms
 
-#
-# This method will not simply render everthing... we would make it more 
-# intelligent by passing it the room and avatar list that would render it 
-# only if they are not automatically rendered
-#
-procedure please(d,TroomsToBeRendered, TavatarsToBeRendered)
-   local r, nodeName, node, avatarName, avat, dist, render_dist
-   local xroom, yroom, zroom, xx, y, z
-   
-   &window := d
-   WAttrib("texmode=on")
-   WAttrib("pick=on")
-
    #
-   # First do derendering
+   # This method will not simply render everthing... we would make it more 
+   # intelligent by passing it the room and avatar list that would render it 
+   # only if they are not automatically rendered
    #
-   cltSceneGraph.deRenderNodes(world.curr_room.name,
-			       TroomsToBeRendered,TavatarsToBeRendered)
+   procedure please(d,TroomsToBeRendered, TavatarsToBeRendered)
+      local r, nodeName, node, avatarName, avat, dist, render_dist
+      local xroom, yroom, zroom, xx, y, z
 
-   world.write_chat("Rendering...")  
+      &window := d
+      WAttrib("texmode=on")
+      WAttrib("pick=on")
+      #
+      # First do derendering
+      #
+      cltSceneGraph.deRenderNodes(world.curr_room.name,
+                                  TroomsToBeRendered,TavatarsToBeRendered)
 
-   # render graphics
+      world.write_chat("Rendering...")
+
+      # render graphics
+      #
+      # This call will only render unrendered rooms as each room has an internal
+      # check whether it is rendered. Mind well this is to be done only for 
+      # static objects. For dynamic objects we need additional check whether the
+      # object has changed state.
+      #
+
+      avat := view.avatar  
+
+      xx := avat.X
+      y := avat.Y
+      world.cam.y := y + 1.5
+      z := avat.Z
+      every node := !TroomsToBeRendered do {
+         world.write_chat("   ", node.name)
+         xroom := node.x       #xroom := (node.x + node.l) / 2
+         zroom := node.z       #zroom := (node.z + node.w) / 2
+         yroom := node.y
+         dist := find_distance(xx,y,z,xroom,yroom,zroom)
+         render_dist := 10
+         if dist <= render_dist then {
+            # maximum render_level
+            if \maxtime > 200 then node.render_level := 1
+            else if \maxtime > 100 then node.render_level := 2
+            else node.render_level := 3
+            }
+         else
+            if dist > render_dist & dist <= (render_dist + 10) then {
+               if \maxtime > 150 then node.render_level := 1
+               node.render_level := 2
+               }
+         else
+            if dist > (render_dist + 10) & dist <= (render_dist + 20) then
+               node.render_level := 1
+         else
+            if dist > (render_dist + 20) then
+               node.render_level := 0 
+         if node.name == world.curr_room.name then {
+            #write("name",world.curr_room.name)
+            world.curr_room.render_level := 3 
+            }
+         node.render(world)
+         #write("render_level: ", node.render_level)
+         }
+
+      #write("********Finished********")
+      world.write_chat("Active Node Count: ",
+                       cltSceneGraph.printRenderedNodes(2))
+      #
+      # Here the server may send the avatars that may not be logged in and/or 
+      # may send a subset of avatars that are logged in. The user always have 
+      # the set of avatars that are logged in but they are selectively rendered
+      # according to the graph model
+      #
+      #every (\world.TAvatars[key(TavatarsToBeRendered)]).render()
+      every avatarName := key(TavatarsToBeRendered) do {
+         if (avatarName ~== world.userId) then {
+            (\world.TAvatars[avatarName]).render()
+            }
+         }
+      gui::dispatcher.cam_move(0.01)
+
+      # ready for event processing loop
+   end
+
+   procedure find_distance(x1,y1,z1,x2,y2,z2)
+      local x,y,z,dist
+      x := (x2 - x1) * (x2 - x1)
+      y := (y2 - y1) * (y2 - y1)
+      z := (z2 - z1) * (z2 - z1)
+      dist := sqrt(x + y + z) 
+      return dist
+   end
    #
-   # This call will only render unrendered rooms as each room has an internal 
-   # check whether it is rendered. Mind well this is to be done only for 
-   # static objects. For dynamic objects we need additional check whether the 
-   # object has changed state.
+   # Set Doc Path Proc:
    #
-
-   avat := view.avatar  
-
-   xx := avat.X
-   y := avat.Y
-   world.cam.y := y + 1.5
-   z := avat.Z
-   every node := !TroomsToBeRendered do {
-      world.write_chat("   ", node.name)
-      xroom := node.x       #xroom := (node.x + node.l) / 2
-      zroom := node.z       #zroom := (node.z + node.w) / 2
-      yroom := node.y
-      dist := find_distance(xx,y,z,xroom,yroom,zroom)
-      render_dist := 10
-      if dist <= render_dist then {
-		# maximum render_level
-		if \maxtime > 200 then node.render_level := 1
-		else if \maxtime > 100 then node.render_level := 2
-		else node.render_level := 3
-	        }
-             else
-             if dist > render_dist & dist <= (render_dist + 10) then {
-		 if \maxtime > 150 then node.render_level := 1
-                node.render_level := 2
-	        }
-             else
-             if dist > (render_dist + 10) & dist <= (render_dist + 20) then
-                node.render_level := 1
-             else
-             if dist > (render_dist + 20) then
-                node.render_level := 0 
-       if  node.name == world.curr_room.name then {
-        #    write("name",world.curr_room.name)  
-            world.curr_room.render_level := 3 }
-        node.render(world)
-#  write("render_level: ", node.render_level)      
- }
-
-   #write("********Finished********")
-   world.write_chat("Active Node Count: ",cltSceneGraph.printRenderedNodes(2))
+   procedure set_docpath()
+      match("Binaries at ", docpath := &features) |
+      Notice("What, no binaries?" ||
+             "Have you added Unicon's bin directory to your path?")
+      docpath ?:= (="Binaries at " & tab(0))
+      if map(docpath[-4:0])==("bin/"|"bin\\") then docpath[-4:0] := ""
+      else write("did not find expected Unicon binaries in a bin/ directory")
+   end
    #
-   # Here the server may send the avatars that may not be logged in and/or may
-   # send a subset of avatars that are logged in. The user always have the set 
-   # of avatars that are logged in but they are selectively rendered according 
-   # to the graph model
+   # main initialization procedure
    #
-   #every (\world.TAvatars[key(TavatarsToBeRendered)]).render()
-   every avatarName := key(TavatarsToBeRendered) do {
-      if (avatarName ~== world.userId) then {
-	 (\world.TAvatars[avatarName]).render()
-	 }
-   }
-   gui::dispatcher.cam_move(0.01)
-
-   # ready for event processing loop
-end
-
-procedure find_distance(x1,y1,z1,x2,y2,z2)
-   local x,y,z,dist
-   x := (x2 - x1) * (x2 - x1)
-   y := (y2 - y1) * (y2 - y1)
-   z := (z2 - z1) * (z2 - z1)
-   dist := sqrt(x + y + z) 
-  return dist
-end
-#
-# Set Doc Path Proc:
-#
-procedure set_docpath()
-match("Binaries at ", docpath := &features) |
-Notice("What, no binaries?" ||
-	"Have you added Unicon's bin directory to your path?")
-docpath ?:= (="Binaries at " & tab(0))
-if map(docpath[-4:0])==("bin/"|"bin\\") then docpath[-4:0] := ""
-else write("did not find expected Unicon binaries in a bin/ directory")
-end
-#
-# main initialization procedure
-#
-procedure ui_initialize()
-local f, line
-ui_ini := getenv("UNICONINI") | "ui.ini"
-height := 400
-width := 600
-msglines := 7
-font := "sans,15"
-linebreak := "LF"                      # default to UNIX mode
-if f := open(ui_ini) then {
-while line := read(f) do {
-	line ? {
-	if ="msglines" then {
-	tab(upto(&digits))
-	msglines := integer(tab(many(&digits)))
-	}
-	else if ="height" then {
-	tab(upto(&digits))
-	height := integer(tab(many(&digits)))
-	}
-	else if ="width" then {
-	tab(upto(&digits))
-	width := integer(tab(many(&digits)))
-	}
-	else if ="font" then {
-	tab(many('= \t'))
-	font := tab(0)
-	}
-	else if ="linebreak" then {
-	tab(many('= \t'))
-	linebreak := tab(0)
-	}
-	}
-	}
-close(f)
-}
-wiconlog := tempname("ui",,(getenv("TEMP") | "/tmp"),5)
-if not setenv("WICONLOG", wiconlog) then write("can't set WICONLOG")
-xargs := ""
+   procedure ui_initialize()
+      local f, line
+      ui_ini := getenv("UNICONINI") | "ui.ini"
+      height := 400
+      width := 600
+      msglines := 7
+      font := "sans,15"
+      linebreak := "LF"                      # default to UNIX mode
+      if f := open(ui_ini) then {
+      while line := read(f) do {
+         line ? {
+            if ="msglines" then {
+               tab(upto(&digits))
+               msglines := integer(tab(many(&digits)))
+               }
+            else if ="height" then {
+               tab(upto(&digits))
+               height := integer(tab(many(&digits)))
+               }
+            else if ="width" then {
+               tab(upto(&digits))
+               width := integer(tab(many(&digits)))
+               }
+            else if ="font" then {
+               tab(many('= \t'))
+               font := tab(0)
+               }
+            else if ="linebreak" then {
+               tab(many('= \t'))
+               linebreak := tab(0)
+               }
+            }
+         }
+         close(f)
+         }
+      wiconlog := tempname("ui",,(getenv("TEMP") | "/tmp"),5)
+      if not setenv("WICONLOG", wiconlog) then write("can't set WICONLOG")
+      xargs := ""
 $ifdef _UNIX
-every browser := getenv("BROWSER") | "netscape" | "mozilla"| "opera" do {
-if stat(getpaths() || browser) then {
-	write("found browser ", browser)
-	break
-	}
-else browser := &null
-}
+      every browser := getenv("BROWSER") | "netscape" | "mozilla"| "opera" do {
+         if stat(getpaths() || browser) then {
+            write("found browser ", browser)
+            break
+            }
+         else browser := &null
+         }
 $else
-(browser := "\"" || WinAssociate("HTM") || "\"" ) |
-write(
-	"What, no browser?  Unicon's online help won't be readable until you\n_
-	associate an HTML reader application with the HTM file extension.\n")
+      (browser := "\"" || WinAssociate("HTM") || "\"" ) |
+      write(
+      "What, no browser?  Unicon's online help won't be readable until you\n_
+       associate an HTML reader application with the HTM file extension.\n")
 $endif
-set_docpath()
-end
+      set_docpath()
+   end
+   #
+   # newer(): is t1 newer than t2?
+   #
+   procedure newer(s1, s2)
+      local t1, t2
+      t1 := stat(s1).mtime | fail
+      t2 := stat(s2).mtime | fail
+      return t1 - t2 > 0 # or something like that
+   end
+   #
+   #
+   #
+   procedure FileTransfer() 
+      local portnum,ser,fn,flen,chunk,handle,handle1,sendto,
+            buffer,i,j,remainder
+      #ser := args[1] 
+      #portnum := args[2] 
+      ser := "unicon.cs.nmsu.edu"
+      portnum := 8900
+      fn      :=tab_label 
+      flen :=stat(fn).size
+      handle := "<" || fn || ">" || flen || "?"  | 
+                write ("problem in reading file and length ")
+      #sending filename and filelength #
+      sendto := connectTo(ser, portnum) | fail 
+      writes(sendto, handle)  | write("unable to send file nameand file length")
+      close(sendto)
 
-#
-# newer(): is t1 newer than t2?
-#
-procedure newer(s1, s2)
-local t1, t2
-t1 := stat(s1).mtime | fail
-t2 := stat(s2).mtime | fail
-return t1 - t2 > 0 # or something like that
-end
+      delay(2000)
+      handle1 := open(fn,"ru") | write("failed to open the file") 
 
-#
-#
-#
-procedure FileTransfer() 
+      buffer :=reads(handle1,flen)
+      close(handle1)
+      #sending acutal contents #
+      i := 0
+      j := chunk := 1024*6
+      if flen/chunk == 0 then {
+         j := chunk := flen
+         }
+      else {
+         remainder := flen % chunk
+         write("the remainder is :" || remainder )
+         }
 
-local portnum,ser,fn,flen,chunk,handle,handle1,sendto,buffer,i,j,remainder
-#ser := args[1] 
-#portnum := args[2] 
-ser := "unicon.cs.nmsu.edu"
-portnum := 8900
-fn      :=tab_label 
-flen :=stat(fn).size
-handle := "<" || fn || ">" || flen || "?"  | write ("problem in reading file and length ")
-#sending filename and filelength #
-sendto := connectTo(ser, portnum) | fail 
-writes(sendto, handle)  | write("unable to send file nameand file length")
-close(sendto)
+      sendto := connectTo(ser, portnum) | fail 
+     while j <= flen   do {
+        #select(sendto,5) 
+        delay(3)
+        writes(sendto, buffer[i+1:j+1])  | write("unable to send file contents")
+        i +:= chunk
+        if i >= flen then 
+           break
+        j +:= chunk
+        if j>flen then 
+           j := j-chunk + remainder
+        }
+      #sendto := connectTo(ser, portnum) | fail 
+      #writes(sendto,buffer)
+      close(sendto)
+   end
 
-delay(2000)
-handle1 := open(fn,"ru") | write("failed to open the file") 
-
-buffer :=reads(handle1,flen)
-close(handle1)
-#sending acutal contents #
-i := 0           
-j := chunk := 1024*6
-if flen/chunk == 0 then{
-	j := chunk := flen
-}
-else{
-	remainder := flen % chunk
-	write("the remainder is :" || remainder )
-}
-
-sendto := connectTo(ser, portnum) | fail 
-while j <= flen   do {
-	#select(sendto,5) 
-	delay(3)
-	writes(sendto, buffer[i+1:j+1])  | write("unable to send file contents")
-	i +:= chunk
-	if i >= flen then 
-	break
-	j +:= chunk
-	if j>flen then 
-	j := j-chunk + remainder
-}
-#sendto := connectTo(ser, portnum) | fail 
-#   writes(sendto,buffer)
-close(sendto)
-end 
-
-procedure connectTo(sernm, pnum)
-   return open( sernm || ":" || pnum, "n" )
-end
+   procedure connectTo(sernm, pnum)
+      return open( sernm || ":" || pnum, "n" )
+   end
 
 ### Ivib-v2 layout ##
 #class|Canvas|17|Name Table|table|integer|0|82|string|CurrentActiveRoom
