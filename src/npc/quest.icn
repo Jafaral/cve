@@ -4,6 +4,31 @@
 # Date: 02/14/09
 #
 
+
+
+
+#
+# establishes and returns an http connection to "pagelink". or fails
+#
+procedure connect_http(pagelink)
+   local con
+   \pagelink | fail
+   if not (con := open(pagelink, "m")) then {
+      write("can't open: ", image(pagelink))
+      fail
+      }
+   if con["Status-Code"]>=300 then {   # failed to connect to homepage
+      write("Error, can't access page: ", pagelink," ", con["Status-Code"]," ",
+	    con["Reason-Phrase"] | "")
+      close(con)
+      fail
+      }
+   #else
+   #   write("connection to page is up :", pagelink )
+
+   return con
+end
+
 #
 #  removes html tags from s and returns the result trimmed if trim_set is given
 #
@@ -509,30 +534,6 @@ method check_answer(ans)
 end
 
 
-
-#
-# establishes and returns an http connection to "pagelink". or fails
-#
-method connect_http(pagelink)
-   local con
-   /pagelink := page_link
-   \pagelink | fail
-   if not (con := open(pagelink, "m")) then {
-      write("can't open: ", image(pagelink))
-      fail
-      }
-   if con["Status-Code"]>=300 then {   # failed to connect to homepage
-      write("Error, can't access page: ", pagelink," ", con["Status-Code"]," ",
-	    con["Reason-Phrase"] | "")
-      close(con)
-      fail
-      }
-   #else
-   #   write("connection to page is up :", pagelink )
-
-   return con
-end
-
 #
 # retrieves the quest file resides at pagelink (http connection to pagelink)
 # returns a raw string of all quest data or fails
@@ -602,6 +603,7 @@ method import_html_file(fname, try_local)
       if line := tab(0) then
 	 parse(line)
    }
+   return
 end
 
 #
