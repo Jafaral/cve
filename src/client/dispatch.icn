@@ -134,68 +134,24 @@ method createavatarfile(ravatarname)
 end
 
 
-#
-# establishes and returns an http connection to "pagelink". or FAILS
-#
-method connect_http(pagelink)
-   local con
-   if not (con := open(pagelink, "m")) then {
-      write("can't open: ", image(pagelink))
-      fail
-      }
-   if con["Status-Code"]>=300 then {   # failed to connect to homepage
-      write(" Connecting To: ", pagelink)
-      write("Error, can't access page: ", con["Status-Code"]," ",
-	    con["Reason-Phrase"] | "")
-      close(con)
-      fail
-      }
-   #else
-   #   write("connection to page is up :", pagelink )
-
-   return con
-end
-
 # retrieves the quest resides at pagelink (http connection to pagelink)
 method get_quest(npc_name, pagelink, is_active_quest)
-   local buffer, buffer2, con, L, quest, questinvdialog, questdialog
+   local quest, questinvdialog, questdialog, fname
 
-   if /(con := connect_http(pagelink)) then fail
-
-   buffer2 := ""
-   buffer := ""
-
-   while *(L:=select([con], 100 ))>0 & \buffer do {
-      buffer := ready(L[1])
-      #write("buffer:", image(buffer))
-      if \buffer then{
-         buffer2 ||:=  buffer
-         buffer := &null
-         }
-      else{
-         #write("#### EOF :", image(con))
-         break
-         }
-      }
-
-   close(con)
-
-   if *buffer2 = 0  then {
-      write("ERR: no data was read from :", image(pagelink))
-      fail
-      }
-
+   fname := USER_GLOBALPATH || PS || npc_name || PS ||
+	    "quests" || PS ||file_name(pagelink)
+   
+   if not stat(fname) then
+      fname := page_link
+   
    quest := Quest()
-   quest.page_link := pagelink
-   quest.npc_name := npc_name
    quest.title := "Quest" # Until we parse the real title
+   
+   quest.import_html_file(fname) | fail
+   
+   quest.page_link := fname
+   quest.npc_name := npc_name
 
-   buffer2 ? {
-      while buffer := tab(find("\n")) do {
-	 quest.parse(buffer)
-	 move(1)
-         }
-      }
 
    # already in my inventory, just got it from the server
    if \is_active_quest then{       
