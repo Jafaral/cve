@@ -18,7 +18,7 @@ procedure connect_http(pagelink)
       fail
       }
    if con["Status-Code"]>=300 then {   # failed to connect to homepage
-      write("Error, can't access page: ", pagelink," ", con["Status-Code"]," ",
+      write("Error:", con["Status-Code"],"  can't access page: ", pagelink," ",
 	    con["Reason-Phrase"] | "")
       close(con)
       fail
@@ -27,6 +27,47 @@ procedure connect_http(pagelink)
    #   write("connection to page is up :", pagelink )
 
    return con
+end
+
+
+#
+# load a file from local disk
+# returns a string of all data or fails
+procedure load_file(fname)
+   local fin, p, buffer
+   
+   fin := open(fname, "r") | (write("Can't open file:", image(fname)) & fail )
+   p := stat(fin) | ( write("Can't Stat file:", fname) & fail )
+   buffer := reads(fin, p.size) | ( write("Can't read file:", fname) & fail)
+   close(fin)
+   return buffer   
+end
+
+
+#
+# retrieves the file resides at pagelink (http connection to pagelink)
+# returns a string of all data or fails
+#
+procedure load_file_http(pagelink)
+   local buffer, buffer2, con, L
+
+   con := connect_http(pagelink)   
+   \con | fail
+   
+   buffer2 := ""
+   buffer := ""
+   
+   while *(L:=select([con], 100 ))>0 & \buffer do {
+      buffer := ready(L[1])
+      if \buffer then{
+	 if buffer == "" then break
+	 buffer2 ||:=  buffer
+	 buffer := ""
+	 }
+      } # while
+   
+   close(con)
+   return buffer2
 end
 
 #
@@ -533,49 +574,6 @@ method check_answer(ans)
    return quest_source.check_answer(ans)
 end
 
-
-#
-# retrieves the quest file resides at pagelink (http connection to pagelink)
-# returns a raw string of all quest data or fails
-#
-method load_from_http(pagelink)
-local buffer, buffer2, con, L
-
-if /(con := connect_http(pagelink)) then fail
-   
-   buffer2 := ""
-   buffer := ""
-   
-   while *(L:=select([con], 100 ))>0 & \buffer do {
-      buffer := ready(L[1])
-      if \buffer then{
-	 if buffer == "" then break
-	 buffer2 ||:=  buffer
-	 buffer := ""
-	 }
-      } # while
-   
-   close(con)
-
-   page_link := pagelink
-   
-   return buffer2
-end
-
-#
-# load a quest file from local disk
-# returns a raw string of all quest data or fails
-method load_from_file(fname)
-   local fin, p, buffer
-   
-   fin := open(fname, "r") | (write("Can't open file:", image(fname)) & fail )
-   p := stat(fin) | ( write("Can't Stat file:", fname) & fail )
-   buffer := reads(fin, p.size) | ( write("Can't read file:", fname) & fail)
-   close(fin)
-   return buffer   
-end
-
-
 #
 # import quest data from the html file fname
 # fname could be a local file name or a url
@@ -585,15 +583,17 @@ method import_html_file(fname, try_local)
    
    if find("http", fname) then{
       if /try_local then
-	 buffer := load_from_http(fname) | fail
+	 buffer := load_file_http(fname) | fail
       else{
-	 buffer := load_from_file(fname) | load_from_http(fname) | fail 
+	 buffer := load_file(fname) | load_file_http(fname) | fail 
 	 }
       }
    else
-      buffer := load_from_file(fname) | fail
+      buffer := load_file(fname) | fail
       
    *buffer > 0 | ( write("No data was read from :", fname) & fail)
+   
+   page_link := fname
    
    buffer ? {
       while line := tab(find("\n")) do {
