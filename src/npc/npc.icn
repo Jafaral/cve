@@ -4,6 +4,12 @@
 # Date: 10/1/08
 #
 
+$ifdef _UNIX
+   $define PS  "/"
+$else
+   $define PS  "\\"
+$endif
+
 # The NPC's knowledge of other users' avatars 
 class NPCAvatar(
    name, x, y, z, angle, isNPC,  # from \move commands
@@ -67,7 +73,6 @@ class NPCAvatar(
 end
 
 record InfoCard(name, title, home, visits, dob)
-record HttpConnection(conn, active, data)
 
 class externalNPC(userid, password,
 		  firstname, lastname,
@@ -76,10 +81,9 @@ class externalNPC(userid, password,
 		  idlefunc,
 		  n,
 		  socket_list,
-#		  nhttp,
-		  http_connection_stack,
 		  x, y, z, angle,
 		  command_queue,
+		  reconnect_counter,
 		  Tnearby_avatars,
 		  Tavatars,
 		  info_card,
@@ -87,75 +91,80 @@ class externalNPC(userid, password,
 		  knowledge)
 
 method login()
-   local nhttp, reply, result
+   download_webpage()
+   connect_to_server()
+end
+
+method connect_to_server()
+   local reply, result   
    if not (n := open(srvport, "n")) then
-      stop("can't connect to ", image(srvport))
+      write("can't connect to ", image(srvport)) & fail
    write(n, "\\login "||userid||" "||password|| " " || "npc")
    if not match("Valid", reply := read(n)) then {
-      if not (n := open(srvport, "n")) then stop("can't connect")
+      if not (n := open(srvport, "n")) then write("can't connect") & fail
       write(n, "\\login system unicron")
-      if not match("Valid", read(n)) then stop("can't login for NPC creation")
+      if not match("Valid", read(n)) then write("can't login for NPC creation") & fail
 
       write(n, "\\newuser " || userid ||" "|| password ||" "|| firstname ||
 	    " " || lastname ||" "|| emailid ||" "|| affiliation)
       result := read(n)
       write("attempted to create NPC ",userid, ": ", image(result))
-      stop("can't login for NPC ", userid,": ", reply)
+      write("can't login for NPC ", userid,": ", reply) & fail
       }
    else write("Login to ", image(srvport)," ", reply)
-   if not match("Valid", reply) then stop("I guess its not Valid...sorry!")
-   write("image(n): ", image(n))
+   if not match("Valid", reply) then write("I guess its not Valid...sorry!") & fail
 
-   socket_list :=[]
    put(socket_list, n)
-   # try to connect to hompepage through http protocol (mode "m")
-   nhttp :=  connect_http(homepage)
-   if \nhttp then push_http_connection(nhttp)
+   return
+end
+
+method reconnect()
+   local t2
+   static t, t_sleep
+   initial {
+      t:=&now
+      t_sleep := 2
+      }
+   
+   t2 := &now
+   if t2-t < t_sleep then{
+      writes(" " , t2-t, " ")
+      delay(t_sleep*50+1000)
+      return
+      }
+   t:=t2
+   if connect_to_server() then{
+      reconnect_counter := 0
+      t_sleep := 2 	# 2^(reconnect_counter+2)
+      return
+      }
+   else{      
+      reconnect_counter +:=1
+      if t_sleep < 128 then t_sleep *:= 2
+	 write(reconnect_counter, " : trying to reconnect in ", t_sleep , " seconds" )
+      }
+   if reconnect_counter < 100 then return
 end
 
 method do_net()
-   local b
    # cve connection
    every netline( get_net_line(n))
-
-   # homepage connection(s)
-   if \(b := get_http_line()) then
-      handle_http( b )
-end
-
-method push_http_connection(con)
-   local hcon
-   hcon := HttpConnection(con, 1 ,"")
-   push(http_connection_stack, hcon)
-   put(socket_list, con)
-end
-
-method pop_http_connection()
-   local hcon, i
-   if *http_connection_stack > 0 then
-       hcon := pop(http_connection_stack)
-       i:=2
-       while i <= *socket_list do{
-          if socket_list[i]===hcon.conn then{
-             delete(socket_list, i)
-             break
-             }
-          i+:=1
-          }
-       close(hcon.conn)
-
 end
 
 # generator that returns all of the available lines on a given connection (con)
 method get_net_line(con)
+   local L, buffer, buffer2
    static Tsock_pendingin
-   local buffer, buffer2
+
    initial { Tsock_pendingin := table("") }
 
    if not (buffer2 := Tsock_pendingin[con] || ready(con)) then {
       write("failed network traffic :", image(con))
-      n := &null
-         fail
+      L := socket_list
+      socket_list:=[]
+      every put(socket_list, con~===!L)
+      #n := &null
+      fail
       }
 
    Tsock_pendingin[con] := ""
@@ -168,49 +177,23 @@ method get_net_line(con)
       }
 end
 
-method get_http_line()
-   local buffer, buffer2, hcon, L, b
-
-   if *http_connection_stack=0 then fail
-
-   every hcon := !http_connection_stack do{
-      if \hcon.active then{
-         if *(L:=select(hcon.conn, 5))>0 then{
-            buffer := ready(L[1])
-            if \buffer then
-               hcon.data ||:=  buffer
-            else{
-               hcon.active := &null
-               hcon.data ||:=  "\nEOF\n"
-               #write("#### EOF :", image(hcon.conn))
-               }
-            }
-         }
-      } # every
-
-   hcon := http_connection_stack[1]
-   if /(hcon.active) & hcon.data=="" then{
-      pop_http_connection()
-      #write("done downloading page :", image(hcon.conn))
-      fail
-      }
-   buffer2 := hcon.data
-   buffer2 ? {
-        if \(buffer := tab(find("\n"))) then{
-	   move(1)
-	   if *(b:= tab(0)) > 0 then{
-	      hcon.data := b
-	      }
-	   else
-	      hcon.data := ""
-	   return buffer
-	   }
-	else{
-	    #write("finishing conecction", image(hcon.conn))
-	   if /(hcon.active) then hcon.data := ""
-	   }
-         }
-
+#
+# download the npc homepage
+#
+method download_webpage()
+   local buffer, line
+   buffer :=  load_file_http(homepage) | fail
+   *buffer > 0 | fail
+   
+   buffer ? {
+      while line := tab(find("\n")) do {
+	 handle_http(line)
+	 move(1)
+      }      
+      if line := tab(0) then
+	 handle_http(line)
+   }
+   return
 end
 
 # Manages the data coming from the http server which has the npc homepage
@@ -288,9 +271,12 @@ end
 method mainloop()
    local L
    repeat {
+      if *socket_list=0 then{
+	 if reconnect() then next
+	 break # no more tries to reconnect. Just exit!
+	 }
       if *(L := select(socket_list,1)) > 0 then {
 	 do_net()
-	 if /n then break
          }
       else if *command_queue > 0 then{
          flush_commands()
@@ -569,7 +555,8 @@ end
    initially
       x:= y := z := angle := 0
       command_queue := []
-      http_connection_stack := []
+      socket_list :=[]
+      reconnect_counter := 0
       Tnearby_avatars := table()
       Tavatars := table()
       chat := Chat()
@@ -579,28 +566,6 @@ end
 #
 #  End of NPC
 #
-
-#
-# establishes and return an http connection to "pagelink". or FAILS
-#
-procedure connect_http(pagelink)
-   local con
-   if not (con := open(pagelink, "m")) then {
-      write("can't open: ", image(pagelink))
-      fail
-      }
-      
-   if con["Status-Code"]>=300 then {   # failed to connect to homepage
-      write(" Connecting To: ", pagelink)
-      write("Error, can't access page: ", con["Status-Code"]," ", con["Reason-Phrase"] | "")
-      close(con)
-      fail
-      }
-   else
-      write("connection to page is up :", pagelink )
-
-   return con
-end
 
 
 record ChatMessage(msg, typ, info)
@@ -766,12 +731,34 @@ class Knowledge(
    description,
    Tcategory   #  table of all the categories that the npc knows about
    )
+   
+method load_quest(pagelink, questtitle)
+   local quest, fname
+   
+
+
+   #fname := ".." || PS || ".." || PS || "dat" || PS || "users"  || PS || npc.userid || PS ||
+#	    "quests" || PS ||file_name(pagelink)
+   
+ #  if not stat(fname) then
+      fname := pagelink
+   
+   quest := Quest()
+   quest.title := \questtitle | "Quest" # Until we parse the real title
+   
+   quest.import_html_file(fname) | fail
+   
+   return quest
+
+end
+
 #
 # parse input line coming from http connection to the homepage
 #
 method parse(line)
    local i, s, con
-   static parsestate, category, quest, oldstate, new_quest_link
+   static parsestate, category, oldstate, questlink, questtitle, 
+	 new_quest_link, quest
    initial {
       parsestate:="description"
       oldstate:=""
@@ -825,17 +812,21 @@ method parse(line)
             if tab(find("<li>")+4) then new_quest_link := 1
 	    if \new_quest_link & tab(find("href=")+5) & tab(upto('"')+1) then{
 	       new_quest_link := &null
-               quest := Quest()
-               quest.page_link := tab(upto('"'))
-               tab(upto('>')+1)
-               quest.title := trim(tab(upto('<')),' ', 0)
-               write(" NPC page, new quest:", quest.title)
-               write(" NPC page quest link :", quest.page_link)               
-               if \(con := connect_http(quest.page_link) ) then{
-                  category.add_quest(quest)
-                  npc.push_http_connection(con)
-		  parsestate := "questlink"
-                  }
+               #quest := Quest()
+               questlink := tab(find("\""))
+               tab(find(">")+1)
+               questtitle := trim(tab(find("<")),' ', 0)
+               write(" NPC page, new quest:", questtitle)
+               write(" NPC page quest link :", questlink)
+	       
+	       if \(quest := load_quest(questlink)) then
+		  category.add_quest(quest)
+	       
+               #if \(con := connect_http(quest.page_link) ) then{
+               #   category.add_quest(quest)
+               #   npc.push_http_connection(con)
+		#  parsestate := "questlink"
+                #  }
                }
             } # line
          }
@@ -867,9 +858,9 @@ end
 
 method add_quest(q, cat)
    /cat :=current_category
-
    if /cat then fail
-      (Tcategory[cat]).add_quest(q)
+      
+   (Tcategory[cat]).add_quest(q)
 end
 
    initially
