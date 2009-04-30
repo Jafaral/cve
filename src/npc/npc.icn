@@ -323,6 +323,17 @@ method rotatey(a)
    send_command(msg)
 end
 
+method collide_with_avatar(xx, yy, zz)
+   local avat, d
+   d := 0.75
+   /xx := x
+   /yy := y
+   /zz := z
+   every avat := !Tavatars do
+      if sqrt((xx-avat.x)^2 + (yy-avat.y)^2 + (zz-avat.z)^2 ) < d then
+	 return
+end
+
 method move_relative(dx, dy, dz)
    local msg
    x +:= dx
@@ -332,8 +343,8 @@ method move_relative(dx, dy, dz)
    
    #write("msg:", image(msg))
    send_command(msg)
+   return
 end
-
 
 method say(s)
    writen("\\say " || s)
@@ -535,12 +546,21 @@ method already_nearby(avatname)
 end
 
 method check_nearby(avat)
+   local av
+   if \(av := Tavatars[avat.name]) then{
+      av.x := avat.x
+      av.y := avat.y
+      av.z := avat.z
+      av.angle := avat.angle
+      }
+      
    if already_nearby(avat.name) then{
       if close_to_avatar(avat) then
          Tnearby_avatars[avat.name] := avat
       else
          delete(Tnearby_avatars, avat.name)
 
+   
       write("---------------------------update " || avat.name)
       }
    else

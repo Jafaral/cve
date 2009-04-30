@@ -43,6 +43,8 @@ procedure cmd(s)
              npc.y := real(pop(commandL))
              npc.z := real(pop(commandL))
              npc.angle := real(pop(commandL))
+	     while npc.collide_with_avatar() do      
+		npc.move_relative(0.1, 0, 0)
              }
           else
              npc.add_avatar(name, real(pop(commandL)),
@@ -98,9 +100,13 @@ procedure handle_moves()
       npc.rotatey(&pi)
       }
    
-   dist +:= step
-   
-   npc.move_relative(step, 0, 0)
+  
+   if not npc.collide_with_avatar(npc.x+step, npc.y, npc.z) then{
+      dist +:= step
+      npc.move_relative(step, 0, 0)
+      }
+   else
+      npc.move_relative(0, 0, step/4.0)
 
    #s := ((?3-2) * ?50)/100.0
    #if s~=0 then
