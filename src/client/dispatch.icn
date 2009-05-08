@@ -166,7 +166,8 @@ method get_quest(npc_name, pagelink, is_active_quest)
       if world.user_inventory.add_new_quest(npc_name, quest) then
          session.Write("\\npcmsg "|| npc_name || " Quest Title(" ||
 				  quest.title || ") Accept " || pagelink)
-         questdialog := QuestDialog(quest)
+      if quest.is_short_answer() then{
+	 questdialog := QuestDialog(quest)
          questdialog.show_modal()
          if quest.is_completed() & questdialog.user_choice=="ok" then{
             world.user_inventory.finish_quest(npc_name, quest)
@@ -174,6 +175,7 @@ method get_quest(npc_name, pagelink, is_active_quest)
 			" Quest Title(" || quest.title  || ") Done" ||
 			" Score=" || string(quest.get_user_score()))
             }
+	 }
       }
    else{
       world.nsh_dialog.write_to_chat_win(" You chose to dismiss the quest: " ||
@@ -1052,10 +1054,16 @@ end
 	}
      -215 | -211 :  lookdelta := 0
      &lpress:{
-	if \pop3D then{
-	   if \(pop3D.is_open) then  pop3D.dispose()
-	   #pop3D := &null
-	}
+	#if /subwin_in3D then{
+	   #subwin_in3D := SubWin_in3D()
+	   #subwin_in3D.set_size(100, 100)
+	   #subwin_in3D.popup_and_stay()	   
+	   #}
+	
+	#if \pop3D then{
+	#   if \(pop3D.is_open) then  pop3D.dispose()
+	#   pop3D := &null
+	#}
        
         if (not &pick) | /&pick then fail
 	picked_object := &pick
@@ -1091,20 +1099,17 @@ end
      &ldrag: next # drag in 3D window skipped for now
      &lrelease: next # release in 3D window skipped for now
      &rpress:{
-	if \pop3D then{
-	   if \(pop3D.is_open) then  pop3D.dispose()
-	   #pop3D := &null
-	}
-	##myw3dpop := Clone(&window, "g", "pos="||string(&x)||","||string(&y), "size=150,200") | next
-	##/pop3D := pop3Ddialog()
-	#pop3D.win := myw3dpop 
-	##pop3D.set_size("150", "300")
-	##pop3D.set_pos(&x, &y)
-	##pop3D.show_modal(myw3dpop)
-	#pop3D.dispose()
-	#pop3D := &null
-	#pop3D_menu()
-	#pop3D.resize()
+	#if \pop3D & /pop3D.is_ready then{
+	#   if \(pop3D.is_open) then  pop3D.dispose()
+	#   pop3D := &null
+	#}
+	
+	
+	#if \pop3D then{
+	#   pop3D.is_ready := &null
+	#   pop3D.popup()
+	#   }
+	
         }
      -12: next # skip CVE update on plain-old mouse move events
 
