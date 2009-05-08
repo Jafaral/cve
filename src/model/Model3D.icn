@@ -98,11 +98,14 @@ class umMesh (
    method render()  # returns a unicon display list index
 
    local face, L, Ltex, currentMaterial, oldMaterial, 
-         faceMaterial,  uv, meshmod, i, texmod
+   faceMaterial,  uv, meshmod, i, texmod, cm, diffuse, specular, emission, shininess
 
       meshmod :=  WAttrib("meshmode")
+      
       texmod := WAttrib("texmode")
-      WAttrib("texmode=on","meshmode=triangles")
+      WAttrib("meshmode=triangles")
+      
+      Fg("white")
 
       oldMaterial := -1
 
@@ -143,12 +146,46 @@ class umMesh (
 	 if *Ltex > 1 then
 	    Texcoord ! Ltex
 
-         if *lsMaterial > 0 & oldMaterial~=currentMaterial then {
-            if \lsMaterial[currentMaterial].textureFileName then {
-	       Texture(lsMaterial[currentMaterial].textureFileName )
-	       oldMaterial := currentMaterial
-	       }
-	    }
+        if *lsMaterial > 0 & oldMaterial~=currentMaterial then{
+            cm := lsMaterial[currentMaterial]
+            oldMaterial := currentMaterial
+
+           diffuse := "diffuse " || string( cm.diffuse[1] * 65535 ) || "," ||
+                              string( cm.diffuse[2] * 65535 ) || "," ||
+                              string( cm.diffuse[3]  * 65535  )
+           #write(diffuse)
+            emission := "emission " || string( cm.emissive[1] * 65535  ) || "," ||
+                              string( cm.emissive[2]* 65535  ) || "," ||
+                              string( cm.emissive[3]* 65535 )
+         #write(emission)
+            specular := "specular " || string( cm.specular[1] * 65535 ) || "," ||
+                              string( cm.specular[2]* 65535 ) || "," ||
+                              string( cm.specular[3]* 65535 )
+         #write(specular)
+            shininess := "shininess " || ( string(cm.power) | "50" )
+            
+            #write( shininess )
+       
+
+            Fg( diffuse || ";" || emission || ";" || specular || ";" ||shininess )
+            #Fg("65000, 65000, 65000")
+            #Fg( diffuse )
+            #Fg( emissive )
+            #Fg( specular )
+            #Fg( shininess )
+            #write("--------------------------")
+            #write(Fg())
+            #write("-------------------------------------------")
+
+            if \lsMaterial[currentMaterial].textureFileName then{              
+               if WAttrib("texmode")=="off" then WAttrib("texmode=blend")               
+               Texture(lsMaterial[currentMaterial].textureFileName )
+	       write( "Texture :", lsMaterial[currentMaterial].textureFileName )
+               }
+           else
+               if WAttrib("texmode")==("blend" | "on") then WAttrib("texmode=off")
+           }
+
 
 	 FillPolygon ! L
 	 } # while
@@ -203,6 +240,15 @@ class umMesh (
          v.x *:= s
          v.y *:= s
          v.z *:= s
+         }
+   end
+
+   method translateBy(dx, dy, dz)
+   local v
+      every v := !lsVertex do{
+         v.x +:= dx
+         v.y +:= dy
+         v.z +:= dz
          }
    end
 
@@ -293,6 +339,10 @@ class umFrame(
    
    method scaleBy(s)
       every (!lsMesh).scaleBy(s)
+   end
+
+   method translateBy(dx, dy, dz)
+      every (!lsMesh).translateBy(dx, dy, dz)
    end
 
    method flatten_tex()
@@ -536,8 +586,8 @@ class umModel(
       /adjust_axis := "y"
       
       case adjust_axis of{
-         "y" : d := MaxBoundary.x - MinBoundary.x
-         "x" : d := MaxBoundary.y - MinBoundary.y
+         "x" : d := MaxBoundary.x - MinBoundary.x
+         "y" : d := MaxBoundary.y - MinBoundary.y
          "z" : d := MaxBoundary.z - MinBoundary.z
          default:{
             write(" wrong scale axis! ", adjust_axis )
@@ -558,6 +608,54 @@ class umModel(
       #                       MinBoundary.y, ", ", 
       #                       MinBoundary.z)
 	
+   end
+   
+   
+   method normalize(factor)
+      local d, frame, dx, dy, dz
+      
+      findBoundaries()
+      
+      /factor := 1.0
+            
+      dx := MaxBoundary.x - MinBoundary.x
+      dy := MaxBoundary.y - MinBoundary.y
+      dz := MaxBoundary.z - MinBoundary.z
+
+      if dx>dy & dx>dz then
+	 d:=dx
+      else if dy>dz then
+	 d:=dy
+      else
+	 d:=dz
+
+      ScaleValue := real(factor) / d
+      
+      #write("----------------------------------")
+      #write("MODEL NAME:", Name)
+      #write("scale:", ScaleValue )
+      #write("before dx=", dx, "\tdy=", dy, "\tdz=", dz)
+      #write("MAX-----", " x=",MaxBoundary.x , "\ty=", MaxBoundary.y, "\tz=", MaxBoundary.z)
+      #write("MIN-----", " x=",MinBoundary.x , "\ty=", MinBoundary.y, "\tz=", MinBoundary.z)
+
+      every frame := !!TFrameLists do{
+	 frame.translateBy(-MinBoundary.x-dx/2, -MinBoundary.y, -MinBoundary.z-dz/2)
+         frame.scaleBy(ScaleValue)
+      }
+      
+      #write("assumed  dx=", dx/ScaleValue, "\tdy=", dy/ScaleValue, "\tdz=", dz/ScaleValue)
+      
+      findBoundaries()
+      
+      #dx := MaxBoundary.x - MinBoundary.x
+      #dy := MaxBoundary.y - MinBoundary.y
+      #dz := MaxBoundary.z - MinBoundary.z
+
+      #write("After dx=", dx, "\tdy=", dy, "\tdz=", dz)
+      #write("MAX-----", " x=",MaxBoundary.x , "\ty=", MaxBoundary.y, "\tz=", MaxBoundary.z)
+      #write("MIN-----", " x=",MinBoundary.x , "\ty=", MinBoundary.y, "\tz=", MinBoundary.z)
+
+
    end
 
    method findBoundaries()
