@@ -114,7 +114,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
          model3d := &null
          fail
          }
-         model3d.adjustScale(2.2, "y")
+         model3d.normalize(2.5)
       return
    end
 
@@ -302,6 +302,10 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       local S, select_id
       select_id := select3D.selectable("avatar:"||a_name, "on3d_avatar",
 					select3D.LEFT_CLICK, self)      
+					
+       select3D.add_action(select_id, "on3d_avatar_right",
+					select3D.RIGHT_CLICK, self)      
+
       avatarWS := WSection(select_id)
       PushMatrix()
       height := 0.5
@@ -316,10 +320,13 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
          #Scale(12, 12, 12)
          if find("run1.s3d",model3d.fileName) then
             Rotate(180.0, 0, 1, 0)
-         model3d.render()
+         Translate(0.0, -1.50, 0.0)
+	 model3d.render()
          #Scale(1.0/12.0, 1.0/12.0, 1.0/12.0)
          Scale(0.01, 0.01, 0.01)
          }
+	 
+   
 
       h.render(face_path || uid || PS || face, color, hdchoice)
       b.render(a_name, scolor, sex, pcolor,
@@ -342,6 +349,12 @@ method showQuestHalo()
       \NPCQuestWS.skip:=0
 end
 
+####################################################################
+#
+#	mouse event handling methods on the 3D Avatar
+#
+###################################################################
+
 #
 # 3D selection event handling, click on avatar
 #
@@ -349,15 +362,35 @@ method on3d_avatar()
    world.nsh_dialog.write_to_chat_win("This is: ", image(a_name) )
 end
 
-method on3d_avatar2()
-   world.nsh_dialog.write_to_chat_win("WOW!!! DOUBLE: ", image(a_name) )
+method on3d_avatar_right()
+#	if \pop3D then{
+#	   if \(pop3D.is_open) then  pop3D.dispose()
+#	   pop3D := &null
+#	}
+
+#   /pop3D := PopupMenu3D()
+#   pop3D.is_ready := 1
+#   pop3D.add_menu_item(" This is "  || a_name)
+#   pop3D.add_menu_item("invite ", self, "invite" )
+#   pop3D.add_menu_item("join group" )
 end
+
+method invite(e)
+   world.nsh_dialog.write_to_chat_win(" sending inivitation to : ", image(a_name) )
+end
+
 
 #
 # 3D selection event handling, click on npc halo
 #
 method on3d_npchalo()
    session.Write("\\npcmsg "|| a_name || " Quest LookFor")
+end
+
+method on3d_npchalo_right()
+   #on3d_avatar_right()
+   #pop3D.add_separator()
+   #pop3D.add_menu_item("invite ", self, "invite" )   
 end
 
 method on3d_dragnpchalo()
@@ -384,6 +417,7 @@ method on3d_npcquest()
       session.Write("\\npcmsg "|| a_name || " Quest GiveMe")
       hideQuestHalo()
 end
+####################################################################
 
 method renderHalo()
    local select_id 
@@ -391,16 +425,20 @@ method renderHalo()
          WAttrib("texmode=off")
 	 select_id := select3D.selectable("npchalo", "on3d_npchalo",
 					   select3D.LEFT_CLICK, self)
-	 select3D.add_action(select_id, "on3d_dragnpchalo",
-			      select3D.LEFT_DRAG, self)
+	 #select3D.add_action(select_id, "on3d_dragnpchalo",
+	#		      select3D.LEFT_DRAG, self)
+	 
+	 select3D.add_action(select_id, "on3d_npchalo_right",
+					select3D.RIGHT_CLICK, self)      
+
          WSection(select_id)
             Fg("diffuse transparent yellow")
             PushMatrix()
 	    npchaloT := Translate(0, h.headx+h.headr*3, 0)
             ROThalo := Rotate(0.0, 0, 1.0, 0)
-            DrawTorus(0, 0, 0, 0.1, h.headr*0.6)
+            DrawTorus(0, 0, 0, 0.1, h.headr*0.3)
 	    Rotate(90.0, 1.0, 0.0, 0)
-	    DrawTorus(0, 0, 0, 0.1, h.headr*0.6)
+	    DrawTorus(0, 0, 0, 0.1, h.headr*0.3)
             #DrawSphere(0, h.headx+h.headr*3, h.headr*0.6, h.headr*0.2  )
             PopMatrix()
          WSection()
@@ -414,7 +452,7 @@ method renderHalo()
                Rotate(45.0, 0.0, 0.0, 1.0)
                #Fg("light blue")
 	       Fg("diffuse transparent red")
-	       DrawSphere(0, 0, 0, 0.2)
+	       DrawSphere(0, 0, 0, 0.1)
                #LLL := WindowContents()
                #LLL[-1] := ["Noop", 496]
             PopMatrix()
