@@ -38,7 +38,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    moveuidbody,
 
    last_active_time,
-   my_status,		# "navigate" , "quest, "idle", 
+   my_status,		# "navigate" , "quest, "afk", 
 
    isNPC,
    NPCQuestWS,
@@ -129,7 +129,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       local t
       t:=&now
       if t - last_active_time > 30 then{	 
-	 my_status := "idle"
+	 my_status := "afk"
 	 session.Write("\\afk")
       }
       else{
@@ -137,8 +137,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
 	 session.Write("\\back")
       }
       
-      #session.Write("\\npcmsg "|| a_name || " Quest LookFor")
-      world.nsh_dialog.write_to_chat_win(" my status:" || my_status)
+      #world.nsh_dialog.write_to_chat_win(" my status:" || my_status)
    end
 
    method derender()
@@ -1249,9 +1248,9 @@ $endif
    last_active_time := &now
    my_status := "navigate"
    
-   if uid==world.userId then{
+   if uid==world.userId then{		# This is my avatar
       world.nsh_dialog.avatar_status_ticker.connect(self, "report_my_status", TICK_EVENT)
-      world.nsh_dialog.avatar_status_ticker.start(10000)
+      world.nsh_dialog.avatar_status_ticker.start(30000)
       }
 
 end
