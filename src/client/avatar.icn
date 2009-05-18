@@ -37,6 +37,9 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    moveuid,
    moveuidbody,
 
+   last_active_time,
+   my_status,		# "navigate" , "quest, "idle", 
+
    isNPC,
    NPCQuestWS,
    ROThalo,
@@ -116,6 +119,26 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
          }
          model3d.normalize(2.5)
       return
+   end
+   
+   method update_active_time()
+      last_active_time := &now
+   end
+   
+   method report_my_status()
+      local t
+      t:=&now
+      if t - last_active_time > 30 then{	 
+	 my_status := "idle"
+	 session.Write("\\afk")
+      }
+      else{
+	 my_status := "navigate"
+	 session.Write("\\back")
+      }
+      
+      #session.Write("\\npcmsg "|| a_name || " Quest LookFor")
+      world.nsh_dialog.write_to_chat_win(" my status:" || my_status)
    end
 
    method derender()
@@ -1222,6 +1245,14 @@ $endif
    /currObjID:=0
    /Objects := []
    /currObjsID := 0
+   
+   last_active_time := &now
+   my_status := "navigate"
+   
+   if uid==world.userId then{
+      world.nsh_dialog.avatar_status_ticker.connect(self, "report_my_status", TICK_EVENT)
+      world.nsh_dialog.avatar_status_ticker.start(10000)
+      }
 
 end
 

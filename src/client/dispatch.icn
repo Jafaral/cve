@@ -1135,7 +1135,7 @@ end
    
 	   
    method message_loop(r)
-   local L, dialogwins, x
+   local L, dialogwins, x, av_user
       connections := []
       dialogwins := set()
       every insert(dialogwins, (!dialogs).win)
@@ -1143,16 +1143,22 @@ end
       every put(connections, !dialogwins | !subwins | !nets | !ptys)
                                         #| key(whiteboards))
 
+      #av_user := world.get_user_avatar() 
+
       while \r.is_open do {
 	 if *(L := select(connections,1)) > 0 then {
 	    every x := !L do {
 	       if member(subwins, x) then {
 		  &window := x
 		  do_cve_event()
+		  if \(av_user := world.get_user_avatar() ) then
+		     av_user.update_active_time()
 		  break next
 		  }
 	       else if member(dialogwins, x) then {
 		  do_event()
+		  if \(av_user := world.get_user_avatar() ) then
+		     av_user.update_active_time()
 		  break next
 		  }
                else if member(ptys, x) then {

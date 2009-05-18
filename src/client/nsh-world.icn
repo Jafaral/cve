@@ -38,7 +38,9 @@ class World(
    refresh_flag,
    moodle,
    ip,
-   all_registered_users
+   all_registered_users,
+   userId_backup,
+   password_backup
    )
 
    # convenience method; globally one can write world.write_chat(s)
@@ -76,8 +78,8 @@ class World(
                   session.server[i:0] := ""
                }
             }
-            "-user": { userId:= args[i+1]; i +:= 1 }
-            "-password": { password := args[i+1]; i +:= 1 }
+            "-user": { userId:= userId_backup := args[i+1]; i +:= 1 }
+            "-password": { password := password_backup := args[i+1]; i +:= 1 }
             "-texsmall": { TexSmall := 1 }
          }
          i +:= 1
@@ -292,10 +294,15 @@ class World(
       return &window
    end
    
+   method get_user_avatar()
+      return TAvatars[userId]
+   end
+   
    method update()
-   local object
+      local object
       every object := !UpdateSet do
          object.update()
+	 
    end
    
    method remove_from_update( object )
