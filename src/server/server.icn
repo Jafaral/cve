@@ -624,8 +624,8 @@ class Server(listen_UDP_sock,
             "npcmsg":   {
                npcmsg( username, buffer )
             }
-            "afk":    { Tsock_user[sock].afk := 1                 }
-            "back":   { Tsock_user[sock].afk := 0                 }
+            "afk":    { Tsock_user[sock].set_afk()                }
+            "back":   { Tsock_user[sock].set_back()               }
             "ignore": { UpdateIgnoreList(sock, parsed[2], 1)      }
             "allow":  { UpdateIgnoreList(sock, parsed[2], 2)      }
             "who":    { sendtoOne(username, who_is_up(), "say", username) }
@@ -1658,7 +1658,7 @@ end
          every x := key(Tuser_sock) do {
             user_list := user_list || x.name
 
-            if x.afk == 1 then
+            if x.afk = 1 then
                user_list ||:= ": away from keyboard"
 
             user_list ||:= ",\n"
@@ -2209,7 +2209,7 @@ end
                return
 
             # is the user we are trying to send to, away from the keyboard?
-            if to_user.afk == 1 then {
+            if to_user.afk = 1 then {
                (\from_driver).pending_output ||:=
                    formulate_chat(target ||
                                   " is away from the keyboard (afk)",
@@ -2323,8 +2323,7 @@ end
       new_user := User(uid,dynStHandler.srvSceneGraph.cveBuilder, driver.type)
       Tusername_user[uid] := new_user
 
-      new_user.isLoggedIn := 1
-
+      new_user.init_login()
 
       driver.user := new_user         #Tsocket_user[ net ]      := new_user        #Put user in socket table
       Tuser_sock[ new_user ] := driver.socket
@@ -2577,7 +2576,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.24 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.25 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

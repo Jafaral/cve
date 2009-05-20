@@ -33,7 +33,10 @@ class User(name,
            VoicePort,
 	   active_quests_table,
 	   quests_path,
-           isNPC
+           isNPC,
+	   login_time_stamp,
+	   afk_time_stamp,
+	   afk_duration
            )
 
    #
@@ -403,11 +406,51 @@ class User(name,
 	 }
       return
    end
+   
+   method init_login()
+      isLoggedIn := 1
+      login_time_stamp := &now   
+   end
+   
+   method set_afk()      
+      if afk = 0 then{
+	 afk_time_stamp := &now
+	 afk := 1
+	 }
+   end
+   
+   method set_back()
+      if afk = 1 then{
+	 afk_duration := &now - afk_time_stamp
+	 afk:=0
+	 }
+   end
+   
+   method get_summary()
+      local msg, h, m, s, t
+      
+      t := &now - login_time_stamp
+      s := t % 60
+      m := (t/60) % 60      
+      h := t/3600
+      t := integer((real(afk_duration)/t)*10000)/100
+      
+      msg := "Activity summary for user: " || name || "\n" ||
+	     "Last updated on: " || &date || " at " || &clock || "\n" ||
+	     "logins: " || 1 || "\n" ||
+	     "time in the cve: " || 
+		h  || " hours, " || m  || " minutes and " || s ||  " seconds\n" ||
+	     "afk time% :" || t || "%\n"
+	     
+      return msg
+   end
 
    initially(this_name,cveBuilder, isNPC_in)
       name := this_name
       self.cveBuilder := cveBuilder
       isLoggedIn := afk := 0
+      afk_duration := 0
+ 
       groups := table()
       position := IgnoreList := list()
       def_cmd := def_user := def_group := ""
