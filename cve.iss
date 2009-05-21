@@ -3,11 +3,11 @@
 
 [Setup]
 AppName=Windows CVE
-AppVerName=Windows CVE Version 0.3
+AppVerName=Windows CVE Version 0.4
 AppPublisher=NMSU/UIDAHO  CVE Project
-AppPublisherURL=http://www.cs.nmsu.edu/nmvcsc/
-AppSupportURL=http://www.cs.nmsu.edu/nmvcsc/
-AppUpdatesURL=http://www.cs.nmsu.edu/nmvcsc/
+AppPublisherURL=http://cve.sf.net/
+AppSupportURL=http://cve.sf.net/
+AppUpdatesURL=http://cve.sf.net/
 DefaultDirName=C:\Program Files\CVE
 DefaultGroupName=CVE
 AllowNoIcons=yes
@@ -22,11 +22,19 @@ Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "A
 Source: "\cve\bin\*.exe"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
 Source: "\cve\bin\*.dll"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
 Source: "\cve\bin\*.cmd"; DestDir: "{app}\bin"; CopyMode: alwaysoverwrite
-Source: "\cve\bin\wiconx.exe"; DestDir: "{app}"; CopyMode: alwaysoverwrite
+Source: "\cve\wiconx.exe"; DestDir: "{app}"; CopyMode: alwaysoverwrite
+Source: "\cve\libjpeg.6.dll"; DestDir: "{app}"; CopyMode: alwaysoverwrite
 
 Source: "\cve\dat\*.*"; DestDir: "{app}\dat"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\3dmodels\*.*"; DestDir: "{app}\dat\3dmodels"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\help\*.*"; DestDir: "{app}\dat\help"; CopyMode: alwaysoverwrite
+;;Source: "\cve\dat\users\tux\*.*"; DestDir: "{app}\dat\users\tux"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\users\tux\quests\*.*"; DestDir: "{app}\dat\users\tux\quests"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\users\dog\*.*"; DestDir: "{app}\dat\users\dog"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\users\sid\*.*"; DestDir: "{app}\dat\users\sid"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\users\tausha\*.*"; DestDir: "{app}\dat\users\tausha"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\users\guest\*.*"; DestDir: "{app}\dat\users\guest"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\users\cjeffery\*.*"; DestDir: "{app}\dat\users\cjeffery"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\images\*.*"; DestDir: "{app}\dat\images"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\images\letters\*.*"; DestDir: "{app}\dat\images\letters"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\textures\*.*"; DestDir: "{app}\dat\textures"; CopyMode: alwaysoverwrite
@@ -35,19 +43,15 @@ Source: "\cve\dat\nmsu\*.*"; DestDir: "{app}\dat\nmsu"; CopyMode: alwaysoverwrit
 Source: "\cve\dat\nmsu\agents\echo\*.*"; DestDir: "{app}\dat\nmsu\agents\echo"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\agents\gc\*.*"; DestDir: "{app}\dat\nmsu\agents\gc"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\agents\secretary\*.*"; DestDir: "{app}\dat\nmsu\agents\secretary"; CopyMode: alwaysoverwrite
-Source: "\cve\dat\nmsu\avatars\*.*"; DestDir: "{app}\dat\nmsu\avatars"; CopyMode: alwaysoverwrite
-Source: "\cve\dat\nmsu\edges\*.*"; DestDir: "{app}\dat\nmsu\edges"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\edges\*.dat"; DestDir: "{app}\dat\nmsu\edges"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\images\*.*"; DestDir: "{app}\dat\nmsu\images"; CopyMode: alwaysoverwrite
+Source: "\cve\dat\nmsu\nodes\*.dat"; DestDir: "{app}\dat\nmsu\nodes"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\sounds\*.*"; DestDir: "{app}\dat\nmsu\sounds"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\texsmall\*.*"; DestDir: "{app}\dat\nmsu\texsmall"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\nmsu\textures\*.*"; DestDir: "{app}\dat\nmsu\textures"; CopyMode: alwaysoverwrite
-Source: "\cve\dat\nmsu\textures\sh107\*.*"; DestDir: "{app}\dat\nmsu\textures\sh107"; CopyMode: alwaysoverwrite
-Source: "\cve\dat\nmsu\textures\sh113\*.*"; DestDir: "{app}\dat\nmsu\textures\sh113"; CopyMode: alwaysoverwrite
-Source: "\cve\dat\nmsu\textures\sh125\*.*"; DestDir: "{app}\dat\nmsu\textures\sh125"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\\nmsu\whiteboards\*.*"; DestDir: "{app}\dat\nmsu\whiteboards"; CopyMode: alwaysoverwrite
 
 Source: "\cve\dat\uidaho\*.*"; DestDir: "{app}\dat\uidaho"; CopyMode: alwaysoverwrite
-Source: "\cve\dat\uidaho\avatars\*.*"; DestDir: "{app}\dat\uidaho\avatars"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\edges\*.*"; DestDir: "{app}\dat\uidaho\edges"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\images\*.*"; DestDir: "{app}\dat\uidaho\images"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\room\basement\*.*"; DestDir: "{app}\dat\uidaho\room\basement"; CopyMode: alwaysoverwrite
@@ -71,18 +75,16 @@ Source: "\cve\dat\uidaho\room\jebstair\*.*"; DestDir: "{app}\dat\uidaho\room\jeb
 Source: "\cve\dat\uidaho\textures\*.*"; DestDir: "{app}\dat\uidaho\textures"; CopyMode: alwaysoverwrite
 Source: "\cve\dat\uidaho\users\guest\*.*"; DestDir: "{app}\dat\uidaho\users\guest"; CopyMode: alwaysoverwrite
 
-
-
 [INI]
-Filename: "{app}\WU.url"; Section: "InternetShortcut"; Key: "URL"; String: "http://www.cs.nmsu.edu/nmvcsc"
+Filename: "{app}\cve.url"; Section: "InternetShortcut"; Key: "URL"; String: "http://cve.sf.net"
 
 [Icons]
 Name: "{group}\Windows CVE"; Filename: "{app}\bin\cve.exe"
 Name: "{userdesktop}\Windows CVE"; Filename: "{app}\bin\cve.exe"; MinVersion: 4,4; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\bin\cve.exe"; Description: "Launch Windows Unicron"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\bin\cve.exe"; Description: "Launch Windows CVE"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-Type: files; Name: "{app}\WU.url"
+Type: files; Name: "{app}\cve.url"
 
