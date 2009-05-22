@@ -320,8 +320,11 @@ class Server(listen_UDP_sock,
 
             message := dynStHandler.getAdjDynamicState(Cmds,
                           map(currNodeName," ","-")||" "||
-                          map(currNodeName," ","-") ||
-                          " 1 1 1 1", driver.socket,driver.user)
+                          map(currNodeName," ","-") || " " ||
+			  savedPosition[1] || " " || savedPosition[3] || " " ||
+			  (savedPosition[1]+cos(savedPosition[4])) || " " ||
+			  (savedPosition[3]+sin(savedPosition[4])),
+			  driver.socket,driver.user)
 
             # We need to notify all actors in the current
             # node that the new user has arrived
@@ -517,6 +520,13 @@ class Server(listen_UDP_sock,
             "say":    { sendtoMany( sock, parsed[2], UserCmd, 1 )   }
             "users"   :{   sendtoOne(username, who_is_up(), "users", username)}
             "WEBopen" :{ Url_Send(sock, buffer) }
+
+# towards minigames as special collaborative sessions
+#	    "createsession": {
+#	       write(&errout, "the server received your session request.")
+#	       write("parsed ", image(parsed))
+#	       write("parsed[2] ", image(parsed[2]))
+#	       }
 
         #############################################
         ## Start Collaborative IDE commands
@@ -2634,7 +2644,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.26 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.27 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
