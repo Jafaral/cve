@@ -618,14 +618,24 @@ class Server(listen_UDP_sock,
               sendtoMany( sock, parsed[2], "switchobjectdown", 1 )
               write("entred down")
          }
-            "tell":   {
+
+	    "history":   {
+	       user_history(username, buffer)
+            }
+	    "tell":   {
                tell( username, buffer )
             }
             "npcmsg":   {
                npcmsg( username, buffer )
             }
-            "afk":    { Tsock_user[sock].set_afk()                }
-            "back":   { Tsock_user[sock].set_back()               }
+            "afk":    { 
+	       if Tsock_user[sock].set_afk() then
+		  sendtoMany( sock, "away", "afk", 1 )
+	       }
+            "back":   { 
+	       if Tsock_user[sock].set_back() then
+		  sendtoMany( sock, "back", "back", 1 )
+	       }
             "ignore": { UpdateIgnoreList(sock, parsed[2], 1)      }
             "allow":  { UpdateIgnoreList(sock, parsed[2], 2)      }
             "who":    { sendtoOne(username, who_is_up(), "say", username) }
@@ -1975,6 +1985,51 @@ end
           sendtoOne(sock_from, user_list , "vphone", sock_from)
    end
 
+   method get_offline_user_summary(username)
+      local fin, p, s
+      # open the summary file and get the old data
+      fin := open(USER_GLOBALPATH||PS||username||PS|| username ||
+		  "_summary.log", "r") | fail
+      p := stat(fin) | fail
+      s := reads(fin, p.size) | fail
+      close(fin)
+      return s
+   end
+
+#
+# history:  get the history for the requisted user (target) and send it to the source
+#
+   method user_history(source, args)
+      local target, message, rec_obj, params, act
+      
+      params := Cmds.SplitArgs(args)
+      target := params[2]
+      /target := source      
+      rec_obj := getUser(target)
+      
+      act := params[3]
+      /act := "user"
+      
+      case act of{
+	 "QuestActive" : {
+	    if \rec_obj then # the user is online so get his info
+	       message := rec_obj.get_active_quests()
+	    else
+	       message := "No active quests for : " || target
+	    }
+	 default :{
+	    if \rec_obj then # the user is online so get his info
+	       message := rec_obj.get_summary()
+	    else				# try offline
+	       message := get_offline_user_summary(target)
+	    } # default
+	 } # case
+      
+
+      /message := " history not available for: " || target
+      sendtoOne(source, message, "history", source)
+   end
+   
    #
    # tell: finds out which user you want to talk to and sends the message
    #
@@ -2202,8 +2257,11 @@ end
       case command of {
          "inform": {
             message := formulate_chat(buffer, command)
-         }
-         "say" | "tell" | "npcmsg": {
+	    }
+         "afk" | "back": {
+            message := formulate_chat(buffer, command, from_user)
+	    }
+         "say" | "tell" | "npcmsg" : {
             # is the user we are trying to talk to, ignoring us?
             if to_user.isIgnored(source) = 0 then
                return
@@ -2244,7 +2302,7 @@ end
       old_pos := 1
 
       case command of {
-         "say" | "tell" | "npcmsg":   { command2 := "\\" || command || " " ||
+         "say" | "tell" | "npcmsg" | "afk" | "back":   { command2 := "\\" || command || " " ||
                     (if \sender then (sender.name||":") else "") }
          "":      { command2 := "" }
          #"inform":{ command2 := "\\" || command }
@@ -2576,7 +2634,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.25 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.26 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

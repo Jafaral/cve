@@ -34,9 +34,12 @@ class User(name,
 	   active_quests_table,
 	   quests_path,
            isNPC,
+	   logins_count,
 	   login_time_stamp,
-	   afk_time_stamp,
-	   afk_duration
+	   afk_time_stamp,	# marks the start of the last afk
+	   afk_duration,	# afk time since login
+	   afk_duration_total,	# afk time since account creation
+	   time_in_cve_total	# time spent in the cve since account creation
            )
 
    #
@@ -316,6 +319,26 @@ class User(name,
       
    end
    
+   method get_active_quests()
+      local q, msg
+      msg := "" 
+      every q:=!active_quests_table do{
+	 msg ||:= "npc name      : " || q.npc_name || "\n" ||
+		  "quest title   : " || q.title ||  "\n" ||
+		  "quest started : " || q.qtime || " " || q.qdate || "\n-----\n" 
+	 }
+      if msg~=="" then{
+	 msg:= "============================================\n" ||
+	       *active_quests_table || " Active Quest Summary for user : " ||
+	       name || "\n" ||
+	       "--------------------------------------------\n" ||
+	        msg ||
+	       "============================================\n"
+		
+	 return msg
+      }
+   end
+   
    method clear_all_quests()
       active_quests_table := table()
       clear_quests( quests_path || ACTIVEQUESTS_DIR )
@@ -416,6 +439,7 @@ class User(name,
       if afk = 0 then{
 	 afk_time_stamp := &now
 	 afk := 1
+	 return
 	 }
    end
    
@@ -423,7 +447,57 @@ class User(name,
       if afk = 1 then{
 	 afk_duration := &now - afk_time_stamp
 	 afk:=0
+	 return
 	 }
+   end
+   
+   method load_summary()
+      local old_h:=0, old_m:=0, old_s:=0, line, fin, word
+      # open the summary file and get the old data
+      if fin := open(USER_GLOBALPATH||PS||name||PS|| name ||"_summary.log", "r") then{
+	 while line := read(fin) do{
+	    if line=="" then next
+	    line ? {
+	       if ="\t" then next
+	       word := map(tab(find(" ")))
+	       tab(find(":")+2)
+	       case word of{
+		  "logins" : {logins_count := integer(tab(many(&digits)))+1}
+		  "time"  : {
+		     old_h := integer(tab(many(&digits))) | 0
+		     tab(upto(&digits))
+		     old_m := integer(tab(many(&digits))) | 0
+		     tab(upto(&digits))
+		     old_s := integer(tab(many(&digits))) | 0
+		     time_in_cve_total := old_h*3600 + old_m*60 + old_s
+		     }
+		  "away"  : {
+		     old_h := integer(tab(many(&digits))) | 0
+		     tab(upto(&digits))
+		     old_m := integer(tab(many(&digits))) | 0
+		     tab(upto(&digits))
+		     old_s := integer(tab(many(&digits))) | 0
+		     afk_duration_total := old_h*3600 + old_m*60 + old_s
+		     }
+		  }# case
+	       }# line
+	    }# while      
+	 close(fin)
+	 }
+      else
+	 write(" It seems this is the first time to create summary for ", name)
+
+   end
+   
+   method seconds_to_clock(t)
+      local s , m , h
+      s := t % 60
+      m := (t/60) % 60      
+      h := t/3600
+      if s<10 then s:="0"||s
+      if m<10 then m:="0"||m
+	 
+      return  h || ":" || m || ":" || s 
    end
    
    #
@@ -432,58 +506,33 @@ class User(name,
    #(log handler does the logging)
    #
    method get_summary()
-      local fin, msg, h, m, s, t, line, old_logins:=0, old_time:=0, word,
-	 old_afk:=0, old_h:=0, old_m:=0, old_s:=0, afk_percent
-      
-      # open the summary file and get the old data
-      if fin := open(USER_GLOBALPATH||PS||name||PS|| name ||"_summary.log", "r") then{
-	 while line := read(fin) do{
-	    line ? {
-	       if ="\t" then next
-	       word := tab(find(" "))
-	       tab(find(":")+2)
-	       case word of{
-		  "logins" : {old_logins := integer(tab(many(&digits)))}
-		  "time"  : {
-		     old_h := integer(tab(many(&digits)))
-		     tab(upto(&digits))
-		     old_m := integer(tab(many(&digits)))
-		     tab(upto(&digits))
-		     old_s := integer(tab(many(&digits)))
-		  }
-		  "away"  : {old_afk := integer(tab(many(&digits))) }
-		  }# case
-	       }# line
-	    }# while      
-	 close(fin)
-	 }
-      else
-	 write(" It seems this is the first time to create summary for ", name)
-      
+      local msg, t, afk_percent
+ 
       t := &now - login_time_stamp
-      s := t % 60
-      m := (t/60) % 60      
-      h := t/3600
       afk_percent := integer((real(afk_duration)/t)*10000)/100
       
-      msg := "Activity summary for user : " || name || "\n" ||
-	     "Last updated on : " || &dateline || "\n" ||
-	     "logins : " || old_logins+1 || " times\n\n" ||
-	     "last login on :" || ctime(login_time_stamp) || "\n" ||
-	     "\ttime in the cve : " || 
-		h  || " hours, " || m  || " minutes and " || s ||  " seconds\n" ||
-	     "\taway from keyboard : " || (afk_duration) || " seconds (" || afk_percent || "% of the time)\n\n"
+      msg := "=====================================================\n" ||
+	     "Activity summary of user : " || name || "\n" ||
+	     "-----------------------------------------------------\n" ||
+	     "Last updated on : " || &dateline || "\n\n" ||
+	     "Logins count    : " || logins_count || " times\n\n" ||
+	     "Last login on   : " || ctime(login_time_stamp) || "\n" ||
+	     "\tTime in the cve    : " || seconds_to_clock(t)  || 
+		" (hours:minutes:seconds)\n" ||
+	     "\tAway from keyboard : " || seconds_to_clock(afk_duration) ||
+		" (" || afk_percent || "% of the time)\n" ||
+	     "\tActive : " || seconds_to_clock(t-afk_duration) || "\n\n"
 	     
-      t +:= (old_h*3600+old_m*60+old_s)
-      s := t % 60
-      m := (t/60) % 60      
-      h := t/3600
-      afk_percent := integer((real(afk_duration+old_afk)/t)*10000)/100
+      t +:= time_in_cve_total
+      afk_percent := integer((real(afk_duration+afk_duration_total)/t)*10000)/100
       
-      msg ||:= "time in the cve (total) : " || 
-		  h  || " hours, " || m  || " minutes and " || s ||  " seconds\n" ||
-	       "away from keyboard (total) : " || (afk_duration) || " seconds (" || afk_percent || "% of the time)\n"
-
+      msg ||:= "Time in the cve (total)    : " || seconds_to_clock(t) || 
+		  " (hours:minutes:seconds)\n" ||
+	       "Away from keyboard (total) : " || 
+		  seconds_to_clock(afk_duration+afk_duration_total) || " ("  ||
+		  afk_percent || "% of the time)\n" ||
+	       "Active : " || seconds_to_clock(t-afk_duration-afk_duration_total) ||
+	       "\n=====================================================\n" 
 	     
       return msg
    end
@@ -493,7 +542,9 @@ class User(name,
       self.cveBuilder := cveBuilder
       isLoggedIn := afk := 0
       afk_duration := 0
- 
+      afk_duration_total := 0
+      time_in_cve_total := 0
+      logins_count := 1 
       groups := table()
       position := IgnoreList := list()
       def_cmd := def_user := def_group := ""
@@ -503,6 +554,7 @@ class User(name,
       state_f := USER_LOCALPATH||PS||name||PS||name||".state"
       reg_f := USER_GLOBALPATH||PS||name||PS||name||".reg"
       loadState()
+      load_summary()
       IP:=""
       VoicePort := 5000
       isNPC := \isNPC_in | "user"      
