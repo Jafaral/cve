@@ -1,4 +1,5 @@
 $include "../defaults.icn"
+$include "guih.icn"
 
 #
 # class: avatar
@@ -38,7 +39,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    moveuidbody,
 
    last_active_time,
-   my_status,		# "navigate" , "quest, "afk", 
+   activity_status,		# "navigate" , "quest, "afk", 
 
    isNPC,
    NPCQuestWS,
@@ -125,19 +126,30 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       last_active_time := &now
    end
    
-   method report_my_status()
+   method set_activity_status(s)
+      if activity_status~==s then{
+	 activity_status := s
+	 last_active_time := &now
+	 if s=="afk" then
+	    view.change_status_user_usertab(a_name, ": away")
+	 else
+	    view.change_status_user_usertab(a_name, " ")
+      }
+   end
+   
+   method report_activity_status()
       local t
       t:=&now
-      if t - last_active_time > 30 then{	 
-	 my_status := "afk"
+      if t - last_active_time > 30 then{ 
+	 activity_status := "afk"
 	 session.Write("\\afk")
       }
       else{
-	 my_status := "navigate"
+	 activity_status := "navigate"
 	 session.Write("\\back")
       }
       
-      #world.nsh_dialog.write_to_chat_win(" my status:" || my_status)
+      #world.nsh_dialog.write_to_chat_win(" my status:" || activity_status)
    end
 
    method derender()
@@ -385,22 +397,37 @@ method on3d_avatar()
 end
 
 method on3d_avatar_right()
-#	if \pop3D then{
-#	   if \(pop3D.is_open) then  pop3D.dispose()
-#	   pop3D := &null
-#	}
+   local m, s, t
+	if \pop3D then{
+	   if \(pop3D.is_open) then  pop3D.dispose()
+	   pop3D := &null
+	}
 
-#   /pop3D := PopupMenu3D()
-#   pop3D.is_ready := 1
-#   pop3D.add_menu_item(" This is "  || a_name)
-#   pop3D.add_menu_item("invite ", self, "invite" )
-#   pop3D.add_menu_item("join group" )
+   /pop3D := PopupMenu3D()
+   pop3D.is_ready := 1
+   pop3D.add_menu_item("Tell "  || a_name || " Hello")
+   if activity_status=="afk" then{
+      t:=&now - last_active_time
+      m := t / 60
+      s := t % 60
+      if m<10 then m:="0"||m
+	 if s<10 then s:="0"||s
+	    pop3D.add_menu_item("Away for " ||m||":"||s )
+      }   
+   pop3D.add_menu_item("History ", self, "on_history" )
+   pop3D.add_menu_item("Active Quests ", self, "on_active_quests" )
+   
 end
 
-method invite(e)
-   world.nsh_dialog.write_to_chat_win(" sending inivitation to : ", image(a_name) )
+method on_active_quests(e)
+   world.nsh_dialog.write_to_chat_win("\\history " || a_name || " QuestActive" )
+   session.Write("\\history " || a_name || " QuestActive")
 end
 
+method on_history(e)
+   world.nsh_dialog.write_to_chat_win("\\history " || a_name )
+   session.Write("\\history " || a_name)
+end
 
 #
 # 3D selection event handling, click on npc halo
@@ -410,9 +437,9 @@ method on3d_npchalo()
 end
 
 method on3d_npchalo_right()
-   #on3d_avatar_right()
-   #pop3D.add_separator()
-   #pop3D.add_menu_item("invite ", self, "invite" )   
+   on3d_avatar_right()
+   pop3D.add_separator()
+   pop3D.add_menu_item("history ", self, "on_history" )   
 end
 
 method on3d_dragnpchalo()
@@ -447,8 +474,8 @@ method renderHalo()
          WAttrib("texmode=off")
 	 select_id := select3D.selectable("npchalo", "on3d_npchalo",
 					   select3D.LEFT_CLICK, self)
-	 #select3D.add_action(select_id, "on3d_dragnpchalo",
-	#		      select3D.LEFT_DRAG, self)
+	 select3D.add_action(select_id, "on3d_dragnpchalo",
+			      select3D.LEFT_DRAG, self)
 	 
 	 select3D.add_action(select_id, "on3d_npchalo_right",
 					select3D.RIGHT_CLICK, self)      
@@ -1246,10 +1273,10 @@ $endif
    /currObjsID := 0
    
    last_active_time := &now
-   my_status := "navigate"
+   activity_status := "navigate"
    
    if uid==world.userId then{		# This is my avatar
-      world.nsh_dialog.avatar_status_ticker.connect(self, "report_my_status", TICK_EVENT)
+      world.nsh_dialog.avatar_status_ticker.connect(self, "report_activity_status", TICK_EVENT)
       world.nsh_dialog.avatar_status_ticker.start(30000)
       }
 

@@ -187,6 +187,21 @@ method get_quest(npc_name, pagelink, is_active_quest)
    return quest
 end
 
+# 
+# assumes a string scanning environment
+# string of the form   " user: pla pla pla "
+# returns "user" and leaves the pos at p right after :
+#
+method parse_username()
+   local username
+
+   tab(many(' '))
+   if \(username := tab(find(":"))) then{
+      move(1)
+      tab(many(' '))
+      return username
+      }
+end
 
 method do_netline(buffer)
    local TupdatedAvatars := table(), TupdatedNodes := table(), userarglist
@@ -325,21 +340,26 @@ method do_netline(buffer)
 	 }
       "dat": {
           DAT := parsed[2]
-	  write(" Dispatch is HERE :",image(DAT))
           world.change_world_model(DAT)
           }
       "delavatar": {
          if *parsed[2] > 0 then  {  world.avatar_delete( parsed[2] ) }
          }
 
+      "afk"|"back" : {
+	 parsed[2] ? {
+	    if \(msg_from := parse_username()) then{
+	       if \(avat := world.get_avatar(msg_from) ) then
+		  avat.set_activity_status(UserCmd)
+	       }
+	    } # parsed[2]
+	 }
+      "history"    : { world.nsh_dialog.write_to_chat_win(parsed[2] ) }
       "say"    : { world.nsh_dialog.write_to_chat_win(parsed[2] ) }
       "tell"    : {
           parsed[2] ? {
-             tab(many(' '))
-             if \(msg_from := tab(find(":"))) then{
+	     if \(msg_from := parse_username()) then{
 		# someone (msg_from) is telling me something (msg_in)
-                move(1)
-                tab(many(' '))
                 msg_in := msg_from ||" whispers: "|| tab(0)
                 }
              else 					# Am I telling myself!!
@@ -349,10 +369,7 @@ method do_netline(buffer)
        }
       "npcmsg"    : {
           parsed[2] ? {
-             tab(many(' '))
-             if \(msg_from := tab(find(":"))) then {
-                move(1)
-                tab(many(' '))
+	     if \(msg_from := parse_username()) then {
 		if ="Quest " then {
 		   if ="Title(" then {	# we have a quest title in this msg
 		      quest_title := tab(find(")"))
@@ -1054,16 +1071,17 @@ end
 	}
      -215 | -211 :  lookdelta := 0
      &lpress:{
-	#if /subwin_in3D then{
+	if /subwin_in3D then{
 	   #subwin_in3D := SubWin_in3D()
 	   #subwin_in3D.set_size(100, 100)
-	   #subwin_in3D.popup_and_stay()	   
-	   #}
+	   #subwin_in3D.popup_and_stay()
+	   
+	   }
 	
-	#if \pop3D then{
-	#   if \(pop3D.is_open) then  pop3D.dispose()
-	#   pop3D := &null
-	#}
+	if \pop3D then{
+	   if \(pop3D.is_open) then  pop3D.dispose()
+	   pop3D := &null
+	}
        
         if (not &pick) | /&pick then fail
 	picked_object := &pick
@@ -1099,16 +1117,16 @@ end
      &ldrag: next # drag in 3D window skipped for now
      &lrelease: next # release in 3D window skipped for now
      &rpress:{
-	#if \pop3D & /pop3D.is_ready then{
-	#   if \(pop3D.is_open) then  pop3D.dispose()
-	#   pop3D := &null
-	#}
+	if \pop3D & /pop3D.is_ready then{
+	   if \(pop3D.is_open) then  pop3D.dispose()
+	   pop3D := &null
+	}
 	
 	
-	#if \pop3D then{
-	#   pop3D.is_ready := &null
-	#   pop3D.popup()
-	#   }
+	if \pop3D then{
+	   pop3D.is_ready := &null
+	   pop3D.popup()
+	   }
 	
         }
      -12: next # skip CVE update on plain-old mouse move events
@@ -1143,21 +1161,19 @@ end
       every put(connections, !dialogwins | !subwins | !nets | !ptys)
                                         #| key(whiteboards))
 
-      #av_user := world.get_user_avatar() 
-
       while \r.is_open do {
 	 if *(L := select(connections,1)) > 0 then {
 	    every x := !L do {
 	       if member(subwins, x) then {
 		  &window := x
 		  do_cve_event()
-		  if \(av_user := world.get_user_avatar() ) then
+		  if \(av_user := world.get_avatar() ) then
 		     av_user.update_active_time()
 		  break next
 		  }
 	       else if member(dialogwins, x) then {
 		  do_event()
-		  if \(av_user := world.get_user_avatar() ) then
+		  if \(av_user := world.get_avatar() ) then
 		     av_user.update_active_time()
 		  break next
 		  }
