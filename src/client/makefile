@@ -4,7 +4,7 @@ include ../../makedefs
 # makefile for the CVE client
 
 UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
-	nshdlg.u texture.u \
+	nshdlg.u texture.u pop3Ddlg.u \
 	cSceneGr.u dispatch.u subwin3d.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	version.u mapimage.u penguin.u dog.u \
@@ -29,7 +29,7 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Elevator.u ../model/Object3D.u
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
-	texture.icn \
+	texture.icn pop3Ddlg.icn \
 	cSceneGr.icn dispatch.icn subwin3d.icn ../CVESceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
@@ -86,8 +86,11 @@ nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u questdlg.
 ProjectMenubar.u: ProjectMenubar.icn 
 	$(UC) -c -u ProjectMenubar
 
-dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u 
+dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u pop3Ddlg.u
 	$(UC) -c -u dispatch
+
+pop3Ddlg.u: pop3Ddlg.icn
+	 $(UC) -c -u pop3Ddlg
 
 subwin3d.u: subwin3d.icn
 	$(UC) -c -u subwin3d
