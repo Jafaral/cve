@@ -829,6 +829,7 @@ end
 method on_new_UniconProject(ev)
    local newUPro, pname
    projectname := view.uide.ProjectSave()
+
    if \projectname then {
       newUPro := UProject(projectname)
       newUPro.show_modal()
@@ -923,7 +924,9 @@ method on_make_compile_Project()
    else if \projecttype == "Unicon" then {
       chdir(filedirectory)
       system("make deps")
-      system("make"||" > "||wiconlog||" 2>&1",lst,1)
+      system("make -f "||pname2||"_uprjMakefile")
+      #||" > "||wiconlog||" 2>&1",lst,1)
+      #system("make"||" > "||wiconlog||" 2>&1",lst,1)
       view.uide.showanyerror(wiconlog, lst)
     }
    fileCompiled := "TRUE"
@@ -973,7 +976,9 @@ $ifdef _UNIX
 	 else #just run without "console || ..."
             system(pname2)
 $else
-         system(console||" ./"||"UProject")
+         #system("UProject.exe" || " >& " ||"cmd"||" > "||wiconlog||" 2>&1",lst,1)
+         system("UProject.exe >& cmd"||" > "||wiconlog||" 2>&1",lst,1)
+         view.uide.showanyerror(wiconlog, lst)
 $endif
     }
 end
