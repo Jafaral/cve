@@ -1288,7 +1288,13 @@ end
 
       r := users_tree.get_root_node()
       node := Node("label="||userid)
-
+      if \is_standalone = 1 then {
+         node.set_bmps([editorimgs("busy"),
+                        editorimgs("busy"),
+                        editorimgs("busy")])
+         r.add(node)
+         }
+      else {
       if (showonline_checked % 2) ~= 0 then {
          if session.isuser(userid) then {
             if \ustat == "Busy/Away" then
@@ -1339,6 +1345,7 @@ end
                               editorimgs("offlineuser")])
             r.add(node)
             }
+         }
          }
       users_tree.expand()
    end
@@ -1483,6 +1490,7 @@ $endif
       ustatus := user_status_ddl.selection_list[user_status_ddl.get_selection()]
       write("ustatus ", image(ustatus))
       users_tree.set_root_node(&null)
+      if \is_standalone = 1 then ustatus := "offlineuser"
       all_users(ustatus)
       users_tree.tree_structure_changed()
    end
