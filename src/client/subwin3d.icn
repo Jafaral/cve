@@ -34,9 +34,18 @@ initial real_wattrib := proc("WAttrib", 0)
    if type(argv[1]) == "window" then {
       win := pop(argv)
       }
-   else if type(argv[1]) ~== "string" then
-      write("argtype was :", type(argv[1]))
-   else win := &window
+   else if type(argv[1]) == "null" then {
+      if /&window then stop("can't default window in WAttrib()")
+      win := &window
+      pop(argv)
+      }
+   else if type(argv[1]) ~== "string" then {
+      stop("WAttrib(): arg1 type was:", type(argv[1]))
+      }
+   else {
+      if /&window then stop("can't default window in WAttrib()")
+      win := &window
+   }
 
    if  find("=", argv[1]) & member(\subwins3d, win) then {
       L := WindowContents(win)
