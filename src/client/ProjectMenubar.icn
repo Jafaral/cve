@@ -235,6 +235,7 @@ class ProjectMenubar(new_Project,
          view.restore_3DView()
    end
 
+   #not used, but keeped here for possible future use
    method on_ivib(ev)
    local L := []
    if view.editor_tab()==="yes" then {
@@ -877,77 +878,77 @@ $endif
    method on_activity_summary()
       session.Write("\\history " || view.user_me)
    end
-#
-# Method on_make_compile_Project; it allows making 
-# or compiling the project depending of its type(C/C++,
-# Java or Unicon)
-#
-method on_make_compile_Project()
-   local console, pname, pname2
-   lst :=[]
-   pname := view.uide.CurrentTabItem().label
-   pname2 := pname[1:*pname-4]
-
-   $ifdef _UNIX
-      console:="konsole --vt_sz 70x18 " 
-   $else # implies Windows for now
-      console:="cmd "
-   $endif
-
-   if \projecttype == "Java" then {
-      chdir(filedirectory)
-      javaProject.CompileJava()
-    }
-   else if \projecttype == "CPP" then {
-      chdir(filedirectory)
-      system("make -f "||pname2||"_uprjMakefile"||" > "||wiconlog||" 2>&1",
-	     lst,1)
-      view.uide.showanyerror(wiconlog, lst)
-    }
-   else if \projecttype == "Unicon" then {
-      chdir(filedirectory)
-      system("make deps")
-      system("make"||" > "||wiconlog||" 2>&1",lst,1)
-      view.uide.showanyerror(wiconlog, lst)
-    }
-   fileCompiled := "TRUE"
-end
-
-method on_run_project()
-   local console, cmd, pname, pname2
-   lst :=[]
-   pname := view.uide.CurrentTabItem().label
-   pname2 := pname[1:*pname-4]||".exe"
+   #
+   # Method on_make_compile_Project; it allows making 
+   # or compiling the project depending of its type(C/C++,
+   # Java or Unicon)
+   #
+   method on_make_compile_Project()
+      local console, pname, pname2
+      lst :=[]
+      pname := view.uide.CurrentTabItem().label
+      pname2 := pname[1:*pname-4]
 
 $ifdef _UNIX
       console:="konsole --vt_sz 70x18 " 
 $else # implies Windows for now
       console:="cmd "
 $endif
-   if \projecttype == "Java" then {   #run java projects
-      chdir(filedirectory)
-      javaProject.RunJava(mFile)
-    }
-   else if \projecttype == "CPP" then { #run cpp projects
-      chdir(filedirectory)
-      if \needConsole == "TRUE" then {
+
+      if \projecttype == "Java" then {
+         chdir(filedirectory)
+         javaProject.CompileJava()
+         }
+      else if \projecttype == "CPP" then {
+         chdir(filedirectory)
+         system("make -f "||pname2||"_uprjMakefile"||" > "||
+                wiconlog||" 2>&1",lst,1)
+         view.uide.showanyerror(wiconlog, lst)
+         }
+      else if \projecttype == "Unicon" then {
+         chdir(filedirectory)
+         system("make deps")
+         system("make"||" > "||wiconlog||" 2>&1",lst,1)
+         view.uide.showanyerror(wiconlog, lst)
+         }
+      fileCompiled := "TRUE"
+   end
+
+   method on_run_project()
+      local console, cmd, pname, pname2
+      lst :=[]
+      pname := view.uide.CurrentTabItem().label
+      pname2 := pname[1:*pname-4]||".exe"
+
 $ifdef _UNIX
-	 # path search, see if xterm exists on path, use it
-         if pathfind("xterm", getenv("PATH")) then {
-            console :="xterm -hold -e "
-            system(console||pname2)
-          }
-	 else #just run without "console || ..."
-            system(pname2)
-$else
-         system(console||pname2)
+      console:="konsole --vt_sz 70x18 " 
+$else # implies Windows for now
+      console:="cmd "
 $endif
-	 }
-      else
-         system(pname2||" > "||wiconlog||" 2>&1",lst,1)
-    }
-   else if \projecttype == "Unicon" then { #run unicon projects
-      chdir(filedirectory)
+      if \projecttype == "Java" then {   #run java projects
+         chdir(filedirectory)
+         javaProject.RunJava(mFile)
+         }
+      else if \projecttype == "CPP" then { #run cpp projects
+         chdir(filedirectory)
+         if \needConsole == "TRUE" then {
+$ifdef _UNIX
+	    # path search, see if xterm exists on path, use it
+            if pathfind("xterm", getenv("PATH")) then {
+               console :="xterm -hold -e "
+               system(console||pname2)
+               }
+	    else #just run without "console || ..."
+               system(pname2)
+$else
+            system(console||pname2)
+$endif
+	    }
+         else
+            system(pname2||" > "||wiconlog||" 2>&1",lst,1)
+         }
+      else if \projecttype == "Unicon" then { #run unicon projects
+         chdir(filedirectory)
 $ifdef _UNIX
 	 # path search, see if xterm exists on path, use it
          if pathfind("xterm", getenv("PATH")) then {
@@ -957,66 +958,63 @@ $ifdef _UNIX
 	 else #just run without "console || ..."
             system(pname2)
 $else
-         #system("UProject.exe" || " >& " ||"cmd"||" > "||wiconlog||" 2>&1",lst,1)
          system("UProject.exe >& cmd"||" > "||wiconlog||" 2>&1",lst,1)
          view.uide.showanyerror(wiconlog, lst)
 $endif
-    }
-end
+      }
+   end
 
-method on_make_clean()
-   local pname, pname2
-   lst :=[]
-   pname := view.uide.CurrentTabItem().label
-   pname2 := pname[1:*pname-4]||".exe"
+   method on_make_clean()
+      local pname, pname2
+      lst :=[]
+      pname := view.uide.CurrentTabItem().label
+      pname2 := pname[1:*pname-4]||".exe"
 
-   if (projectCreated | projectOpened) == "TRUE" then {
-      if \projecttype == "Java" then {
-         chdir(filedirectory)
-         system("rm *.class"||" &> "||"output.txt"||" 2>&1",lst,1)
-         wiconlog:="output.txt"
-       }
-      else if \projecttype == "CPP" then {
-         chdir(filedirectory)
-         system("make -f "||pname2||"_uprjMakefile clean"||" > "||wiconlog||
-		" 2>&1",lst,1)
-       }
-      else if \projecttype == "Unicon" then {
-         chdir(filedirectory)
-         system("make clean"||" > "||wiconlog||" 2>&1",lst,1)
-       }
-      view.uide.showanyerror(wiconlog, lst)
-    }
-   else on_project_check()
-end
+      if (projectCreated | projectOpened) == "TRUE" then {
+         if \projecttype == "Java" then {
+            chdir(filedirectory)
+            system("rm *.class"||" &> "||"output.txt"||" 2>&1",lst,1)
+            wiconlog:="output.txt"
+            }
+         else if \projecttype == "CPP" then {
+            chdir(filedirectory)
+            system("make -f "||pname2||"_uprjMakefile clean"||" > "||
+                   wiconlog||" 2>&1",lst,1)
+            }
+         else if \projecttype == "Unicon" then {
+            chdir(filedirectory)
+            system("make clean"||" > "||wiconlog||" 2>&1",lst,1)
+            }
+         view.uide.showanyerror(wiconlog, lst)
+         }
+      else on_project_check()
+   end
 
-method on_make_clean_all()
-   local pname, pname2
-   lst :=[]
-   pname := view.uide.CurrentTabItem().label
-   pname2 := pname[1:*pname-4] || ".exe"
+   method on_make_clean_all()
+      local pname, pname2
+      lst :=[]
+      pname := view.uide.CurrentTabItem().label
+      pname2 := pname[1:*pname-4] || ".exe"
 
-   if projectCreated == "TRUE" then {
-      if \projecttype == "Java" then {
-         chdir(filedirectory)
-         system("rm *.class"|" &> "||"output.txt"||" 2>&1",lst,1)
-         wiconlog:="output.txt"
-       }
-      else if \projecttype == "CPP" then {
-         chdir(filedirectory)
-         system("make -f "||pname2||"_uprjMakefile cleanall"||" > "||wiconlog||
-		" 2>&1",lst,1)
-       }
-      else if \projecttype == "Unicon" then {
-         chdir(filedirectory)
-         system("make clean"||" > "||wiconlog||" 2>&1",lst,1)
-       }
-      view.uide.showanyerror(wiconlog, lst)
-    }
-   else on_project_check()
-end
-
-
+      if projectCreated == "TRUE" then {
+         if \projecttype == "Java" then {
+            chdir(filedirectory)
+            system("rm *.class"|" &> "||"output.txt"||" 2>&1",lst,1)
+            wiconlog:="output.txt"
+            }
+         else if \projecttype == "CPP" then {
+            chdir(filedirectory)
+            system("make -f "||pname2||"_uprjMakefile cleanall"||" > "||
+                   wiconlog||" 2>&1",lst,1)
+            }
+         else if \projecttype == "Unicon" then {
+            chdir(filedirectory)
+            system("make clean"||" > "||wiconlog||" 2>&1",lst,1)
+            }
+         view.uide.showanyerror(wiconlog, lst)
+         }
+      else on_project_check()
+   end
 
    ########## Avatar Creation Methods ##########
 
@@ -1056,368 +1054,364 @@ end
       insert_menu.clear_is_shaded()
    end
 
-method Menu_Bar()
-    menu_bar_1 := MenuBar()
-    menu_bar_1.set_pos("0", "0")
-    menu_bar_1.set_size("100%", "4.5%")
-    menu_bar_1.set_attribs("bg=very light whitish gray",
+   method Menu_Bar()
+      menu_bar_1 := MenuBar()
+      menu_bar_1.set_pos("0", "0")
+      menu_bar_1.set_size("100%", "4.5%")
+      menu_bar_1.set_attribs("bg=very light whitish gray",
 			   "font=sans,bold,15", "resize=on")
-    menu_1 := Menu()
-    menu_1.set_label("File")
-    new_file := TextMenuItem()
-    new_file.set_label("New")
-    new_file.connect(self, "on_new_file", ACTION_EVENT)
-    new_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~>>>>>>>>>~~~~~~~>6666666>>~~~~~~>6666666>`>~~~~~>6666666>>>>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>>>>>>>>>>>>~~~~~~~~~~~~~~~~~~")
-    menu_1.add(new_file)
-    open_file := TextMenuItem()
-    open_file.set_label("Open")
-    open_file.connect(self, "on_open_file", ACTION_EVENT)
-    open_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>~~~~~~~~~~~~>~~~>~>~~~~~~~~~~~~~~>>~~>>>~~~~~~~~>>>~>`6`>>>>>>>~~~~~>6`6`6`6`6>~~~~~>`6`6`6`6`>~~~~~>6`6`>>>>>>>>>>>>`6`><<<<<<<<<>~>6`><<<<<<<<<>~~>`><<<<<<<<<>~~~>><<<<<<<<<>~~~~>>>>>>>>>>>~~~~~~~~~~~~~~~~~~~~~")
-    menu_1.add(open_file)
-    open_web := TextMenuItem()
-    open_web.set_label("Open Web")
-    open_web.connect(self, "on_open_web", ACTION_EVENT)
-    menu_1.add(open_web)
-    close_file := TextMenuItem()
-    close_file.set_label("Close")
-    close_file.connect(self, "on_close_file", ACTION_EVENT)
-    close_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~>>>>>>>>>~~~~~~AA6666666>>~A~~~AAAA66666>AA~~~~~AAAA6666AA>>~~~~>6AAA66AA66>~~~~>66AAAAA666>~~~~>666AAA6666>~~~~>66AAAAA666>~~~~>6AAA66AA66>~~~~>AAA6666AA6>~~~~AAA666666A6>~~~~AAA6666666A>~~~~>A666666666>~~~~>>>>>>>>>>>A~~~~~~~~~~~~~~~~~~")
-    menu_1.add(close_file)
-    print_file := TextMenuItem()
-    print_file.set_label("Print")
-    print_file.connect(self, "on_print_file", ACTION_EVENT)
-    print_file.set_img_left("16,c1,666<111111111<66666<122222221<66666<255555552<66666<2<<<<<<<2<66666<133333<<2<66666<133333<<2<66666<255555552<66666<255555552<66666<133333<52<66<<<22555555522<<12333<<<<<<<333212<<<2222222<<<212<<<<<<<<<<<<<212<<<<<<<<<<<<<2223<<<<<<<<<<432<<2222222222222<")
-    menu_1.add(print_file)
-    save_file := TextMenuItem()
-    save_file.set_label("Save")
-    save_file.connect(self, "on_save_file", ACTION_EVENT)
-    save_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~>`>66666666>6>~~>`>66666666>>>~~>`>66666666>`>~~>`>66666666>`>~~>`>66666666>`>~~>`>66666666>`>~~>``>>>>>>>>``>~~>````````````>~~>```>>>>>>>``>~~>``>>>>>>66>`>~~>``>>>>>>66>`>~~>``>>>>>>66>`>~~~>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
-    menu_1.add(save_file)
-    saveas_file := TextMenuItem()
-    saveas_file.set_label("Save As")
-    saveas_file.connect(self, "on_saveas_file", ACTION_EVENT)
-    saveas_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>~~~~~~~~>666666>>~~~~~~~>666666>>>~~~~~~>66666666>~~~~~~>666>>>>>>>>>>~~>666>`>6666>6>~~>666>`>6666>>>~~>666>`>6666>`>~~>666>``>>>>``>~~>666>````````>~~>666>``>>>>``>~~>>>>>`>>>>6>`>~~~~~~>`>>>>6>`>~~~~~~~>>>>>>>>>~~~~~~~~~~~~~~~~~")
-    menu_1.add(saveas_file)
-    text_menu_item_3 := TextMenuItem()
-    text_menu_item_3.set_label("Save Chatwin Transcript")
-    text_menu_item_3.connect(self, "on_save_transcript", ACTION_EVENT)
-    text_menu_item_3.set_img_left("15,c1,iiiiiiiiii66666i66666666iii666i66666666iii666i66iiii66iiii66i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<iiiiiiiiiiiii<<6<<<<<<<<<<<<<<6<<<<<<<<<<<<<<")
-    menu_1.add(text_menu_item_3)
-    text_menu_item_4 := TextMenuItem()
-    text_menu_item_4.set_label("Save 3D Screenshot")
-    text_menu_item_4.connect(self, "on_save_screenshot", ACTION_EVENT)
-    text_menu_item_4.set_img_left("16,c1,5555555555555555555555555555555555555530035555555500530660350055500000000000000550666000000666055066003333006605503303653330330550330353333033055033033333303305503300333300330553000000000000355555553003555555555555555555555555555555555555555555555555555555")
-    menu_1.add(text_menu_item_4)
-    ivib := TextMenuItem()
-    ivib.set_label("Ivib")
-    ivib.connect(self, "on_ivib", ACTION_EVENT)
-    menu_1.add(ivib)
-    exit_menu_item := TextMenuItem()
-    exit_menu_item.set_label("Exit")
-    exit_menu_item.connect(self, "on_exit", ACTION_EVENT)
-    menu_1.add(exit_menu_item)
-    menu_bar_1.add(menu_1)
-    menu_11 := Menu()
-    menu_11.set_label("Edit")
-    undo := TextMenuItem()
-    undo.set_label("Undo")
-    undo.connect(self, "on_undo", ACTION_EVENT)
-    undo.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>>>~~~~~~~~~~>>>>>>>~~~~~~~~>>>~~~>>>~~~~~~>>>~~~~~>>>~~~~~>>~~~~~~~>>~~~>~>>~>~~~~~>>~~~~>>>>~~~~~~>>~~~~~>>~~~~~~>>>~~~~~~~~~~~~>>>~~~~~~~~~>>>>>>~~~~~~~~~~>>>>>~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~")
-    menu_11.add(undo)
-    redo := TextMenuItem()
-    redo.set_label("redo")
-    redo.connect(self, "on_redo", ACTION_EVENT)
-    redo.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>>>~~~~~~~~~~>>>>>>>~~~~~~~~>>>~~~>>>~~~~~~>>>~~~~~>>>~~~~~>>~~~~~~~>>~~~~~>>~~~~~>~>>~>~~~>>~~~~~~>>>>~~~~>>>~~~~~~>>~~~~~~>>>~~~~~~~~~~~~~~>>>>>>~~~~~~~~~~~~>>>>>~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~")
-    menu_11.add(redo)
-    menu_separator_1 := MenuSeparator()
-    menu_separator_1.set_is_shaded()
-    menu_11.add(menu_separator_1)
-    cut := TextMenuItem()
-    cut.set_label("Cut")
-    cut.connect(self, "on_cut", ACTION_EVENT)
-    cut.set_img_left("16,c1,~~~~v~~~~~v~~~~~~~~~v~~~~~v~~~~~~~~~~v~~~v~~~~~~~~~~~v~~~v~~~~~~~~~~~v~~~v~~~~~~~~~~~~v~v~~~~~~~~~~~~~v~v~~~~~~~~~~~~~~I~~~~~~~~~~~~~~VVV~~~~~~~~~~~~~V~VVV~~~~~~~~~VVV~V~~V~~~~~~~V~~V~V~~V~~~~~~~V~~V~V~~V~~~~~~~V~~V~~VV~~~~~~~~~VV~~~~~~~~~~~~~~~~~~~~~~~~~~")
-    menu_11.add(cut)
-    copy := TextMenuItem()
-    copy.set_label("Copy")
-    copy.connect(self, "on_copy", ACTION_EVENT)
-    copy.set_img_left("16,c1,~~~~~~~~~~~~~~~~vvvvvv~~~~~~~~~~v6666vv~~~~~~~~~v6<<6v6v~~~~~~~~v6666v>>>>>>~~~~v6<<<6>6666>>~~~v66666>6``6>6>~~v6<<<<>6666>>>>~v66666>6```666>~v6<<<<>6666666>~v66666>6`````6>~vvvvvv>6666666>~~~~~~~>6`````6>~~~~~~~>6666666>~~~~~~~>>>>>>>>>~~~~~~~~~~~~~~~~~")
-    menu_11.add(copy)
-    paste := TextMenuItem()
-    paste.set_label("Paste")
-    paste.connect(self, "on_paste", ACTION_EVENT)
-    paste.set_img_left("18,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>>>>~~~~~~~~~~~~>4565>~~~~~~~~~~~>>>>>>>>~~~~~~~~~>56566665>~~~~~~~~>55555654>~~~~~>>>>55555655>~~~~>566G05555654>~~~>>>>4650555655>~~~>4440J6G455654>~~~>5505045>55655>~~~>4>60>>6>55654>~~~~>60>5>5455655>~~~>60>65>>555654>~~>60~>>>>5555655>~4>0~~~~>44444444>>>~~~~~~~>>>>>>>>~ii<i<<~~~~~~~~~~~~")
-    menu_11.add(paste)
-    select_all := TextMenuItem()
-    select_all.set_label("Select All")
-    select_all.connect(self, "on_select_all", ACTION_EVENT)
-    menu_11.add(select_all)
-    findv := TextMenuItem()
-    findv.set_label("Find")
-    findv.connect(self, "on_find", ACTION_EVENT)
-    findv.set_img_left("16,c1,5554>>5554>>5555555>6V555>6V55555544>))544>))5555546<>V546<4V555554>>))>>>>)V55554665>V)>665>V55<>654>V(>554>V454>>))VVV>>))Vv)546554V555>55<>)54654>V555>55<>)54654>V555>55<>)54654>V555>554>V5>>)))V555>>>))v5555555555555555555555555555555555555555555555555")
-    menu_11.add(findv)
-    findnext := TextMenuItem()
-    findnext.set_label("Find Next")
-    findnext.connect(self, "on_find_next", ACTION_EVENT)
-    findnext.set_img_left("16,c1,554>>54>>555555555464546)555555555454446)<555555544>4>>4>>555555546<>V)6<)555555546<)v)6<)5555554>>>>v>4>>)55555>56<>5><54v55555>56<>5)(54v55555>vvvv5vvvvv5555555555555555555555555555555ii555555555555555ij>55555)5)5VV>>>V))555555555555V))555555555555>>5555")
-    menu_11.add(findnext)
-    replace := TextMenuItem()
-    replace.set_label("Replace")
-    replace.connect(self, "on_replace", ACTION_EVENT)
-    replace.set_img_left("16,c1,55555<4<55555555555555445555555555<4<5445555555554222544<455555554532544544555555533154454455555525515445445555552221<4444555555555555555555555555555555555555555)55555522254SS'5)55)5555314S/'T55>))>553314S/555555>5525514s-'S5555555222154ST'5555555555555555")
-    menu_11.add(replace)
-    gotoline := TextMenuItem()
-    gotoline.set_label("Go To Line ...")
-    gotoline.connect(self, "on_goto_line", ACTION_EVENT)
-    menu_11.add(gotoline)
-    match_parenthesis := TextMenuItem()
-    match_parenthesis.set_label("Match Parenthesis")
-    match_parenthesis.connect(self, "on_match_parenthesis", ACTION_EVENT)
-    menu_11.add(match_parenthesis)
-    menu_bar_1.add(menu_11)
-    menu_6 := Menu()
-    menu_6.set_label("View")
-    window_submenu := Menu()
-    window_submenu.set_label("Window")
-    view_window_all := TextMenuItem()
-    view_window_all.set_label("All")
-    view_window_all.connect(self, "on_view_window_all", ACTION_EVENT)
-    view_window_all.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~><<<<<<<<<<<<>~~>>>>>>>>>>>>>>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>>>>>>>>>>>>>>~~>666666666666>~~>666666666666>~~>>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
-    window_submenu.add(view_window_all)
-    view_window_files := TextMenuItem()
-    view_window_files.set_label("Files")
-    view_window_files.connect(self, "on_view_window_files", ACTION_EVENT)
-    view_window_files.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~><<<<<<<<<<<<>~~>>>>>>>>>>>>>>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
-    window_submenu.add(view_window_files)
-    view_window_filesmsgs := TextMenuItem()
-    view_window_filesmsgs.set_label("Files/Messages")
-    view_window_filesmsgs.connect(self, "on_view_window_filesmsgs", ACTION_EVENT)
-    view_window_filesmsgs.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~><<<<<<<<<<<<>~~>>>>>>>>>>>>>>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>>>>>>>>>>>>>>~~>666666666666>~~>666666666666>~~>>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
-    window_submenu.add(view_window_filesmsgs)
-    view_window_filesclassbrowser := TextMenuItem()
-    view_window_filesclassbrowser.set_label("Files/Class Browser")
-    view_window_filesclassbrowser.connect(self, "on_view_window_filesclassbrowser", ACTION_EVENT)
-    view_window_filesclassbrowser.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~><<<<<<<<<<<<>~~>>>>>>>>>>>>>>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
-    window_submenu.add(view_window_filesclassbrowser)
-    menu_6.add(window_submenu)
-    hide_toolbar := TextMenuItem()
-    hide_toolbar.set_label("Hide Toolbar")
-    hide_toolbar.connect(self, "on_hide_toolbar", ACTION_EVENT)
-    menu_6.add(hide_toolbar)
-    msgs_submenu := Menu()
-    msgs_submenu.set_label("Messages")
-    msgs_normal := TextMenuItem()
-    msgs_normal.set_label("normal")
-    msgs_normal.connect(self, "on_msgs_normal", ACTION_EVENT)
-    msgs_submenu.add(msgs_normal)
-    msgs_50 := TextMenuItem()
-    msgs_50.set_label("+50")
-    msgs_50.connect(self, "on_msgs_50", ACTION_EVENT)
-    msgs_submenu.add(msgs_50)
-    msgs_100 := TextMenuItem()
-    msgs_100.set_label("+100")
-    msgs_100.connect(self, "on_msgs_100", ACTION_EVENT)
-    msgs_submenu.add(msgs_100)
-    menu_6.add(msgs_submenu)
-    classbrowser_submenu := Menu()
-    classbrowser_submenu.set_label("Class Browser")
-    classbrowser_normal := TextMenuItem()
-    classbrowser_normal.set_label("normal")
-    classbrowser_normal.connect(self, "on_classbrowser_normal", ACTION_EVENT)
-    classbrowser_submenu.add(classbrowser_normal)
-    classbrowser_50 := TextMenuItem()
-    classbrowser_50.set_label("+50")
-    classbrowser_50.connect(self, "on_classbrowser_50", ACTION_EVENT)
-    classbrowser_submenu.add(classbrowser_50)
-    classbrowser_100 := TextMenuItem()
-    classbrowser_100.set_label("+100")
-    classbrowser_100.connect(self, "on_classbrowser_100", ACTION_EVENT)
-    classbrowser_submenu.add(classbrowser_100)
-    menu_6.add(classbrowser_submenu)
-    menu_bar_1.add(menu_6)
-    menu_7 := Menu()
-    menu_7.set_label("Config")
-    font := TextMenuItem()
-    font.set_label("Font ...")
-    font.connect(self, "on_font", ACTION_EVENT)
-    menu_7.add(font)
-    menu_bar_1.add(menu_7)
-    insert_menu := Menu()
-    insert_menu.set_label("Insert")
-    insert_proc := TextMenuItem()
-    insert_proc.set_label("Procedure")
-    insert_proc.connect(self, "on_insert_proc", ACTION_EVENT)
-    insert_proc.set_img_left("16,c1,~~wwww~~~~~~~~~~~wjjjjw~~~~~~~~~~wjjjjw~~~~~~~~~~wjjjjw~~~~~~~~~~wjjjjw~~~~~~~~~~~wwwwssss~~~~~~~~~~~s++++s~~~~~~~~~~s++++s~~~~~~~~~~s++++s~~~~~~~~~~s++++s~~~~~~~~~~~ssssnnnn~~~~~~~~~~~naaaan~~~~~~~~~~naaaan~~~~~~~~~~naaaan~~~~~~~~~~naaaan~~~~~~~~~~~nnnn~~")
-    insert_menu.add(insert_proc)
-    insert_class := TextMenuItem()
-    insert_class.set_label("Class")
-    insert_class.connect(self, "on_insert_class", ACTION_EVENT)
-    insert_class.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~wwwww~~~~~yy~~~wjjjjjw~~~yLLy~~wjjjjjw~~~yLLy~~wjjjsssss~~yy~~~wjjsFFS++s~~~~~~wjjsFFS++s~~~~~~~wwsSS+nnnnn~~~~~~~s++nAANaan~~~qq~s++nAANaan~~qDDq~ssnNNaaan~~qDDq~~~naaaaan~~~qq~uu~naaaaan~~~~~uHHu~nnnnn~~~~~~uHHu~~~~~~~~~~~~~uu~~~~~~~~~~")
-    insert_menu.add(insert_class)
-    insert_method := TextMenuItem()
-    insert_method.set_label("Method")
-    insert_method.connect(self, "on_insert_method", ACTION_EVENT)
-    insert_method.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~yy~~~~~~~~~~~~~yLLy~~~~~~~~~~~~yLLy~~~~~~~~~~~~~yy~~~~~qq~~~~~~~~~~~~~qDDq~~~~~~~~~~~~qDDq~~~~~~~~~~~~~qq~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~uu~~~~~~~~~~~~~uHHu~~~~~~~~~~~~uHHu~~~~~~~~~~~~~uu~~~~~~~~~~~~~~~~~~~~~~~~")
-    insert_menu.add(insert_method)
-    menu_bar_1.add(insert_menu)
-    menu_9 := Menu()
-    menu_9.set_label("Compile")
-    make_exe := TextMenuItem()
-    make_exe.set_label("Make executable")
-    make_exe.connect(self, "on_make_exe", ACTION_EVENT)
-    make_exe.set_img_left("18,c1,~~~~~~~~~~~~~~~~~~~3333333333333333~~3444444444444430~~34JJJJJJJJJJJJ30~~34JJJJJJ60606030~~3433333333333330~~3466666666666630~~3466666666666630~~3460060606006630~~3460660606066630~~3460066066006630~~3460660606066630~~3460060606006630~~3466666666666630~~3466666666666630~~3333333333333330~~0000000000000000~~~~~~~~~~~~~~~~~~~")
-    menu_9.add(make_exe)
-    compile_only := TextMenuItem()
-    compile_only.set_label("Compile only")
-    compile_only.connect(self, "on_compile_only", ACTION_EVENT)
-    menu_9.add(compile_only)
-    compile_options := TextMenuItem()
-    compile_options.set_label("Compile options")
-    compile_options.connect(self, "on_compile_options", ACTION_EVENT)
-    menu_9.add(compile_options)
-    menu_bar_1.add(menu_9)
-    menu_10 := Menu()
-    menu_10.set_label("Run")
-    run_program := TextMenuItem()
-    run_program.set_label("Run program")
-    run_program.connect(self, "on_run_program", ACTION_EVENT)
-    run_program.set_img_left("18,c1,~~~~~~~~~~~~~~~~~~~3333333333333333~SS444444444444430~S+SJJJJJJJJJJJJ30~S++SJJJJJ60606030~S+*+S333333333330~S+**+S66666666630~S+***+S6666666630~S+****+S666666630~SF*G*G*FS66666630~S+G*G*G+S66666630~SF*G*GFS666666630~SFGGGFS6666666630~SFGGFS66666666630~SFGFS666666666630~SFFS3333333333330~SFS00000000000000~SS~~~~~~~~~~~~~~~~")
-    menu_10.add(run_program)
-    debuggIt := TextMenuItem()
-    debuggIt.set_label("Debug program")
-    debuggIt.connect(self, "on_debuggIt", ACTION_EVENT)
-    menu_10.add(debuggIt)
-    run_arguments := TextMenuItem()
-    run_arguments.set_label("Run arguments")
-    run_arguments.connect(self, "on_run_arguments", ACTION_EVENT)
-    menu_10.add(run_arguments)
-    menu_bar_1.add(menu_10)
+      menu_1 := Menu()
+      menu_1.set_label("File")
+      new_file := TextMenuItem()
+      new_file.set_label("New")
+      new_file.connect(self, "on_new_file", ACTION_EVENT)
+      new_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~>>>>>>>>>~~~~~~~>6666666>>~~~~~~>6666666>`>~~~~~>6666666>>>>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>6666666666>~~~~>>>>>>>>>>>>~~~~~~~~~~~~~~~~~~")
+      menu_1.add(new_file)
+      open_file := TextMenuItem()
+      open_file.set_label("Open")
+      open_file.connect(self, "on_open_file", ACTION_EVENT)
+      open_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>~~~~~~~~~~~~>~~~>~>~~~~~~~~~~~~~~>>~~>>>~~~~~~~~>>>~>`6`>>>>>>>~~~~~>6`6`6`6`6>~~~~~>`6`6`6`6`>~~~~~>6`6`>>>>>>>>>>>>`6`><<<<<<<<<>~>6`><<<<<<<<<>~~>`><<<<<<<<<>~~~>><<<<<<<<<>~~~~>>>>>>>>>>>~~~~~~~~~~~~~~~~~~~~~")
+      menu_1.add(open_file)
+      open_web := TextMenuItem()
+      open_web.set_label("Open Web")
+      open_web.connect(self, "on_open_web", ACTION_EVENT)
+      menu_1.add(open_web)
+      close_file := TextMenuItem()
+      close_file.set_label("Close")
+      close_file.connect(self, "on_close_file", ACTION_EVENT)
+      close_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~>>>>>>>>>~~~~~~AA6666666>>~A~~~AAAA66666>AA~~~~~AAAA6666AA>>~~~~>6AAA66AA66>~~~~>66AAAAA666>~~~~>666AAA6666>~~~~>66AAAAA666>~~~~>6AAA66AA66>~~~~>AAA6666AA6>~~~~AAA666666A6>~~~~AAA6666666A>~~~~>A666666666>~~~~>>>>>>>>>>>A~~~~~~~~~~~~~~~~~~")
+      menu_1.add(close_file)
+      print_file := TextMenuItem()
+      print_file.set_label("Print")
+      print_file.connect(self, "on_print_file", ACTION_EVENT)
+      print_file.set_img_left("16,c1,666<111111111<66666<122222221<66666<255555552<66666<2<<<<<<<2<66666<133333<<2<66666<133333<<2<66666<255555552<66666<255555552<66666<133333<52<66<<<22555555522<<12333<<<<<<<333212<<<2222222<<<212<<<<<<<<<<<<<212<<<<<<<<<<<<<2223<<<<<<<<<<432<<2222222222222<")
+      menu_1.add(print_file)
+      save_file := TextMenuItem()
+      save_file.set_label("Save")
+      save_file.connect(self, "on_save_file", ACTION_EVENT)
+      save_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~>`>66666666>6>~~>`>66666666>>>~~>`>66666666>`>~~>`>66666666>`>~~>`>66666666>`>~~>`>66666666>`>~~>``>>>>>>>>``>~~>````````````>~~>```>>>>>>>``>~~>``>>>>>>66>`>~~>``>>>>>>66>`>~~>``>>>>>>66>`>~~~>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
+      menu_1.add(save_file)
+      saveas_file := TextMenuItem()
+      saveas_file.set_label("Save As")
+      saveas_file.connect(self, "on_saveas_file", ACTION_EVENT)
+      saveas_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>~~~~~~~~>666666>>~~~~~~~>666666>>>~~~~~~>66666666>~~~~~~>666>>>>>>>>>>~~>666>`>6666>6>~~>666>`>6666>>>~~>666>`>6666>`>~~>666>``>>>>``>~~>666>````````>~~>666>``>>>>``>~~>>>>>`>>>>6>`>~~~~~~>`>>>>6>`>~~~~~~~>>>>>>>>>~~~~~~~~~~~~~~~~~")
+      menu_1.add(saveas_file)
+      text_menu_item_3 := TextMenuItem()
+      text_menu_item_3.set_label("Save Chatwin Transcript")
+      text_menu_item_3.connect(self, "on_save_transcript", ACTION_EVENT)
+      text_menu_item_3.set_img_left("15,c1,iiiiiiiiii66666i66666666iii666i66666666iii666i66iiii66iiii66i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<iiiiiiiiiiiii<<6<<<<<<<<<<<<<<6<<<<<<<<<<<<<<")
+      menu_1.add(text_menu_item_3)
+      text_menu_item_4 := TextMenuItem()
+      text_menu_item_4.set_label("Save 3D Screenshot")
+      text_menu_item_4.connect(self, "on_save_screenshot", ACTION_EVENT)
+      text_menu_item_4.set_img_left("16,c1,5555555555555555555555555555555555555530035555555500530660350055500000000000000550666000000666055066003333006605503303653330330550330353333033055033033333303305503300333300330553000000000000355555553003555555555555555555555555555555555555555555555555555555")
+      menu_1.add(text_menu_item_4)
+      exit_menu_item := TextMenuItem()
+      exit_menu_item.set_label("Exit")
+      exit_menu_item.connect(self, "on_exit", ACTION_EVENT)
+      menu_1.add(exit_menu_item)
+      menu_bar_1.add(menu_1)
+      menu_11 := Menu()
+      menu_11.set_label("Edit")
+      undo := TextMenuItem()
+      undo.set_label("Undo")
+      undo.connect(self, "on_undo", ACTION_EVENT)
+      undo.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>>>~~~~~~~~~~>>>>>>>~~~~~~~~>>>~~~>>>~~~~~~>>>~~~~~>>>~~~~~>>~~~~~~~>>~~~>~>>~>~~~~~>>~~~~>>>>~~~~~~>>~~~~~>>~~~~~~>>>~~~~~~~~~~~~>>>~~~~~~~~~>>>>>>~~~~~~~~~~>>>>>~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~")
+      menu_11.add(undo)
+      redo := TextMenuItem()
+      redo.set_label("redo")
+      redo.connect(self, "on_redo", ACTION_EVENT)
+      redo.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>>>~~~~~~~~~~>>>>>>>~~~~~~~~>>>~~~>>>~~~~~~>>>~~~~~>>>~~~~~>>~~~~~~~>>~~~~~>>~~~~~>~>>~>~~~>>~~~~~~>>>>~~~~>>>~~~~~~>>~~~~~~>>>~~~~~~~~~~~~~~>>>>>>~~~~~~~~~~~~>>>>>~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~")
+      menu_11.add(redo)
+      menu_separator_1 := MenuSeparator()
+      menu_separator_1.set_is_shaded()
+      menu_11.add(menu_separator_1)
+      cut := TextMenuItem()
+      cut.set_label("Cut")
+      cut.connect(self, "on_cut", ACTION_EVENT)
+      cut.set_img_left("16,c1,~~~~v~~~~~v~~~~~~~~~v~~~~~v~~~~~~~~~~v~~~v~~~~~~~~~~~v~~~v~~~~~~~~~~~v~~~v~~~~~~~~~~~~v~v~~~~~~~~~~~~~v~v~~~~~~~~~~~~~~I~~~~~~~~~~~~~~VVV~~~~~~~~~~~~~V~VVV~~~~~~~~~VVV~V~~V~~~~~~~V~~V~V~~V~~~~~~~V~~V~V~~V~~~~~~~V~~V~~VV~~~~~~~~~VV~~~~~~~~~~~~~~~~~~~~~~~~~~")
+      menu_11.add(cut)
+      copy := TextMenuItem()
+      copy.set_label("Copy")
+      copy.connect(self, "on_copy", ACTION_EVENT)
+      copy.set_img_left("16,c1,~~~~~~~~~~~~~~~~vvvvvv~~~~~~~~~~v6666vv~~~~~~~~~v6<<6v6v~~~~~~~~v6666v>>>>>>~~~~v6<<<6>6666>>~~~v66666>6``6>6>~~v6<<<<>6666>>>>~v66666>6```666>~v6<<<<>6666666>~v66666>6`````6>~vvvvvv>6666666>~~~~~~~>6`````6>~~~~~~~>6666666>~~~~~~~>>>>>>>>>~~~~~~~~~~~~~~~~~")
+      menu_11.add(copy)
+      paste := TextMenuItem()
+      paste.set_label("Paste")
+      paste.connect(self, "on_paste", ACTION_EVENT)
+      paste.set_img_left("18,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>>>>~~~~~~~~~~~~>4565>~~~~~~~~~~~>>>>>>>>~~~~~~~~~>56566665>~~~~~~~~>55555654>~~~~~>>>>55555655>~~~~>566G05555654>~~~>>>>4650555655>~~~>4440J6G455654>~~~>5505045>55655>~~~>4>60>>6>55654>~~~~>60>5>5455655>~~~>60>65>>555654>~~>60~>>>>5555655>~4>0~~~~>44444444>>>~~~~~~~>>>>>>>>~ii<i<<~~~~~~~~~~~~")
+      menu_11.add(paste)
+      select_all := TextMenuItem()
+      select_all.set_label("Select All")
+      select_all.connect(self, "on_select_all", ACTION_EVENT)
+      menu_11.add(select_all)
+      findv := TextMenuItem()
+      findv.set_label("Find")
+      findv.connect(self, "on_find", ACTION_EVENT)
+      findv.set_img_left("16,c1,5554>>5554>>5555555>6V555>6V55555544>))544>))5555546<>V546<4V555554>>))>>>>)V55554665>V)>665>V55<>654>V(>554>V454>>))VVV>>))Vv)546554V555>55<>)54654>V555>55<>)54654>V555>55<>)54654>V555>554>V5>>)))V555>>>))v5555555555555555555555555555555555555555555555555")
+      menu_11.add(findv)
+      findnext := TextMenuItem()
+      findnext.set_label("Find Next")
+      findnext.connect(self, "on_find_next", ACTION_EVENT)
+      findnext.set_img_left("16,c1,554>>54>>555555555464546)555555555454446)<555555544>4>>4>>555555546<>V)6<)555555546<)v)6<)5555554>>>>v>4>>)55555>56<>5><54v55555>56<>5)(54v55555>vvvv5vvvvv5555555555555555555555555555555ii555555555555555ij>55555)5)5VV>>>V))555555555555V))555555555555>>5555")
+      menu_11.add(findnext)
+      replace := TextMenuItem()
+      replace.set_label("Replace")
+      replace.connect(self, "on_replace", ACTION_EVENT)
+      replace.set_img_left("16,c1,55555<4<55555555555555445555555555<4<5445555555554222544<455555554532544544555555533154454455555525515445445555552221<4444555555555555555555555555555555555555555)55555522254SS'5)55)5555314S/'T55>))>553314S/555555>5525514s-'S5555555222154ST'5555555555555555")
+      menu_11.add(replace)
+      gotoline := TextMenuItem()
+      gotoline.set_label("Go To Line ...")
+      gotoline.connect(self, "on_goto_line", ACTION_EVENT)
+      menu_11.add(gotoline)
+      match_parenthesis := TextMenuItem()
+      match_parenthesis.set_label("Match Parenthesis")
+      match_parenthesis.connect(self, "on_match_parenthesis", ACTION_EVENT)
+      menu_11.add(match_parenthesis)
+      menu_bar_1.add(menu_11)
+      menu_6 := Menu()
+      menu_6.set_label("View")
+      window_submenu := Menu()
+      window_submenu.set_label("Window")
+      view_window_all := TextMenuItem()
+      view_window_all.set_label("All")
+      view_window_all.connect(self, "on_view_window_all", ACTION_EVENT)
+      view_window_all.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~><<<<<<<<<<<<>~~>>>>>>>>>>>>>>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>>>>>>>>>>>>>>~~>666666666666>~~>666666666666>~~>>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
+      window_submenu.add(view_window_all)
+      view_window_files := TextMenuItem()
+      view_window_files.set_label("Files")
+      view_window_files.connect(self, "on_view_window_files", ACTION_EVENT)
+      view_window_files.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~><<<<<<<<<<<<>~~>>>>>>>>>>>>>>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
+      window_submenu.add(view_window_files)
+      view_window_filesmsgs := TextMenuItem()
+      view_window_filesmsgs.set_label("Files/Messages")
+      view_window_filesmsgs.connect(self, "on_view_window_filesmsgs", ACTION_EVENT)
+      view_window_filesmsgs.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~><<<<<<<<<<<<>~~>>>>>>>>>>>>>>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>````````````>~~>>>>>>>>>>>>>>~~>666666666666>~~>666666666666>~~>>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
+      window_submenu.add(view_window_filesmsgs)
+      view_window_filesclassbrowser := TextMenuItem()
+      view_window_filesclassbrowser.set_label("Files/Class Browser")
+      view_window_filesclassbrowser.connect(self, "on_view_window_filesclassbrowser", ACTION_EVENT)
+      view_window_filesclassbrowser.set_img_left("16,c1,~~~~~~~~~~~~~~~~~>>>>>>>>>>>>>>~~><<<<<<<<<<<<>~~>>>>>>>>>>>>>>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>66>`````````>~~>>>>>>>>>>>>>>~~~~~~~~~~~~~~~~~")
+      window_submenu.add(view_window_filesclassbrowser)
+      menu_6.add(window_submenu)
+      hide_toolbar := TextMenuItem()
+      hide_toolbar.set_label("Hide Toolbar")
+      hide_toolbar.connect(self, "on_hide_toolbar", ACTION_EVENT)
+      menu_6.add(hide_toolbar)
+      msgs_submenu := Menu()
+      msgs_submenu.set_label("Messages")
+      msgs_normal := TextMenuItem()
+      msgs_normal.set_label("normal")
+      msgs_normal.connect(self, "on_msgs_normal", ACTION_EVENT)
+      msgs_submenu.add(msgs_normal)
+      msgs_50 := TextMenuItem()
+      msgs_50.set_label("+50")
+      msgs_50.connect(self, "on_msgs_50", ACTION_EVENT)
+      msgs_submenu.add(msgs_50)
+      msgs_100 := TextMenuItem()
+      msgs_100.set_label("+100")
+      msgs_100.connect(self, "on_msgs_100", ACTION_EVENT)
+      msgs_submenu.add(msgs_100)
+      menu_6.add(msgs_submenu)
+      classbrowser_submenu := Menu()
+      classbrowser_submenu.set_label("Class Browser")
+      classbrowser_normal := TextMenuItem()
+      classbrowser_normal.set_label("normal")
+      classbrowser_normal.connect(self, "on_classbrowser_normal", ACTION_EVENT)
+      classbrowser_submenu.add(classbrowser_normal)
+      classbrowser_50 := TextMenuItem()
+      classbrowser_50.set_label("+50")
+      classbrowser_50.connect(self, "on_classbrowser_50", ACTION_EVENT)
+      classbrowser_submenu.add(classbrowser_50)
+      classbrowser_100 := TextMenuItem()
+      classbrowser_100.set_label("+100")
+      classbrowser_100.connect(self, "on_classbrowser_100", ACTION_EVENT)
+      classbrowser_submenu.add(classbrowser_100)
+      menu_6.add(classbrowser_submenu)
+      menu_bar_1.add(menu_6)
+      menu_7 := Menu()
+      menu_7.set_label("Config")
+      font := TextMenuItem()
+      font.set_label("Font ...")
+      font.connect(self, "on_font", ACTION_EVENT)
+      menu_7.add(font)
+      menu_bar_1.add(menu_7)
+      insert_menu := Menu()
+      insert_menu.set_label("Insert")
+      insert_proc := TextMenuItem()
+      insert_proc.set_label("Procedure")
+      insert_proc.connect(self, "on_insert_proc", ACTION_EVENT)
+      insert_proc.set_img_left("16,c1,~~wwww~~~~~~~~~~~wjjjjw~~~~~~~~~~wjjjjw~~~~~~~~~~wjjjjw~~~~~~~~~~wjjjjw~~~~~~~~~~~wwwwssss~~~~~~~~~~~s++++s~~~~~~~~~~s++++s~~~~~~~~~~s++++s~~~~~~~~~~s++++s~~~~~~~~~~~ssssnnnn~~~~~~~~~~~naaaan~~~~~~~~~~naaaan~~~~~~~~~~naaaan~~~~~~~~~~naaaan~~~~~~~~~~~nnnn~~")
+      insert_menu.add(insert_proc)
+      insert_class := TextMenuItem()
+      insert_class.set_label("Class")
+      insert_class.connect(self, "on_insert_class", ACTION_EVENT)
+      insert_class.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~wwwww~~~~~yy~~~wjjjjjw~~~yLLy~~wjjjjjw~~~yLLy~~wjjjsssss~~yy~~~wjjsFFS++s~~~~~~wjjsFFS++s~~~~~~~wwsSS+nnnnn~~~~~~~s++nAANaan~~~qq~s++nAANaan~~qDDq~ssnNNaaan~~qDDq~~~naaaaan~~~qq~uu~naaaaan~~~~~uHHu~nnnnn~~~~~~uHHu~~~~~~~~~~~~~uu~~~~~~~~~~")
+      insert_menu.add(insert_class)
+      insert_method := TextMenuItem()
+      insert_method.set_label("Method")
+      insert_method.connect(self, "on_insert_method", ACTION_EVENT)
+      insert_method.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~yy~~~~~~~~~~~~~yLLy~~~~~~~~~~~~yLLy~~~~~~~~~~~~~yy~~~~~qq~~~~~~~~~~~~~qDDq~~~~~~~~~~~~qDDq~~~~~~~~~~~~~qq~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~uu~~~~~~~~~~~~~uHHu~~~~~~~~~~~~uHHu~~~~~~~~~~~~~uu~~~~~~~~~~~~~~~~~~~~~~~~")
+      insert_menu.add(insert_method)
+      menu_bar_1.add(insert_menu)
+      menu_9 := Menu()
+      menu_9.set_label("Compile")
+      make_exe := TextMenuItem()
+      make_exe.set_label("Make executable")
+      make_exe.connect(self, "on_make_exe", ACTION_EVENT)
+      make_exe.set_img_left("18,c1,~~~~~~~~~~~~~~~~~~~3333333333333333~~3444444444444430~~34JJJJJJJJJJJJ30~~34JJJJJJ60606030~~3433333333333330~~3466666666666630~~3466666666666630~~3460060606006630~~3460660606066630~~3460066066006630~~3460660606066630~~3460060606006630~~3466666666666630~~3466666666666630~~3333333333333330~~0000000000000000~~~~~~~~~~~~~~~~~~~")
+      menu_9.add(make_exe)
+      compile_only := TextMenuItem()
+      compile_only.set_label("Compile only")
+      compile_only.connect(self, "on_compile_only", ACTION_EVENT)
+      menu_9.add(compile_only)
+      compile_options := TextMenuItem()
+      compile_options.set_label("Compile options")
+      compile_options.connect(self, "on_compile_options", ACTION_EVENT)
+      menu_9.add(compile_options)
+      menu_bar_1.add(menu_9)
+      menu_10 := Menu()
+      menu_10.set_label("Run")
+      run_program := TextMenuItem()
+      run_program.set_label("Run program")
+      run_program.connect(self, "on_run_program", ACTION_EVENT)
+      run_program.set_img_left("18,c1,~~~~~~~~~~~~~~~~~~~3333333333333333~SS444444444444430~S+SJJJJJJJJJJJJ30~S++SJJJJJ60606030~S+*+S333333333330~S+**+S66666666630~S+***+S6666666630~S+****+S666666630~SF*G*G*FS66666630~S+G*G*G+S66666630~SF*G*GFS666666630~SFGGGFS6666666630~SFGGFS66666666630~SFGFS666666666630~SFFS3333333333330~SFS00000000000000~SS~~~~~~~~~~~~~~~~")
+      menu_10.add(run_program)
+      debuggIt := TextMenuItem()
+      debuggIt.set_label("Debug program")
+      debuggIt.connect(self, "on_debuggIt", ACTION_EVENT)
+      menu_10.add(debuggIt)
+      run_arguments := TextMenuItem()
+      run_arguments.set_label("Run arguments")
+      run_arguments.connect(self, "on_run_arguments", ACTION_EVENT)
+      menu_10.add(run_arguments)
+      menu_bar_1.add(menu_10)
 
-    menu_12 := Menu()
-    menu_12.set_label("Project")
-    open_Project := Menu()
-    open_Project.set_label("Open")
-    openCProj := TextMenuItem()
-    openCProj.set_label("C++/C Project")
-    openCProj.connect(self, "on_open_cppProject", ACTION_EVENT)
-    open_Project.add(openCProj)
+      menu_12 := Menu()
+      menu_12.set_label("Project")
+      open_Project := Menu()
+      open_Project.set_label("Open")
+      openCProj := TextMenuItem()
+      openCProj.set_label("C++/C Project")
+      openCProj.connect(self, "on_open_cppProject", ACTION_EVENT)
+      open_Project.add(openCProj)
 
-    openJProj := TextMenuItem()
-    openJProj.set_label("Java Project")
-    openJProj.connect(self, "on_open_javaProject", ACTION_EVENT)
-    open_Project.add(openJProj)
+      openJProj := TextMenuItem()
+      openJProj.set_label("Java Project")
+      openJProj.connect(self, "on_open_javaProject", ACTION_EVENT)
+      open_Project.add(openJProj)
 
-    openUProj := TextMenuItem()
-    openUProj.set_label("Unicon Project")
-    openUProj.connect(self, "on_open_uniconProject", ACTION_EVENT)
-    open_Project.add(openUProj)
-    menu_12.add(open_Project)
+      openUProj := TextMenuItem()
+      openUProj.set_label("Unicon Project")
+      openUProj.connect(self, "on_open_uniconProject", ACTION_EVENT)
+      open_Project.add(openUProj)
+      menu_12.add(open_Project)
 
-    new_Project := Menu()
-    new_Project.set_label("New")
-    menu_12.add(new_Project)
+      new_Project := Menu()
+      new_Project.set_label("New")
+      menu_12.add(new_Project)
 
-    new_CProject := TextMenuItem()
-    new_CProject.set_label("C++/C Project")
-    new_CProject.connect(self, "on_new_CProject", ACTION_EVENT)
-    new_Project.add(new_CProject)
+      new_CProject := TextMenuItem()
+      new_CProject.set_label("C++/C Project")
+      new_CProject.connect(self, "on_new_CProject", ACTION_EVENT)
+      new_Project.add(new_CProject)
 
-    new_JavaProject := Menu()
-    new_JavaProject.set_label("Java Project")
-    AppletHtml := TextMenuItem()
-    AppletHtml.set_label("Applet")
-    AppletHtml.connect(self, "on_new_Applet", ACTION_EVENT)
-    new_JavaProject.add(AppletHtml)
-    WinApp := TextMenuItem()
-    WinApp.set_label("Windows App.")
-    WinApp.connect(self, "on_new_WinApp", ACTION_EVENT)
-    new_JavaProject.add(WinApp)
-    ConsoleApp := TextMenuItem()
-    ConsoleApp.set_label("Console App.")
-    ConsoleApp.connect(self, "on_new_ConsoleApp", ACTION_EVENT)
-    new_JavaProject.add(ConsoleApp)
-    new_Project.add(new_JavaProject)
-    new_UniconProject := TextMenuItem()
-    new_UniconProject.set_label("Unicon Project")
-    new_UniconProject.connect(self, "on_new_UniconProject", ACTION_EVENT)
-    new_Project.add(new_UniconProject)
-    menu_separator := MenuSeparator()
-    menu_separator.set_is_shaded()
-    menu_12.add(menu_separator)
+      new_JavaProject := Menu()
+      new_JavaProject.set_label("Java Project")
+      AppletHtml := TextMenuItem()
+      AppletHtml.set_label("Applet")
+      AppletHtml.connect(self, "on_new_Applet", ACTION_EVENT)
+      new_JavaProject.add(AppletHtml)
+      WinApp := TextMenuItem()
+      WinApp.set_label("Windows App.")
+      WinApp.connect(self, "on_new_WinApp", ACTION_EVENT)
+      new_JavaProject.add(WinApp)
+      ConsoleApp := TextMenuItem()
+      ConsoleApp.set_label("Console App.")
+      ConsoleApp.connect(self, "on_new_ConsoleApp", ACTION_EVENT)
+      new_JavaProject.add(ConsoleApp)
+      new_Project.add(new_JavaProject)
+      new_UniconProject := TextMenuItem()
+      new_UniconProject.set_label("Unicon Project")
+      new_UniconProject.connect(self, "on_new_UniconProject", ACTION_EVENT)
+      new_Project.add(new_UniconProject)
+      menu_separator := MenuSeparator()
+      menu_separator.set_is_shaded()
+      menu_12.add(menu_separator)
 
-    makeCPP_compileJava := TextMenuItem()
-    makeCPP_compileJava.set_label("Compile Project")
-    makeCPP_compileJava.connect(self, "on_make_compile_Project", ACTION_EVENT)
-    menu_12.add(makeCPP_compileJava)
-    makeClean := TextMenuItem()
-    makeClean.set_label("Make Clean")
-    makeClean.connect(self, "on_make_clean", ACTION_EVENT)
-    menu_12.add(makeClean)
-    makeCleanAll := TextMenuItem()
-    makeCleanAll.set_label("Make Clean All")
-    makeCleanAll.connect(self, "on_make_clean_all", ACTION_EVENT)
-    menu_12.add(makeCleanAll)
+      makeCPP_compileJava := TextMenuItem()
+      makeCPP_compileJava.set_label("Compile Project")
+      makeCPP_compileJava.connect(self, "on_make_compile_Project", ACTION_EVENT)
+      menu_12.add(makeCPP_compileJava)
+      makeClean := TextMenuItem()
+      makeClean.set_label("Make Clean")
+      makeClean.connect(self, "on_make_clean", ACTION_EVENT)
+      menu_12.add(makeClean)
+      makeCleanAll := TextMenuItem()
+      makeCleanAll.set_label("Make Clean All")
+      makeCleanAll.connect(self, "on_make_clean_all", ACTION_EVENT)
+      menu_12.add(makeCleanAll)
 
-    menu_separator2 := MenuSeparator()
-    menu_separator2.set_is_shaded()
-    menu_12.add(menu_separator2)
+      menu_separator2 := MenuSeparator()
+      menu_separator2.set_is_shaded()
+      menu_12.add(menu_separator2)
 
-    runProject := TextMenuItem()
-    runProject.set_label("Run Project")
-    runProject.connect(self, "on_run_project", ACTION_EVENT)
-    menu_12.add(runProject)
-    menu_bar_1.add(menu_12)
+      runProject := TextMenuItem()
+      runProject.set_label("Run Project")
+      runProject.connect(self, "on_run_project", ACTION_EVENT)
+      menu_12.add(runProject)
+      menu_bar_1.add(menu_12)
 
-    menu_act := Menu()
-    menu_act.set_label("Account")
-    pswd_menu := TextMenuItem()
-    pswd_menu.set_label("change password")
-    pswd_menu.connect(self, "on_pswd_change", ACTION_EVENT)
-    menu_act.add(pswd_menu)
-    avt_menu := TextMenuItem()
-    reg_menu := TextMenuItem()
-    reg_menu.set_label("Edit registration")
-    reg_menu.connect(self, "on_reg_change", ACTION_EVENT)
-    menu_act.add(reg_menu)
-    menu_separator := MenuSeparator()
-    menu_separator.set_is_shaded()
-    menu_act.add(menu_separator)
-    connect_menu := TextMenuItem()
-    connect_menu.set_label("Connect")
-    connect_menu.connect(self, "on_network_connect", ACTION_EVENT)
-    menu_act.add(connect_menu)
-    disconnect_menu := TextMenuItem()
-    disconnect_menu.set_label("Disconnect")
-    disconnect_menu.connect(self, "on_network_disconnect", ACTION_EVENT)
-    menu_act.add(disconnect_menu)
-    menu_separator := MenuSeparator()
-    menu_separator.set_is_shaded()
-    menu_act.add(menu_separator)
-    activity_summary_menu := TextMenuItem()
-    activity_summary_menu.set_label("Activity Summary")
-    activity_summary_menu.connect(self, "on_activity_summary", ACTION_EVENT)
-    menu_act.add(activity_summary_menu)
-    menu_bar_1.add(menu_act)
-    menu_2 := Menu()
-    menu_2.set_label("Help")
-    users_guide_menu := TextMenuItem()
-    users_guide_menu.set_label("User's Guide")
-    users_guide_menu.connect(self, "on_users_guide", ACTION_EVENT)
-    menu_2.add(users_guide_menu)
-    command_reference_menu := TextMenuItem()
-    command_reference_menu.set_label("Command Reference")
-    command_reference_menu.connect(self, "on_command_reference", ACTION_EVENT)
-    menu_2.add(command_reference_menu)
-    about_menu:= TextMenuItem()
-    about_menu.set_label("About")
-    about_menu.connect(self, "on_about", ACTION_EVENT)
-    menu_2.add(about_menu)
-    menu_bar_1.add(menu_2)
+      menu_act := Menu()
+      menu_act.set_label("Account")
+      pswd_menu := TextMenuItem()
+      pswd_menu.set_label("Change Password")
+      pswd_menu.connect(self, "on_pswd_change", ACTION_EVENT)
+      menu_act.add(pswd_menu)
+      avt_menu := TextMenuItem()
+      reg_menu := TextMenuItem()
+      reg_menu.set_label("Edit Registration")
+      reg_menu.connect(self, "on_reg_change", ACTION_EVENT)
+      menu_act.add(reg_menu)
+      menu_separator := MenuSeparator()
+      menu_separator.set_is_shaded()
+      menu_act.add(menu_separator)
+      connect_menu := TextMenuItem()
+      connect_menu.set_label("Connect")
+      connect_menu.connect(self, "on_network_connect", ACTION_EVENT)
+      menu_act.add(connect_menu)
+      disconnect_menu := TextMenuItem()
+      disconnect_menu.set_label("Disconnect")
+      disconnect_menu.connect(self, "on_network_disconnect", ACTION_EVENT)
+      menu_act.add(disconnect_menu)
+      menu_separator := MenuSeparator()
+      menu_separator.set_is_shaded()
+      menu_act.add(menu_separator)
+      activity_summary_menu := TextMenuItem()
+      activity_summary_menu.set_label("Activity Summary")
+      activity_summary_menu.connect(self, "on_activity_summary", ACTION_EVENT)
+      menu_act.add(activity_summary_menu)
+      menu_bar_1.add(menu_act)
+      menu_2 := Menu()
+      menu_2.set_label("Help")
+      users_guide_menu := TextMenuItem()
+      users_guide_menu.set_label("User's Guide")
+      users_guide_menu.connect(self, "on_users_guide", ACTION_EVENT)
+      menu_2.add(users_guide_menu)
+      command_reference_menu := TextMenuItem()
+      command_reference_menu.set_label("Command Reference")
+      command_reference_menu.connect(self, "on_command_reference", ACTION_EVENT)
+      menu_2.add(command_reference_menu)
+      about_menu:= TextMenuItem()
+      about_menu.set_label("About")
+      about_menu.connect(self, "on_about", ACTION_EVENT)
+      menu_2.add(about_menu)
+      menu_bar_1.add(menu_2)
 
-    view.add(menu_bar_1)
-    menu_bar_1.init()
-    menu_bar_1.resize()
-end
+      view.add(menu_bar_1)
+      menu_bar_1.init()
+      menu_bar_1.resize()
+   end
 
 initially(newJavaProject, newCppProject, newUniconProject)
    cppProject     := newCppProject
