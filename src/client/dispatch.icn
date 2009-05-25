@@ -224,7 +224,7 @@ method do_netline(buffer)
 	 userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
 	 # write( "chat network move parsed[2] ", parsed[2] )
 	 # write( "chat network move arglist[1] ", userarglist[1] )
-	 if avat := world.get_avatar( userarglist[1] ) then {
+	 if \(avat := world.get_avatar( userarglist[1] )) then {
 	    u := userarglist
 	    if u[2] == "body" then {
 	       avat.move( real(u[3]), real(u[4]), real(u[5]), real(u[6]))
@@ -248,9 +248,15 @@ method do_netline(buffer)
 	 # sysop is 'mute' user. No avatar needed.
 	 if u[1] == "sysop" then
 	    fail
+	 else if \(avat := world.get_avatar( u[1] )) then {
+	    # I have this avatar Already, Just update it position. This happen
+	    #after disconnect/connect after losing connection with the server
+	    avat.move( real(u[2]), real(u[3]), real(u[4]), real(u[5]))
+	    return
+	 }
 
          # should this use world.avatar_create????
-         if /(world.TAvatars[ u[1] ])  then {
+         if /avat  then {
             if not stat( USER_GLOBALPATH || PS || 
 			u[1] || PS || u[1] || ".avt" ) then {
                if \createavatarfile(u[1]) then {
