@@ -483,10 +483,6 @@ class ProjectMenubar(new_Project,
    end
 
    method on_hide_toolbar(ev)
-      if (view.VCSC_tab.get_which_one()).label ===MODEL_NAME then {
-	 view.restore_3DView()
-	 }
-      else {    
 	 if hide_toolbar.get_label() == "Hide Toolbar" then {
 	    hide_toolbar.set_label("Show Toolbar")
 	    view.uide.htoolbar.set_pos(0, "110%")
@@ -499,7 +495,6 @@ class ProjectMenubar(new_Project,
 	    EditBox.set_pos("2", "8.5%")
 	    EditBox.set_size("100%-4", "80%")
 	    }
-	 }
       view.resize() #self.resize()
    end
 
@@ -639,21 +634,37 @@ class ProjectMenubar(new_Project,
 
    method on_save_screenshot(ev)
    local filename, fd
-      fd := FileDialog() |
+
+$ifdef _UNIX
+      fd := HFileDialog()|
 	 (view.write_to_chat_win("can't save screenshot") & fail)
-      fd.attrib("label=Save Screenshot ...")
-      fd.show_modal(self)
+      fd.show_modal()
+      fd.set_attribs("label=Save Screenshot ...")
       filename := fd.get_result() | fail
-      WriteImage(self.cwin, filename)
+      filedirectory := fd.get_directory()
+$else
+      filename := WinSaveDialog(&window, "Save Screenshot ...",
+                                "", 50) | fail
+$endif
+
+      ###WriteImage(self.cwin, filename)
    end
 
    method on_save_transcript(ev)
    local filename, f, L, fd
-      fd := FileDialog() |
+
+$ifdef _UNIX
+      fd := HFileDialog()|
 	 (view.write_to_chat_win("can't save transcript") & fail)
-      fd.attrib("label=Save Transcript ...")
-      fd.show_modal(self)
+      fd.show_modal()
+      fd.set_attribs("label=Save Transcript ...")
       filename := fd.get_result() | fail
+      filedirectory := fd.get_directory()
+$else
+      filename := WinSaveDialog(&window, "Save Transcript ...",
+                               "", 50) | fail
+$endif
+
       L := view.chat_output.get_contents()
       if not (f := open(filename,"w")) then {
          view.write_to_chat_win("can't save transcript to " || filename)
@@ -1047,6 +1058,8 @@ $endif
       menu_10.set_is_shaded()
       menu_11.set_is_shaded()
       insert_menu.set_is_shaded()
+      hide_toolbar.set_is_shaded()
+      close_file.set_is_shaded()
    end
 
    method clear_isShaded()
@@ -1055,6 +1068,8 @@ $endif
       menu_10.clear_is_shaded()
       menu_11.clear_is_shaded()
       insert_menu.clear_is_shaded()
+      hide_toolbar.clear_is_shaded()
+      close_file.clear_is_shaded()
    end
 
    method Menu_Bar()
