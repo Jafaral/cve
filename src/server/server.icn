@@ -50,7 +50,7 @@ class Server(listen_UDP_sock,
          shutdown()
       }
       logHandler.logit("open_TCP_listener(): Virtual Environment Server ",
-                       version(), " started on port ", port)
+                       cve_version(), " started on port ", port)
 
       driver := SocketDriver(listen_sock, &null, "listen", "", "")
       Tsocket_drivers[listen_sock] := driver
@@ -1694,11 +1694,11 @@ end
    # Version check: check the version of Unicron
    #
    method version_check(clientver)
-      if \clientver ~= version() then
-          return "Invalid Version, wanted " || version() ||
+      if \clientver ~= cve_version() then
+          return "Invalid Version, wanted " || cve_version() ||
 	    " you gave " || image(clientver) || "\n"
       else
-          return "Valid Version " || version() || "\n"
+          return "Valid Version " || cve_version() || "\n"
    end
 
    #
@@ -2026,6 +2026,12 @@ end
 	       message := rec_obj.get_active_quests()
 	    else
 	       message := "No active quests for : " || target
+	    }
+	 "QuestDone" : {
+	    if \rec_obj then # the user is online so get his info
+	       message := rec_obj.get_done_quests()
+	    else
+	       message := "Quests history is not available for : " || target
 	    }
 	 default :{
 	    if \rec_obj then # the user is online so get his info
@@ -2631,7 +2637,7 @@ end
       (\agents).shutdown()
 
       logHandler.logit("shutdown(): CVE Network Server " ||
-		       version() || " Shutdown Sequence")
+		       cve_version() || " Shutdown Sequence")
 
       logHandler.terminate()
       dynStHandler.terminate()
@@ -2644,7 +2650,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.27 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.28 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

@@ -319,6 +319,7 @@ class User(name,
       
    end
    
+   # returns a string msg of all active quests data
    method get_active_quests()
       local q, msg
       msg := "" 
@@ -329,16 +330,65 @@ class User(name,
 	 }
       if msg~=="" then{
 	 msg:= "============================================\n" ||
-	       *active_quests_table || " Active Quest Summary for user : " ||
+	       *active_quests_table || " Active Quest(s) for user : " ||
 	       name || "\n" ||
 	       "--------------------------------------------\n" ||
 	        msg ||
 	       "============================================\n"
 		
 	 return msg
-      }
+	 }
    end
-   
+
+   # returns a string msg of all completed quests data
+   method get_done_quests()
+      local q, msg, f_list, npc_name, q_title, score, qclock, qdate, qf, q_url
+
+	 f_list := open ( quests_path || COMPLETEDQUESTS_DIR ) |{  
+	 write("Can't open:", quests_path || COMPLETEDQUESTS_DIR) 
+	 fail
+	 }
+      
+      msg := ""
+      
+      every  q := ("." ~== (".." ~== !f_list)) do{
+	 q ? {
+	    npc_name := tab(upto('-'))
+	    move(1)
+	    q_title := tab(upto('.'))
+	    }
+	    
+	 # open the file and read quest data. see the method add_quest below
+	 # to see what format the file has
+	 qf:=open(quests_path || COMPLETEDQUESTS_DIR || PS || q, "r")   | { write("can't open :", q); next }
+	 score := read(qf)
+	 score := integer(score[7:0])
+	 qclock := read(qf)
+	 qclock:=qclock[14:0]
+	 qdate := read(qf)	 
+	 qdate:=qdate[14:0]
+	 q_url := read(qf)
+	 close(qf)
+	 msg ||:= "npc name      : " || npc_name || "\n" ||
+	 "quest title   : " || q_title ||  "\n" ||
+	 "quest started : " || qclock || " " || qdate || "\n-----\n" 
+	 } # every q
+      
+      close(f_list)
+      
+      if msg~=="" then{
+	 msg:= "============================================\n" ||
+	    (*f_list-2) || " Completed Quest(s) for user : " ||
+	    name || "\n" ||
+	    "--------------------------------------------\n" ||
+	    msg ||
+	    "============================================\n"
+	 
+	 return msg
+	 }
+      
+   end
+
    method clear_all_quests()
       active_quests_table := table()
       clear_quests( quests_path || ACTIVEQUESTS_DIR )
