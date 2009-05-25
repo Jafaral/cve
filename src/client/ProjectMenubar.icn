@@ -712,11 +712,14 @@ class ProjectMenubar(new_Project,
    &window := sav
    end
 
+   #
+   # handle_help is supposed to use a local copy unless newer is available
+   # via a remote URL.  At the moment, it just uses a local copy.
+   #
    method handle_help(filename, URL)
       local URL2 := "", f
-      docpath := "/C:/cve/"
-      if \docpath then
-         URL := "file://" || map(\docpath || filename,"/",PATHSEP)
+
+      URL := "file://" || chdir() || map("/" || filename,"/",PATHSEP)
 $ifdef _UNIX
       if find("netscape", \browser) then
          URL2 := " -remote 'openURL(" || URL || ")'"
