@@ -9,52 +9,68 @@ global servername, is_standalone
 # the application
 #
 
-class logindialog : Dialog(QuitBtn_1, QuitBtn_2, UserLabel_1, label_10, label_11, label_12, label_9, line_1, line_2, line_3, line_5, ServerEditList, user, password, server, UserTxt, PWTxt, OKBtnn, QuitBtn, UserLabel, PWLabel, label_2, MsgBoxTxt,label_8, Nuser, ranAmaker, dat)
+class logindialog : Dialog(QuitBtn_1, QuitBtn_2, UserLabel_1, label_10, label_11, label_12, label_9, line_1, line_2, line_3, line_5, ServerEditList, user, password, server, UserTxt, PWTxt, OKBtnn, QuitBtn, UserLabel, PWLabel, label_2, MsgBoxTxt,label_8, Nuser, ranAmaker, dat, image_1)
 
-method handle_UserTxt(ev)
-end
+   method handle_UserTxt(ev)
+   end
 
-method handle_PWTxt(ev)
-    if ev.event === "\r" then {
-      server := ServerEditList.get_contents() | ""
-      user := UserTxt.get_contents() | ""
-      password := PWTxt.get_contents() | ""
-      dispose()
-      }
-end
+   method handle_PWTxt(ev)
+      if ev.event === "\r" then {
+         getServername()
+	 user := UserTxt.get_contents() | ""
+	 password := PWTxt.get_contents() | ""
+	 dispose()
+	 }
+   end
 
    method handle_go(ev)
-       server := ServerEditList.get_contents() | ""
-       user := UserTxt.get_contents() | ""
-       if ranAmaker = 0 then
-	   password := PWTxt.get_contents() | ""
-       dispose()
+      getServername()
+      user := UserTxt.get_contents() | ""
+      if ranAmaker = 0 then
+	 password := PWTxt.get_contents() | ""
+      dispose()
    end
-   method getServername()
-    local srv,port
-    servername := ServerEditList.get_contents() | ""
-    servername  ? {
-    if \(srv := tab(find(":")) ) then
-    {
-      move(1)
-      port := tab(0) 
-    }
-      else
-    {
-      srv := servername
-      port := DEFAULT_PORT
-    }
-   }
-   return(srv)
 
+   method getServername()
+   local srv,port
+      servername := ServerEditList.get_contents() | ""
+
+
+      if fservers := open(SERVER_DIRECTORY,"m") then {
+	 while (line := read(fservers)) & (line ~== "<dl>")
+	 while (line := read(fservers)) &
+		    (alias := line ?:= (="<dt> " & tab(0))) do {
+	    if (line2 := read(fservers)) &
+		    ( s := line2 ?:= (="<dd> " & tab(0))) then {
+	       if alias == servername then {
+		  servername := s
+		  break
+		  }
+	       else next
+	       }
+	    }
+	 }
+
+      server := servername
+
+      servername  ? {
+	 if \(srv := tab(find(":")) ) then {
+	    move(1)
+	    port := tab(0) 
+	    }
+	 else {
+	    srv := servername
+	    port := DEFAULT_PORT
+	    }
+         }
+
+      return srv
    end
 
 
 method handle_OKBtnn(ev)
    MsgBoxTxt.set_label("") 
-#write("ev: ", image(ev.source), ", ", image(ev.type), ", ", image(ev.param))
-#   if not (ev.event === (&lpress | &rpress | "\r" | "\l")) then fail
-   server := ServerEditList.get_contents() | ""
+      getServername()
    user := UserTxt.get_contents() | ""
    if ranAmaker = 0 then
       password := PWTxt.get_contents() | ""
@@ -195,7 +211,7 @@ end
       ServerEditList := EditList()
       ServerEditList.set_pos("100", "177")
       ServerEditList.set_size("209", "24")
-      ServerEditList.set_selection_list(["virtual.cs.uidaho.edu", "virtual.cs.nmsu.edu", "localhost"])
+      ServerEditList.set_selection_list(["Idaho", "NMSU", "localhost"])
       panel_1.add(ServerEditList)
       label_10 := Label()
       label_10.set_pos(265, 90)
@@ -242,11 +258,11 @@ end
       panel_1.add(line_5)
       self.add(panel_1)
       label_2 := Label()
-      label_2.set_pos("26", "34")
-      label_2.set_size("600", "47")
+      label_2.set_pos("50%-100", "34")
+      label_2.set_size("300", "47")
       label_2.set_attribs("font=sans,bold,24", "fg=blue")
       label_2.set_internal_alignment("c")
-      label_2.set_label("Welcome to the CVE")
+      label_2.set_label("Welcome to CVE")
       self.add(label_2)
       QuitBtn := TextButton()
       QuitBtn.set_pos(340, 371)
@@ -296,6 +312,12 @@ end
       dat.set_size("124", "25")
       dat.set_selection_list(["uidaho", "nmsu"])
       self.add(dat)
+      image_1 := Image()
+      image_1.set_pos("10", "10")
+      image_1.set_size("128", "128")
+      image_1.set_filename("dat/images/cve_128.gif")
+      image_1.set_internal_alignment("c", "c")
+      self.add(image_1)
       self.connect(self, "handle_v2_events", &null)
    end
 
@@ -311,192 +333,200 @@ end
 
 
 ### Ivib-v2 layout ##
-#class|Canvas|17|Name Table|table|integer|0|11|string|QuitBtn|integer|2
+#class|Canvas|17|Name Table|table|integer|0|12|string|QuitBtn|integer|2
 #|string|ServerEditList|integer|1|string|UserLabel|integer|1|string|bor
 #der|integer|2|string|edit_list|integer|1|string|handle_v2_events|integ
-#er|2|string|label|integer|12|string|line|integer|5|string|panel|intege
-#r|2|string|text_button|integer|4|string|text_field|integer|5|SuperClas
-#s Name|string|Dialog|Import Name|string|gui|Button Groups|class|Button
-#GroupSet|2|Parent Canvas|1|Boxes|list|0|Checkbox Groups|class|CheckBox
-#GroupSet|2|Parent Canvas|1|Boxes|list|0|Gen Indent|integer|3|Gen Main|
-#null|Gen Component Setup|null|Gen Init Dialog|null|Gen Initially|null|
-#Dialog Struct|class|CDialog|4|Min Width|null|Min Height|null|Ticker Ra
-#te|null|Attribs|list|2|string|bg=yellowish white|string|label=Virtual 
-#CS Community Login|Name|string|logindialog|Width|integer|644|Height|in
-#teger|399|Items|list|9|class|CanvasPanel|26|Parent Canvas|1|Name|strin
-#g|panel_1|Class Name|string|Panel|Import Name|string|gui|X Fix|null|Y 
-#Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|in
-#teger|170|Y Spec|integer|93|W Spec|integer|448|H Spec|integer|236|X Al
-#ign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|D
-#raw Border|integer|1|Attribs|list|2|string|fg=dark green|string|font=s
-#erif,18,bold|Tooltip|null|Accel|null|Event Handlers|null|Class Variabl
-#e|null|Parent Component|1|Children|list|13|class|CanvasLabel|27|Parent
-# Canvas|1|Name|string|UserLabel|Class Name|string|Label|Import Name|st
-#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
-#Default|null|X Spec|integer|15|Y Spec|integer|79|W Spec|integer|45|H S
-#pec|integer|14|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
-#ton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|n
-#ull|Event Handlers|null|Class Variable|integer|1|Parent Component|10|L
-#abel|string|User|Internal Align|string|l|class|CanvasLabel|27|Parent C
-#anvas|1|Name|string|PWLabel|Class Name|string|Label|Import Name|string
-#|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
-#ult|null|X Spec|integer|16|Y Spec|integer|103|W Spec|integer|73|H Spec
-#|integer|20|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button
-# Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null
-#|Event Handlers|null|Class Variable|integer|1|Parent Component|10|Labe
-#l|string|Password|Internal Align|string|l|class|CanvasTextField|27|Par
-#ent Canvas|1|Name|string|UserTxt|Class Name|string|TextField|Import Na
-#me|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nu
-#ll|H Default|null|X Spec|integer|96|Y Spec|integer|69|W Spec|string|16
-#0|H Spec|string|22|X Align|string|l|Y Align|string|t|Is shaded|null|Is
-# Button Subclass|null|Draw Border|integer|1|Attribs|list|1|string|font
-#=sans,14|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|&
-#null|string|handle_v2_events|Class Variable|integer|1|Parent Component
-#|10|Contents|string||Filter String|string||class|CanvasTextField|27|Pa
-#rent Canvas|1|Name|string|PWTxt|Class Name|string|TextField|Import Nam
-#e|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nul
-#l|H Default|null|X Spec|integer|97|Y Spec|integer|103|W Spec|string|16
-#0|H Spec|string|22|X Align|string|l|Y Align|string|t|Is shaded|null|Is
-# Button Subclass|null|Draw Border|integer|1|Attribs|list|1|string|font
-#=sans,14|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|&
-#null|string|handle_v2_events|Class Variable|integer|1|Parent Component
-#|10|Contents|string||Filter String|string||class|CanvasLabel|27|Parent
-# Canvas|1|Name|string|label_8|Class Name|string|Label|Import Name|stri
-#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
-#fault|null|X Spec|integer|9|Y Spec|integer|180|W Spec|integer|82|H Spe
-#c|integer|19|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butto
-#n Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|nul
-#l|Event Handlers|list|0|Class Variable|integer|1|Parent Component|10|L
-#abel|string|Server|Internal Align|string|c|class|CanvasEditList|29|Par
-#ent Canvas|1|Name|string|ServerEditList|Class Name|string|EditList|Imp
-#ort Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defa
-#ult|null|H Default|null|X Spec|string|100|Y Spec|string|177|W Spec|str
-#ing|209|H Spec|string|24|X Align|string|l|Y Align|string|t|Is shaded|n
-#ull|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|nu
-#ll|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Co
-#mponent|10|Contents|string|virtual.cs.uidaho.edu|Selection|integer|1|S
-#election List|list|3|string|virtual.cs.uidaho.edu|string|virtual.cs.nm
-#su.edu|string|localhost|Filter String|string||class|CanvasLabel|27|Par
-#ent Canvas|1|Name|string|label_10|Class Name|string|Label|Import Name|
+#er|2|string|image|integer|1|string|label|integer|12|string|line|intege
+#r|5|string|panel|integer|2|string|text_button|integer|4|string|text_fi
+#eld|integer|5|SuperClass Name|string|Dialog|Import Name|string|gui|But
+#ton Groups|class|ButtonGroupSet|2|Parent Canvas|1|Boxes|list|0|Checkbo
+#x Groups|class|CheckBoxGroupSet|2|Parent Canvas|1|Boxes|list|0|Gen Ind
+#ent|integer|3|Gen Main|null|Gen Component Setup|null|Gen Init Dialog|n
+#ull|Gen Initially|null|Dialog Struct|class|CDialog|4|Min Width|null|Mi
+#n Height|null|Ticker Rate|null|Attribs|list|2|string|bg=yellowish whit
+#e|string|label=Virtual CS Community Login|Name|string|logindialog|Widt
+#h|integer|644|Height|integer|399|Items|list|10|class|CanvasPanel|26|Pa
+#rent Canvas|1|Name|string|panel_1|Class Name|string|Panel|Import Name|
 #string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|
-#H Default|integer|1|X Spec|integer|265|Y Spec|integer|90|W Spec|intege
-#r|20|H Spec|integer|19|X Align|string|l|Y Align|string|t|Is shaded|nul
-#l|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null
-#|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Comp
-#onent|10|Label|string|or|Internal Align|string|l|class|CanvasTextButto
-#n|36|Parent Canvas|1|Name|string|QuitBtn_2|Class Name|string|TextButto
-#n|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
-# Default|null|H Default|null|X Spec|integer|321|Y Spec|integer|70|W Sp
-#ec|string|74|H Spec|string|23|X Align|string|l|Y Align|string|t|Is sha
-#ded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|list|2|
-#string|fg=blue|string|font=serif,18,bold|Tooltip|null|Accel|null|Event
-# Handlers|list|1|list|2|string|BUTTON_RELEASE_EVENT|string|handle_regi
-#ster|Class Variable|integer|1|Parent Component|10|Label|string|Registe
-#r|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height
-#|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|
-#null|Parent Button Group|null|Internal Align|string|c|class|CanvasLabe
-#l|27|Parent Canvas|1|Name|string|UserLabel_1|Class Name|string|Label|I
-#mport Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W De
-#fault|null|H Default|null|X Spec|integer|140|Y Spec|integer|37|W Spec|
-#integer|57|H Spec|integer|23|X Align|string|l|Y Align|string|t|Is shad
-#ed|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Toolti
-#p|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Paren
-#t Component|10|Label|string|Sign in|Internal Align|string|l|class|Canv
-#asLabel|27|Parent Canvas|1|Name|string|label_11|Class Name|string|Labe
-#l|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
-# Default|null|H Default|null|X Spec|integer|308|Y Spec|integer|104|W S
-#pec|integer|109|H Spec|integer|21|X Align|string|l|Y Align|string|t|Is
+#H Default|null|X Spec|integer|170|Y Spec|integer|93|W Spec|integer|448
+#|H Spec|integer|236|X Align|string|l|Y Align|string|t|Is shaded|null|I
+#s Button Subclass|null|Draw Border|integer|1|Attribs|list|2|string|fg=
+#dark green|string|font=serif,18,bold|Tooltip|null|Accel|null|Event Han
+#dlers|null|Class Variable|null|Parent Component|1|Children|list|13|cla
+#ss|CanvasLabel|27|Parent Canvas|1|Name|string|UserLabel|Class Name|str
+#ing|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
+#x|null|W Default|null|H Default|null|X Spec|integer|15|Y Spec|integer|
+#79|W Spec|integer|45|H Spec|integer|14|X Align|string|l|Y Align|string
+#|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|lis
+#t|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer
+#|1|Parent Component|10|Label|string|User|Internal Align|string|l|class
+#|CanvasLabel|27|Parent Canvas|1|Name|string|PWLabel|Class Name|string|
+#Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|nu
+#ll|W Default|null|H Default|null|X Spec|integer|16|Y Spec|integer|103|
+#W Spec|integer|73|H Spec|integer|20|X Align|string|l|Y Align|string|t|
+#Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0
+#|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer|1|
+#Parent Component|10|Label|string|Password|Internal Align|string|l|clas
+#s|CanvasTextField|27|Parent Canvas|1|Name|string|UserTxt|Class Name|st
+#ring|TextField|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null
+#|H Fix|null|W Default|null|H Default|null|X Spec|integer|96|Y Spec|int
+#eger|69|W Spec|string|160|H Spec|string|22|X Align|string|l|Y Align|st
+#ring|t|Is shaded|null|Is Button Subclass|null|Draw Border|integer|1|At
+#tribs|list|1|string|font=sans,14|Tooltip|null|Accel|null|Event Handler
+#s|list|1|list|2|string|&null|string|handle_v2_events|Class Variable|in
+#teger|1|Parent Component|10|Contents|string||Filter String|string||cla
+#ss|CanvasTextField|27|Parent Canvas|1|Name|string|PWTxt|Class Name|str
+#ing|TextField|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|
+#H Fix|null|W Default|null|H Default|null|X Spec|integer|97|Y Spec|inte
+#ger|103|W Spec|string|160|H Spec|string|22|X Align|string|l|Y Align|st
+#ring|t|Is shaded|null|Is Button Subclass|null|Draw Border|integer|1|At
+#tribs|list|1|string|font=sans,14|Tooltip|null|Accel|null|Event Handler
+#s|list|1|list|2|string|&null|string|handle_v2_events|Class Variable|in
+#teger|1|Parent Component|10|Contents|string||Filter String|string||cla
+#ss|CanvasLabel|27|Parent Canvas|1|Name|string|label_8|Class Name|strin
+#g|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|
+#null|W Default|null|H Default|null|X Spec|integer|9|Y Spec|integer|180
+#|W Spec|integer|82|H Spec|integer|19|X Align|string|l|Y Align|string|t
+#|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|
+#0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer
+#|1|Parent Component|10|Label|string|Server|Internal Align|string|c|cla
+#ss|CanvasEditList|29|Parent Canvas|1|Name|string|ServerEditList|Class 
+#Name|string|EditList|Import Name|string|gui|X Fix|null|Y Fix|null|W Fi
+#x|null|H Fix|null|W Default|null|H Default|null|X Spec|string|100|Y Sp
+#ec|string|177|W Spec|string|209|H Spec|string|24|X Align|string|l|Y Al
+#ign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|A
+#ttribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Vari
+#able|integer|1|Parent Component|10|Contents|string|Idaho|Selection|int
+#eger|1|Selection List|list|3|string|Idaho|string|NMSU|string|localhost
+#|Filter String|string||class|CanvasLabel|27|Parent Canvas|1|Name|strin
+#g|label_10|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y
+# Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X S
+#pec|integer|265|Y Spec|integer|90|W Spec|integer|20|H Spec|integer|19|
+#X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nu
+#ll|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handl
+#ers|list|0|Class Variable|integer|1|Parent Component|10|Label|string|o
+#r|Internal Align|string|l|class|CanvasTextButton|36|Parent Canvas|1|Na
+#me|string|QuitBtn_2|Class Name|string|TextButton|Import Name|string|gu
+#i|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default
+#|null|X Spec|integer|321|Y Spec|integer|70|W Spec|string|74|H Spec|str
+#ing|23|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subc
+#lass|integer|1|Draw Border|null|Attribs|list|2|string|fg=blue|string|f
+#ont=serif,18,bold|Tooltip|null|Accel|null|Event Handlers|list|1|list|2
+#|string|BUTTON_RELEASE_EVENT|string|handle_register|Class Variable|int
+#eger|1|Parent Component|10|Label|string|Register|No Keyboard|null|Img 
+#Up|null|Img Down|null|Img Width|null|Img Height|null|Is Checked Flag|n
+#ull|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button Grou
+#p|null|Internal Align|string|c|class|CanvasLabel|27|Parent Canvas|1|Na
+#me|string|UserLabel_1|Class Name|string|Label|Import Name|string|gui|X
+# Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|nu
+#ll|X Spec|integer|140|Y Spec|integer|37|W Spec|integer|57|H Spec|integ
+#er|23|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcl
+#ass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event
+# Handlers|list|0|Class Variable|integer|1|Parent Component|10|Label|st
+#ring|Sign in|Internal Align|string|l|class|CanvasLabel|27|Parent Canva
+#s|1|Name|string|label_11|Class Name|string|Label|Import Name|string|gu
+#i|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default
+#|null|X Spec|integer|308|Y Spec|integer|104|W Spec|integer|109|H Spec|
+#integer|21|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button 
+#Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|
+#Event Handlers|list|0|Class Variable|integer|1|Parent Component|10|Lab
+#el|string|as a new user|Internal Align|string|l|class|CanvasLabel|27|P
+#arent Canvas|1|Name|string|label_12|Class Name|string|Label|Import Nam
+#e|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nul
+#l|H Default|null|X Spec|integer|192|Y Spec|integer|141|W Spec|integer|
+#33|H Spec|integer|21|X Align|string|l|Y Align|string|t|Is shaded|null|
+#Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|A
+#ccel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Compon
+#ent|10|Label|string|with|Internal Align|string|l|class|CanvasLine|26|P
+#arent Canvas|1|Name|string|line_3|Class Name|string|Line|Import Name|s
+#tring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
+# Default|null|X Spec|integer|269|Y Spec|integer|64|W Spec|integer|10|H
+# Spec|integer|25|X Align|string|l|Y Align|string|t|Is shaded|null|Is B
+#utton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel
+#|null|Event Handlers|null|Class Variable|integer|1|Parent Component|10
+#|Is vertical flag|integer|1|class|CanvasLine|26|Parent Canvas|1|Name|s
+#tring|line_5|Class Name|string|Line|Import Name|string|gui|X Fix|null|
+#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|
+#integer|267|Y Spec|integer|110|W Spec|integer|15|H Spec|integer|23|X A
+#lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|
+#Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers
+#|null|Class Variable|integer|1|Parent Component|10|Is vertical flag|in
+#teger|1|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_2|Class
+# Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|
+#null|H Fix|null|W Default|null|H Default|null|X Spec|string|50%-100|Y 
+#Spec|string|34|W Spec|string|300|H Spec|string|47|X Align|string|l|Y A
+#lign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|
+#Attribs|list|2|string|font=sans,bold,24|string|fg=blue|Tooltip|null|Ac
+#cel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Compone
+#nt|1|Label|string|Welcome to CVE|Internal Align|string|c|class|CanvasT
+#extButton|36|Parent Canvas|1|Name|string|QuitBtn|Class Name|string|Tex
+#tButton|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|
+#null|W Default|null|H Default|null|X Spec|integer|340|Y Spec|integer|3
+#71|W Spec|integer|54|H Spec|integer|23|X Align|string|l|Y Align|string
+#|t|Is shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attrib
+#s|list|2|string|fg=red|string|font=serif,18,bold|Tooltip|null|Accel|nu
+#ll|Event Handlers|list|1|list|2|string|BUTTON_RELEASE_EVENT|string|han
+#dle_quit|Class Variable|integer|1|Parent Component|1|Label|string|Quit
+#|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|
+#null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|n
+#ull|Parent Button Group|null|Internal Align|string|c|class|CanvasTextB
+#utton|36|Parent Canvas|1|Name|string|OKBtnn|Class Name|string|TextButt
+#on|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
+#W Default|null|H Default|null|X Spec|integer|342|Y Spec|integer|333|W 
+#Spec|string|48|H Spec|string|29|X Align|string|l|Y Align|string|t|Is s
+#haded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|list|
+#2|string|font=serif,18,bold|string|fg=dark green|Tooltip|null|Accel|nu
+#ll|Event Handlers|list|1|list|2|string|BUTTON_RELEASE_EVENT|string|han
+#dle_go|Class Variable|integer|1|Parent Component|1|Label|string|Go!|No
+# Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|nul
+#l|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null
+#|Parent Button Group|null|Internal Align|string|c|class|CanvasTextButt
+#on|36|Parent Canvas|1|Name|string|QuitBtn_1|Class Name|string|TextButt
+#on|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
+#W Default|null|H Default|null|X Spec|integer|11|Y Spec|integer|160|W S
+#pec|integer|123|H Spec|integer|24|X Align|string|l|Y Align|string|t|Is
+# shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|lis
+#t|2|string|fg=blue|string|font=serif,18,bold|Tooltip|null|Accel|null|E
+#vent Handlers|list|1|list|2|string|BUTTON_RELEASE_EVENT|string|handle_
+#standalone|Class Variable|integer|1|Parent Component|1|Label|string|Ru
+#n Offline|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Im
+#g Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckB
+#oxGroup|null|Parent Button Group|null|Internal Align|string|c|class|Ca
+#nvasLabel|27|Parent Canvas|1|Name|string|label_9|Class Name|string|Lab
+#el|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
+#W Default|null|H Default|null|X Spec|integer|143|Y Spec|integer|205|W 
+#Spec|integer|20|H Spec|integer|21|X Align|string|l|Y Align|string|t|Is
 # shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|T
 #ooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|
-#Parent Component|10|Label|string|as a new user|Internal Align|string|l
-#|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_12|Class Name|
-#string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H
-# Fix|null|W Default|null|H Default|null|X Spec|integer|192|Y Spec|inte
-#ger|141|W Spec|integer|33|H Spec|integer|21|X Align|string|l|Y Align|s
-#tring|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attrib
-#s|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|
-#integer|1|Parent Component|10|Label|string|with|Internal Align|string|
-#l|class|CanvasLine|26|Parent Canvas|1|Name|string|line_3|Class Name|st
-#ring|Line|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
-#x|null|W Default|null|H Default|null|X Spec|integer|269|Y Spec|integer
-#|64|W Spec|integer|10|H Spec|integer|25|X Align|string|l|Y Align|strin
-#g|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|li
-#st|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|intege
-#r|1|Parent Component|10|Is vertical flag|integer|1|class|CanvasLine|26
-#|Parent Canvas|1|Name|string|line_5|Class Name|string|Line|Import Name
-#|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null
-#|H Default|null|X Spec|integer|267|Y Spec|integer|110|W Spec|integer|1
-#5|H Spec|integer|23|X Align|string|l|Y Align|string|t|Is shaded|null|I
-#s Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Ac
-#cel|null|Event Handlers|null|Class Variable|integer|1|Parent Component
-#|10|Is vertical flag|integer|1|class|CanvasLabel|27|Parent Canvas|1|Na
-#me|string|label_2|Class Name|string|Label|Import Name|string|gui|X Fix
-#|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X
-# Spec|string|26|Y Spec|string|34|W Spec|string|600|H Spec|string|47|X 
-#Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null
-#|Draw Border|null|Attribs|list|2|string|font=sans,bold,24|string|fg=bl
-#ue|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|intege
-#r|1|Parent Component|1|Label|string|Welcome to the CVE|Internal Align|
-#string|c|class|CanvasTextButton|36|Parent Canvas|1|Name|string|QuitBtn
-#|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|
-#null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|intege
-#r|340|Y Spec|integer|371|W Spec|integer|54|H Spec|integer|23|X Align|s
-#tring|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|D
-#raw Border|null|Attribs|list|2|string|fg=red|string|font=serif,18,bold
-#|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|BUTTON_RE
-#LEASE_EVENT|string|handle_quit|Class Variable|integer|1|Parent Compone
-#nt|1|Label|string|Quit|No Keyboard|null|Img Up|null|Img Down|null|Img 
-#Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|
-#Parent CheckBoxGroup|null|Parent Button Group|null|Internal Align|stri
-#ng|c|class|CanvasTextButton|36|Parent Canvas|1|Name|string|OKBtnn|Clas
-#s Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|null|
-#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|342
-#|Y Spec|integer|333|W Spec|string|48|H Spec|string|29|X Align|string|l
-#|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Draw Bor
-#der|null|Attribs|list|2|string|font=serif,18,bold|string|fg=dark green
-#|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|BUTTON_RE
-#LEASE_EVENT|string|handle_go|Class Variable|integer|1|Parent Component
-#|1|Label|string|Go!|No Keyboard|null|Img Up|null|Img Down|null|Img Wid
-#th|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Par
-#ent CheckBoxGroup|null|Parent Button Group|null|Internal Align|string|
-#c|class|CanvasTextButton|36|Parent Canvas|1|Name|string|QuitBtn_1|Clas
-#s Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|null|
-#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|11|
-#Y Spec|integer|160|W Spec|integer|123|H Spec|integer|24|X Align|string
-#|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Draw B
-#order|null|Attribs|list|2|string|fg=blue|string|font=serif,18,bold|Too
-#ltip|null|Accel|null|Event Handlers|list|1|list|2|string|BUTTON_RELEAS
-#E_EVENT|string|handle_standalone|Class Variable|integer|1|Parent Compo
-#nent|1|Label|string|Run Offline|No Keyboard|null|Img Up|null|Img Down|
-#null|Img Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox F
-#lag|null|Parent CheckBoxGroup|null|Parent Button Group|null|Internal A
-#lign|string|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_9
-#|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|
-#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|143
-#|Y Spec|integer|205|W Spec|integer|20|H Spec|integer|21|X Align|string
-#|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border
-#|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Cla
-#ss Variable|integer|1|Parent Component|1|Label|string|or|Internal Alig
-#n|string|l|class|CanvasLine|26|Parent Canvas|1|Name|string|line_1|Clas
-#s Name|string|Line|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|
-#null|H Fix|null|W Default|integer|1|H Default|null|X Spec|integer|149|
-#Y Spec|integer|229|W Spec|integer|3|H Spec|integer|100|X Align|string|
-#l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|
-#null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class 
-#Variable|integer|1|Parent Component|1|Is vertical flag|integer|1|class
-#|CanvasLine|26|Parent Canvas|1|Name|string|line_2|Class Name|string|Li
-#ne|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
-#W Default|integer|1|H Default|null|X Spec|integer|148|Y Spec|integer|9
-#6|W Spec|integer|3|H Spec|integer|100|X Align|string|l|Y Align|string|
-#t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list
-#|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer|
-#1|Parent Component|1|Is vertical flag|integer|1|class|CanvasEditList|2
-#9|Parent Canvas|1|Name|string|dat|Class Name|string|EditList|Import Na
-#me|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nu
-#ll|H Default|null|X Spec|string|12|Y Spec|string|236|W Spec|string|124
-#|H Spec|string|25|X Align|string|l|Y Align|string|t|Is shaded|null|Is 
-#Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Acce
-#l|null|Event Handlers|list|0|Class Variable|integer|1|Parent Component
-#|1|Contents|string|uidaho|Selection|integer|1|Selection List|list|2|st
-#ring|uidaho|string|nmsu|Filter String|string||Initial Focus|21|Event H
-#andlers|list|1|list|2|string|&null|string|handle_v2_events|
+#Parent Component|1|Label|string|or|Internal Align|string|l|class|Canva
+#sLine|26|Parent Canvas|1|Name|string|line_1|Class Name|string|Line|Imp
+#ort Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defa
+#ult|integer|1|H Default|null|X Spec|integer|149|Y Spec|integer|229|W S
+#pec|integer|3|H Spec|integer|100|X Align|string|l|Y Align|string|t|Is 
+#shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|To
+#oltip|null|Accel|null|Event Handlers|null|Class Variable|integer|1|Par
+#ent Component|1|Is vertical flag|integer|1|class|CanvasLine|26|Parent 
+#Canvas|1|Name|string|line_2|Class Name|string|Line|Import Name|string|
+#gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|integer|1|H 
+#Default|null|X Spec|integer|148|Y Spec|integer|96|W Spec|integer|3|H S
+#pec|integer|100|X Align|string|l|Y Align|string|t|Is shaded|null|Is Bu
+#tton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|
+#null|Event Handlers|null|Class Variable|integer|1|Parent Component|1|I
+#s vertical flag|integer|1|class|CanvasEditList|29|Parent Canvas|1|Name
+#|string|dat|Class Name|string|EditList|Import Name|string|gui|X Fix|nu
+#ll|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Sp
+#ec|string|12|Y Spec|string|236|W Spec|string|124|H Spec|string|25|X Al
+#ign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|D
+#raw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|
+#list|0|Class Variable|integer|1|Parent Component|1|Contents|string|uid
+#aho|Selection|integer|1|Selection List|list|2|string|uidaho|string|nms
+#u|Filter String|string||class|CanvasImage|29|Parent Canvas|1|Name|stri
+#ng|image_1|Class Name|string|Image|Import Name|string|gui|X Fix|null|Y
+# Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|s
+#tring|10|Y Spec|string|10|W Spec|string|128|H Spec|string|128|X Align|
+#string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw 
+#Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list
+#|0|Class Variable|integer|1|Parent Component|1|File name|string|dat/im
+#ages/cve_128.gif|X Internal Alignment|string|c|Y Internal Alignment|st
+#ring|c|Scale Up Flag|null|Initial Focus|21|Event Handlers|list|1|list|
+#2|string|&null|string|handle_v2_events|
