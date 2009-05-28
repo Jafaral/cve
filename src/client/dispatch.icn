@@ -215,6 +215,8 @@ method do_netline(buffer)
       return
       }
 
+   #write ("msg:", buffer)
+
    if parsed := world.nsh_dialog.cmds.ParseCommand( buffer ) then {
 
       UserCmd := parsed[1]
@@ -356,7 +358,9 @@ method do_netline(buffer)
 	 parsed[2] ? {
 	    if \(msg_from := parse_username()) then{
 	       if \(avat := world.get_avatar(msg_from) ) then
-		  avat.set_activity_status(UserCmd)
+		  tab(upto(&letters)) # move(1)
+		  msg_in := tab(0)
+		  avat.set_activity_status(UserCmd, msg_in)
 	       }
 	    } # parsed[2]
 	 }
@@ -366,7 +370,10 @@ method do_netline(buffer)
           parsed[2] ? {
 	     if \(msg_from := parse_username()) then{
 		# someone (msg_from) is telling me something (msg_in)
-                msg_in := msg_from ||" whispers: "|| tab(0)
+		if msg_from ~== world.userId then
+		   msg_in := msg_from ||" whispers: "|| tab(0)
+		else
+		   msg_in:=tab(0)
                 }
              else 					# Am I telling myself!!
                 msg_in:=tab(0)
@@ -1175,13 +1182,13 @@ end
 		  &window := x
 		  do_cve_event()
 		  if \(av_user := world.get_avatar() ) then
-		     av_user.update_active_time()
+		     av_user.update_active_time("navigate")
 		  break next
 		  }
 	       else if member(dialogwins, x) then {
 		  do_event()
 		  if \(av_user := world.get_avatar() ) then
-		     av_user.update_active_time()
+		     av_user.update_active_time("GUI")
 		  break next
 		  }
                else if member(ptys, x) then {

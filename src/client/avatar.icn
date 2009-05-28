@@ -122,19 +122,37 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       return
    end
    
-   method update_active_time()
+   method update_active_time(s)
+      /s := "navigate"
       last_active_time := &now
+      if activity_status=="afk" then{ 
+	 activity_status := s
+	 session.Write("\\back " || s )
+	 view.update_usersDisplayList()
+      }
    end
    
-   method set_activity_status(s)
-      if activity_status~==s then{
-	 activity_status := s
+   method set_activity_status(cmd, act )
+      /act := cmd
+      if activity_status~==act then{
+	 activity_status := act
 	 last_active_time := &now
-	 if s=="afk" then
-	    view.change_status_user_usertab(a_name, ": away")
-	 else
-	    view.change_status_user_usertab(a_name, " ")
-      }
+	 view.update_usersDisplayList()
+	 }
+   end
+   
+   method init_afk_status(t) 
+      /t:=0
+      activity_status := "afk"
+      last_active_time := &now-t
+   
+   end
+   
+   method get_activity_status()
+      if activity_status =="afk" then
+	 return " : Away"
+      else
+	 return ""
    end
    
    method report_activity_status()
@@ -142,12 +160,13 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       t:=&now
       if t - last_active_time > 30 then{ 
 	 activity_status := "afk"
-	 session.Write("\\afk")
-      }
+	 session.Write("\\afk afk")
+	 view.update_usersDisplayList()
+	 }
       else{
 	 activity_status := "navigate"
-	 session.Write("\\back")
-      }
+	 session.Write("\\back navigate")
+	 }
       
       #world.nsh_dialog.write_to_chat_win(" my status:" || activity_status)
    end
@@ -405,27 +424,41 @@ method on3d_avatar_right()
 
    /pop3D := PopupMenu3D()
    pop3D.is_ready := 1
-   pop3D.add_menu_item("Tell "  || a_name || " Hello")
+   pop3D.add_menu_item("Tell "  || a_name || " Hello", self, "on_menu_tell")
    if activity_status=="afk" then{
       t:=&now - last_active_time
       m := t / 60
       s := t % 60
       if m<10 then m:="0"||m
-	 if s<10 then s:="0"||s
-	    pop3D.add_menu_item("Away for " ||m||":"||s )
+      if s<10 then s:="0"||s
+      pop3D.add_separator()
+      pop3D.add_menu_item("Away for " ||m||":"||s )
       }   
-   pop3D.add_menu_item("History ", self, "on_history" )
-   pop3D.add_menu_item("Active Quests ", self, "on_active_quests" )
+   
+   pop3D.add_separator()
+   pop3D.add_menu_item("History ", self, "on_menu_history" )
+   pop3D.add_menu_item("Active Quests ", self, "on_menu_active_quests" )
+   pop3D.add_menu_item("Completed Quests ", self, "on_menu_completed_quests" )
    
 end
 
-method on_active_quests(e)
-   world.nsh_dialog.write_to_chat_win("\\history " || a_name || " QuestActive" )
+method on_menu_tell(e)
+   world.nsh_dialog.write_to_chat_win("\\tell "|| a_name || " Hello " || a_name )
+   session.Write("\\tell "|| a_name || " Hello " || a_name)
+end
+
+method on_menu_active_quests(e)
+   #world.nsh_dialog.write_to_chat_win("\\history " || a_name || " QuestActive" )
    session.Write("\\history " || a_name || " QuestActive")
 end
 
-method on_history(e)
-   world.nsh_dialog.write_to_chat_win("\\history " || a_name )
+method on_menu_completed_quests(e)
+   #world.nsh_dialog.write_to_chat_win("\\history " || a_name || " QuestDone" )
+   session.Write("\\history " || a_name || " QuestDone")
+end
+
+method on_menu_history(e)
+   #world.nsh_dialog.write_to_chat_win("\\history " || a_name )
    session.Write("\\history " || a_name)
 end
 
@@ -439,7 +472,7 @@ end
 method on3d_npchalo_right()
    on3d_avatar_right()
    pop3D.add_separator()
-   pop3D.add_menu_item("history ", self, "on_history" )   
+   pop3D.add_menu_item("history ", self, "on_menu_history" )   
 end
 
 method on3d_dragnpchalo()
