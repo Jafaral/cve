@@ -81,7 +81,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    # teleport to the middle of a room, should allow by name or room obj
    method teleport_toroom(r)
-   local rx, rz
+   local rx, rz, i, k
       if string(r) then {
 	 r := map(r," ","-")
 	 if not (r := (\ (world.RoomsTable)[r])) then {
@@ -101,7 +101,14 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       teleport(rx,r.y,rz)
    end
 
-   method move(dummy, step)
+   
+   #
+   # It seems like this function is not being used anymore. 
+   # original name "move()". renamed on May/27/2009 to "cam_move()"
+   # to aviod confusion with the built-in function move()
+   # Since this function is not refrenced anywhere this shouldn't be a problem
+   #
+   method move_cam(dummy, step)
       local deltax, deltaz, lx, lz
       # write("move ", image(dummy,",",image(step), " viewmode ", /*view*/_mode))
       return
@@ -195,7 +202,7 @@ end
    end
 
    method init_dialog()
-      local dw, dh, ww, wh, idesession_lbl, users_lbl
+      local dw, dh, ww, wh, xpos, ypos, idesession_lbl, users_lbl, fin, no_reset
       view_3d := VCSC_tab.children[1]
       view_3d.set_label(MODEL_NAME)
       image_2.set_filename(DAT || "/images/logo.gif")
@@ -222,12 +229,30 @@ end
       tabs_num:=0
       users_guide_file:=0
       commands_file:=0
+      
+      if &fail & fin := open ("last_session.ini") then{
+	 if (xpos := read(fin) & ypos := read(fin) &
+	     ww := read(fin) & wh := read(fin) ) then{
+	       close(fin)
+	       WAttrib(win, "pos=" || xpos ||","||ypos, "size="||ww||","||wh)
+	       self.set_pos(xpos, ypos)
+	       self.set_size(ww, wh)
+	       #self.init()
+	       self.display()
+	       self.resize()
+	       
+	       restore_3DView()
+	       no_reset := 1
+	       }
+	    }
 
-      ww := WAttrib(win, "width")
-      wh := WAttrib(win, "height")
-      dw := WAttrib(win, "displaywidth")
-      dh := WAttrib(win, "displayheight")
-      WAttrib(win, "pos=" || (dw-ww)/2 ||","||(dh-wh)/2)
+      if /no_reset then{
+	 ww := WAttrib(win, "width")
+	 wh := WAttrib(win, "height")
+	 dw := WAttrib(win, "displaywidth")
+	 dh := WAttrib(win, "displayheight")
+	 WAttrib(win, "pos=" || (dw-ww)/2 ||","||(dh-wh)/2)
+	 }
 
       ui_initialize()
       who_users()
@@ -626,22 +651,11 @@ end
          }
    end
    
+   # 
+   # update users and their status in the usersDisplayList
    #
-   # change_status_user_usertab
-   # change user status in the usersDisplayList
-   #
-   method change_status_user_usertab(user, status)
-      local i, L, u, L2
-      L2 := usersDisplayList.get_contents()
-      L:=[]
-      every i:=1 to *session.usersList do{
-	 u:=session.usersList[i]
-         if u == user then
-            put(L, u || status)
-	 else
-	    put(L, L2[i] )
-	 }
-      usersDisplayList.set_contents(L)
+   method update_usersDisplayList()
+      usersDisplayList.set_contents(session.get_users_status_list())
    end
    
    #
@@ -649,18 +663,8 @@ end
    # delete users logged out from the usersDisplayList
    #
    method delete_user_usertab(user)
-      local i, found
-
-      i := 1
-      found := 0
-      while (i <= *session.usersList) & (found = 0) do {
-         if session.usersList[i] == user then {
-            found := 1
-            }
-	 i +:= 1
-         }
-      delete(session.usersList,i-1)
-      usersDisplayList.set_contents(session.usersList)
+      session.deluser(user)
+      update_usersDisplayList()
    end
    
    #
@@ -669,11 +673,12 @@ end
    #
    method add_user_usertab(user)
       # missing intelligence here, don't put them on the list if they are on it
-      put(session.usersList,user)
+      session.adduser(user)
+      update_usersDisplayList()
       if / (session.WhoIsUpList) then {
          stop()
          }
-      usersDisplayList.set_contents(session.WhoIsUpList)
+      #usersDisplayList.set_contents(session.WhoIsUpList)
       Voice.Voice_users_list.set_selection_list(session.WhoIsUpList)
    end
    #
@@ -695,10 +700,15 @@ end
       local user_name, index, file_name, found,
 	    edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
       hostuser := user_me
+      
+      #session.usersList := sessions.get_list_of_users()
 
       index := usersDisplayList.get_selections()
+      user_name := usersDisplayList.get_contents()[index]
+      
       if \index & *index > 0 then {   		#index is not empty
-     	 user_name := session.usersList[index[1]]	
+     	 #user_name := session.usersList[index[1]]	
+	 user_name := (usersDisplayList.get_contents())[index]
 	 if (\user_name)&(user_name~==user_me) then{ #user didn't choose himself
       	    if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
                view.write_to_chat_win("Please Choose a file tab")
@@ -1259,19 +1269,33 @@ end
    # method UpdateUserList: update who is in the system at the users tab
    #
    method UpdateUserList(WhoIsUp)
-      local oldpos:=1, newpos, name, i
-      every  newpos := find("\n",WhoIsUp) do {
-         name := WhoIsUp[oldpos:newpos]
-         put(session.usersList,name)
-         oldpos := newpos+1
-         }
-      name := WhoIsUp[oldpos:0]
-      put(session.usersList,name)
-      usersDisplayList.set_contents(session.usersList)
-      #usersDisplayList2.set_contents(session.usersList)
+      local oldpos:=1, newpos, name, i, L, t, avat
+      L:=[]
+      WhoIsUp ? {
+	 tab(many(' '))
+	 if ="Users" then{
+	    tab(find(":"))
+	    move(1)
+	    }
+	 while not(pos(0)) do{
+	    name := tab(find(","|"\n")|0)
+	    move(1)
+	    if \name then{
+	       if i := find(":",name) then{
+		  name := name[1, i-1]
+		  if \(avat:=world.get_avatar(name)) then
+		     avat.init_afk_status()
+		  } # if i
+	      session.adduser(name)
+	      } # if \name
+	   } # while
+	 } # WhoIsUp ?
+	 
+      update_usersDisplayList()
+      
       #-- new voip
       #session.WhoIsUpList := copy(session.usersList)
-      session.WhoIsUpList := session.usersList
+      session.WhoIsUpList := session.get_list_of_users()
       if find("User",session.WhoIsUpList[1]) then
          delete(session.WhoIsUpList,1)
 
@@ -1372,6 +1396,7 @@ end
    method who_users()
       #if \session.IDESession then {
           session.usersList:=[]
+	  session.usersSet := set()
           usersDisplayList.set_selections([*session.usersList])
           session.Write("\\users") 	
           return [file_contents,opened_file]
