@@ -8,7 +8,7 @@ $include "../defaults.icn"
 global server, DAT, CONFIG,  USER_LOCALPATH, USER_GLOBALPATH
 
 procedure main(av)
-   local cwd, i, fin
+   local cwd, i, fin, p, s
 
    trap("SIGINT", SIGINT_handler)
 
@@ -26,12 +26,26 @@ procedure main(av)
        close(fin)
    }
    
+   every i:=1 to *av do
+      case av[i] of {
+	 "-port" | "-p" :{ 
+	    p := integer(av[i+1])
+	 }
+      "-model" | "-m" :{
+	 s := av[i+1]
+	 if find("idaho",s) then
+	    DAT := "dat" || PS || "uidaho"
+	    else
+	       DAT := "dat" || PS || "nmsu"
+	 }
+      } # case
+      
+      
    USER_LOCALPATH := DAT ||PS|| "users"
    USER_GLOBALPATH := "dat" ||PS|| "users"
    
-   server := Server()
-    
-   if av[i := 1 to *av] == ("-port" | "-p") then
+   server := Server() 
+   if \p  then
       server.port := integer(av[i+1])
 
    server.open_TCP_listener()
