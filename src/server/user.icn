@@ -342,7 +342,7 @@ class User(name,
 
    # returns a string msg of all completed quests data
    method get_done_quests()
-      local q, msg, f_list, npc_name, q_title, score, qclock, qdate, qf, q_url
+      local q, msg, f_list, npc_name, q_title, score, qclock, qdate, qf, q_url, count
 
 	 f_list := open ( quests_path || COMPLETEDQUESTS_DIR ) |{  
 	 write("Can't open:", quests_path || COMPLETEDQUESTS_DIR) 
@@ -350,6 +350,7 @@ class User(name,
 	 }
       
       msg := ""
+      count := 0
       
       every  q := ("." ~== (".." ~== !f_list)) do{
 	 q ? {
@@ -369,16 +370,18 @@ class User(name,
 	 qdate:=qdate[14:0]
 	 q_url := read(qf)
 	 close(qf)
-	 msg ||:= "npc name      : " || npc_name || "\n" ||
-	 "quest title   : " || q_title ||  "\n" ||
-	 "quest started : " || qclock || " " || qdate || "\n-----\n" 
+	 msg ||:= "Quest title : " || q_title ||  "\n" ||
+		  "From npc : " || npc_name || "\n" ||
+		  "Started  : " || qclock || " " || qdate || "\n"
+		  "Score    : " || score || "\n-----\n" 
+	 count +:= 1
 	 } # every q
       
       close(f_list)
       
       if msg~=="" then{
 	 msg:= "============================================\n" ||
-	    (*f_list-2) || " Completed Quest(s) for user : " ||
+	    count || " Completed Quest(s) for user : " ||
 	    name || "\n" ||
 	    "--------------------------------------------\n" ||
 	    msg ||
