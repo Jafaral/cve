@@ -638,13 +638,14 @@ class Server(listen_UDP_sock,
             "npcmsg":   {
                npcmsg( username, buffer )
             }
+	    
             "afk":    { 
 	       if Tsock_user[sock].set_afk() then
-		  sendtoMany( sock, "away", "afk", 1 )
+		  sendtoMany( sock, parsed[2], "afk", 1 )
 	       }
             "back":   { 
 	       if Tsock_user[sock].set_back() then
-		  sendtoMany( sock, "back", "back", 1 )
+		  sendtoMany( sock, parsed[2], "back", 1 )
 	       }
             "ignore": { UpdateIgnoreList(sock, parsed[2], 1)      }
             "allow":  { UpdateIgnoreList(sock, parsed[2], 2)      }
@@ -2283,7 +2284,7 @@ end
                return
 
             # is the user we are trying to send to, away from the keyboard?
-            if to_user.afk = 1 then {
+            if to_user.afk = 1 & command~=="npcmsg" then {
                (\from_driver).pending_output ||:=
                    formulate_chat(target ||
                                   " is away from the keyboard (afk)",
@@ -2650,7 +2651,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.28 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.29 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
