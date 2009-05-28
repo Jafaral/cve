@@ -50,23 +50,55 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 	      WhoIsUpList,   # a list of those current avatars
 	      IDESession,
               usersList,
+	      usersSet,
 	      reconnecting
               )
    
    method isuser(user)
-      if !usersList == user then return
+      return member(usersSet, user)
+   end
+   
+   # check if u==s, is it that hard?
+   # "u" might be in the from of "name:status", that is the trick!
+   method sameuser(u,s)
+      u ? {
+	 =s
+	 if pos(0)| =":" then return
+	 }
    end
 
    method adduser(user)
-      if !usersList == user then fail
-      put(usersList, user)
-      return
+      if not member(usersSet, user) then{
+	 insert(usersSet, user)
+	 return
+	 }
    end
 
    method deluser(user)
-   local i
-      if usersList[i := 1 to *usersList] == user then delete(usersList, i)
+      if member(usersSet, user) then{
+	 delete(usersSet, user)
+	 return
+	 }
    end
+   
+   method get_list_of_users()
+      local L:=[]
+      every put(L, !usersSet)
+      return L      
+   end
+   
+   method get_users_status_list()
+      local L, u, av
+      L:=[]      
+      every u:=!usersSet do
+         if \(av := world.get_avatar(u)) then
+	    put(L, av.a_name||av.get_activity_status())
+	 else
+	    put(L, u)
+      return L      
+   end
+   
+   
 
    # should check for blanks in test_uid
    method AssignUid( test_uid )
@@ -278,6 +310,7 @@ initially(new_srv, new_port)
    VoiceState := "Off"
    VoiceSession := &null
    usersList := [ ]
+   usersSet:=set()
 end
 
 #
