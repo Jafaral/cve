@@ -676,7 +676,7 @@ $endif
 
 
    method on_exit(ev)
-      local sqlstmt,s,s2,row,row1,s1
+      local sqlstmt,s,s2,row,row1,s1, fout
       s2 := 0
       s := view.courseslist.get_contents()
       / (view.clientIP) := "0.0.0.0"
@@ -699,6 +699,14 @@ $endif
 		    view.clientIP ||"'," || &now || ",'Logged Out')"
 	 world.moodle.WritetoDB(sqlstmt)
 	 }
+      
+      if fout := open("last_session.ini", "w") then{
+	 write(fout, WAttrib(view.win, "posx"))
+	 write(fout, WAttrib(view.win, "posy"))
+	 write(fout, WAttrib(view.win, "width"))
+	 write(fout, WAttrib(view.win, "height"))
+	 close(fout)
+      }
       exit(0)
    end
 
