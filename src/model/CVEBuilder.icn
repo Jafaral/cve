@@ -439,7 +439,9 @@ method parsemap(s,f)
    local t, m
    /Maps := table()
    t := parseplace(s,f)
-   m := MapImage(t["index"],t["name"],t["filename"],t["oldx"],t["oldy"],t["miny"],t["maxy"])
+   if \server then fail
+   m := MapImage(t["index"],t["name"],t["filename"],
+		 t["oldx"],t["oldy"],t["miny"],t["maxy"])
    write("inserted map for ", image(t["name"]))
    m.set_pos("2%", "2%")
    m.set_size("96%", "96%")
@@ -451,7 +453,8 @@ method parseelevator(s,f)
    local t,e
    /Elevators := table()
    t:= parseplace(s,f)
-   e:= Elevator(t["name"],t["ground"],(\ (t["rooms"]) | []),
+#   if \server then fail
+   e := Elevator(t["name"],t["ground"],(\ (t["rooms"]) | []),
 		t["minx"],t["maxx"],t["minz"],t["maxz"])
    Elevators[t["name"]]:=e
    write("testing table : ",e.ground," ",e.rooms[1]," ",e.minx," ",image(t["name"]))
