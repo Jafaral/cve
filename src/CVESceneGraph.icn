@@ -86,7 +86,7 @@ class CVESceneGraph(
    # Populates the nodesTable and edgesTable class member variables
    #
    method generateSceneGraph()
-      logHandler.logit("Constructing the Scene Graph...")
+      logHandler.logit("Constructing the Scene Graph for : " || DAT)
       constructStaticData()
       constructDynamicData()
       constructStaticDirectionNodes()
@@ -290,15 +290,15 @@ class CVESceneGraph(
       local TavtInfo := table(), usrDirName
       
       if self.genDyn = 1 then {
-	 usrRDirHandle := open(USER_RPATH) | {
-            (mkdir(USER_RPATH) & usrRDirHandle := open(USER_RPATH)) |
-             stop("CVESceneGraph:can't open ",USER_RPATH)
+	 usrRDirHandle := open(USER_LOCALPATH) | {
+	    (mkdir(USER_LOCALPATH) & usrRDirHandle := open(USER_LOCALPATH)) |
+	    stop("CVESceneGraph:can't open ",USER_LOCALPATH)
 	 }
 
 	 every avtName := !usrRDirHandle do { # dat/users/username
 
 	    if not (avtName == ("."|".."|"CVS")) then {
-	       usrDirName := USER_RPATH||PS||avtName||PS||avtName||".state"
+	       usrDirName := USER_LOCALPATH||PS||avtName||PS||avtName||".state"
 	       fin := open(usrDirName, "r") | {
 		  write(&errout, "loadAvatarStates:can't open ", usrDirName)
 		  next
@@ -751,7 +751,10 @@ class CVESceneGraph(
                   #
                   # Write in the corresponding user directory
                   #
-                  userPath := USER_RPATH||PS||currAvatar["name"]||PS||
+		  if not stat(USER_LOCALPATH||PS||currAvatar["name"]) then
+		     mkdir(USER_LOCALPATH||PS||currAvatar["name"])
+		     
+                  userPath := USER_LOCALPATH||PS||currAvatar["name"]||PS||
                       currAvatar["name"]||".state"
                   #write("Creating avatar files for: "||userPath)
                   fout := open(userPath, "w") |
@@ -1115,11 +1118,23 @@ local theta1,theta2
 end
 
 initially()
-   AVATAR_ORIGIN_X := "92.0"
-   AVATAR_ORIGIN_Y := "0.0"
-   AVATAR_ORIGIN_Z := "25.9"
-   AVATAR_ANGLE := "4.6"
-   AVATAR_ORIGIN_NODE := "foyer"
+   
+   if find("nmsu",DAT) then{
+      AVATAR_ORIGIN_X := "92.0"
+      AVATAR_ORIGIN_Y := "0.0"
+      AVATAR_ORIGIN_Z := "25.9"
+      AVATAR_ANGLE := "4.6"
+      AVATAR_ORIGIN_NODE := "foyer"
+      }
+   else{
+      AVATAR_ORIGIN_X := "27.5"
+      AVATAR_ORIGIN_Y := "12.5"
+      AVATAR_ORIGIN_Z := "20.0"
+      AVATAR_ANGLE := "1.55"
+      AVATAR_ORIGIN_NODE := "FLOOR2COR"
+   }
+      
+      
    self.nodesTable  := table()
    self.edgesTable  := table()
    self.avatarTable := table()
