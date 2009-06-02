@@ -1680,7 +1680,7 @@ end
             user_list := user_list || x.name
 
             if x.afk = 1 then
-               user_list ||:= ": away from keyboard"
+               user_list ||:= ":afk " || x.get_afk_duration()
 
             user_list ||:= ",\n"
          }
@@ -2284,11 +2284,11 @@ end
                return
 
             # is the user we are trying to send to, away from the keyboard?
-            if to_user.afk = 1 & command~=="npcmsg" then {
+            if to_user.afk = 1 & command=="tell" then {
                (\from_driver).pending_output ||:=
                    formulate_chat(target ||
                                   " is away from the keyboard (afk)",
-                                  command, from_user) || "\n"
+                                  "inform", from_user) || "\n"
             }
             # no matter if the user is afk or not,
             # the message should still be sent
@@ -2651,7 +2651,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.30 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.31 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
