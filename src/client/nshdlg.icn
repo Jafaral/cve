@@ -1269,8 +1269,7 @@ end
    # method UpdateUserList: update who is in the system at the users tab
    #
    method UpdateUserList(WhoIsUp)
-      local oldpos:=1, newpos, name, i, L, t, avat
-      L:=[]
+      local name, name2, i, t, avat, status, duration
       WhoIsUp ? {
 	 tab(many(' '))
 	 if ="Users" then{
@@ -1278,16 +1277,21 @@ end
 	    move(1)
 	    }
 	 while not(pos(0)) do{
-	    name := tab(find(","|"\n")|0)
+	    name2 := tab(upto(',\n')|0)
 	    move(1)
-	    if \name then{
-	       if i := find(":",name) then{
-		  name := name[1, i-1]
+	    name2 ? {
+	       if \(name := tab(find(":"))) then{
+		  move(1)
+		  status := tab(find(" ")) | "back"
+		  move(1)
+		  duration := integer(tab(many(&digits))) | 0
 		  if \(avat:=world.get_avatar(name)) then
-		     avat.init_afk_status()
-		  } # if i
+		     if status=="afk" then avat.init_afk_status(duration)
+		  } # if \(name ....
+		else
+		   name := tab(0)
 	      session.adduser(name)
-	      } # if \name
+	      } # ? name2
 	   } # while
 	 } # WhoIsUp ?
 	 
