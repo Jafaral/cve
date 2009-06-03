@@ -268,10 +268,12 @@ class ProjectMenubar(new_Project,
    end
 
    method on_new_file(ev)
+      projMenu.clear_isShaded()
       view.uide.new_tabitem(,0,"","") 
    end
 
    method on_open_file(ev)
+      projMenu.clear_isShaded()
       view.uide.handle_openfile(ev)
    end
 
@@ -483,18 +485,18 @@ class ProjectMenubar(new_Project,
    end
 
    method on_hide_toolbar(ev)
-	 if hide_toolbar.get_label() == "Hide Toolbar" then {
-	    hide_toolbar.set_label("Show Toolbar")
-	    view.uide.htoolbar.set_pos(0, "110%")
-	    EditBox.set_pos("0.6%", "0.6%")
-	    EditBox.set_size("100%-4", "88%")
-	    }
-	 else {
-	    hide_toolbar.set_label("Hide Toolbar") 
-	    view.uide.htoolbar.set_pos("1%","1%")
-	    EditBox.set_pos("2", "8.5%")
-	    EditBox.set_size("100%-4", "80%")
-	    }
+      if hide_toolbar.get_label() == "Hide Toolbar" then {
+         hide_toolbar.set_label("Show Toolbar")
+         view.uide.htoolbar.set_pos(0, "110%")
+         EditBox.set_pos("0.6%", "0.6%")
+         EditBox.set_size("100%-4", "88%")
+         }
+      else {
+         hide_toolbar.set_label("Hide Toolbar") 
+	 view.uide.htoolbar.set_pos("1%","1%")
+	 EditBox.set_pos("2", "8.5%")
+	 EditBox.set_size("100%-4", "80%")
+	 }
       view.resize() #self.resize()
    end
 
@@ -646,7 +648,6 @@ $else
       filename := WinSaveDialog(&window, "Save Screenshot ...",
                                 "", 50) | fail
 $endif
-
       ###WriteImage(self.cwin, filename)
    end
 
@@ -662,7 +663,7 @@ $ifdef _UNIX
       filedirectory := fd.get_directory()
 $else
       filename := WinSaveDialog(&window, "Save Transcript ...",
-                               "", 50) | fail
+                                "", 50) | fail
 $endif
 
       L := view.chat_output.get_contents()
@@ -674,11 +675,10 @@ $endif
       close(f)
    end
 
-
    method on_exit(ev)
-      local sqlstmt,s,s2,row,row1,s1, fout
+      local sqlstmt,s,s2,row,row1,s1
       s2 := 0
-      s := view.courseslist.get_contents()
+#      s := view.courseslist.get_contents()
       / (view.clientIP) := "0.0.0.0"
 
       if \world.moodle.return_moodle_conn() then {
@@ -699,14 +699,6 @@ $endif
 		    view.clientIP ||"'," || &now || ",'Logged Out')"
 	 world.moodle.WritetoDB(sqlstmt)
 	 }
-      
-      if fout := open("last_session.ini", "w") then{
-	 write(fout, WAttrib(view.win, "posx"))
-	 write(fout, WAttrib(view.win, "posy"))
-	 write(fout, WAttrib(view.win, "width"))
-	 write(fout, WAttrib(view.win, "height"))
-	 close(fout)
-      }
       exit(0)
    end
 
@@ -881,16 +873,13 @@ $endif
       view.uide.handle_openfile(ev)
       projectOpened := "TRUE"
    end
-   
+
    method on_network_connect()
       if session.isUp() then	# already connected! should disconnect fisrt
-	 world.nsh_dialog.write_to_chat_win(" You are already connected!")
-      else if \world & \world.userId_backup & \world.password_backup then{
-	    #world.TAvatars  := table()
-	    session.reconnecting := 1
-	    session.connect_server(world.userId_backup, world.password_backup)
-	    session.reconnecting := &null
-	 }
+         world.nsh_dialog.write_to_chat_win(" You are already connected!")
+      else
+         if \world & \world.userId_backup & \world.password_backup then
+            session.connect_server(world.userId_backup, world.password_backup)
    end
 
    method on_network_disconnect()
