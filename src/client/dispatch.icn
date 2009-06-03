@@ -360,7 +360,10 @@ method do_netline(buffer)
 	       if \(avat := world.get_avatar(msg_from) ) then
 		  tab(upto(&letters)) # move(1)
 		  msg_in := tab(0)
-		  avat.set_activity_status(UserCmd, msg_in)
+		  if UserCmd=="afk" then
+		     avat.set_afk()
+		  else
+		     avat.set_activity_status(msg_in)
 	       }
 	    } # parsed[2]
 	 }
@@ -422,20 +425,20 @@ method do_netline(buffer)
       "inform" : {
 	 #session.checkP2P(parsed[2])
 	 parsed[2] ? {
-	    if = "USERS" then {
-	       world.all_registered_users := []
-	       tab(many(' '))
-	       while not (pos(0)) do {
-		  tab(many(' '))
-		  if \(word := tab(upto(' ') | 0)) then{
-                     put(world.all_registered_users, word)
-		     }
-                  }
-                  showonline_checked := 0
-                  view.users_tree.set_root_node(&null)
-		  view.all_users(&null, 0)
-	       }
-	    else if ="\\inform" & (avtname := tab(find(" leaves"))) &
+# 	    if = "USERS" then {
+# 	       world.all_registered_users := table()
+# 	       tab(many(' '))
+# 	       while not (pos(0)) do {
+# 		  tab(many(' '))
+# 		  if \(word := tab(upto(' ') | 0)) then{
+#                      put(world.all_registered_users, word)
+# 		     }
+#                   }
+#                   showonline_checked := 0
+#                   view.users_tree.set_root_node(&null)
+# 		  view.all_users(&null, 0)
+# 	       }
+	    if ="\\inform" & (avtname := tab(find(" leaves"))) &
 		=" leaves " & (onn := tab(find(" and enters "))) &
 		=" and enters " & (nnn := trim(tab(0))) then {
 	       }
@@ -607,6 +610,17 @@ method do_netline(buffer)
       #
       # end Collaborative IDE commands
       #
+
+     "allusers"  :{ 
+	   parsed[2] ?{
+	      while (u:= tab(find(","))) do{
+		 insert(world.all_registered_users, u, u)
+		 move(1)
+		 }
+	      }
+	   showonline_checked := 1
+	   view.all_users()
+	}
 
      "users"  :{ #  write("users : Parsed[2] ="|| parsed[2])
       		    world.nsh_dialog.UpdateUserList( parsed[2] )    }
@@ -1182,13 +1196,13 @@ end
 		  &window := x
 		  do_cve_event()
 		  if \(av_user := world.get_avatar() ) then
-		     av_user.update_active_time("navigate")
+		     av_user.update_active_time()
 		  break next
 		  }
 	       else if member(dialogwins, x) then {
 		  do_event()
 		  if \(av_user := world.get_avatar() ) then
-		     av_user.update_active_time("GUI")
+		     av_user.update_active_time()
 		  break next
 		  }
                else if member(ptys, x) then {
@@ -1202,7 +1216,7 @@ end
 	       else write("unknown selector ", image(x))
 
                view.users_tree.set_root_node(&null)
-               view.all_users(&null)
+               view.all_users()
 	       # do at least one step per select() for smoother animation
 	       # do_nullstep()
 	       }

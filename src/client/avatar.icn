@@ -39,7 +39,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    moveuidbody,
 
    last_active_time,
-   activity_status,		# "navigate" , "quest, "afk", 
+   activity_status,		#  "online", "navigate" , "quest, "afk", 
 
    isNPC,
    NPCQuestWS,
@@ -123,49 +123,87 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    end
    
    method update_active_time(s)
-      /s := "navigate"
+      /s := activity_status
       last_active_time := &now
-      if activity_status=="afk" then{ 
+      if is_afk() then{ 
 	 activity_status := s
-	 session.Write("\\back " || s )
-	 view.update_usersDisplayList()
-      }
-   end
-   
-   method set_activity_status(cmd, act )
-      /act := cmd
-      if activity_status~==act then{
-	 activity_status := act
-	 last_active_time := &now
-	 view.update_usersDisplayList()
+	 session.Write("\\back " || activity_status )
+	 view.all_users()
 	 }
    end
    
+   method is_afk()
+      if activity_status=="afk" then return
+   end
+   
+   method is_not_afk()
+      if activity_status~=="afk" then return
+   end
+
+   method set_afk()
+      if is_not_afk() then{
+	 activity_status := "afk"
+	 if a_name==world.userId then
+	    session.Write("\\afk afk")
+	 view.all_users()
+	 }
+   end
+
+   #
+   # This is set if the user intentionally changes his status to away
+   #
+   method set_away()
+      if activity_status ~== "Away"then{
+	 activity_status := "Away"
+	 session.Write("\\afk away")
+	 view.all_users()
+	 }
+   end
+
+   method is_busy()
+      if activity_status=="Busy" then return  
+   end
+   
+   method is_not_busy()
+      if activity_status~=="Busy" then return
+   end
+   
+   method set_activity_status(act )
+      /act := activity_status
+      if a_name == world.userId then last_active_time := &now
+      if activity_status~==act then{
+	 activity_status := act
+	 if a_name==world.userId then
+	    session.Write("\\back " || activity_status)
+	 view.all_users()
+	 }
+   end
+   
+   #
+   # For other users
+   #
    method init_afk_status(t) 
       /t:=0
-      activity_status := "afk"
+      set_afk()
       last_active_time := &now-t
-   
    end
    
    method get_activity_status()
-      if activity_status =="afk" then
-	 return " : Away"
+      if is_afk() then
+	 return "Away"
       else
-	 return ""
+	 return activity_status
    end
    
    method report_activity_status()
       local t
       t:=&now
-      if t - last_active_time > 30 then{ 
-	 activity_status := "afk"
-	 session.Write("\\afk afk")
-	 view.update_usersDisplayList()
+      if (t - last_active_time > 30) & is_not_busy() then{ 
+	 set_afk()
 	 }
       else{
-	 activity_status := "navigate"
-	 session.Write("\\back navigate")
+	 #activity_status := "online"
+	 session.Write("\\back " || activity_status)
 	 }
       
       #world.nsh_dialog.write_to_chat_win(" my status:" || activity_status)
@@ -425,7 +463,7 @@ method on3d_avatar_right()
    /pop3D := PopupMenu3D()
    pop3D.is_ready := 1
    pop3D.add_menu_item("Tell "  || a_name || " Hello", self, "on_menu_tell")
-   if activity_status=="afk" then{
+   if is_afk() then{
       t:=&now - last_active_time
       m := t / 60
       s := t % 60
@@ -1306,13 +1344,13 @@ $endif
    /currObjsID := 0
    
    last_active_time := &now
-   activity_status := "navigate"
+   activity_status := "Online"
    
    if uid==world.userId then{		# This is my avatar
       if \ (world.nsh_dialog.avatar_status_ticker) then {
 	 world.nsh_dialog.avatar_status_ticker.connect(self,
 				     "report_activity_status", TICK_EVENT)
-	 world.nsh_dialog.avatar_status_ticker.start(100000) # 100 seconds
+	 world.nsh_dialog.avatar_status_ticker.start(30000) # 100 seconds
 	 }
       }
 
