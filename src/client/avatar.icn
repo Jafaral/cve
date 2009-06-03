@@ -1,6 +1,8 @@
 $include "../defaults.icn"
 $include "guih.icn"
 
+$define AFK_TIME 30
+
 #
 # class: avatar
 #
@@ -155,9 +157,13 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    method set_away()
       if activity_status ~== "Away"then{
 	 activity_status := "Away"
-	 session.Write("\\afk away")
+	 session.Write("\\afk Away")
 	 view.all_users()
 	 }
+   end
+   
+   method is_not_away()
+      if activity_status~=="Away" then return  
    end
 
    method is_busy()
@@ -198,13 +204,11 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    method report_activity_status()
       local t
       t:=&now
-      if (t - last_active_time > 30) & is_not_busy() then{ 
+      if (t - last_active_time > AFK_TIME) & is_not_busy() is_not_away() then
 	 set_afk()
-	 }
-      else{
-	 #activity_status := "online"
+      else if is_not_away() then
 	 session.Write("\\back " || activity_status)
-	 }
+
       
       #world.nsh_dialog.write_to_chat_win(" my status:" || activity_status)
    end
@@ -582,15 +586,14 @@ method renderHalo()
          }
       else{
          questWS := WSection("havequest")
-         PushMatrix()
-            Translate(0, h.headx+h.headr*5, 0)
-            Scale(1.0, 3.0, 1.0)
-            Rotate(45.0, 1.0, 0.0, 0.0)
-            Rotate(45.0, 0.0, 0.0, 1.0)
-            DrawCube(0, 0, 0, 0.2)
-         PopMatrix()
+#          PushMatrix()
+#             Translate(0, h.headx+h.headr*5, 0)
+#             Scale(1.0, 3.0, 1.0)
+#             Rotate(45.0, 1.0, 0.0, 0.0)
+#             Rotate(45.0, 0.0, 0.0, 1.0)
+#             DrawCube(0, 0, 0, 0.2)
+#          PopMatrix()
          WSection()
-         questWS.skip := 1
          }
 end
 
@@ -1350,7 +1353,7 @@ $endif
       if \ (world.nsh_dialog.avatar_status_ticker) then {
 	 world.nsh_dialog.avatar_status_ticker.connect(self,
 				     "report_activity_status", TICK_EVENT)
-	 world.nsh_dialog.avatar_status_ticker.start(30000) # 100 seconds
+	 world.nsh_dialog.avatar_status_ticker.start(AFK_TIME*1000) # AFK_TIME is seconds
 	 }
       }
 
