@@ -264,12 +264,8 @@ class Server(listen_UDP_sock,
 	 #
 	 # Tell the user about all registered users
 	 #
-	 if \(message := get_all_registered_users()) then{
-	    message:= "USERS " || message
-	    #sendtoOne(driver.user.name, message,
-	    #"inform", driver.user.name)
-	    sendtoMany(driver.user.name, message,
-	    "inform", 1)
+	 if \(message := all_users()) then{
+	     sendtoOne(driver.user.name, message, "allusers", driver.user.name)
 	    }
          #
          # Create everyone else's avatar on new user's client
@@ -519,6 +515,7 @@ class Server(listen_UDP_sock,
             "moveavatar": { moveAvatar ( sock, parsed[2] )          }
             "say":    { sendtoMany( sock, parsed[2], UserCmd, 1 )   }
             "users"   :{   sendtoOne(username, who_is_up(), "users", username)}
+	    "allusers"   :{   sendtoOne(username, all_users(), "allusers", username)}
             "WEBopen" :{ Url_Send(sock, buffer) }
 
 # towards minigames as special collaborative sessions
@@ -644,7 +641,7 @@ class Server(listen_UDP_sock,
 		  sendtoMany( sock, parsed[2], "afk", 1 )
 	       }
             "back":   { 
-	       if Tsock_user[sock].set_back() then
+	       if Tsock_user[sock].set_back(parsed[2]) then
 		  sendtoMany( sock, parsed[2], "back", 1 )
 	       }
             "ignore": { UpdateIgnoreList(sock, parsed[2], 1)      }
@@ -997,13 +994,12 @@ class Server(listen_UDP_sock,
              }#end every
           }
    end
-   method get_all_registered_users()
-      local u, alluserslst := ""
+   method all_users()
+      local u, allusers_str := ""
       every u :=("."~==(".."~==("CVS"~==("cvs"~==(!open(USER_GLOBALPATH)))))) do{
-         alluserslst ||:=  u || " "
+	 allusers_str ||:=  u || ","
          }
-      trim(alluserslst, " ", 0)
-      if alluserslst~=="" then return alluserslst
+	 if allusers_str~=="" then return allusers_str
    end
 ##
 ##   method CETL_New
@@ -1681,6 +1677,8 @@ end
 
             if x.afk = 1 then
                user_list ||:= ":afk " || x.get_afk_duration()
+	    else
+	       user_list ||:= ":"|| x.get_activity_status()
 
             user_list ||:= ",\n"
          }
@@ -2651,7 +2649,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.31 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.32 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

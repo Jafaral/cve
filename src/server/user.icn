@@ -39,7 +39,8 @@ class User(name,
 	   afk_time_stamp,	# marks the start of the last afk
 	   afk_duration,	# afk time since login
 	   afk_duration_total,	# afk time since account creation
-	   time_in_cve_total	# time spent in the cve since account creation
+	   time_in_cve_total,	# time spent in the cve since account creation
+	   activity_status
            )
 
    #
@@ -493,17 +494,28 @@ class User(name,
       if afk = 0 then{
 	 afk_time_stamp := &now
 	 afk := 1
+	 activity_status := "afk"
 	 return
 	 }
    end
    
-   method set_back()
+   method set_back(status)
       if afk = 1 then{
 	 afk_duration := &now - afk_time_stamp
 	 afk:=0
+	 activity_status := status
+	 return
+	 }
+      else if activity_status~==status then {
+	 activity_status := status
 	 return
 	 }
    end
+   
+   method get_activity_status()
+      return activity_status
+   end
+   
    
    method get_afk_duration()      
       if afk = 1 then
@@ -605,6 +617,7 @@ class User(name,
       self.cveBuilder := cveBuilder
       isLoggedIn := afk := 0
       afk_duration := 0
+      activity_status := "online"
       afk_duration_total := 0
       time_in_cve_total := 0
       logins_count := 1 
