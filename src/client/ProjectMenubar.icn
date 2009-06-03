@@ -25,7 +25,8 @@ $endif
 
 $define lpr "enscript -b \" \" -1 -Plexnormal"
 
-global uname,pass1,pass2, unamer, passr, fname, lname, aff, eid, tablabel, lst
+global uname,pass1,pass2, unamer, passr, fname, lname, aff, eid, tablabel, lst,
+       chat_filter_flag
 
 # change password
 procedure changepass()
@@ -223,7 +224,7 @@ class ProjectMenubar(new_Project,
                      cppProjectEditor, first_x, second_x, replacestr, 
 		     findnext, ui_programming_envi, tutorial_overview,
 		     ivib_interface_builder, debugging, debuggIt, 
-                     activity_summary_menu)
+                     activity_summary_menu, chat_submenu, chat_low, chat_high)
 
 
    method on_close_file(ev)
@@ -576,6 +577,14 @@ class ProjectMenubar(new_Project,
          view.browser.set_size("22%", "65.45%")
          view.resize()
        }
+   end
+
+   method on_chat_low(ev)
+      chat_filter_flag := "low"
+   end
+
+   method on_chat_high(ev)
+      chat_filter_flag := "high"
    end
 
    method on_compile_only(ev)
@@ -1246,6 +1255,19 @@ $endif
       classbrowser_100.connect(self, "on_classbrowser_100", ACTION_EVENT)
       classbrowser_submenu.add(classbrowser_100)
       menu_6.add(classbrowser_submenu)
+
+      chat_submenu := Menu()
+      chat_submenu.set_label("Chat Filter")
+      chat_low := TextMenuItem()
+      chat_low.set_label("Low")
+      chat_low.connect(self, "on_chat_low", ACTION_EVENT)
+      chat_submenu.add(chat_low)
+      chat_high := TextMenuItem()
+      chat_high.set_label("High")
+      chat_high.connect(self, "on_chat_high", ACTION_EVENT)
+      chat_submenu.add(chat_high)
+      menu_6.add(chat_submenu)
+
       menu_bar_1.add(menu_6)
       menu_7 := Menu()
       menu_7.set_label("Config")
