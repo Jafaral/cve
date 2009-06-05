@@ -688,44 +688,39 @@ end
    # 4-Check if the fg = "light yellow"; means a session is already exist
    # if theres no session between the two users, invitation will be send
    #
-   method on_user_invitation_btn(ev)
-      local user_name, index, file_name, found,
-	    edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
+   method on_user_invitation_btn(ev, user_name, file_name)
+      local index, found,
+        edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
       hostuser := user_me
-      
-      #session.usersList := sessions.get_list_of_users()
 
-      index := usersDisplayList.get_selections()
-      user_name := usersDisplayList.get_contents()[index]
-      
-      if \index & *index > 0 then {   		#index is not empty
-     	 #user_name := session.usersList[index[1]]	
-	 user_name := (usersDisplayList.get_contents())[index]
-	 if (\user_name)&(user_name~==user_me) then{ #user didn't choose himself
-      	    if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
+      #index := usersDisplayList.get_selections()
+      #if \index & *index > 0 then {           #index is not empty
+          /user_name := (\users_tree.object_get_selections()[1]).get_label() #session.usersList[index[1]]   
+     if (\user_name)&(user_name~==user_me) then{ #user didn't choose himself
+              if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
                view.write_to_chat_win("Please Choose a file tab")
                }
-            else {# It is file Tab 
-      	       edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
-      	       attrib:=edit_box_attribute[1]
-      	       msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
-      	       attrib1:=msg_box_attribute[1]
+            else {# It is file Tab
+                 edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
+                 attrib:=edit_box_attribute[1]
+                 msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
+                 attrib1:=msg_box_attribute[1]
 
-               file_name:=VCSC_tab.get_which_one().label
+               /file_name:=VCSC_tab.get_which_one().label
                found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
                #if found=2 then{ #has file with the same name
-               #view.write_to_chat_win(" You have a file with the name "||file_name||" 
+               #view.write_to_chat_win(" You have a file with the name "||file_name||"
                #in collaboration session")
                #      }
                #if (found~=2) then {
-      	       if find("light yellow",attrib) &
+                 if find("light yellow",attrib) &
                   find("light yellow",attrib1) then{#send events only to the yellow
-		  is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)      
+          is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)
                   #check if session already exist between these users
                   if (found=0) &(is_owner=1) then {
                      hostuser := user_me
-                     idesession.Invite_to_IDE(user_name,file_name,hostuser)  
-              	     }# end if
+                     idesession.Invite_to_IDE(user_name,file_name,hostuser) 
+                       }# end if
                   if found=1 then{
                      view.write_to_chat_win(" You already have IDE session with " || user_name )
                      }
@@ -735,19 +730,20 @@ end
                   }
                else {#white backround send invite without check ,also will save the EditBox
                   hostuser := user_me
-                  idesession.Invite_to_IDE(user_name,file_name,hostuser)  
+                  idesession.Invite_to_IDE(user_name,file_name,hostuser) 
                   }
                   #}write("2 Invitwrite("2 Invitation counter is   --ation counter is   --
-               }# end else 
+               }# end else
             } # end if
          else {
             view.write_to_chat_win(" Please select user other than yourself " )
             }
-         }	
-         else {
-            view.write_to_chat_win(" Please select user from users list " )
-            }
+        # }   
+        # else {
+        #    view.write_to_chat_win(" Please select user from users list " )
+        #    }
    end
+
    #
    # Remove * from the owner, because he is not the owner anymore
    #
