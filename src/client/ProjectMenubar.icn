@@ -708,6 +708,14 @@ $endif
 		    view.clientIP ||"'," || &now || ",'Logged Out')"
 	 world.moodle.WritetoDB(sqlstmt)
 	 }
+	 
+      if fout := open("dat"||PS||"last_session.ini", "w") then{ 	 
+	 write(fout, WAttrib(view.win, "posx")) 	 
+	 write(fout, WAttrib(view.win, "posy")) 	 
+	 write(fout, WAttrib(view.win, "width")) 	 
+	 write(fout, WAttrib(view.win, "height")) 	 
+	 close(fout) 	 
+      }
       exit(0)
    end
 
@@ -885,10 +893,13 @@ $endif
 
    method on_network_connect()
       if session.isUp() then	# already connected! should disconnect fisrt
-         world.nsh_dialog.write_to_chat_win(" You are already connected!")
-      else
-         if \world & \world.userId_backup & \world.password_backup then
-            session.connect_server(world.userId_backup, world.password_backup)
+	 world.nsh_dialog.write_to_chat_win(" You are already connected!")
+      else if \world & \world.userId_backup & \world.password_backup then{
+	 #world.TAvatars  := table()
+	 session.reconnecting := 1
+	 session.connect_server(world.userId_backup, world.password_backup)
+	 session.reconnecting := &null
+	 }
    end
 
    method on_network_disconnect()
