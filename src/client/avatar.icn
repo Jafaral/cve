@@ -144,25 +144,15 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       if /afk then return
    end
 
-   method set_afk()
+   method set_afk(t)
+      /t:=30
       if is_not_afk() then{
 	 afk := 1
-	 last_active_time := &now-30
+	 last_active_time := &now-t
 	 view.all_users()
 	 }
    end
 
-   #
-   # This is set if the user intentionally changes his status to away
-   #
-   method set_away()
-      if is_status_not() then{
-	 activity_status := "Away"
-	 session.Write("\\back Away")
-	 view.all_users()
-	 }
-   end
-   
    method is_status(s)
       return activity_status==s
    end
@@ -187,17 +177,8 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
 	 session.Write("\\back " || activity_status)
    end
    
-   #
-   # For other users
-   #
-   method init_afk_status(t) 
-      /t:=0
-      set_afk()
-      last_active_time := &now-t
-   end
-   
    method get_activity_status()
-      if is_afk() & is_status_not("Online") then
+      if is_afk() & is_status("Online") then
 	 return "Away"
       else
 	 return activity_status
