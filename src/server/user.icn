@@ -491,18 +491,35 @@ class User(name,
    end
    
    method set_afk()      
-      if afk = 0 then{
+      if is_not_afk() then{
 	 afk_time_stamp := &now
 	 afk := 1
-	 activity_status := "afk"
 	 return
 	 }
    end
    
+   method is_afk()
+      if \afk then return
+   end
+
+   method is_not_afk()
+      if /afk then return
+   end
+   
+   # Away is different from afk
+   
+   method is_status(s)
+      return activity_status==s
+   end
+
+   method is_status_not(s)
+      return activity_status~==s
+   end
+
    method set_back(status)
-      if afk = 1 then{
+      if is_afk() then{
 	 afk_duration := &now - afk_time_stamp
-	 afk:=0
+	 afk:=&null
 	 activity_status := status
 	 return
 	 }
@@ -513,15 +530,18 @@ class User(name,
    end
    
    method get_activity_status()
-      return activity_status
+      if is_afk() & is_status("Online") then 
+	 return "Away"
+      else
+	 return activity_status
    end
    
    
    method get_afk_duration()      
-      if afk = 1 then
+      if is_afk() then
 	 return (&now - afk_time_stamp)
       else
-	 return 0
+	 return 30
    end
 
    
@@ -615,9 +635,9 @@ class User(name,
    initially(this_name,cveBuilder, isNPC_in)
       name := this_name
       self.cveBuilder := cveBuilder
-      isLoggedIn := afk := 0
+      isLoggedIn := 0
       afk_duration := 0
-      activity_status := "online"
+      activity_status := "Online"
       afk_duration_total := 0
       time_in_cve_total := 0
       logins_count := 1 

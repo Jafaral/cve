@@ -637,12 +637,16 @@ class Server(listen_UDP_sock,
             }
 	    
             "afk":    { 
-	       if Tsock_user[sock].set_afk() then
-		  sendtoMany( sock, parsed[2], "afk", 1 )
+	       if Tsock_user[sock].set_afk() & Tsock_user[sock].is_status("Online") then
+		     sendtoMany( sock, parsed[2], "afk", 1 )
 	       }
             "back":   { 
-	       if Tsock_user[sock].set_back(parsed[2]) then
-		  sendtoMany( sock, parsed[2], "back", 1 )
+	       if Tsock_user[sock].set_back(parsed[2]) then{
+		  if Tsock_user[sock].is_status_not("Away") then
+		     sendtoMany( sock, parsed[2], "back", 1 )
+		  else # the user is not afk, but he wants to appear away
+		     sendtoMany( sock, parsed[2], "afk", 1 )
+		  }
 	       }
             "ignore": { UpdateIgnoreList(sock, parsed[2], 1)      }
             "allow":  { UpdateIgnoreList(sock, parsed[2], 2)      }
@@ -895,7 +899,7 @@ class Server(listen_UDP_sock,
         local recipient, params, rec_obj, client, pos, user_file_name, 
               sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
               ev_param, tmp, file_name, table_index, Users:=[], i, owner,
-	      compile_msg, cetl_type
+	      compile_msg, cetl_type, highlightline, clipboard_contents
 
       if event_type = (4 | 6 | 7)then {
          pos := find(" ",args)
@@ -1667,7 +1671,7 @@ end
    # who_is_up: returns a string version of all active users
    #
    method who_is_up()
-      local x, user_list
+      local x, user_list, t
 
       user_list := "Users currently online:\n"
 
@@ -1675,10 +1679,12 @@ end
          every x := key(Tuser_sock) do {
             user_list := user_list || x.name
 
-            if x.afk = 1 then
-               user_list ||:= ":afk " || x.get_afk_duration()
-	    else
+            if x.is_status("Busy") | x.is_status("Offline") then
 	       user_list ||:= ":"|| x.get_activity_status()
+	    else if  x.is_afk() | x.is_status("Away") then
+	       user_list ||:= ":afk " || x.get_afk_duration()
+	    else 
+	       user_list ||:= ":Online"
 
             user_list ||:= ",\n"
          }
@@ -2282,12 +2288,16 @@ end
                return
 
             # is the user we are trying to send to, away from the keyboard?
-            if to_user.afk = 1 & command=="tell" then {
-               (\from_driver).pending_output ||:=
-                   formulate_chat(target ||
-                                  " is away from the keyboard (afk)",
-                                  "inform", from_user) || "\n"
-            }
+            if command=="tell" then {
+	       if to_user.is_busy() then
+		  (\from_driver).pending_output ||:= formulate_chat(target ||
+		     " is busy", "inform", from_user) || "\n"
+	       else if to_user.is_afk() | to_user.is_away() then
+		  (\from_driver).pending_output ||:= formulate_chat(target ||
+		     " is away from the keyboard (afk)",
+		     "inform", from_user) || "\n"
+		  
+	       }
             # no matter if the user is afk or not,
             # the message should still be sent
             if target ~== source then
@@ -2649,7 +2659,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.32 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.33 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
