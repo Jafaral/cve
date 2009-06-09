@@ -1441,6 +1441,7 @@ $endif
       local tree_pop, p_menu, invite_to_ide_session,
          new_session_name, sep_1, sep_2, session_tree_root,
          invited_user, mysession, session_name, j, s,
+         view_completed_quests, view_active_quests,
          view_activity_summary, fset := set()
          
       tree_pop := PopupMenu()
@@ -1501,6 +1502,16 @@ $endif
       view_activity_summary.set_label("Activity Summary")
       view_activity_summary.connect(self, "on_view_activity_menu_item", ACTION_EVENT)
       p_menu.add(view_activity_summary)
+
+      view_active_quests := TextMenuItem()
+      view_active_quests.set_label("Active Quests")
+      view_active_quests.connect(self, "on_view_active_quests_menu_item", ACTION_EVENT)
+      p_menu.add(view_active_quests)
+
+      view_completed_quests := TextMenuItem()
+      view_completed_quests.set_label("Activity Summary")
+      view_completed_quests.connect(self, "on_view_completed_quests_menu_item", ACTION_EVENT)
+      p_menu.add(view_completed_quests)
 
 
       view.add(tree_pop)
@@ -1609,10 +1620,18 @@ $endif
    # View User's activity summary
    #
    method on_view_activity_menu_item(ev)
-      write(image((\users_tree.object_get_selections()[1]).get_label()))
-      write(image(user_me))
       session.Write("\\history " ||
          (\users_tree.object_get_selections()[1]).get_label())
+   end
+
+   method on_view_active_quests_menu_item(ev)
+      session.Write("\\history " || (\users_tree.object_get_selections()[1]).get_label() || 
+                    " QuestActive")
+   end
+
+   method on_view_completed_quests_menu_item(ev)
+      session.Write("\\history " || (\users_tree.object_get_selections()[1]).get_label() || 
+                    " QuestActive")
    end
 
    method on_user_status_ddl(ev)
