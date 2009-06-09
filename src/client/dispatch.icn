@@ -354,13 +354,27 @@ method do_netline(buffer)
          if *parsed[2] > 0 then  {  world.avatar_delete( parsed[2] ) }
          }
 
-      "afk"|"back" : {
+      "afk" : {
 	 parsed[2] ? {
 	    if \(msg_from := parse_username()) then{
 	       if \(avat := world.get_avatar(msg_from) ) then
 		  tab(upto(&letters)) # move(1)
 		  msg_in := tab(0)
-		  if UserCmd=="afk" then
+		  if msg_in=="Busy" then
+		     avat.set_activity_status(msg_in)
+		  else
+		     avat.set_afk()
+	       }
+	    } # parsed[2]
+	 }
+      "back" : {
+	 parsed[2] ? {
+	    if \(msg_from := parse_username()) then{
+	       if \(avat := world.get_avatar(msg_from) ) then
+		  tab(upto(&letters)) # move(1)
+		  msg_in := tab(0)
+		  # if the user is not afk but he wants others to think so
+		  if msg_in=="Away" then 
 		     avat.set_afk()
 		  else
 		     avat.set_activity_status(msg_in)

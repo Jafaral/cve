@@ -230,15 +230,15 @@ end
       users_guide_file:=0
       commands_file:=0
       
-      if &fail & fin := open ("last_session.ini") then{
+      if &fail & fin := open ("dat"||PS||"last_session.ini") then{
 	 if (xpos := read(fin) & ypos := read(fin) &
 	     ww := read(fin) & wh := read(fin) ) then{
 	       close(fin)
-	       WAttrib(win, "pos=" || xpos ||","||ypos, "size="||ww||","||wh)
+	       #WAttrib(win, "pos=" || xpos ||","||ypos, "size="||ww||","||wh)
 	       self.set_pos(xpos, ypos)
 	       self.set_size(ww, wh)
 	       #self.init()
-	       self.display()
+	       #self.display()
 	       self.resize()
 	       
 	       restore_3DView()
@@ -1639,14 +1639,13 @@ $endif
       ustatus := user_status_ddl.selection_list[user_status_ddl.get_selection()]
       users_tree.set_root_node(&null)
       if \is_standalone = 1 then ustatus := "Offline"
-      all_users(ustatus)
+
+      if \(avat := world.get_avatar()) then
+	  avat.set_activity_status(ustatus)
+	  
+      all_users()
       users_tree.tree_structure_changed()
-      if \(avat := world.get_avatar()) then{
-	 if ustatus=="Away" then	    
-	    avat.set_away()
-	 else
-	    avat.set_activity_status(ustatus)
-	 }
+
    end
    
    method all_users()

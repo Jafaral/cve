@@ -41,7 +41,8 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    moveuidbody,
 
    last_active_time,
-   activity_status,		#  "online", "navigate" , "quest, "afk", 
+   activity_status,		#  "online", "navigate" , "quest, 
+   afk,
 
    isNPC,
    NPCQuestWS,
@@ -128,25 +129,25 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       /s := activity_status
       last_active_time := &now
       if is_afk() then{ 
-	 activity_status := s
+	 #activity_status := s
+	 afk:=&null
 	 session.Write("\\back " || activity_status )
 	 view.all_users()
 	 }
    end
    
    method is_afk()
-      if activity_status=="afk" then return
+      if \afk then return
    end
    
    method is_not_afk()
-      if activity_status~=="afk" then return
+      if /afk then return
    end
 
    method set_afk()
       if is_not_afk() then{
-	 activity_status := "afk"
-	 if a_name==world.userId then
-	    session.Write("\\afk afk")
+	 afk := 1
+	 last_active_time := &now-30
 	 view.all_users()
 	 }
    end
@@ -155,34 +156,35 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    # This is set if the user intentionally changes his status to away
    #
    method set_away()
-      if activity_status ~== "Away"then{
+      if is_status_not() then{
 	 activity_status := "Away"
-	 session.Write("\\afk Away")
+	 session.Write("\\back Away")
 	 view.all_users()
 	 }
    end
    
-   method is_not_away()
-      if activity_status~=="Away" then return  
+   method is_status(s)
+      return activity_status==s
    end
 
-   method is_busy()
-      if activity_status=="Busy" then return  
-   end
-   
-   method is_not_busy()
-      if activity_status~=="Busy" then return
+   method is_status_not(s)
+      return activity_status~==s
    end
    
    method set_activity_status(act )
       /act := activity_status
-      if a_name == world.userId then last_active_time := &now
-      if activity_status~==act then{
+      if is_afk() then{
+	 afk:=&null
 	 activity_status := act
-	 if a_name==world.userId then
-	    session.Write("\\back " || activity_status)
 	 view.all_users()
 	 }
+      else if activity_status~==act then{
+	 activity_status := act
+	 view.all_users()
+	 }
+	 
+      if a_name==world.userId then
+	 session.Write("\\back " || activity_status)
    end
    
    #
@@ -195,7 +197,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    end
    
    method get_activity_status()
-      if is_afk() then
+      if is_afk() & is_status_not("Online") then
 	 return "Away"
       else
 	 return activity_status
@@ -204,13 +206,12 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    method report_activity_status()
       local t
       t:=&now
-      if (t - last_active_time > AFK_TIME) & is_not_busy() then
+      if (t-last_active_time > 30) then{
 	 set_afk()
-      else if is_not_away() then
+	 session.Write("\\afk " || activity_status)
+	 }
+      else
 	 session.Write("\\back " || activity_status)
-
-      
-      #world.nsh_dialog.write_to_chat_win(" my status:" || activity_status)
    end
 
    method derender()
@@ -556,18 +557,18 @@ method renderHalo()
 					select3D.RIGHT_CLICK, self)      
 
          WSection(select_id)
-            Fg("diffuse transparent yellow")
+            Fg("diffuse translucent yellow")
             PushMatrix()
 	    npchaloT := Translate(0, h.headx+h.headr*3, 0)
             ROThalo := Rotate(0.0, 0, 1.0, 0)
             DrawTorus(0, 0, 0, 0.1, h.headr*0.3)
-	    Rotate(90.0, 1.0, 0.0, 0)
-	    DrawTorus(0, 0, 0, 0.1, h.headr*0.3)
+	    #Rotate(90.0, 1.0, 0.0, 0)
+	    #DrawTorus(0, 0, 0, 0.1, h.headr*0.3)
             #DrawSphere(0, h.headx+h.headr*3, h.headr*0.6, h.headr*0.2  )
             PopMatrix()
          WSection()
 	 select_id := select3D.selectable("npcquest", "on3d_npcquest",
-					   select3D.LEFT_CLICK, self)	 
+					   select3D.LEFT_CLICK, self) 
          NPCQuestWS := WSection(select_id)
             PushMatrix()
                Translate(0, h.headx+h.headr*4, 0)
@@ -575,7 +576,7 @@ method renderHalo()
                Rotate(45.0, 1.0, 0.0, 0.0)
                Rotate(45.0, 0.0, 0.0, 1.0)
                #Fg("light blue")
-	       Fg("diffuse transparent red")
+	       Fg("diffuse red")
 	       DrawSphere(0, 0, 0, 0.1)
                #LLL := WindowContents()
                #LLL[-1] := ["Noop", 496]
@@ -1353,7 +1354,7 @@ $endif
       if \ (world.nsh_dialog.avatar_status_ticker) then {
 	 world.nsh_dialog.avatar_status_ticker.connect(self,
 				     "report_activity_status", TICK_EVENT)
-	 world.nsh_dialog.avatar_status_ticker.start(AFK_TIME*1000) # AFK_TIME is seconds
+	 world.nsh_dialog.avatar_status_ticker.start(30000) # AFK_TIME is seconds
 	 }
       }
 
