@@ -942,12 +942,12 @@ class Server(listen_UDP_sock,
                     client := Tsocket_drivers[sock_from].user.name
                     sock_to := Tuser_sock[rec_obj]
                     if sock_from === sock_to then {
-                       write(&errout, "skipping forwarding message from ", 
-                             client, " to themself")
+                       #write(&errout, "skipping forwarding message from ", 
+                       #      client, " to themself")
                        next
                        }
-                    else write(&errout, "forwarding from ", client, " to ", 
-                               image(rec_obj.name))
+                    #else write(&errout, "forwarding from ", client, " to ", 
+                    #           image(rec_obj.name))
                     if event_type = 1 then{ #mouse
                         if obj_type = 1 then cetl_type := "CETLmouse"
                         if obj_type = 2 then cetl_type := "SHLmouse"
@@ -2289,10 +2289,10 @@ end
 
             # is the user we are trying to send to, away from the keyboard?
             if command=="tell" then {
-	       if to_user.is_busy() then
+	       if to_user.is_status("Busy") | to_user.is_status("Offline") then
 		  (\from_driver).pending_output ||:= formulate_chat(target ||
-		     " is busy", "inform", from_user) || "\n"
-	       else if to_user.is_afk() | to_user.is_away() then
+		  " is "||to_user.get_activity_status(), "inform", from_user) || "\n"
+	       else if to_user.is_afk() | to_user.is_status("Away") then
 		  (\from_driver).pending_output ||:= formulate_chat(target ||
 		     " is away from the keyboard (afk)",
 		     "inform", from_user) || "\n"
@@ -2659,7 +2659,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.33 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.34 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
