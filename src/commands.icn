@@ -18,14 +18,26 @@ class Commands(commands,   # list of valid commands
    # fail if invalid command format
    
    method ParseCommand( datagram )
-      local pos, dgram, parsed
-      dgram := trim(datagram,'\n\r') || " "
-      pos := find( " ", dgram ) 
-      parsed := [ trim(dgram[ 2:pos ],' ',0) ,
-		 trim(datagram[ pos:0 ],' \n\r',0) ]
-
-      if dgram[1] == "\\"  &  member(commands, parsed[1]) then
-         return parsed
+      local pos, dgram, parsed, cmd, msg, first
+      dgram := trim(datagram,'\n\r', 0) || " "
+      dgram  ? {
+	 first := move(1)
+	 cmd := tab(find(" "))
+	 move(1)
+	 msg := tab(0)
+	 }
+      
+      if first == ("\\"|"/") then{
+	 if cmd == "s" then 
+	    cmd :="say"
+	 else if cmd == ("t"|"w") then
+	    cmd :="tell"
+	    
+	 if member(commands, cmd) then{
+	    parsed := [ cmd, trim(msg,' \n\r',0) ]
+            return parsed
+	    }
+	 }
       else {
      	 # "Command Parse Error: Your software seems to be out of date. _
      	 #		Can't recognize this command:",parsed[1])
