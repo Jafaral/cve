@@ -285,27 +285,53 @@ end
    end
 
    method on_chat(ev)
-   local input_line, parse, fheight, fwidth, userarglist, message, tmp, usr
-   local pw,t1
-      input_line := chat_input.get_contents()
-      chat_output.set_contents(put(chat_output.get_contents(), input_line))
-      chat_output.set_selections([*(chat_output.get_contents())])
-      chat_output.ensure_row_visible(*(chat_output.get_contents()))
+   local input_line, parse, fheight, fwidth, userarglist, message, tmp
+   local pw,t1, post_line, usr
+   static last_told_user
+   initial last_told_user:=""
+      input_line := trim(chat_input.get_contents(), ' ', 0)
       chat_input.set_contents("")
 
       # parse input line - do basic validity check
       if parse := cmds.ParseCommand( input_line ) then {
 	 usercmd  := parse[1] | "say"
-	 userargs := parse[2]
+	 userargs := parse[2] | ""
 	 }
       else if input_line[1] ~== "\\" then {
          userargs := input_line
          /usercmd := "say"
-         input_line := "\\" || usercmd || " " || input_line
          }
       else {
          write_to_chat_win("[Invalid message not sent to server.]")
+	 reset_input_bufs()
+	 fail
          }
+
+   input_line := "\\" || usercmd || " " || userargs
+
+   case usercmd of {
+      "say" : { post_line := world.userId || ": " || userargs }
+      "tell" : {
+	 userargs ? {
+	    if \(usr:=tab(find(" ") | 0)) & world.get_avatar(usr) then{
+	       last_told_user := usr
+	       tmp := tab(0) | ""
+	       }
+	    else{ 
+	       tmp:=userargs
+	       userargs := last_told_user || " " || userargs
+	       input_line := "\\" || usercmd || " " || userargs
+	       }
+	    } # userargs ?
+	 post_line := world.userId || " whispers ("|| last_told_user ||
+	    "): " || tmp
+	 }
+      default : { post_line := input_line }
+      }
+   
+   chat_output.set_contents(put(chat_output.get_contents(), post_line))
+   chat_output.set_selections([*(chat_output.get_contents())])
+   chat_output.ensure_row_visible(*(chat_output.get_contents()))
 
       # local commands which affect only client can go here
 
