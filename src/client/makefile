@@ -49,7 +49,7 @@ ide:
 	cd ../ide && make
 
 npc: 
-	cd ../npc && make
+	cd ../npc && make quest.u
 
 mapimage.u: mapimage.icn
 	$(UC) -c -u mapimage
