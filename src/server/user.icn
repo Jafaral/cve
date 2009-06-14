@@ -242,21 +242,29 @@ class User(name,
    method saveState()
       local db_fd, fd, s
 
-      fd := open(state_f, "w") |
-               write("ERROR: can't open state file ", image(state_f))
-
-      s := "name "||name||"\n"||"node "||position[5]||"\n"||
+      if not (s := "name "||name||"\n"||"node "||position[5]||"\n"||
 	  "x "||position[1]||"\n"||
 	  "y "||position[2]||"\n"||"z "||position[3]||"\n"||
-	  "angle "||position[4]
-      write(fd, s) | write("ERROR: write failed for ", state_f)
-      close(fd)
-      fd := open(NODERPATH||PS||position[5]||PS||name||".state", "w") |
+	  "angle "||position[4]) then {
+	 write("ERROR: can't construct state for user ", image(name))
+	 fail
+	 }
+
+      if fd := open(state_f, "w") then {
+	 write(fd, s) | write("ERROR: write failed for ", state_f)
+	 close(fd)
+	 }
+      else write("ERROR: can't open state file ", image(state_f))
+
+      if fd := open(NODERPATH||PS||position[5]||PS||name||".state", "w") then {
+	 write(fd, s) |
+	    write("ERROR: write failed for ",
+		  NODERPATH||PS||position[5]||PS||name||".state")
+	 close(fd)
+	 }
+      else
 	  write("ERROR: can't open state file ", image(state_f))
-      write(fd, s) |
-	  write("ERROR: write failed for ",
-		NODERPATH||PS||position[5]||PS||name||".state")
-      close(fd)
+
    end
 
    #
