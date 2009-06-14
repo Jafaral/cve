@@ -18,7 +18,7 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
    # calculate the display width, so initial windows can open in the middle
    #
    if not (w2 := open("tmp","g","canvas=hidden","size=1,1")) then {
-      stop("unicron: can't seem to open graphics windows")
+      stop("cve: can't seem to open graphics windows")
       }
    displayw := WAttrib(w2, "displaywidth")
    displayh := WAttrib(w2, "displayheight")
@@ -50,7 +50,7 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
    }
    CONFIG := WDAT||PS||"config.cve"
    MODEL_NAME := "Science Hall"
-   if fin := open(CONFIG) then {
+   if fin := datopen(CONFIG) then {
       DAT := "dat"||PS|| (read(fin) ? (="model " & tab(0)))
 
    if WDAT := getenv("APPDATA") || PS || "CVE" || PS || DAT[4:0] then {
@@ -101,7 +101,7 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
       dl.password := \p
       }
    else {
-      if fusername := open(DAT ||PS|| "lastlogin.dat") then {
+      if fusername := datopen(DAT ||PS|| "lastlogin.dat") then {
 	 dl.user := read(fusername)
 	 dl.server := read(fusername)
 	 close(fusername)
@@ -325,9 +325,9 @@ class UnicronProgressBar : _Dialog(lab, fnlab, pb, closebtn, syncdir)
          return s
          }
       message("httpget (" || image(fetcher) || ")")
-      if not (fo := open(fn, "wu")) then {
+      if not (fo := datopen(fn, "wu")) then {
          fn := "new-" || fn
-         if not (fo := open(fn, "wu")) then {
+         if not (fo := datopen(fn, "wu")) then {
             s := "can't open "||fn||" for writing"
             message(s)
             WAttrib(win, "pointer=arrow")
@@ -346,7 +346,7 @@ class UnicronProgressBar : _Dialog(lab, fnlab, pb, closebtn, syncdir)
          s := "couldn't write " || fn[4:0] ||
                "; close ALL programs and rerun unicron to patch"
          message(s)
-         newfile := open("new-files","a")
+         newfile := datopen("new-files","a")
          write(newfile, fn)
          close(newfile)
          WAttrib(win, "pointer=arrow")
