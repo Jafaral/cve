@@ -8,7 +8,7 @@ UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	cSceneGr.u dispatch.u subwin3d.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	version.u mapimage.u penguin.u dog.u \
-	questdlg.u  questinvitationdlg.u
+	questdlg.u  questinvitationdlg.u datopen.u
 
 SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../cmdhelp.u
 
@@ -51,6 +51,9 @@ ide:
 npc: 
 	cd ../npc && make quest.u
 
+datopen.u: datopen.icn
+	$(UC) -c -u datopen
+
 mapimage.u: mapimage.icn
 	$(UC) -c -u mapimage
 
@@ -70,8 +73,8 @@ nsh.cmd: $(UFILES) $(MODEL) $(IDE) $(SHARED)
 	$(UC) -Z -G -o nsh.cmd  $(UFILES) $(MODEL) $(IDE) $(SHARED) ../npc/quest.u
 	$(COPY) nsh.cmd ../../bin
 
-cve: cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u
-	$(UC) -G cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u
+cve: cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
+	$(UC) -G cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
 	-$(COPY) cve$(EXE) ../../bin
 
 cve.u: cve.icn
