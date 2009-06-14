@@ -17,7 +17,6 @@ procedure main( args )
    DAT := "dat" || PS || "nmsu"
 
    if WDAT := getenv("APPDATA") || PS || "CVE" then {
-      write("wdat is ", WDAT)
       if not stat(WDAT) then if not mkdir(WDAT) then
 	  stop("Unable to write to APPDATA directory \n",
 	       image(WDAT),", sorry")
@@ -26,24 +25,22 @@ procedure main( args )
 	  stop("Unable to write to APPDATA/CVE/users directory \n",
 	       image(WDAT),", sorry")
    } else {
-      write("wdat defaults to dat")
-      WDAT := "dat" || PS || "nmsu"
+      WDAT := "dat"
    }
 
-   CONFIG := WDAT || PS || "config.cve"
+   CONFIG := DAT || PS || "config.cve"
    MODEL_NAME := "Science Hall"
-   if fin := open(CONFIG) then {
+   if fin := datopen(CONFIG) then {
       DAT := "dat" || PS || (read(fin) ? (="model " & tab(0)))
-      WDAT := getenv("APPDATA") || PS || "CVE" || DAT[4:0]
       if *DAT < 5 then {
 	 DAT := "dat" || PS || "uidaho"
-         WDAT := getenv("APPDATA") || PS || "CVE" || DAT[4:0]
          }
-      if not stat(WDAT) then if not mkdir(WDAT) then
+      if not stat(datfile(DAT)) then if not mkdir(datfile(DAT)) then
 	  stop("Unable to write to APPDATA directory \n",
-	       image(WDAT),", sorry")
+	       image(datfile(DAT)),", sorry")
       close(fin)
       }
+   else write("no config file")
    # read config.cve, override defaults after selecting either
    # standalone or get config information from selected server
 
