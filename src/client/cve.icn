@@ -7,7 +7,9 @@ $include "../defaults.icn"
 global d, dl,damaker
 global world # world not used in unicron, this just avoids warning message
 global displayw, displayh
-global DAT, CONFIG, MODEL_NAME
+
+# WDAT is a "writable DAT" directory
+global DAT, WDAT, CONFIG, MODEL_NAME
 
 procedure main(av)
 local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
@@ -40,13 +42,26 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
       }
    else write("didn't see where I was to chdir to; staying put in ", cwd)
 
-   DAT := "dat"||PS||"nmsu"
-   CONFIG := "dat"||PS||"config.cve"
+   DAT := "dat"
+   if WDAT := getenv("APPDATA") || PS || "CVE" then {
+      if not stat(WDAT) then if not mkdir(WDAT) then stop("uh oh...")
+   } else {
+      WDAT := DAT
+   }
+   CONFIG := WDAT||PS||"config.cve"
    MODEL_NAME := "Science Hall"
    if fin := open(CONFIG) then {
       DAT := "dat"||PS|| (read(fin) ? (="model " & tab(0)))
+
+   if WDAT := getenv("APPDATA") || PS || "CVE" || PS || DAT[4:0] then {
+      if not stat(WDAT) then if not mkdir(WDAT) then stop("uh oh...")
+   } else {
+      WDAT := DAT
+   }
+
       close(fin)
       }
+   else DAT := DAT || PS || "nmsu"
 
    # if any new-* files are left around from a previous patchrun,
    # try to rename them here.

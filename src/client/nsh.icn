@@ -2,7 +2,8 @@
 
 $include "../defaults.icn"
 
-global  SH, DAT, CONFIG, USER_LOCALPATH, USER_GLOBALPATH
+# WDAT is the "writable DAT"
+global  SH, DAT, WDAT, CONFIG, USER_LOCALPATH, USER_GLOBALPATH
 global  WB_PATH, NODERPATH, EDGERPATH
 global vmem
 
@@ -14,13 +15,35 @@ procedure main( args )
    local  rc, plink, cwd, tex, w2, dw, dh, fin
 
    DAT := "dat" || PS || "nmsu"
-   CONFIG := "dat" || PS || "config.cve"
+
+   if WDAT := getenv("APPDATA") || PS || "CVE" then {
+      write("wdat is ", WDAT)
+      if not stat(WDAT) then if not mkdir(WDAT) then
+	  stop("Unable to write to APPDATA directory \n",
+	       image(WDAT),", sorry")
+      if not stat(WDAT || PS || "users") then
+	  if not mkdir(WDAT || PS || "users") then
+	  stop("Unable to write to APPDATA/CVE/users directory \n",
+	       image(WDAT),", sorry")
+   } else {
+      write("wdat defaults to dat")
+      WDAT := "dat" || PS || "nmsu"
+   }
+
+   CONFIG := WDAT || PS || "config.cve"
    MODEL_NAME := "Science Hall"
    if fin := open(CONFIG) then {
-       DAT := "dat" || PS || (read(fin) ? (="model " & tab(0)))
-       if *DAT < 5 then DAT := "dat" || PS || "uidaho"
-       close(fin)
-   }
+      DAT := "dat" || PS || (read(fin) ? (="model " & tab(0)))
+      WDAT := getenv("APPDATA") || PS || "CVE" || DAT[4:0]
+      if *DAT < 5 then {
+	 DAT := "dat" || PS || "uidaho"
+         WDAT := getenv("APPDATA") || PS || "CVE" || DAT[4:0]
+         }
+      if not stat(WDAT) then if not mkdir(WDAT) then
+	  stop("Unable to write to APPDATA directory \n",
+	       image(WDAT),", sorry")
+      close(fin)
+      }
    # read config.cve, override defaults after selecting either
    # standalone or get config information from selected server
 
