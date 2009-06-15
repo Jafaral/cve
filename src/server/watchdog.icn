@@ -1,9 +1,19 @@
 $include "../defaults.icn"
 
-global logHandler
+global logHandler 
 
-procedure main()
+procedure main(av)
    local sleeptime := 5000
+   local idaho_port, nmsu_port
+   
+   #if *av > 0 then{
+   #   idaho_port := integer(av[1]) | DEFAULT_PORT
+   #   nmsu_port := integer(av[2])  | 4600
+   #   }
+   #else{
+      idaho_port := DEFAULT_PORT
+      nmsu_port := 4600
+    #  }
 
    trap("SIGINT", SIGINT_handler)
    
@@ -17,31 +27,74 @@ procedure main()
       # if the cved server on localhost
       # is showing signs of life then leave
       # it alone
-      if heartbeat() then {
-         logHandler.logit("watchdog: cved is running and healthy")
-      }
-      else {
-         logHandler.logit("watchdog: cved is not responding")
-         logHandler.logit("watchdog: attempting to kill it")
-         i := system("sh stop-cved")
-         logHandler.logit("stop-cved returned " || image(i))
-         
-         logHandler.logit("watchdog: attempting to restart it")
-
-         ii := system("sh start-cved")
-         logHandler.logit("start-cved returned " || image(ii))
-      }
-
+      check_server("Idaho", idaho_port)
       logHandler.logit("watchdog: going to sleep for " ||
-		       sleeptime/1000 || " secs")
+      sleeptime/1000 || " secs")
+      delay(sleeptime)
+      
+      check_server("NMSU", nmsu_port)
+      logHandler.logit("watchdog: going to sleep for " ||
+	 sleeptime/1000 || " secs")
       delay(sleeptime)
    }
 end
 
-procedure heartbeat()
+procedure check_server( server_name, port )
+   write("\nchecking cved server :" || server_name || "..." )
+   if heartbeat(port) then {
+      logHandler.logit("watchdog: " || server_name || " server is running and healthy")
+   }
+   else {
+      logHandler.logit("watchdog: " || server_name || " server is not responding")
+      #logHandler.logit("watchdog: attempting to kill it")
+      #i := system("sh stop-cved")
+      #logHandler.logit("stop-cved returned " || image(i))
+      
+      logHandler.logit("watchdog: attempting to restart it")
+      update_CONFIG(server_name)
+      ii := system("sh start-cved")
+      logHandler.logit("start-cved returned " || image(ii))
+   }
+end
+
+procedure update_CONFIG(server_name)
+   local fin, model
+   static CONFIG
+   initial CONFIG := ".."|| PS ||"dat" || PS || "config.cve"
+   
+   if fin := open(CONFIG) then {
+      model := (read(fin) ? (="model " & tab(0)))
+      write("model in the File:", model)
+      close(fin)
+      case server_name of{
+	 "Idaho" :{
+	    if model ~=="uidaho" then{
+	       if fout := open(CONFIG, "w" ) then{
+		  write(fout, "model uidaho")
+		  close(fout)
+		  write("update model to uidaho")
+		  return
+		  }
+	       }
+	    }
+	 "NMSU" :{
+	    if model ~=="nmsu" then{
+	       if fout := open(CONFIG, "w" ) then{
+		  write(fout, "model nmsu")
+		  close(fout)
+		  write("update model to nmsu")
+		  return
+		  }
+	       }    
+	    }
+	 } # case
+      } # if fin
+end
+
+procedure heartbeat(port)
    local connID, uptime
    
-   if connID := open( "localhost:" || DEFAULT_PORT, "n" ) then {
+   if connID := open( "localhost:" || port , "n" ) then {
       logHandler.logit("heartbeat(): some network entity responded")
 
       logHandler.logit("heartbeat(): probing to find out if it is cved")
@@ -101,7 +154,7 @@ procedure logout(connID)
 end
 
 procedure change_dir()
-   local server, cwd
+   local cwd
 
    cwd := chdir()
    if cwd[-3:0]=="bin" then 
