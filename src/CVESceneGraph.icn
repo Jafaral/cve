@@ -106,7 +106,7 @@ class CVESceneGraph(
       # Read all the room info from the model.dat
       # and populate their states to the respective node
       #
-      fin := open(modelFilePath) | stop("can't open " || modelFilePath)
+      fin := datopen(modelFilePath) | stop("can't open " || modelFilePath)
 
       while s := cveBuilder.readlin(fin) do s ? {
 	 if ="#" then next
@@ -124,11 +124,8 @@ class CVESceneGraph(
        #
        # Fix that creates directories if they are not present
        #
-       roomDirHandle := open(self.nodeRPath||PS||r.name) | {
-          mkdir(self.nodeRPath||PS||r.name)
-# maybe ought to re-enable; kind of a warning, but nuisance for standalone mode
-#          logHandler.logit("Creating directory \"",r.name,
-#            "\" not present initially")
+       roomDirHandle := datopen(self.nodeRPath||PS||r.name) | {
+          mkdir(datfile(self.nodeRPath||PS||r.name))
           }
        if (type(roomDirHandle) == "file") then close(roomDirHandle)
 
@@ -169,7 +166,7 @@ class CVESceneGraph(
       #
       if &progname === "cved" then writes("Edges ")
 
-      fin := open(DAT || PS || "model.dat") |
+      fin := datopen(DAT || PS || "model.dat") |
       stop("EdgeData():can't open " || DAT || PS || "model.dat")
 
       while s := cveBuilder.readlin(fin) do s ? {
@@ -216,8 +213,9 @@ class CVESceneGraph(
 	 #
 	 # dat/nodes
 	 #
-	 nodeDirHandle := open(self.nodeRPath) | {
-            (mkdir(self.nodeRPath) & nodeDirHandle := open(self.nodeRPath)) |
+	 nodeDirHandle := datopen(self.nodeRPath) | {
+            (mkdir(self.nodeRPath) &
+	     nodeDirHandle := datopen(self.nodeRPath)) |
 	    stop("constructDynamicData()::can't open "||self.nodeRPath)
 	    }
 
@@ -225,7 +223,7 @@ class CVESceneGraph(
 
 	    if not (dirName == ("."|".."|"model.dat"|"CVS")) then {
 
-	       roomDirHandle := open(self.nodeRPath||PS||dirName) |
+	       roomDirHandle := datopen(self.nodeRPath||PS||dirName) |
 		  stop("constructDynamicData()::can't open "||
 		       self.nodeRPath||PS||dirName)
 
@@ -242,7 +240,7 @@ class CVESceneGraph(
 
 		  if fileName[-6:0] == ".state" then {
 
-		     fin := open(self.nodeRPath||PS||dirName||PS||
+		     fin := datopen(self.nodeRPath||PS||dirName||PS||
 				 fileName) |
 			stop("constructDynamicData()::can't open "||
 			     self.nodeRPath||PS||dirName|| PS||fileName)
@@ -290,8 +288,9 @@ class CVESceneGraph(
       local TavtInfo := table(), usrDirName
       
       if self.genDyn = 1 then {
-	 usrRDirHandle := open(USER_LOCALPATH) | {
-	    (mkdir(USER_LOCALPATH) & usrRDirHandle := open(USER_LOCALPATH)) |
+	 usrRDirHandle := datopen(USER_LOCALPATH) | {
+	    (mkdir(datfile(USER_LOCALPATH)) &
+	     usrRDirHandle := datopen(USER_LOCALPATH)) |
 	    stop("CVESceneGraph:can't open ",USER_LOCALPATH)
 	 }
 
@@ -299,7 +298,7 @@ class CVESceneGraph(
 
 	    if not (avtName == ("."|".."|"CVS")) then {
 	       usrDirName := USER_LOCALPATH||PS||avtName||PS||avtName||".state"
-	       fin := open(usrDirName, "r") | {
+	       fin := datopen(usrDirName, "r") | {
 		  write(&errout, "loadAvatarStates:can't open ", usrDirName)
 		  next
 		  }
@@ -315,7 +314,7 @@ class CVESceneGraph(
 	       #
 	       # Create the respective files per node
 	       #
-	       if not (fin := open(NODERPATH||PS||TavtInfo["node"]||PS||
+	       if not (fin := datopen(NODERPATH||PS||TavtInfo["node"]||PS||
 				   TavtInfo["name"]||".state", "c")) then {
 		  write("can't create state file ",
 			NODERPATH||PS||TavtInfo["node"]||PS||
@@ -365,9 +364,9 @@ class CVESceneGraph(
             
             doorPath := self.edgeRPath||PS||doorFileName||".state"
             
-            if not (fin := open(doorPath,"r")) then {
+            if not (fin := datopen(doorPath,"r")) then {
                # If file doesn't exist create it with default values
-               if fout := open(doorPath,"w") then {
+               if fout := datopen(doorPath,"w") then {
                   write(doorFileName," created")
                   write(fout,"edge {\nname ",doorFileName,"\nopenness 0.0\n",
                         "delta 0.0\ndirection 1.00\n}")
@@ -376,7 +375,7 @@ class CVESceneGraph(
                   #
                   # Open the file again so that it is read immediately 
                   # after creation in the code after this block
-                  if not (fin := open(doorPath,"r")) then
+                  if not (fin := datopen(doorPath,"r")) then
                       stop("CVESceneGraph1():can't open "||doorPath)
 		  }
                else {
@@ -662,7 +661,7 @@ class CVESceneGraph(
                   # We enclose the nodeName in "s because they may
                   # contain spaces
                   nodePath := self.nodeRPath||PS||nodeName#||PS
-                  nodeDirHandle := open(nodePath) |
+                  nodeDirHandle := datopen(nodePath) |
                       stop("storeToDisk::can't open ", nodePath)
                   # Delete all the old avatar state files
                   #every avatarName := key(node.Tavatars) do {
@@ -674,7 +673,7 @@ class CVESceneGraph(
                      avatarPath := nodePath||PS||avatarName
                      if not ( member(node.Tavatars,avatarName) |
                              (avatarName == ("."|".."|"CVS"))   ) then {
-                        if not (remove(avatarPath)) then
+                        if not (remove(datfile(avatarPath))) then
                             logHandler.logit(avatarPath||": Remove Failed")
                         else {
                            #logHandler.logit("remove succeeded on "||avatarPath)
@@ -743,7 +742,7 @@ class CVESceneGraph(
                   #
                   avatarPath := nodePath||currAvatar["name"]||".state"
                   #logHandler.logit("Creating avatar files for: "||avatarPath)
-                  fout := open(avatarPath,"c") |
+                  fout := datopen(avatarPath,"c") |
                       stop("can't open "||avatarPath)
                   write(fout, s) |
                       logHandler.logit("ERROR: write failed for ", avatarPath)
@@ -757,7 +756,7 @@ class CVESceneGraph(
                   userPath := USER_LOCALPATH||PS||currAvatar["name"]||PS||
                       currAvatar["name"]||".state"
                   #write("Creating avatar files for: "||userPath)
-                  fout := open(userPath, "w") |
+                  fout := datopen(userPath, "w") |
                       logHandler.logit("ERROR: can't open state file ",
                                        image(userPath))
                   write(fout, s) |
@@ -789,7 +788,7 @@ class CVESceneGraph(
 
        edgeName := createEdgeName(nodeEdge)
        doorPath := self.edgeRPath||PS||edgeName||".state"
-       fout := open(doorPath,"c") | stop("580:can't open "||doorPath)
+       fout := datopen(doorPath,"c") | stop("580:can't open "||doorPath)
 
        write(fout,"edge {")
        write(fout,"name ",edgeName)
