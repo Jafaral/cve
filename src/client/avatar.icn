@@ -20,6 +20,21 @@ end # class avatar
 global Objects
 global currObjsID
 
+procedure texture_or_color(tc)
+   if /tc then fail
+   if map(tc[-4:0]) == ".gif" then{
+      WAttrib("texmode=on")
+      if not(Texture(tc)) then{
+	 WAttrib("texmode=off")
+	 Fg("white")
+	 }
+      }
+      else{ 
+	 WAttrib("texmode=off")
+	 Fg(tc)
+      }
+end
+
 #
 # Class: avatron
 # This is a class that renders a humanoid avatar
@@ -1360,25 +1375,21 @@ class head : avatarParts(
       ch:=choice
       win3d := !gui::dispatcher.subwins
       headWS := WSection(win3d, "head")
-      if map(color[-4:0]) == ".gif" then
-         every WAttrib("texmode=on","texture="||color)
-      else {
-         WAttrib("texmode=off")
-         Fg(color)
-         }
-
-
+      texture_or_color(color)
+      
       DrawCylinder(neckx, necky, neckz, neckh,neckt,neckb)
       # Egg Shape or Putting picture on a box
       if choice == 2 then {
          PushMatrix()
             initRMatrix()
             WAttrib("texmode=on")
-            if not WAttrib("texture="||face) then {
-               WAttrib("texture="|| USER_GLOBALPATH ||PS||"guest" ||
-			PS||"guest.gif")
-		}
-            WAttrib("texcoord=auto")
+            if Texture(face) | Texture(USER_GLOBALPATH ||
+	       PS||"guest" || PS||"guest.gif") then
+	       WAttrib("texcoord=auto")
+	    else
+	       WAttrib("texmode=off")
+	       
+	       
             Rotate(270,1,0,0)
             Scale(1,1,1.2)
             #PushMatrix()
@@ -1401,11 +1412,9 @@ class head : avatarParts(
             DrawSphere(0,0,0, headr)
             # Face cube
             txcoords    :=  [0.0, 0.0,   0.0, 1.0,   1.0, 1.0,   1.0, 0.0 ]
-            tmp :=        txcoords[1] || "," || txcoords[2] || "," ||
-               txcoords[3] || ","
-            tmp := tmp || txcoords[4] || "," || txcoords[5] || "," ||
-               txcoords[6] || ","
-            tmp := tmp || txcoords[7] || "," || txcoords[8]
+            tmp:= txcoords[1] ||","|| txcoords[2] ||","|| txcoords[3] ||","||
+		  txcoords[4] ||","|| txcoords[5] ||","|| txcoords[6] ||","||
+		  txcoords[7] ||","|| txcoords[8]
 
             sz := headr*1.3 / 2.0
             coords := [ 0     , 0,      0,
@@ -1417,10 +1426,11 @@ class head : avatarParts(
             PushMatrix()
                Translate( -sz, -heady/2, headr )
                WAttrib("texmode=on")
-               WAttrib("texture="|| face)
-               WAttrib("texcoord="||tmp)
-               FillPolygon ! coords
-               WAttrib("texmode=off")
+               if Texture(face) then{
+		  WAttrib("texcoord="||tmp)
+		  FillPolygon ! coords
+		  }
+	       WAttrib("texmode=off")
             PopMatrix()
             Fg("red")
             DrawCylinder(-headx,-heady+heady*0.7,0,0.03,0.01,0.01)
@@ -1501,22 +1511,13 @@ class body : avatarParts(
       PushMatrix()
          Scale(1,1,0.7)
          PushMatrix()
-            if map(pcolor[-4:0]) == ".gif" then
-               every WAttrib("texmode=on","texture="||pcolor)
-            else {
-               WAttrib("texmode=off")
-               Fg(pcolor)
-            }
+	    texture_or_color(pcolor)
             Translate(0,-bodyh,0)
             Scale(1,0.5,1)
             DrawSphere(0,0,0,bodyt-0.01)
          PopMatrix()
-         if map(scolor[-4:0]) == ".gif" then
-            every WAttrib("texmode=on","texture="||scolor)
-         else {
-            WAttrib("texmode=off")
-            Fg(scolor)
-         }
+	 
+	 texture_or_color(scolor)
          PushMatrix()
             Scale(1,0.1,1)
             DrawSphere(0,0,0,bodyb)
@@ -1573,12 +1574,8 @@ class arm : avatarParts (
          else
             Translate(-sholdx,sholdy,sholdz)
          initRMatrix()
-         if map(scolor[-4:0]) == ".gif" then
-            every WAttrib("texmode=on","texture="||scolor)
-         else {
-            WAttrib("texmode=off")
-            Fg(scolor)
-            }
+	 
+	 texture_or_color(scolor)
          PushMatrix()
             Scale(1.34,1,1)
             if side == "l" then
@@ -1586,12 +1583,8 @@ class arm : avatarParts (
             else
                DrawSphere(0.1,-0.05,0, sholdr+0.08)
          PopMatrix()
-         if map(color[-4:0]) == ".gif" then
-            every WAttrib("texmode=on","texture="||color)
-         else {
-            WAttrib("texmode=off")
-            Fg(color)
-            }
+	 
+	 texture_or_color(color)
          DrawCylinder(0, -armh, 0, armh, armt, armb)
          DrawSphere(0, -handy, 0, handr)
          # Chicken finger
@@ -1665,24 +1658,15 @@ class leg : avatarParts (
          else
             Translate(-hipx,-hipy,hipz)
          initRMatrix()
-         if map(pcolor[-4:0]) == ".gif" then
-            every WAttrib("texmode=on","texture="||pcolor)
-         else {
-            WAttrib("texmode=off")
-            Fg(pcolor)
-            }
+	 
+	 texture_or_color(pcolor)
          DrawCylinder(0,-legh, 0, legh, legt, legb)
          #PushMatrix()
             Translate(0,-legh,0)
             rot:=Rotate(0,1,0,0)
             DrawSphere(0,0,0,legt)
             DrawCylinder(0,-legh,0,legh,legt,legb)
-            if map(shcolor[-4:0]) == ".gif" then
-               every WAttrib("texmode=on","texture="||shcolor)
-            else {
-               WAttrib("texmode=off")
-               Fg(shcolor)
-            }
+	    texture_or_color(shcolor)
             #PushMatrix()
                Translate(0,-legh,0.08)
                Scale(1,0.5,1.6)
@@ -1791,9 +1775,9 @@ class avatarParts (ps,
       WAttrib("texmode=off")
       while i < *name do {
          txcoords    :=  [0.0, 0.0,   0.0, 1.0,   1.0, 1.0,   1.0, 0.0 ]
-         tmp := txcoords[1] || "," || txcoords[2] || "," || txcoords[3] ||
-	    "," || txcoords[4] || "," || txcoords[5] || "," ||
-            txcoords[6] || "," || txcoords[7] || "," || txcoords[8]
+         tmp := txcoords[1] || "," || txcoords[2] || "," || txcoords[3] ||","||
+	        txcoords[4] || "," || txcoords[5] || "," || txcoords[6] ||","||
+		txcoords[7] || "," || txcoords[8]
          coords := [ 0 , 0 , 0,
                      0 , ls, 0,
                      ls, ls, 0,
@@ -1801,9 +1785,12 @@ class avatarParts (ps,
          PushMatrix()
             Translate(interval,y,z)
             ch := map(name[i+1])
-            every WAttrib("texmode=on","texture="||letter_path||
-				  PS||ch||".gif", "texcoord="||tmp)
-            FillPolygon ! coords
+            
+	    WAttrib("texmode=on")
+	    if Texture(letter_path||PS||ch||".gif") then{
+	       WAttrib("texcoord="||tmp)
+	       FillPolygon ! coords
+	    }
             WAttrib("texmode=off")
             DrawCube(ls/2,ls/2,-ls/2-0.001,ls)
          PopMatrix()
