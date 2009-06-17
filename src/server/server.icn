@@ -315,8 +315,8 @@ class Server(listen_UDP_sock,
                           dynStHandler.TonlineUsers, MAX_MOVES)
 
             message := dynStHandler.getAdjDynamicState(Cmds,
-                          map(currNodeName," ","-")||" "||
-                          map(currNodeName," ","-") || " " ||
+                          map(currNodeName," -","__")||" "||
+                          map(currNodeName," -","__") || " " ||
 			  savedPosition[1] || " " || savedPosition[3] || " " ||
 			  (savedPosition[1]+cos(savedPosition[4])) || " " ||
 			  (savedPosition[3]+sin(savedPosition[4])),
@@ -1000,7 +1000,8 @@ class Server(listen_UDP_sock,
    end
    method all_users()
       local u, allusers_str := ""
-      every u :=("."~==(".."~==("CVS"~==("cvs"~==(!open(USER_GLOBALPATH)))))) do{
+      every u :=!open(USER_GLOBALPATH) do{
+	 if u == ("." | ".." | "CVS" |"cvs"| "system") then next
 	 allusers_str ||:=  u || ","
          }
 	 if allusers_str~=="" then return allusers_str
@@ -1677,6 +1678,7 @@ end
 
       if *Tuser_sock > 0 then
          every x := key(Tuser_sock) do {
+	    if x.name=="system" then next
             user_list := user_list || x.name
 
             if x.is_status("Busy") | x.is_status("Offline") then
@@ -2209,7 +2211,8 @@ end
 
       buffer := args
       every x := !Tuser_sock do {
-         if (exclude_me ~=== 1) | (sock_from ~=== x) then {
+	 if \(Tsocket_drivers[x]).user.name=="system" then next
+	 if (exclude_me ~=== 1) | (sock_from ~=== x) then {
             #logHandler.logit("sendtoMany(): sending \"" || command ||
             #    "\" from " || Tsock_user[sock_from].name || " to " ||
             #            Tsock_user[x].name)
@@ -2659,7 +2662,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.38 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.39 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -2769,6 +2772,5 @@ procedure datopen(fn,mode)
 end
 
 procedure datfile(fn)
-      return fn
+   return fn
 end
-
