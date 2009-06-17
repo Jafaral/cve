@@ -22,16 +22,16 @@ class fileTransfer(commander, log, xm_ports, connection)
    #                      face picture. If it does not find it it fails.
    #
    method getAvatarFilename(avatar_def)
-      local ftmp, line, avatar_face
+      local ftmp, line
       
       if ftmp := open(avatar_def) then {
          while (line := read(ftmp)) & (not find(".gif", line))
-         if find("FACE PICTURE", line) then
-	    avatar_face := DAT || "/users/" || line[14:*line+1]
-         close(ftmp)
-         return avatar_face
+	 close(ftmp)
+         line ? { 
+	    if ="FACE PICTURE=" then 
+	       return (USER_GLOBALPATH || PS || tab(0))
+	       }
          }
-      fail   
    end
 
    #
@@ -44,9 +44,7 @@ class fileTransfer(commander, log, xm_ports, connection)
    method ackonTransfer( filename, filesize, ip )
       local port
       
-      if port := xm_ports.getNextPort() then {
-         }
-      else {
+      if /(port := xm_ports.getNextPort()) then {
          connection.Write("\\failure no available ports to transfer file " ||
 			  filename)
          log.logit("ackonTransfer(): no available ports to tranfer file " ||
@@ -55,7 +53,7 @@ class fileTransfer(commander, log, xm_ports, connection)
          }
 
       # check to see if I already have the file
-      if filesize := fileExists(filename) then {
+      if /(filesize := fileExists(filename)) then {
          # permissions checks should go here
          
          connection.Write("\\failure server already has file " || filename)
@@ -273,8 +271,6 @@ class fileTransfer(commander, log, xm_ports, connection)
       local attribs
       if \(attribs := stat(filename)) then
          return attribs.size
-      else
-         fail
    end
 
 initially(logging)
