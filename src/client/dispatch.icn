@@ -519,7 +519,8 @@ method do_netline(buffer)
 	       world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
 	    }
 	 else
-	    world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
+	    if chat_filter_flag =="low" then 
+	       world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
          }
       "vroom" :{ world.nsh_dialog.write_to_chat_win( parsed[2] )  }
       "vrtalk"  :{   world.nsh_dialog.Voice.Talkto_Request( parsed[2]) }
@@ -657,8 +658,9 @@ method do_netline(buffer)
 	  moveDoor(whichDoor)
           }
       "dynstate" : {
-	 world.write_chat("received ", *parsed[2],
-			   " bytes dynamic state info from server")
+	 if chat_filter_flag =="low" then
+	    world.write_chat("received ",
+	    *parsed[2], " bytes dynamic state info from server")
 	 dynStateString := parsed[2]
 	 #
 	 # If no dynamic data received populate from the client scene graph
@@ -682,10 +684,12 @@ method do_netline(buffer)
 	 # things can occur
 
          TupdatedNodes[world.curr_room.name] := world.curr_room
-	 world.write_chat("Rendering and loading textures...")
+	 if chat_filter_flag =="low" then 
+	    world.write_chat("Rendering and loading textures...")
 	 t1 := &time
 	 please(world.nsh_dialog.subwin.cwin,TupdatedNodes,TupdatedAvatars)
-	 world.write_chat("Rendering done, ", &time-t1, "ms")
+	 if chat_filter_flag =="low" then 
+	    world.write_chat("Rendering done, ", &time-t1, "ms")
 	 / (world.nsh_dialog.avatar) := \ (world.TAvatars) [\ (world.userId)]
 	 if \ (world.nsh_dialog.avatar) then {
 	    world.nsh_dialog.avatar.actions("move_forward", 0.01)
