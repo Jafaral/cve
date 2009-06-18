@@ -139,6 +139,7 @@ class User(name,
    method setPosition(x, y, z, angle, node)
       node := map( node, " -" ,"__")
       position := [x, y, z, angle, node]
+      updateAvatarTable()
    end
 
    #
@@ -271,6 +272,20 @@ class User(name,
    #
    # loadState: loads this user's state (coordinates etc)
    #
+   method updateAvatarTable()
+    local T
+     if /position then fail
+     if /name then fail
+
+      server.dynStHandler.srvSceneGraph.avatarTable[ name ] := T := table()
+      T["name"] := name
+      T["node"] := position[5]
+      T["x"] := position[1]
+      T["y"] := position[2]
+      T["z"] := position[3]
+      T["angle"] := position[4]
+   end
+
    method loadState()
       local db_fd, fd, coordinates, xtemp, ytemp, ztemp, angletemp, currnode
       local tblAvatars := table()
