@@ -17,11 +17,11 @@ class fileTransfer(commander, log, xm_ports, connection)
    end
 
    #
-   # getAvatarFilename(): peeks into the .avt file and returns the
+   # getAvatarFaceFilename(): peeks into the .avt file and returns the
    #                      filename along with path of the avatar's
    #                      face picture. If it does not find it it fails.
    #
-   method getAvatarFilename(avatar_def)
+   method getAvatarFaceFilename(avatar_def, username)
       local ftmp, line
       
       if ftmp := open(avatar_def) then {
@@ -29,8 +29,8 @@ class fileTransfer(commander, log, xm_ports, connection)
 	 close(ftmp)
          line ? { 
 	    if ="FACE PICTURE=" then 
-	       return ("dat" ||PS||"users" || PS || tab(0))
-	       }
+	       return ("dat" ||PS||"users" || PS || username || PS || tab(0))
+	    }
          }
    end
 
@@ -153,14 +153,13 @@ class fileTransfer(commander, log, xm_ports, connection)
    #
    # sendTransfer: issues a \transfer filename filesize
    #
-   method sendTransfer( filename,sname)
-      local filesize ,sn
-        sn := sname
+   method sendTransfer( filename,srv)
+      local filesize
                        
          if filesize := fileExists(filename) then {
          log.logit("sendTransfer(): the size of " || filename ||
 		   " is " || filesize || " bytes.")
-         connection.Write("\\transfer " || filename || " "||filesize||" "||sn)
+         connection.Write("\\transfer " || filename || " "||filesize||" "||srv)
          return
          }
       connection.Write("\\failure file doesn't exist. aborting transfer")
@@ -256,7 +255,7 @@ class fileTransfer(commander, log, xm_ports, connection)
 
       log.logit("loadFile(): attempting to suck in file, " || filename ||
 		" of size, " || filesize)
-      handle := open(filename, "ur") |
+      handle := open(filename, "ru") |
 	 { log.logit("loadFile(): could not load file " || filename); fail }
 
       data := reads(handle, filesize)
