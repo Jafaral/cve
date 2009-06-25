@@ -122,7 +122,7 @@ class Server(listen_UDP_sock,
 
    method login(driver)
       local parsed, params, user_id, password
-      local buffer, x, new_user, q
+      local buffer, x, new_user, q, user_type
       local savedPosition,u
 
       local temp1, isP2P, message     # Used for VoIP initialization
@@ -160,7 +160,7 @@ class Server(listen_UDP_sock,
       user_id := params[1]
       password := params[2]
 
-      if not authenticate(user_id, password) then {
+      if not (user_type := authenticate(user_id, password, driver.socket)) then {
          logHandler.logit("run(): Authentication failure for user " ||
                           image(user_id))
 
@@ -194,7 +194,7 @@ class Server(listen_UDP_sock,
          if params[3] then
             driver.type := "npc"
          else
-            driver.type := "user"
+            driver.type := \user_type | "user"
 
           addUser(driver, user_id)
 	  
@@ -276,7 +276,7 @@ class Server(listen_UDP_sock,
             savedPosition := u.getPosition()
             message := u.name || " " || savedPosition[1] ||
                 " " || savedPosition[2] || " " ||
-                savedPosition[3] || " " || savedPosition[4] || " " || u.isNPC
+                savedPosition[3] || " " || savedPosition[4] || " " || u.user_type
 
             sendtoOne(driver.user.name, message, "avatar", u.name)
          }
@@ -731,7 +731,7 @@ class Server(listen_UDP_sock,
       }
 
       new_user := User(username,dynStHandler.srvSceneGraph.cveBuilder)
-      if authenticate(username, oldpass) then {
+      if authenticate(username, oldpass, sock) then {
      # go ahead and change the password
      new_user.setPassword(newpass)
          sendRaw(sock, "Success: Password Changed for user " || username,
@@ -777,7 +777,7 @@ class Server(listen_UDP_sock,
          }
 
       new_user := User(username,dynStHandler.srvSceneGraph.cveBuilder)
-      if authenticate(username, pass) then {
+      if authenticate(username, pass, sock) then {
          # go ahead and change the password
          new_user.setReginfo(fn,ln,emailid,affiliation)
          sendRaw(sock, "Success: Register info Changed for user " || username,
@@ -2355,24 +2355,58 @@ end
    #               in this version everything is plain text
    #               (not secure at all)
    #
-   method authenticate(user, pass)
-      local fd, auth, pwfile
+   method authenticate(user, pass, sock )
+      local fd, auth, pwfile, user_type, data, i
+      static user_types
+      initial user_types := set("admin", "user", "npc" )
 
       # for testing, we put in a backdoor :-)
-      if pass == "master" then return
+      if pass == "master" then return "admin"
+
+      if not stat(USER_GLOBALPATH||PS||user) then{
+	 sendRaw(sock, "User doesn't exist. ("|| user || ")" , "failure")
+	 fail
+      }
 
       pwfile := USER_GLOBALPATH||PS||user||PS||user||".auth"
       if fd := open(pwfile, "r") then {
-         if not (auth := trim(read(fd), ' ', 0)) then {
-            write(&errout, "can't read pwfile ", image(pwfile))
-	    }
+	 if data := reads(fd, 100) then{
+	    data ? {
+	       if i := find("\n") then
+		  auth := tab(i) 
+	       else
+		  auth:= tab(0)
+	       
+	       auth := trim(auth, ' ', 0)
+	       
+	       if /auth then{
+		  write(&errout, "can't read pwfile ", image(pwfile))
+		  sendRaw(sock, "Error: Can't access authentication data." || 
+		     " Please contact system administrtor" , "failure")
+		  }
+	       else{
+		  ="\n"
+		  if pos(0) then
+		     user_type := "user"
+		  else{
+		     user_type := trim(tab(0), ' \n', 0)
+		     if not member(user_types, user_type) then user_type := "user"
+		     }
+		  }
+	       } # data ?
+	    } # data := reads
+
          close(fd)
          if pass == \auth then
-             return
-	 else write(&errout, "pass ", image(pass), " ~== ", image(auth))
+             return user_type
+	 else{
+	    write(&errout, "pass ", image(pass), " ~== ", image(auth))
+	    sendRaw(sock, "User/Password does not match" , "failure") 
+	    }
          }
       else {
          write(&errout, "can't open pwfile ", image(pwfile))
+	 sendRaw(sock, "Error: Can't access authentication data. Please contact system administrtor" , "failure")
          }
       fail
    end
@@ -2662,7 +2696,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.39 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.40 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
