@@ -24,7 +24,7 @@ global targs,browser,
    fontheight,msglines,
    linebreak,ui_ini,filename,
    flag,tmp,configdlg,MsgBox,
-   tabs_num,opened_files_list,
+   tabs_num,opened_files_set,opened_files_list,
    opened_files_locs,opened_files_num,
    tab_label,filedirectory,
    EditBox,fileCompiled, overwrite, url_field,
@@ -274,14 +274,9 @@ class IDE (events,
       modified := &null
       filefound := &null
 
-      every i := 1 to *opened_files_list do
-         if opened_files_list[i] === filename then {
-            filefound := 1
-            return
-          }
-      if /filefound then{
-          put(opened_files_list,filename)
-          put(opened_files_locs,\filedirectory)
+      if not member(opened_files_set, filename) then {
+          insert(opened_files_set,filename)
+          insert(opened_files_locs, filename, \filedirectory)
          }
       return tabs_num
   end
@@ -557,33 +552,34 @@ class IDE (events,
         }
 
      if filename[-2:0]==(".*") then filename := filename[1:-2] 
-        file := open(filename, "ru") | {
+        file := open(filename, "r") | {
 	view.write_to_chat_win("Could not open file: " || filename)
         return
         }
 
+     file_stat := stat(file) | fail
      tab_label :=  file_name(filename)
      found := 1
 
      file_contents := []
-     nchars := 0
-     while line := read(file) do {
-        if line[-1] == ("\^m" | "\t") then line := line[1:-1]
+     nchars := file_stat.size
+     
+     f := reads(file, nchars)
+     f ? {
+        while line := tab(upto('\n\r')) do{
+           = "\r"
+           = "\n"
+           put(file_contents, line)
+           }
+        line := tab(0)
         put(file_contents, line)
-        nchars +:= *line + 1
         }
-
-     # A loop to check whether or not the file ifiles already open
-     # or if there is a different file open with the same name
-
-     every tab_id:=1 to *opened_files_list do {
-	if opened_files_list[tab_id] === file_name(filename) then
-	   opened_files_num +:= 1
-	}
+     close(file)
 
      # We don't have a files open with the same name, so 
      # add a new tab with the file name
-     if opened_files_num === 0 then {
+#     if opened_files_num = 0 then {
+     if not member(opened_files_set, file_name(filename)) then {
         if find(".o",filename) then
            view.write_to_chat_win("can not open "||filename)
 	else {
@@ -597,6 +593,7 @@ class IDE (events,
            view.VCSC_tab.set_which_one(CurrentTabItem())
 	   handle_update()
 	   }
+        insert(opened_files_set, file_name(filename))
         }
      else {
         c:= view.VCSC_tab.get_tabitem(file_name(filename))
@@ -605,7 +602,6 @@ class IDE (events,
 
      view.resize()
      view.is_subwin_hidden()
-     opened_file := filename
      tabs_num +:= 1
   end
   #
@@ -644,24 +640,23 @@ $endif
      found := 1
 
      file_contents := []
-     nchars := 0
-     while line := read(file) do {
-        if line[-1] == "\^m" then line := line[1:-1]
+     nchars := file_stat.size
+     
+     f := reads(file, nchars)
+     f ? {
+        while line := tab(upto('\n\r')) do{
+           = "\r"
+           = "\n"
+           put(file_contents, line)
+           }
+        line := tab(0)
         put(file_contents, line)
-        nchars +:= *line + 1
         }
-
-     # A loop to check whether or not the file ifiles already open
-     # or if there is a different file open with the same name
-     every tab_id:=1 to *opened_files_list do {
-        if opened_files_list[tab_id] === file_name(projectname) then
-           opened_files_num +:= 1
-        }
+     close(file)
 
      # We don't have a files open with the same name, so 
      # add a new tab with the file name
-
-     if opened_files_num === 0 then {
+     if not member(opened_files_set, file_name(filename)) then {
 	new_tabitem(,1,file_name(projectname),file_contents) 
 	view.FileBrowser.addreplace(file_contents, tab_label, 0)
         \MsgBox.set_contents(["opened " || projectname || ", " ||
@@ -672,6 +667,8 @@ $endif
                                " characters")
         CurrentTabItem().set_label(tab_label)
         view.VCSC_tab.set_which_one(CurrentTabItem())
+        insert(opened_files_set, file_name(filename))
+
 	handle_update()
 	}
      else {
@@ -691,9 +688,9 @@ $endif
   #
   method handle_closefile(ev, c)
      local file_name,counter:=1,found:=1,t,
-     edit_box_attribute:=[],attrib:="",user_me, ix:=1
+           edit_box_attribute:=[],attrib:="",user_me, ix:=1
 
-     if /c then c :=  CurrentTabItem()
+      if /c then c :=  CurrentTabItem()
      if (view.VCSC_tab.get_which_one()).label === "Science Hall" then {
         view.write_to_chat_win("3D View can't be closed")
         }
@@ -736,18 +733,13 @@ $endif
            }
         }
 
-     every i := 1 to *opened_files_list do
-        if opened_files_list[i] === c.label then {
-           ix := i
-           return
-           }
      t := (view.VCSC_tab.get_which_one()).label
      if t === ("Science Hall"|"Voice" | "Map") then {
         view.write_to_chat_win(t || " can't be closed")
         } 
-     else {
-        delete(opened_files_list,opened_files_list[ix])
-        delete(opened_files_locs,opened_files_locs[ix])
+     else if member(opened_files_set, c.label) then {
+        delete(opened_files_set, c.label)
+        delete(opened_files_locs,c.label)
         tabs_num -:= 1
         }
   end
@@ -762,15 +754,7 @@ $endif
 	 index:=integer(args[1:pos])
 	 msgbox_contents:="^n"||args[pos+1:0]
 	 idesession.CETL_SetMsgBoxContents(msgbox_contents, 1)
-         #pull(ide_msgbox_contents)
-         ###put(ide_msgbox_contents,"gdb")
-
-#         every i:=1 to *ide_msgbox_contents do{
-#            if ide_msgbox_contents[i] ~== ide_msgbox_contents[i-1] then
-#               put(msg_contents, ide_msgbox_contents[i])
-#            }
 	 MsgBox.set_contents(ide_msgbox_contents)
-#         showanyerror(wiconlog, ide_msgbox_contents)
 	 }
 
      MsgBox.set_cursor_y(*ide_msgbox_contents)
@@ -930,9 +914,8 @@ $endif
      if find(".",CurrentTabItem().label) then {
         if \modified == 1 then
            save_file(CurrentTabItem().label)
-        every i:=1 to \*opened_files_list do
-           if CurrentTabItem().label === \opened_files_list[i] then
-              filedirectory := opened_files_locs[i]
+        if member(opened_files_set, CurrentTabItem().label) then
+           filedirectory := opened_files_locs[CurrentTabItem().label]
         }
      else {
         saveas()
@@ -1547,6 +1530,7 @@ $endif
                  }
               }
            CurrentTabItem().set_label(file_name(filename))
+           
            save_file(filename)
 
            if find(".icp", map(filename)) then { # open project
@@ -1557,22 +1541,18 @@ $endif
            handle_update()
            # This code to check the name of the saved file
            # and replace it with another 
-           every i := 1 to *opened_files_list do
-              if opened_files_list[i] === CurrentTabItem().label then {
-                 filefound := 1
-                 index := i
-                 return
-                 }
-              if \filefound then {
-                 put(opened_files_list,file_name(filename))
-                 put(opened_files_locs,\filedirectory)
-                 }
-              else {
-                 delete(opened_files_list,opened_files_list[\index])
-                 delete(opened_files_locs,opened_files_locs[\index])
-                 put(opened_files_list, file_name(filename))
-                 put(opened_files_locs, filedirectory)
-                 }
+           # This code to check the name of the saved file
+           # and replace it with another 
+           if member(opened_files_set, CurrentTabItem().label) then {
+              insert(opened_files_set,file_name(filename))
+              insert(opened_files_locs, file_name(filename), \filedirectory)
+              }
+           else {
+              delete(opened_files_set,file_name(filename))
+              delete(opened_files_locs, file_name(filename), opened_files_locs[file_name(filename)])
+              insert(opened_files_set, file_name(filename))
+              insert(opened_files_locs, file_name(filename), filedirectory)
+              }
            }
   end
   #
@@ -1700,8 +1680,8 @@ initially
    gui::dispatcher := N3Dispatcher()
    tabs_num := 0
    ide := self
-   opened_files_list := []
-   opened_files_locs := []
+   opened_files_set := set()
+   opened_files_locs := table()
    dlst := []
    opened_files_num := 0
 
