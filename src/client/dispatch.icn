@@ -254,6 +254,7 @@ method do_netline(buffer)
 	    # I have this avatar Already, Just update it position. This happen
 	    #after disconnect/connect after losing connection with the server
 	    avat.move( real(u[2]), real(u[3]), real(u[4]), real(u[5]))
+	    view.all_users()
 	    return
 	 }
 
@@ -304,6 +305,7 @@ method do_netline(buffer)
                }
 	    world.TAvatars[avat.uid] := avat
             }
+	    view.all_users()
          }
 
       "possess": {
@@ -351,7 +353,10 @@ method do_netline(buffer)
           world.change_world_model(DAT)
           }
       "delavatar": {
-         if *parsed[2] > 0 then  {  world.avatar_delete( parsed[2] ) }
+         if *parsed[2] > 0 then  {
+	    world.avatar_delete( parsed[2] ) 
+	    view.all_users()
+	    }
          }
 
       "afk" : {
@@ -405,6 +410,7 @@ method do_netline(buffer)
 		      quest_title := tab(find(")"))
 		      move(2)		# skip ") " after the quest title
 		      }
+		   /quest_title:=""
 		   case tab(many(&letters)) of { # get command and take action
 		      "Halo" :{
 			 msg_in := &null
@@ -426,10 +432,23 @@ method do_netline(buffer)
 			 msg_in := &null
 			 return
 			 }
+		      "Accept" : {
+			 world.nsh_dialog.write_to_chat_win( msg_from || 
+			    " accepted the quest (" || quest_title || ")" )
+			 }
+		      "Cancel" : {
+			 world.nsh_dialog.write_to_chat_win( msg_from || 
+			    " declined the quest (" || quest_title || ")" )
+			 }
+		      "Done" : {
+			 world.nsh_dialog.write_to_chat_win( msg_from || 
+			    " completed the quest (" || quest_title || ")" )
+			 }
 		      default:{	# no need for this step, error checking for now
-			 msg_in := msg_from ||" whispers: "|| msg_in  
-			 world.nsh_dialog.write_to_chat_win(" error :" ||
-							    msg_in )
+			 
+			 #msg_in := msg_from ||" whispers: "|| msg_in  
+			 #world.nsh_dialog.write_to_chat_win(" error :" ||
+			#				    msg_in )
 			 }
 		      } # case
 		   } # if "Quest "
@@ -1240,8 +1259,8 @@ $endif
 	       else if member(whiteboards, x) then do_whiteboard(x)
 	       else write("unknown selector ", image(x))
 
-               view.users_tree.set_root_node(&null)
-               view.all_users()
+               #view.users_tree.set_root_node(&null)
+               #view.all_users()
 	       # do at least one step per select() for smoother animation
 	       # do_nullstep()
 	       }
