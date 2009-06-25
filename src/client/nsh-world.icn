@@ -56,11 +56,16 @@ class World(
    end
 
    method Refresh()
+   local w
    static real_Refresh
    initial real_Refresh := proc("Refresh",0)
       if \refresh_flag then {
-         real_Refresh(!gui::dispatcher.subwins)
-         refresh_flag := &null
+	 every w := !gui::dispatcher.subwins do{
+	    if WAttrib(w,"canvas") ~== "hidden" then{
+	       real_Refresh(w)
+	       refresh_flag := &null
+	       }
+	    }
          }
    end
 
@@ -69,12 +74,16 @@ class World(
       local i := 1
       while i < *args do {
          case args[i] of {
-            "-port": {session.port := integer(args[i+1]);i+:= 1}
+            "-port": {
+	       session.port := integer(args[i+1]);i+:= 1
+	       FIRST_PORT := session.port + 10
+	       }
             "-server":  {
                session.server := args[i+1]
                i+:= 1
                if i := find(":", session.server) then {
                   session.port := session.server[i+1:0]
+		  FIRST_PORT := session.port + 10
                   session.server[i:0] := ""
                }
             }

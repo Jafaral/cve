@@ -30,25 +30,29 @@ global unvalidf,unvalidu,unvalidp,unvalida,unvalide,unvalidl
 global pass1,pass2,uname
 global new_3dmodel_filename
 
+global  FIRST_PORT # used by port handler for file transfer
+
 
 procedure newuser()
    local  connection, transmit, log, result, parsed_result,port,srv
    local avatar_definition, avatar_face, cmds
 
-   log := Logger()
-   transmit := fileTransfer(log)
-   cmds := Commands()
-   
    servername  ? {
       if \(srv := tab(find(":")) ) then {
 	 move(1)
 	 port := tab(0) 
+	 FIRST_PORT := port
          }
       else {
          srv := servername
          port := DEFAULT_PORT
+	 FIRST_PORT := port
          }
       }
+      
+   log := Logger()
+   transmit := fileTransfer(log)
+   cmds := Commands()
 
    #
    # need to check for errors at every step through the communication
@@ -65,7 +69,6 @@ procedure newuser()
    result := connection.Read()
    log.logit("newuser(): result from newuser, " || result)
 
-   transmit.setConnection(connection) # setting the connection to user
 
    # IF SUCCESS PROCEED WITH FILE CHECKS
    if result := cmds.wasUnSuccessfull(result) then {
@@ -80,6 +83,7 @@ procedure newuser()
    avatar_definition := output_path || username || ps ||
        username || ".avt"   
 
+   transmit.setConnection(connection) # setting the connection to user
    transmit.sendTransfer( avatar_definition,srv ) # send \transfer filename filesize
    result := connection.Read() # hopefully a \request...
    if \result then {
@@ -96,7 +100,7 @@ procedure newuser()
       # RESETTING LOCALS FOR REUSE----------------------------
       parsed_result := &null
       
-      if avatar_face := transmit.getAvatarFilename(avatar_definition) then {
+      if avatar_face := transmit.getAvatarFaceFilename(avatar_definition, username ) then {
          transmit.sendTransfer( avatar_face,srv ) # send \transfer filename filesize   
          result := connection.Read() # hopefully a \request...
 	 if not match("\\request ", \result) then {
@@ -264,7 +268,7 @@ class amaker : Dialog(quit_button,
    glist_,
    hdlist_,
    serverlist_,
-   pass_path,
+   #pass_path,
    l0,l1,l2,l3,l4,l5,l6,l7,l8,l9,l10,l11,l12,l13,l14,l15,l16,l17,l20,l21,l22,l23,l18,l19,label_valid,
 
    subwin)
@@ -1231,7 +1235,7 @@ initially(a[])
    $endif
    output_path := "dat" ||ps||"users"||ps
    pic_path :=    DAT ||ps||"textures"||ps
-   pass_path :=   "dat" ||ps||"users"
+   #pass_path :=   "dat" ||ps||"users"
 
    username:=(getenv("USER"|"USERNAME")|"")
    password:="guest"
