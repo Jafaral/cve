@@ -1126,16 +1126,16 @@ method Check_Session(owner,filename)
                   }
                  }
                 }
-             counter:=counter+1
+             counter +:= 1
            }
 
-          if (found=0) then{ #Session already exist with other user
+          if found=0 then { #Session already exist with other user
              IDE_Checked_Counter:=counter-1
              }
           else {
-             IDECounter:=IDECounter+1
-             IDE_Checked_Counter:=IDECounter
-             Addcounter:=1
+             IDECounter +:= 1
+             IDE_Checked_Counter := IDECounter
+             Addcounter := 1
              }
        }
 end
@@ -1304,7 +1304,8 @@ method Send_To_Remove_Logged_Out_User(user,sock_from)
          if rec_obj := getUser(U) then {
              client := Tsocket_drivers[sock_from].user.name
              sock_to := Tuser_sock[rec_obj]
-             sendtoOne(sock_to, "User "||user||                                                   " has exit the collaborative IDE session",                    "say", sock_from)
+             sendtoOne(sock_to, "User "||user||
+		   " has exit the collaborative IDE session", "say", sock_from)
              sendtoOne(sock_to, user, "CETLRemoveUser", sock_from)
            }
        } #end every
@@ -1315,18 +1316,17 @@ end
 #Check if user is already in the list
 #
 method Check_User(user)
-    local j:=1,found:=0
+   local j:=1,found:=0
 
-    if \Lusers_to_send then{
-     while (j<= *Lusers_to_send) &(found=0) do{
-        if Lusers_to_send[j]==user then{
-                found:=1
-           }
-        j:=j+1
-      } #end while
-     }
-    return found
-
+   if \Lusers_to_send then {
+      while (j<= *Lusers_to_send) & (found=0) do {
+	 if Lusers_to_send[j]==user then {
+	    found := 1
+	    }
+	 j +:= 1
+	 }
+      }
+   return found
 end
 #
 #Add users who are in the collaboration of exited user to the Lusers_to_send
@@ -1416,9 +1416,9 @@ end
    end
 
 
-#--------------------------------------------------------------------#
-#---------------------# End Collabortive IDE #-----------------------#
-#--------------------------------------------------------------------#
+#
+#--------------------# End Collaborative IDE #----------------------#
+#
 #----------------------      IDE     -------------------------------#
 
 #Url_Send: Invite user to browsing session
@@ -1455,7 +1455,7 @@ end
 
       params := Cmds.SplitArgs(args)
 
-     if /params[1] | /params[2] then {
+      if /params[1] | /params[2] then {
          logHandler.logit("newuser(): malformed command; missing parameters")
          fail
          }
@@ -1463,9 +1463,9 @@ end
       # insert the new user in the db
       new_user := User(params[1],dynStHandler.srvSceneGraph.cveBuilder)
       if \new_user.exists() then {
-     #yes this user already exists
-     logHandler.logit("newuser(): user " || params[1] || " exists")
-     fail
+	 #yes this user already exists
+	 logHandler.logit("newuser(): user " || params[1] || " exists")
+	 fail
          }
 
       # user does not exist, lets create the account
@@ -2062,10 +2062,10 @@ end
       params := Cmds.SplitArgs(args)
 
       recipient := params[2]
-      # zzzbap write("In tell; recip is " || image(recipient) || " with message " || image(args) || " from source " || image(source))
 
       if /recipient then {
-         sendtoOne(source, "No recipient provided. Usage: "|| "\\tell user message", "say", source)
+         sendtoOne(source, "No recipient provided. Usage: "||
+		   "\\tell user message", "say", source)
          return
       }
 
@@ -2330,7 +2330,8 @@ end
       old_pos := 1
 
       case command of {
-         "say" | "tell" | "npcmsg" | "afk" | "back":   { command2 := "\\" || command || " " ||
+         "say" | "tell" | "npcmsg" | "afk" | "back":   {
+	    command2 := "\\" || command || " " ||
                     (if \sender then (sender.name||":") else "") }
          "":      { command2 := "" }
          #"inform":{ command2 := "\\" || command }
@@ -2406,7 +2407,7 @@ end
          }
       else {
          write(&errout, "can't open pwfile ", image(pwfile))
-	 sendRaw(sock, "Error: Can't access authentication data. Please contact system administrtor" , "failure")
+	 sendRaw(sock, "Error: Can't access authentication data. Please contact system administrator" , "failure")
          }
       fail
    end
@@ -2696,7 +2697,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.40 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.41 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
