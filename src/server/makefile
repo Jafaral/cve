@@ -3,13 +3,13 @@ include ../../makedefs
 # makefile for cved, the CVE Server
 SRC=    server.icn group.icn user.icn general.icn \
 	StateHandler.icn  \
-	sessionConn.icn cved.icn sSceneGr.icn \
+	sessionmc.icn sessionConn.icn cved.icn sSceneGr.icn \
 	services.icn \
 	AgentHandler.icn
 
 UFILES= server.u group.u user.u general.u \
 	StateHandler.u \
-	sessionConn.u cved.u sSceneGr.u \
+	sessionmc.u sessionConn.u cved.u sSceneGr.u \
 	AgentHandler.u
 
 SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../version.u ../cmdhelp.u
