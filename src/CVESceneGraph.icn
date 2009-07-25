@@ -92,7 +92,7 @@ class CVESceneGraph(
       constructStaticDirectionNodes()
    end
 
-   method constructStaticData()        
+   method constructStaticData()
       constructStaticNodeData()
       constructStaticEdgeData()
    end
@@ -117,9 +117,8 @@ class CVESceneGraph(
 	    # graph code to not to copy this over there.
 	    #
 	    putRoomInWorld(r)
-	    
 	    self.nodesTable[r.name] := r
-	    
+
 	    #
 	    # Fix that creates directories if they are not present
 	    #
@@ -137,7 +136,7 @@ class CVESceneGraph(
 	    }
 	    if t["angle"] then AVATAR_ANGLE := t["angle"]
 	    if t["origin_node"] then AVATAR_ORIGIN_NODE := t["origin_node"]
-	    if t["name"] then 
+	    if t["name"] then
 	       MODEL_NAME := t["name"] else MODEL_NAME := "3D View"
 
 	    }
@@ -154,9 +153,8 @@ class CVESceneGraph(
 	 } #while
       close(fin)
       if &progname == "cved" then write("... done.")
-	 
    end
-   
+
    method constructStaticEdgeData()
       local edgeName := "",  d, s, fin, i := 0
       #
@@ -193,12 +191,12 @@ class CVESceneGraph(
       close(fin)
       if &progname === "cved" then write(" done.")
    end
-    
+
    method constructDynamicData()
-      constructDynamicNodeData()    
-      constructDynamicEdgeData()    
+      constructDynamicNodeData()
+      constructDynamicEdgeData()
    end
-   
+
    method constructDynamicNodeData()
       local dirName, nodeDirHandle, roomDirHandle, fileName, avtName
       local tblAvatars := table(), fin
@@ -220,7 +218,6 @@ class CVESceneGraph(
 	 every dirName := !nodeDirHandle do { # dat/nodes/room
 
 	    if not (dirName == ("."|".."|"model.dat"|"CVS")) then {
-	       
 	       if find(" "|"-", dirName) then
 		  dirName := map(dirName, " -", "__")
 
@@ -279,15 +276,15 @@ class CVESceneGraph(
       constructAvatarStates()
       } # if (self.genDyn = 1)
    end
-   
+
    #
    # DYNAMIC DATA
    #
-   
+
    method constructAvatarStates()
-      local fin, usrRDirHandle, usrDirHandle, avtName, coordinates 
+      local fin, usrRDirHandle, usrDirHandle, avtName, coordinates
       local TavtInfo := table(), usrDirName
-      
+
       if self.genDyn = 1 then {
 	 usrRDirHandle := datopen(USER_LOCALPATH) | {
 	    (mkdir(datfile(USER_LOCALPATH)) &
@@ -343,10 +340,10 @@ class CVESceneGraph(
 	 close(usrRDirHandle)
 	 }
    end
-   
-   
-   method constructDynamicEdgeData()      
-      local doorPath, fin, fout, t := table(), s, edgeName, doorFileName   
+
+
+   method constructDynamicEdgeData()
+      local doorPath, fin, fout, t := table(), s, edgeName, doorFileName
 
       if not stat(edgeRPath) then {
 	 mkdir(edgeRPath)
@@ -355,16 +352,13 @@ class CVESceneGraph(
       # NOTE: Here the per node exits and the edgesTable would contain
       #       basically the same references as here object assignment
       #       is by reference.
-      
       if self.genDyn = 1 then {
 
          #
          # dat/edges/edge{x,y,z}.dat
          #
          every doorFileName := key(self.edgesTable) do {
-            
             doorPath := self.edgeRPath||PS||doorFileName||".state"
-            
             if not (fin := datopen(doorPath,"r")) then {
                # If file doesn't exist create it with default values
                if fout := datopen(doorPath,"w") then {
@@ -372,9 +366,9 @@ class CVESceneGraph(
                   write(fout,"edge {\nname ",doorFileName,"\nopenness 0.0\n",
                         "delta 0.0\ndirection 1.00\n}")
                   close(fout)
-                  
+
                   #
-                  # Open the file again so that it is read immediately 
+                  # Open the file again so that it is read immediately
                   # after creation in the code after this block
                   if not (fin := datopen(doorPath,"r")) then
                       stop("CVESceneGraph1():can't open "||doorPath)
@@ -383,7 +377,7 @@ class CVESceneGraph(
                    stop("?! CVESceneGraph2():can't open "||doorPath)
 		}
 	    }
-            
+
             while s := cveBuilder.readlin(fin) do s ? {
                if ="#" then
                    next
@@ -395,16 +389,16 @@ class CVESceneGraph(
                self.edgesTable[edgeName].delt := t["delta"]
                self.edgesTable[edgeName].direction := t["direction"]
             }
-            
+
             close(fin)
          } #every doorFileName := !self.edgesTable do
       }
    end
-   
-    #
-    # Reads the dynamic 3D parameters from the file
-    #
-    method readRenderLevels()
+
+   #
+   # Reads the dynamic 3D parameters from the file
+   #
+   method readRenderLevels()
         local levelfp
 
         #levelfp := open(PROP_3D_RENDER,"r") |
@@ -499,7 +493,7 @@ class CVESceneGraph(
    #
    method determineCurrRoom(x,z,y)
       local r
-      
+
       every r := !self.nodesTable do {
          if not (r.disallows(x,z,y)) then {
             assignCurrRoom(r)
@@ -608,7 +602,7 @@ class CVESceneGraph(
    # @param which          Option for storing either nodes/edges/both
    # @param forNodeNames   The list of nodes names for which the data needs
    #                       to be stored to disk
-   # @param TonlineUsers   You can specify here a table of users and 
+   # @param TonlineUsers   You can specify here a table of users and
    #           selectively save their states.
    method storeToDisk(which:integer:1,# 1: All, 2: Node Only, 3: Edge Only
             forNodeNames, # Specify the value here if u want to dump
@@ -636,15 +630,11 @@ class CVESceneGraph(
 
          every nodeName := !forNodeNames do {
             if \ (node := self.nodesTable[nodeName]) then {
-               
                nTable[nodeName] := node
-               
                populateEdgeTblFrmNode(lTable,nTable[nodeName])
-               
                if which = (1|3) then {
                   # Delete all the old edge state files
                   every nodeEdge := !node.exits do {
-                     
                      edgeName := createEdgeName(nodeEdge)
                      #logHandler.logit("Removing edge file <"||self.edgeRPath||
                      #                  PS|| edgeName||"State.dat"||">")
@@ -656,7 +646,6 @@ class CVESceneGraph(
                      }
                   }
                }
-               
                if which = (1|2) then {
                   #
                   # We enclose the nodeName in "s because they may
@@ -700,13 +689,12 @@ class CVESceneGraph(
    storeDynamicNodeData(which, nTable, TonlineUsers)
    storeDynamicEdgeData(which, lTable)
    end
-   
+
    #
-   # This method dumps the dynamic data per node to the disk 
+   # This method dumps the dynamic data per node to the disk
    # @param which          Option for storing either nodes(2)/both(1)
    # @param nTable      The table of nodes names for which the data needs
    #                       to be stored to disk
-   
    method storeDynamicNodeData(which, nTable, TonlineUsers)
       local s, nodePath, node, nodeName, currAvatar, avatarPath, fout, userPath
       #
@@ -719,7 +707,7 @@ class CVESceneGraph(
             #
             nodePath := self.nodeRPath||PS||nodeName||PS
             node := nTable[nodeName]
-            
+
             #
             # Create an avatar file for each avatar in the room
             # Code for writing the dynamic avatar state does here..
@@ -737,7 +725,7 @@ class CVESceneGraph(
                       "y "||trncReal(currAvatar["y"],2)||"\n"||
                       "z "||trncReal(currAvatar["z"],2)||"\n"||
                       "angle "||trncReal(currAvatar["angle"],2)
-                  
+
                   #
                   # Write in the current node
                   #
@@ -753,7 +741,7 @@ class CVESceneGraph(
                   #
 		  if not stat(USER_LOCALPATH||PS||currAvatar["name"]) then
 		     mkdir(USER_LOCALPATH||PS||currAvatar["name"])
-		     
+
                   userPath := USER_LOCALPATH||PS||currAvatar["name"]||PS||
                       currAvatar["name"]||".state"
                   #write("Creating avatar files for: "||userPath)
@@ -764,18 +752,18 @@ class CVESceneGraph(
                       logHandler.logit("ERROR: write failed for ", userPath)
                   close(fout)
                }
-            } 
+            }
          }
       }
    end
-   
+
    #
-   # This method dumps the edge dynamic to the disk 
+   # This method dumps the edge dynamic to the disk
    # @param which          Option for storing either edges(2)/both(1)
    # @param lTable      The table of edge names for which the data needs
    #                       to be stored to disk
-   # 
-    
+   #
+
    method storeDynamicEdgeData(which, lTable)
       local nodeEdge, edgeName, doorPath, fout
       #
@@ -801,7 +789,7 @@ class CVESceneGraph(
        }
          }
    end
-    
+
    #
    # Add all edges from the node to the edgeTbl
    # @param edgeTbl    Table       The table to be populated with
@@ -848,11 +836,11 @@ class CVESceneGraph(
       # if we have no directionality information, default to "all directions"
       if /theta then thetalist := ["north", "south", "east", "west"]
       else thetalist :=  [theta]
-      
+
       every thet := !thetalist do
       case thet of {
-        "north":{ 
-       every tempnode := !(currNode.directionTable["north"]["three"]) do 
+        "north":{
+       every tempnode := !(currNode.directionTable["north"]["three"]) do
              TadjList1[tempnode.name]:=tempnode
        every tempnode := !(currNode.directionTable["south"]["three"]) do
              TadjList1[tempnode.name]:=tempnode
@@ -861,8 +849,8 @@ class CVESceneGraph(
        every tempnode :=!(currNode.directionTable["west"]["two"]) do
 	     TadjList1[tempnode.name]:=tempnode
                }
-       "south":{ 
-       every tempnode := !(currNode.directionTable["south"]["three"]) do 
+       "south":{
+       every tempnode := !(currNode.directionTable["south"]["three"]) do
              TadjList1[tempnode.name]:=tempnode
        every tempnode := !(currNode.directionTable["north"]["three"]) do
              TadjList1[tempnode.name]:=tempnode
@@ -872,7 +860,7 @@ class CVESceneGraph(
 	     TadjList1[tempnode.name]:=tempnode
                }
       "east":{
-       every tempnode := !(currNode.directionTable["east"]["three"]) do 
+       every tempnode := !(currNode.directionTable["east"]["three"]) do
              TadjList1[tempnode.name]:=tempnode
        every tempnode := !(currNode.directionTable["west"]["three"]) do
              TadjList1[tempnode.name]:=tempnode
@@ -882,7 +870,7 @@ class CVESceneGraph(
 	     TadjList1[tempnode.name]:=tempnode
                }
        "west":{
-       every tempnode := !(currNode.directionTable["west"]["three"]) do 
+       every tempnode := !(currNode.directionTable["west"]["three"]) do
              TadjList1[tempnode.name]:=tempnode
        every tempnode := !(currNode.directionTable["east"]["three"]) do
              TadjList1[tempnode.name]:=tempnode
@@ -895,7 +883,7 @@ class CVESceneGraph(
          write("theta not nsew: ", image(theta)) # should never happen
          }
             }
-       
+
      TadjList := TadjList1
 
       TadjList1 := table()
@@ -998,42 +986,42 @@ class CVESceneGraph(
    end
 
    # Server-side Abstract Methods
-   method getAvatarState() 
+   method getAvatarState()
    end
-   method updateAvatarState() 
+   method updateAvatarState()
    end
-   method updateEdgeState() 
+   method updateEdgeState()
    end
-   method updateBlackboardState() 
+   method updateBlackboardState()
    end
-   method handleAvatarNodeChanges() 
+   method handleAvatarNodeChanges()
    end
-   method getAvatarsForEdgeMove() 
+   method getAvatarsForEdgeMove()
    end
-   method getAvatarsForAvtMove() 
+   method getAvatarsForAvtMove()
    end
-   method populateAvtTblFrmNode() 
+   method populateAvtTblFrmNode()
    end
-   
+
    # Client-side Abstract Methods
-   method updateDynamicState() 
+   method updateDynamicState()
    end
-   method handleNodeState() 
+   method handleNodeState()
    end
-   method printRenderedNodes() 
+   method printRenderedNodes()
    end
-   method deRenderNodes() 
+   method deRenderNodes()
    end
-   # 
+   #
    # For VoIP
    #
    method getAvtRoom(avtName)
       local avatar
-      every avatar := !(self.avatarTable) do 
+      every avatar := !(self.avatarTable) do
     if avtName === avatar["name"] then
        return  avatar["node"]
     end
-    
+
    #
    # For VoIP
    #
@@ -1052,7 +1040,7 @@ class CVESceneGraph(
 
       every current_node := !nodesTable do {
 
-	 rangeTable := current_node.rangeTable 
+	 rangeTable := current_node.rangeTable
 	 levelTable := current_node.levelTable
 
 	 every theta := !rangeTable do {
@@ -1078,7 +1066,7 @@ class CVESceneGraph(
 		  if checkForDirection(theta,current_node,adj_node) = 1 then {
 		     current_node.directionTable[theta][level][adj_node.name] := adj_node
 
-		     } 
+		     }
 	          }
 	       }
 	    }
@@ -1108,7 +1096,7 @@ local theta1,theta2
 end
 
 initially()
-   
+
    if find("nmsu",DAT) then{
       AVATAR_ORIGIN_X := "92.0"
       AVATAR_ORIGIN_Y := "0.0"
@@ -1116,19 +1104,18 @@ initially()
       AVATAR_ANGLE := "4.6"
       AVATAR_ORIGIN_NODE := "foyer"
       }
-   else{
+   else {
       AVATAR_ORIGIN_X := "27.5"
       AVATAR_ORIGIN_Y := "12.5"
       AVATAR_ORIGIN_Z := "20.0"
       AVATAR_ANGLE := "1.55"
       AVATAR_ORIGIN_NODE := "FLOOR2COR"
    }
-      
-      
+
    self.nodesTable  := table()
    self.edgesTable  := table()
    self.avatarTable := table()
    self.nodeRPath   := NODERPATH
-   self.edgeRPath   := EDGERPATH  
+   self.edgeRPath   := EDGERPATH
    #logHandler := Logger() # initialize the logging mechanism
 end
