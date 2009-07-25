@@ -1,9 +1,9 @@
 ##############################################################################
 #
-#   File:     ClientCVESceneGraph.icn
+#   File:     CVESceneGraph.icn
 #
 #   Subject:  This file is shared and used by the server/sSceneGr.icn and
-#             ClientCVESceneGraph.icn files.
+#             cSceneGr.icn files.
 #
 #   Author:   Akshay V. Dabholkar (adabholk@cs.nmsu.edu)
 #
@@ -29,34 +29,6 @@
 #
 ##############################################################################
 
-# SHARED Methods (15)
-#   method generateSceneGraph
-#   method constructStaticData
-#   method constructStaticEdgeData
-#   method constructStaticNodeData
-#   method constructDynamicData
-#   method constructDynamicNodeData
-#   method constructAvatarStates
-#   method constructDynamicEdgeData
-#   method readRenderLevels
-#   method putRoomInWorld
-#   method assignCurrRoom
-#   method getRoom
-#   method printGraph
-#   method createEdgeName
-#   method determineCurrRoom
-#   method getAdjacencyList
-#   method getAdjacency
-#   method clearVisited
-#   method storeToDisk
-#   method storeDynamicNodeData
-#   method storeDynamicEdgeData
-#   method populateEdgeTblFrmNode
-#   method getAdjDynamicStateForNode
-#   method getDynStateForNode
-#   method getEdgeStates
-#   method getAvatarStates
-
 
 $include "defaults.icn"
 
@@ -68,8 +40,8 @@ global MODEL_NAME
 class CVESceneGraph(
    is_server,
    services,
-   nodesTable,     # The list of all rooms in the cve
-   edgesTable,     # The list of all exits in the cve
+   nodesTable,     # all rooms in the cve
+   edgesTable,     # all exits (doors, openings) in the cve
    directionTable, # The list of all directions in the cve
    avatarTable,    # The list of all avatars in the cve
    nodeRPath,      # directory path where the room data files are stored
@@ -124,8 +96,8 @@ class CVESceneGraph(
 	    #
 	    roomDirHandle := datopen(self.nodeRPath||PS||r.name) | {
 	       mkdir(datfile(self.nodeRPath||PS||r.name))
-	    }
-	    if (type(roomDirHandle) == "file") then close(roomDirHandle)
+	       }
+	    if type(roomDirHandle) == "file" then close(roomDirHandle)
 	    }
 	 else if ="default" then {
 	    t := cveBuilder.parseplace(s, fin)
@@ -133,12 +105,11 @@ class CVESceneGraph(
 	       AVATAR_ORIGIN_X := t["home"][1]
 	       AVATAR_ORIGIN_Y := t["home"][2]
 	       AVATAR_ORIGIN_Z := t["home"][3]
-	    }
+	       }
 	    if t["angle"] then AVATAR_ANGLE := t["angle"]
 	    if t["origin_node"] then AVATAR_ORIGIN_NODE := t["origin_node"]
 	    if t["name"] then
 	       MODEL_NAME := t["name"] else MODEL_NAME := "3D View"
-
 	    }
 	 else if ="AttachPoint" then {
 	    attachment := cveBuilder.parseAttach(s,fin)
@@ -228,7 +199,6 @@ class CVESceneGraph(
 	       #
 	       # dat/nodes/room/avatar.avt
 	       #
-
 	       every fileName := !roomDirHandle do {
 
 		  #
@@ -274,7 +244,7 @@ class CVESceneGraph(
 
       close(nodeDirHandle)
       constructAvatarStates()
-      } # if (self.genDyn = 1)
+      } # if self.genDyn = 1
    end
 
    #
@@ -322,9 +292,9 @@ class CVESceneGraph(
 
 	       write(fin,"name ",TavtInfo["name"])
 	       write(fin,"node ",TavtInfo["node"])
-	       write(fin,"x ",TavtInfo["x"]:=trncReal(TavtInfo["x"]))
-	       write(fin,"y ",TavtInfo["y"]:=trncReal(TavtInfo["y"]))
-	       write(fin,"z ",TavtInfo["z"]:=trncReal(TavtInfo["z"]))
+	       write(fin,"x ",TavtInfo["x"] := trncReal(TavtInfo["x"]))
+	       write(fin,"y ",TavtInfo["y"] := trncReal(TavtInfo["y"]))
+	       write(fin,"z ",TavtInfo["z"] := trncReal(TavtInfo["z"]))
 	       write(fin,"angle ",
 		     TavtInfo["angle"] := trncReal(TavtInfo["angle"]))
 	       close(fin)
@@ -396,29 +366,15 @@ class CVESceneGraph(
    end
 
    #
-   # Reads the dynamic 3D parameters from the file
-   #
-   method readRenderLevels()
-        local levelfp
+   # Prints out the node names
+   # @param which 1:All, 2:Nodes, 3:Edges, 4:Avatars
+   method printGraph(which:integer:1)
+      local node, Edge, avatar
 
-        #levelfp := open(PROP_3D_RENDER,"r") |
-        #   stop("Can't open level file:",LEVEL_FILE)
-        #maxActiveNodes := read(levelfp)
-        #maxRenderLevel := read(levelfp)
-        #maxDeRenderLevel := read(levelfp)
-        #close(levelfp)
-    end
-
-    #
-    # Prints out the node names
-    # @param which 1:All, 2:Nodes, 3:Edges, 4:Avatars
-    method printGraph(which:integer:1)
-        local node, Edge, avatar
-
-        if not (which = (1|2|3|4)) then
+      if not (which = (1|2|3|4)) then
             stop("parameter <which> to printGraph() can only be 1,2,3 or 4")
 
-        if (which = (1|2)) then {
+      if which = (1|2) then {
             write("\nThe graph generated is as follows:\n")
             write("\n***********Nodes***********\n")
             every node := !(self.nodesTable) do {
@@ -441,8 +397,7 @@ class CVESceneGraph(
             }
         }
 
-        if (which = (1|3)) then {
-
+        if which = (1|3) then {
             write("\n***********Edges***********\n")
             every Edge := !(self.edgesTable) do {
                 write("Edge     : ",createEdgeName(Edge))
@@ -458,7 +413,7 @@ class CVESceneGraph(
             }
         }
 
-        if (which = (1|4)) then {
+        if which = (1|4) then {
 
             write("\n***********Avatars***********\n")
             every avatar := !(self.avatarTable) do {
@@ -476,12 +431,8 @@ class CVESceneGraph(
    # @param edgeObj Opening/Door Object
    #
    method createEdgeName(edgeObj)
-      #  if /edgeObj | /edgeObj.id then ...   need error checking here
-      return ("edge"||edgeObj.id)
-      #return ("edge"||trncReal(edgeObj.x,1)||
-      #        trncReal(edgeObj.y,1)||
-      #        trncReal(edgeObj.z,1)||trncReal(edgeObj.plane,1))
-
+      if /edgeObj | /edgeObj.id then fail
+      return "edge" || edgeObj.id
     end
 
    #
@@ -509,27 +460,27 @@ class CVESceneGraph(
    #
    method getAdjacencyList(currNodeName,TadjList,maxlevel:integer:2,
                             initlevel:integer:1)
-        #
-        # Clear the DFS traversal marks made by getAdjacencyList()
-        #
-        clearVisited()
-        getAdjacency(currNodeName,TadjList,maxlevel,initlevel)
-        clearVisited()
-    end
+      #
+      # Clear the DFS traversal marks made by getAdjacencyList()
+      #
+      clearVisited()
+      getAdjacency(currNodeName,TadjList,maxlevel,initlevel)
+      clearVisited()
+   end
 
-    #
-    # A recursive DFS graph traversal function that can handle cycles
-    # CAREFUL:  Again take care when passing parameter maxlevel. Adjacency
-    #           list at 1st level is always calculated but it is not at the
-    #           2nd level if the edge is not active. If you want more than
-    #           2 levels it will return all the adjacency lists.
-    # IMPORTANT: It is necessary to call clearVisited() after this call
-    #            otherwise the next time you call this function it will not
-    #            work as expected
-    # @result populates TadjList with the adjacent nodes
-    # @param currNodeName The node whose adjacency list is to be calculated
-    # @param TadjList The table that is populated with the adjacency list
-    # @param level The level from which adjacency is caluclated (Should be
+   #
+   # A recursive DFS graph traversal function that can handle cycles
+   # CAREFUL:  Again take care when passing parameter maxlevel. Adjacency
+   #           list at 1st level is always calculated but it is not at the
+   #           2nd level if the edge is not active. If you want more than
+   #           2 levels it will return all the adjacency lists.
+   # IMPORTANT: It is necessary to call clearVisited() after this call
+   #            otherwise the next time you call this function it will not
+   #            work as expected
+   # @result populates TadjList with the adjacent nodes
+   # @param currNodeName The node whose adjacency list is to be calculated
+   # @param TadjList The table that is populated with the adjacency list
+   # @param level The level from which adjacency is caluclated (Should be
    #        always passed as 1)
    # @param maxlevel The level until which the adjacency list is to be
    #        calculated
@@ -550,7 +501,7 @@ class CVESceneGraph(
         #
         # Bounding condition for recursion
         #
-        if ((initlevel >= maxlevel) | (currNode.isVisited = 1)) then return
+        if (initlevel >= maxlevel) | (currNode.isVisited = 1) then return
 
 
         #write("Calculating Adjacencies... at initlevel: ",
@@ -586,15 +537,15 @@ class CVESceneGraph(
 	    }
     end
 
-    #
-    # Clear the DFS traversal marks made by getAdjacencyList()
-    #
-    method clearVisited()
-        every (!(\nodesTable)).isVisited := 0
-    end
+   #
+   # Clear the DFS traversal marks made by getAdjacencyList()
+   #
+   method clearVisited()
+      every (!(\nodesTable)).isVisited := 0
+   end
 
    #
-   # A sofisticated function can Dump the entire graph to the disk
+   # A sophisticated function can Dump the entire graph to the disk
    # with additional facility of selectively dumping a node or nodes
    # This dumps the dynamic state from the graph nodes
    # Each node goes to a separate directory by its name
@@ -799,8 +750,8 @@ class CVESceneGraph(
       local edgeName := "", nodeEdge
 
       every nodeEdge := !(node.exits) do {
-    edgeName := createEdgeName(nodeEdge)
-    edgeTbl[edgeName] := nodeEdge
+	 edgeName := createEdgeName(nodeEdge)
+	 edgeTbl[edgeName] := nodeEdge
          }
     end
 
@@ -815,15 +766,15 @@ class CVESceneGraph(
    #
    method getAdjDynamicStateForNode(currNodeName,endlevel:integer:2,
                 initlevel:integer:1,TonlineUsers,theta)
-      local TadjList := table(),TadjList1:=table(), strDynState := "", node
+      local TadjList := table(),TadjList1 := table(), strDynState := "", node
 
       local listofnodes
       local theta1,theta2,theta3	
       local currNode, tempnode, cNodeName
-      local thetalist,thet
+      local thetalist, thet
       if find ( " "|"-",currNodeName) then
 	 currNodeName := map(currNodeName, " -","__")
-      currNode :=self.nodesTable[currNodeName]
+      currNode := nodesTable[currNodeName]
       if / currNode then{
          write(&errout, "No nodestable entry for ", image(currNodeName))
 	 runerr(501,currNodeName)
@@ -831,7 +782,7 @@ class CVESceneGraph(
 
       getAdjacencyList(currNodeName,TadjList1,endlevel,initlevel)
 
-      TadjList1:= table()
+      TadjList1 := table()
 
       # if we have no directionality information, default to "all directions"
       if /theta then thetalist := ["north", "south", "east", "west"]
@@ -841,43 +792,43 @@ class CVESceneGraph(
       case thet of {
         "north":{
        every tempnode := !(currNode.directionTable["north"]["three"]) do
-             TadjList1[tempnode.name]:=tempnode
+             TadjList1[tempnode.name] := tempnode
        every tempnode := !(currNode.directionTable["south"]["three"]) do
-             TadjList1[tempnode.name]:=tempnode
+             TadjList1[tempnode.name] := tempnode
        every tempnode :=!(currNode.directionTable["east"]["two"]) do
-	     TadjList1[tempnode.name]:=tempnode
+	     TadjList1[tempnode.name] := tempnode
        every tempnode :=!(currNode.directionTable["west"]["two"]) do
-	     TadjList1[tempnode.name]:=tempnode
+	     TadjList1[tempnode.name] := tempnode
                }
        "south":{
        every tempnode := !(currNode.directionTable["south"]["three"]) do
-             TadjList1[tempnode.name]:=tempnode
+             TadjList1[tempnode.name] := tempnode
        every tempnode := !(currNode.directionTable["north"]["three"]) do
-             TadjList1[tempnode.name]:=tempnode
+             TadjList1[tempnode.name] := tempnode
        every tempnode :=!(currNode.directionTable["east"]["two"]) do
-	     TadjList1[tempnode.name]:=tempnode
+	     TadjList1[tempnode.name] := tempnode
        every tempnode :=!(currNode.directionTable["west"]["two"]) do
-	     TadjList1[tempnode.name]:=tempnode
+	     TadjList1[tempnode.name] := tempnode
                }
       "east":{
        every tempnode := !(currNode.directionTable["east"]["three"]) do
-             TadjList1[tempnode.name]:=tempnode
+             TadjList1[tempnode.name] := tempnode
        every tempnode := !(currNode.directionTable["west"]["three"]) do
-             TadjList1[tempnode.name]:=tempnode
+             TadjList1[tempnode.name] := tempnode
        every tempnode :=!(currNode.directionTable["north"]["two"]) do
-	     TadjList1[tempnode.name]:=tempnode
+	     TadjList1[tempnode.name] := tempnode
        every tempnode :=!(currNode.directionTable["south"]["two"]) do
-	     TadjList1[tempnode.name]:=tempnode
+	     TadjList1[tempnode.name] := tempnode
                }
        "west":{
        every tempnode := !(currNode.directionTable["west"]["three"]) do
-             TadjList1[tempnode.name]:=tempnode
+             TadjList1[tempnode.name] := tempnode
        every tempnode := !(currNode.directionTable["east"]["three"]) do
-             TadjList1[tempnode.name]:=tempnode
+             TadjList1[tempnode.name] := tempnode
        every tempnode :=!(currNode.directionTable["north"]["two"]) do
-	     TadjList1[tempnode.name]:=tempnode
+	     TadjList1[tempnode.name] := tempnode
            every tempnode := !(currNode.directionTable["south"]["two"]) do
-	     TadjList1[tempnode.name]:=tempnode
+	     TadjList1[tempnode.name] := tempnode
                }
        default: {
          write("theta not nsew: ", image(theta)) # should never happen
@@ -900,12 +851,10 @@ class CVESceneGraph(
       #
       TadjList["ROOT"] := self.nodesTable[currNodeName]
 
-      #write("TadjList: ",*TadjList)
       every node := !TadjList do {
 	 strDynState ||:= getDynStateForNode(node,TonlineUsers) || "|"
          }
       TadjList := table()
-      #write("strDynState: ",strDynState)
       return strDynState
    end
 
@@ -1017,26 +966,24 @@ class CVESceneGraph(
    #
    method getAvtRoom(avtName)
       local avatar
-      every avatar := !(self.avatarTable) do
-    if avtName === avatar["name"] then
-       return  avatar["node"]
-    end
+      every avatar := !avatarTable do
+	 if avtName === avatar["name"] then
+      return avatar["node"]
+   end
 
    #
    # For VoIP
    #
    method getAvtInRoom(roomName)
-      local avtName, avat_list:=[]
+      local avat_list := []
 
-      every avtName := key(self.nodesTable[roomName].Tavatars) do {
-    put(avat_list,avtName)
-       }
+      every put(avat_list, key(self.nodesTable[roomName].Tavatars))
       return avat_list
    end
 
    method constructStaticDirectionNodes()
    local adj_node, theta, current_node, node, levelnumeric,level,avatar
-   local adjTable:=table(), rangeTable:=table(),levelTable:=table()
+   local adjTable := table(), rangeTable := table(), levelTable := table()
 
       every current_node := !nodesTable do {
 
@@ -1058,8 +1005,7 @@ class CVESceneGraph(
 	       default: levelnumeric := 4
 	       }
 
-	    adjTable := table()
-	    adjTable:=getAdjacencyList(current_node.name,adjTable,levelnumeric)
+	    adjTable := getAdjacencyList(current_node.name,table(),levelnumeric)
 	    every adj_node := !adjTable do {
 	       every theta := !rangeTable do {
 
@@ -1076,23 +1022,22 @@ end
 method checkForDirection(theta,current_node,adj_node)
 local theta1,theta2
 
-   if ((current_node.x-adj_node.x >= 0) & (current_node.z-adj_node.z>= 0)) then
-      theta2:="east"
+   if (current_node.x-adj_node.x >= 0) & (current_node.z-adj_node.z>= 0) then
+      theta2 := "east"
    else
-   if ((current_node.x-adj_node.x <= 0) & (current_node.z-adj_node.z >=0)) then
-     theta2:="north"
+   if (current_node.x-adj_node.x <= 0) & (current_node.z-adj_node.z >=0) then
+     theta2 := "north"
    else
-   if ((current_node.z-adj_node.z <= 0) & (current_node.x-adj_node.x <=0)) then
-     theta2:="west"
+   if (current_node.z-adj_node.z <= 0) & (current_node.x-adj_node.x <=0) then
+     theta2 := "west"
    else
-   if ((current_node.z-adj_node.z <= 0) & (current_node.x-adj_node.x >=0)) then
-     theta2:="south"
+   if (current_node.z-adj_node.z <= 0) & (current_node.x-adj_node.x >=0) then
+     theta2 := "south"
 
    if theta == theta2 then
       return 1
    else
       return 0
-
 end
 
 initially()

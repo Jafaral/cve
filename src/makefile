@@ -4,15 +4,15 @@
 
 include ../makedefs
 
-SRCU= utilities.u CVESceneGraph.u services.u fileTransfer.u logger.u commands.u portHandler.u cmdhelp.u version.u
+SRCU= utilities.u SceneGraph.u services.u fileTransfer.u logger.u commands.u portHandler.u cmdhelp.u version.u
 
 all: $(SRCU)
 
 utilities.u: utilities.icn
 	$(UC) -c -u utilities
 
-CVESceneGraph.u: CVESceneGraph.icn defaults.icn
-	$(UC) -c -u CVESceneGraph
+SceneGraph.u: SceneGraph.icn defaults.icn
+	$(UC) -c -u SceneGraph
 
 services.u: services.icn
 	$(UC) -c -u services

@@ -12,7 +12,7 @@ UFILES= server.u group.u user.u general.u \
 	sessionmc.u sessionConn.u cved.u sSceneGr.u \
 	AgentHandler.u
 
-SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../version.u ../cmdhelp.u
+SHARED=	../SceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../version.u ../cmdhelp.u
 
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
@@ -76,10 +76,10 @@ cved.u: cved.icn
 StateHandler.u: StateHandler.icn
 	$(UC) -c -u StateHandler
 
-sSceneGr.u: sSceneGr.icn ../CVESceneGraph.u
+sSceneGr.u: sSceneGr.icn ../SceneGraph.u
 	IPATH=.. $(UC) -c -u sSceneGr
 
-../CVESceneGraph.u: ../CVESceneGraph.icn
+../SceneGraph.u: ../SceneGraph.icn
 	cd .. && make
 
 AgentHandler.u: AgentHandler.icn

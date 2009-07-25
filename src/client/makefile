@@ -10,7 +10,7 @@ UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	version.u mapimage.u penguin.u dog.u \
 	questdlg.u  questinvitationdlg.u datopen.u
 
-SHARED=	../CVESceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../cmdhelp.u
+SHARED=	../SceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../cmdhelp.u
 
 IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 	../ide/cetl.u ../ide/projeditor.u ../ide/templates.u \
@@ -30,7 +30,7 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	texture.icn pop3Ddlg.icn \
-	cSceneGr.icn dispatch.icn subwin3d.icn ../CVESceneGraph.icn \
+	cSceneGr.icn dispatch.icn subwin3d.icn ../SceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
 	CourseTabItem.icn questdlg.icn questinvitationdlg.icn
@@ -128,7 +128,7 @@ dehtml.u: dehtml.icn
 dehtml.icn:
 	cvs update dehtml.icn
 
-cSceneGr.u: cSceneGr.icn ../CVESceneGraph.u
+cSceneGr.u: cSceneGr.icn ../SceneGraph.u
 	IPATH=.. $(UC) -c -u cSceneGr
 
 dog.u: dog.icn 
