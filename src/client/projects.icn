@@ -1,0 +1,1472 @@
+import gui
+$include "guih.icn"
+
+$ifdef _UNIX
+   $define PS "/"
+$else
+   $define PS  "\\"
+$endif
+
+global active_projName, active_fileName
+
+class Projects : Dialog(
+   ctbl, ptbl, fileName, projName, usrlst, fileslst, fcontents, #variables passed from nshdlg
+                                                          #when object created
+   curr_date, curr_file, curr_time, curr_user, curr_working,
+   curr_working_tbl, diff_results_etl, files_tabset, prev_changed,
+   prev_changed_tbl, prev_close_date, prev_close_time, prev_file,
+   prev_open_date, prev_open_time, prev_user, files_overlay,
+   files_users_overlay, inspection_lbl, inspection_lst, users_overlay,
+   prev_open_lbl, ok_btn, prev_close_lbl, border_1, label_1, label_2,
+   cancel_btn, inspectchanges_btn, users_lst, compare_lbl, curr_ver_openedfile_txt,
+   with_lbl, filesversions_lst, inspectfilechanges_btn, inspectuserchanges_btn, diffresults_lbl, clear_conflicts, open_conflicts)
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      curr_working_tbl.set_contents(ctbl)
+      prev_changed_tbl.set_contents(ptbl)
+      curr_ver_openedfile_txt.set_contents(fileName)
+      filesversions_lst.set_selection_list(fileslst)
+   end
+
+   method on_ok_btn(ev)
+      local fcontents := "", f
+      every f := !view.uide.CurrentEditBox().get_contents() do
+         fcontents ||:= f || "\x1e"
+
+      session.Write("\\commitChanges " || projName || " " || fileName || " " ||
+                    view.user_me || " " || fcontents)
+      dispose()
+   end
+
+   method on_cancel_btn(ev)
+      dispose()
+   end
+
+   method on_inspectchanges_btn(ev)
+   end
+
+   method on_users_lst(ev)
+   end
+
+   method on_inspection_lst(ev)
+      local u
+      u := inspection_lst.selection_list[inspection_lst.get_selection()]
+      if u == "User" then {
+         users_lst.set_contents(usrlst)
+         files_users_overlay.set_which_one(users_overlay)
+         }
+      else {
+         files_users_overlay.set_which_one(files_overlay)
+         }
+   end
+
+   method on_filesversions_lst(ev)
+   end
+
+   method on_inspectfilechanges_btn(ev)
+      local compare_file, with_file
+      compare_file := curr_ver_openedfile_txt.get_contents(fileName)
+      with_file    := filesversions_lst.selection_list[filesversions_lst.get_selection()]
+      session.Write("\\checkdiff " || projName || " " || view.user_me || " " ||
+                    compare_file || " " || with_file|| " " || fcontents)
+
+   end
+
+   method on_inspectuserchanges_btn(ev)
+   end
+
+   method on_clear_conflicts(ev)
+      diff_results_etl.set_contents([""])
+   end
+
+   method on_open_conflicts(ev)
+      local f, l
+
+      chdir(PROJECT_GLOBALPATH||PS||projName)
+      if f := open(chdir()||PS||"diff_results.txt", "w") then {
+         every l := ! diff_results_etl.get_contents() do
+            write(f, l)
+         }
+      system("emacs "||chdir()||PS||"diff_results.txt")
+   end
+
+################## project code ################
+# Start: moved from the class nshdlg.icn       #
+################################################
+
+   method project_popup_menu()
+      local tree_pop, p_menu,
+         project_main, file_main,
+         add_project, delete_project, invite_project, invited_usr,
+         join_project, projName,
+         leave_project, add_project_file, open_project_file, close_project_file,
+         commit_project_file, sep_0, sep_1, sep_2, sep_3,
+         projects_tree_root, changed_project, newfile, new_project_name,
+         file_name, userID, ustat, delete_project_file, project_activity_summary,
+         user_activity_summary, active_usr, ucolor, uc,
+         p, proj_Set := set()
+
+      selectedProjFileID  := 1
+      tree_pop := PopupMenu()
+
+
+      p_menu := Menu()
+      tree_pop.set_menu(p_menu)
+
+
+      selected_node := view.projects_tree.object_get_cursor().get_label()
+      selected_node := trim(selected_node, " ", 0)
+
+      every p := !allprojlst do
+         insert(proj_Set, p)
+
+   if \member(proj_Set, selected_node) then {
+      project_main := Menu()
+      project_main.set_label("Project")
+
+      add_project := TextMenuItem()
+      add_project.set_label("Add")
+#      add_project.set_img_left(editorimgs("newfile"))
+      add_project.connect(self, "on_add_project", ACTION_EVENT)
+      project_main.add(add_project)
+
+      delete_project := TextMenuItem()
+      delete_project.set_label("Delete")
+#      delete_project.set_img_left(editorimgs("closefile"))
+      delete_project.connect(self, "on_delete_project", ACTION_EVENT)
+      project_main.add(delete_project)
+
+      invite_project := Menu()
+      invite_project.set_label("Invite")
+
+      every userID := key(world.all_registered_users) do {
+         if \(avat := world.get_avatar(userID)) then {
+	    ustat := avat.get_activity_status()
+#         if ustat == ("online" | "away" | "busy") then {
+            if userID ~== view.user_me then {
+               invited_usr := TextMenuItem()
+               invited_usr.set_label(userID)
+               invited_usr.connect(self, "on_invite_to_project",
+                                   ACTION_EVENT)
+               invite_project.add(invited_usr)
+               }
+#            }
+            }
+         }
+      project_main.add(invite_project)
+
+      join_project := TextMenuItem()
+      join_project.set_label("Join")
+      join_project.connect(self, "on_join_project", ACTION_EVENT)
+      project_main.add(join_project)
+
+      leave_project := TextMenuItem()
+      leave_project.set_label("Leave")
+      leave_project.connect(self, "on_leave_project", ACTION_EVENT)
+      project_main.add(leave_project)
+
+      p_menu.add(project_main)
+
+      sep_0 := MenuSeparator()
+      sep_0.set_is_shaded()
+      p_menu.add(sep_0)
+         }
+   else {
+      file_main := Menu()
+      file_main.set_label("File")
+
+      add_project_file := Menu() #TextMenuItem()
+      add_project_file.set_label("Add")
+      add_project_file.set_img_left(editorimgs("newfile"))
+      new_project_name := TextMenuItem()
+      new_project_name.set_label("Existing File ....")
+      new_project_name.connect(self, "on_add_existing_file_to_project",
+                           ACTION_EVENT)
+      add_project_file.add(new_project_name)
+
+      sep_1 := MenuSeparator()
+      sep_1.set_is_shaded()
+      add_project_file.add(sep_1)
+
+      projects_tree_root := view.projects_tree.get_root_node()
+      changed_project := (\view.projects_tree.object_get_selections()[1]).get_label()
+
+      if \changed_project then {
+         session.Write("\\membersColorList "||view.user_me||
+                       " "||changed_project)
+         }
+
+      newfile := view.VCSC_tab.get_which_one().label
+      if not find(newfile,"Science Hall" |
+                            "Janssen Engineering (JEB)" | "Map" |
+                            ".c"|".cpp"|".java"|".icn" | "Untitled") then {
+            file_name := TextMenuItem()
+            file_name.set_label(newfile)
+            file_name.connect(self, "on_add_opened_file_to_project",
+                                 ACTION_EVENT)
+            add_project_file.add(file_name)
+            sep_2 := MenuSeparator()
+            sep_2.set_is_shaded()
+            add_project_file.add(sep_2)
+         }
+
+      add_project_file.add(new_project_name)
+
+      file_main.add(add_project_file)
+
+
+      commit_project_file := TextMenuItem()
+      commit_project_file.set_label("Commit")
+      commit_project_file.connect(self, "on_commit_project_file", ACTION_EVENT)
+      file_main.add(commit_project_file)
+
+      delete_project_file := TextMenuItem()
+      delete_project_file.set_label("Delete")
+#     delete_project_file.set_img_left(editorimgs("closefile"))
+      delete_project_file.connect(self, "on_delete_project_file", ACTION_EVENT)
+      file_main.add(delete_project_file)
+
+      open_project_file := TextMenuItem()
+      open_project_file.set_label("Open")
+      open_project_file.set_img_left(editorimgs("openfile"))
+      open_project_file.connect(self, "on_open_project_file", ACTION_EVENT)
+      file_main.add(open_project_file)
+
+      close_project_file := TextMenuItem()
+      close_project_file.set_label("Close")
+      close_project_file.connect(self, "on_close_project_file", ACTION_EVENT)
+      close_project_file.set_img_left(editorimgs("closefile"))
+      file_main.add(close_project_file)
+
+      p_menu.add(file_main)
+
+      sep_3 := MenuSeparator()
+      sep_3.set_is_shaded()
+      p_menu.add(sep_3)
+         }
+      project_activity_summary := TextMenuItem()
+      project_activity_summary.set_label("Project Activity")
+      project_activity_summary.connect(self, "on_project_activity", ACTION_EVENT)
+      p_menu.add(project_activity_summary)
+
+      user_activity_summary := Menu()
+      user_activity_summary.set_label("Member Activity")
+      every \userID := !projMembersSet do {
+         active_usr := TextMenuItem()
+         active_usr.set_label(userID)
+         ucolor := membersColorTable[\changed_project||":"||userID]
+         if \ucolor ~== "" then {
+            uc := editorimgs(ucolor)
+            if \uc &
+               uc ~== "" then
+               active_usr.set_img_left(uc)
+            }
+         active_usr.connect(self, "on_proj_member_activity", ACTION_EVENT)
+         user_activity_summary.add(active_usr)
+         }
+      p_menu.add(user_activity_summary)
+
+      view.add(tree_pop)
+      tree_pop.init()
+      tree_pop.resize()
+      tree_pop.popup()
+   end
+
+   method on_add_project(ev)
+      local oldwindow, makeprojectdlg
+
+      oldwindow := &window
+      &window := view.win
+         makeprojectdlg := makeProject()
+         makeprojectdlg.show_modal()
+      &window := oldwindow
+   end
+
+   #
+   # Create a new group
+   # The server sends a message to the add node to all the online users
+   # group trees.
+   #
+   method create_project(projName, projOwner, flag)
+      local r, node
+      r := view.projects_tree.get_root_node()
+
+      node:=Node("label="||projName)
+      node.set_bmps([editorimgs("editor"),editorimgs("editor"),
+                     editorimgs("editor")])
+      r.add(node)
+      if flag = 0 then
+         session.Write("\\say "||" new project "|| projName ||" is added")
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+
+   method on_delete_project(ev)
+      local projNode, projName
+
+      projNode := view.projects_tree.object_get_selections()[1]
+      projName := projNode.get_label()
+      session.Write("\\projectDelete "|| projName||" "||view.user_me)
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+   #
+   # Delete a project (node)
+   #
+   method delete_node_from_project_tree(projName, fileName, flag)
+      local projNode, r, r2, group_name, user
+
+      r:= view.projects_tree.get_root_node()
+      if flag = 1 then { #Remove the project from the tree
+         projNode := view.Search_Tree(projName, r)
+         r.delete_node(projNode)
+         }
+      else{ #Remove the user from the group node
+         projNode := view.Search_Tree(projName, r)
+         r2 := view.Search_Tree(fileName, projNode)
+         projNode.delete_node(r2)
+         }
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+
+   method on_invite_to_project(ev)
+      local projNode, projName, userID
+
+      projNode := view.projects_tree.object_get_selections()[1]
+      projName := projNode.get_label()
+      userID := (ev.get_source()).label
+
+      if (\userID) & (userID ~== world.userId) then
+         session.Write("\\projectInvite " || userID||" "||projName||" "||
+                       view.user_me)
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+
+################################################
+# Start: check later                           #
+################################################
+   #
+   # Invite user to join project, and add to project tree once accepted
+   # the invitation
+   #
+   method Invite_to_join_project(args, flag)
+      local index, temp, grphost, userID, projName, projOwner, f
+
+      args ? {
+         userID := tab(find(" "))
+         move(1)
+         projName := tab(find(" "))
+         move(1)
+         grphost := tab(find(" "))
+         move(1)
+         projOwner:= tab(0)
+         }
+
+      if \projOwner == grphost then {
+         if flag == 1 then {
+            session.Write("\\tell "||userID||" is accepted to join "||
+                          projName||" project")
+            session.Write("\\sciAdduser "||"project"||" "||userID||" "||
+                          projName||" "||projOwner)
+            session.Write("\\addFeed "||view.user_me||
+               " joined project "||projName||"."||"@@"||0||" "||"Project:"||projName)
+            session.Write("\\writeToWall "||view.user_me||
+               " joined project "||projName||".")
+
+            }
+         else {
+            session.Write("\\tell "||userID ||" is rejected to join "||
+                          projName||" project")
+            }
+         }
+   end
+   #
+   # On add user to a project
+   #
+   method on_add_user_to_project(projName, userID, ustatus)
+      local projNode
+      if /projName then {
+         projNode := \view.projects_tree.object_get_selections()[1]
+         projName := \projNode.get_label()
+         }
+      add_node_to_project_tree(projName, userID, ustatus)
+   end
+   #
+   # Add the new user (node) to the group tree
+   #
+   method add_node_to_project_tree(projName, userID, ustatus)
+      local node, child, r, ustat := "offline"
+
+      r := view.projects_tree.get_root_node()
+      node := view.Search_Tree(projName, r)
+      child := Node("label= "||userID)
+      if /node then node := r
+      child.set_bmps([editorimgs(ustatus),editorimgs(ustatus),
+                      editorimgs(ustatus)])
+      node.add(child)
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+################################################
+# End: check later                           #
+################################################
+
+   method on_join_project(ev)
+      local oldwindow, projNode, projName, r
+
+      /projName := ""
+      r := view.projects_tree.get_root_node()
+      projNode := \view.projects_tree.object_get_selections()[1]
+      projName := \projNode.get_label()
+      session.Write("\\projectJoin " || view.user_me||" "||projName)
+   end
+   #
+   # Sends the server once the owner accepted the user request to join
+   # a prject and add the user
+   #
+   method accept_project_join_request(args)
+      local userID, projName, projOwner
+
+      args ? {
+         userID := tab(find(" "))
+         move(1)
+         projName := tab(find(" "))
+         move(1)
+         projOwner:= tab(0)
+         }
+
+      session.Write("\\sciAdduser "||"project"||" "||userID||" "||
+         projName||" "||projOwner)
+      session.Write("\\addFeed "||view.user_me||
+         " joined project "||projName||"."||"@@"||0||" "||"Project:"||projName)
+      session.Write("\\writeToWall "||view.user_me||
+         " joined project "||projName||".")
+   end
+
+   method on_leave_project(ev)
+      local projNode, projName
+
+      projNode := view.projects_tree.object_get_selections()[1]
+      projName := projNode.get_label()
+
+      session.Write("\\projectLeave "||view.user_me||" "||projName)
+      #view.groups_tree.expand()
+      view.projects_tree.tree_structure_changed()
+
+   end
+
+   method on_add_existing_file_to_project(ev)
+      local fileName, projNode, projName, fcontents := "", f
+
+      projNode := \view.projects_tree.object_get_selections()[1]
+      #projNode := fileNode.get_parent_node()
+      projName := trim(projNode.get_label(), " ", 0)
+
+      ide.handle_openfile(ev,,"sdp", projName)
+
+      fileName := ide.CurrentTabItem().label
+      every f := !ide.CurrentEditBox().get_contents() do
+         fcontents ||:= f || "\x1e"
+
+      session.Write("\\projfileAdd "||projName||" "||fileName||" "||
+                    view.user_me||" "||fcontents)
+   end
+
+   method on_add_opened_file_to_project(ev)
+      local fileName, projNode, projName, fcontents := "", f
+
+      fileName := trim((ev.get_source()).label, " ", 0) | view.tab_label
+      projNode := \view.projects_tree.object_get_selections()[1]
+      #projNode := fileNode.get_parent_node()
+      projName := trim(projNode.get_label(), " ", 0)
+
+      every f := !view.uide.CurrentEditBox().get_contents() do
+         fcontents ||:= f || "\x1e"
+
+      insert(sdprojfilesSet, projName||":"||fileName)
+
+      session.Write("\\projfileAdd " || projName || " " || fileName || " " ||
+                    view.user_me || " " || fcontents)
+   end
+   #
+   # On delete file from project
+   #
+   method on_delete_project_file(ev)
+      local projNode, projName, removedFile
+
+      projNode := view.projects_tree.object_get_selections()[1]
+      projName := projNode.get_parent_node()
+      projName := projName.get_label()
+      removedFile := projNode.get_label()
+
+      session.Write("\\projfileDelete "||removedFile||" "||projName||" "||
+                    view.user_me)
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+
+   method on_open_project_file(ev)
+      local fileName, projName, node
+
+      if selectedProjFileID == 1 then {
+         fileName := (\view.projects_tree.object_get_selections()[1]).get_label()
+         node := (\view.projects_tree.object_get_selections()[1])
+         projName := (node.get_parent_node()).get_label()
+         }
+      else {
+         fileName := (\view.projfiles_tree.object_get_selections()[1]).get_label()
+         node := (\view.projfiles_tree.object_get_selections()[1])
+         projName := (node.get_parent_node()).get_label()
+         }
+      insert(sdprojfilesSet, projName||":"||fileName)
+
+      active_projName := projName
+      active_fileName := fileName
+
+      session.Write("\\projActivity " || view.user_me || " " ||projName ||
+                    " " ||fileName)
+      session.Write("\\memberActivity " || view.user_me || " " ||
+                    active_projName||" " ||view.user_me)
+      session.Write("\\membersColorList " || view.user_me || " " ||projName)
+      session.Write("\\storeUpdatedLines " || view.user_me || " " ||projName||
+                    " " ||fileName)
+      session.Write("\\getUpdatedLines " || view.user_me || " " ||projName||
+                    " " ||fileName)
+      session.Write("\\projfileOpen "||projName||" "||fileName||
+                    " "||view.user_me)
+      session.Write("\\checkMemberColor "||projName||" "||view.user_me)
+   end
+
+   method on_set_member_color(projName, colorfound)
+      local mc
+      active_projName := projName
+      if colorfound == 0 then {
+         mc := memberColor(active_projName)
+         mc.show_modal()
+         }
+   end
+
+   method on_close_project_file(ev)
+      if selectedProjFileID == 1 then {
+         fileName := (\view.projects_tree.object_get_selections()[1]).get_label()
+         node := (\view.projects_tree.object_get_selections()[1])
+         projName := (node.get_parent_node()).get_label()
+         }
+      session.Write("\\projfileClose "||projName||" "||fileName||
+                    " "||view.user_me)
+   end
+
+   method on_commit_project_file(ev)
+      local fcontents := "", fileNode, projNode, f
+
+      if selectedProjFileID == 1 then
+         fileNode := \view.projects_tree.object_get_selections()[1]
+      else
+         fileNode := \view.projfiles_tree.object_get_selections()[1]
+
+      projNode := fileNode.get_parent_node()
+      fileName := trim(fileNode.get_label(), " ", 0)
+      projName := trim(projNode.get_label(), " ", 0)
+
+      every f := !view.uide.CurrentEditBox().get_contents() do
+         fcontents ||:= f || "\x1e"
+
+      session.Write("\\readytoCommit " || projName || " " || fileName || " " ||
+                    view.user_me || " " || fcontents)
+   end
+
+   method on_add_file_to_project(projName, fileName)
+      local projNode, r, node, newfile
+
+      if /projName then {
+         projNode := \view.projects_tree.object_get_selections()[1]
+         projName := \projNode.get_label()
+         }
+
+      r := view.projects_tree.get_root_node()
+      node := view.Search_Tree(projName, r)
+      newfile := Node("label= "||fileName)
+      if /node then node := r
+
+      newfile.set_bmps([editorimgs("file"),editorimgs("file"),
+                      editorimgs("file")])
+      node.add(newfile)
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+
+   method on_delete_file_from_project(projName, removedFile)
+      local projNode, r, r2
+
+      r := view.projects_tree.get_root_node()
+      projNode := view.Search_Tree(projName, r)
+      r2 := view.Search_Tree(removedFile, projNode)
+      projNode.delete_node(r2)
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+
+   method all_projects()
+      local s, name, r1, fileslst, lst, projects_lbl,
+         projlst, ptree, projs_lbl, n
+
+      view.projects_tree.set_root_node(&null)
+      projects_lbl := Node("label=Projects")
+      view.projects_tree.set_root_node(projects_lbl)
+
+
+         while not(pos(0)) do {
+            projlst := tab(find("&&&"))
+            move(3)
+            projlst ? {
+               projName := trim(tab(upto("("))," ", 0)
+               put(allprojlst, projName)
+               ptree := view.projects_tree.get_root_node()
+               projs_lbl := Node("always_expandable=t")
+               projs_lbl.set_label(projName)
+               projs_lbl.set_bmps([editorimgs("editor"),editorimgs("editor"),
+                     editorimgs("editor")])
+               ptree.add(projs_lbl)
+               move(1)
+               fileslst := tab(0)[1:-1]
+               }
+            lst := []
+            fileslst ? {
+               while not(pos(0)) do {
+                  n :=  tab(find(":"))
+                  put(lst, n)
+                  move(1)
+                  }
+               }
+            load_projects_tree (projName, lst)
+            }
+   end
+
+   #
+   # Given a Node n, load its children with the sub-directories.
+   #
+   method load_projects_tree(projName, fileslst)
+      local r1, r2, r3, r4,
+            new_root, new_root2,
+            name, dname, fileName, files, flist
+
+      r1 := view.projects_tree.get_root_node()
+      new_root:= view.Search_Tree(projName,r1)
+
+      every name := !fileslst do {
+         r2 := Node("label="||name)
+         r2.set_bmps([editorimgs("file"),editorimgs("file"),
+                      editorimgs("file")])
+         if find("[dir]", name) then {
+            name ? {
+               dname := tab(find("[dir]["))
+               move(6)
+               r3 := Node("label="||dname, "always_expandable=t")
+               new_root.add(r3)
+               flist := tab(0)[1:-1]
+
+               new_root2 := view.Search_Tree(dname,new_root)
+
+               flist ? {
+                  while not(pos(0)) do {
+                     fileName := tab(find(","))
+                     move(1)
+                     r4 := Node("label="||fileName)
+                     r4.set_bmps([editorimgs("file"),editorimgs("file"),
+                                  editorimgs("file")])
+                     new_root2.add(r4)
+                     }
+                  }
+               }
+            }
+         else new_root.add(r2)
+         }
+      view.projects_tree.expand()
+      view.projects_tree.tree_structure_changed()
+   end
+
+   method readytoCheckOut(projName, fileName, currworkingrecords,
+                          prevchangedrecords, allfilesstr)
+      local fcontents := "", currworkinglst, prevchangedlst,
+         currworking := [], prevchanged := [], uset := set(), ulst := [],
+         fileslst := [], curr := "", prev := ""
+      local f, u, d, t, od, ot, cd, ct, l, lt, currworkingtbl := [],
+         prevchangedtbl := []
+
+      currworkingrecords ? {
+         while not(pos(0)) do {
+            l := tab(find("\x1e"))
+            currworkinglst := []
+            l ? {
+               f := tab(upto('~'))
+               &pos +:= 2
+               #put(currworkinglst, f)
+               u := tab(upto('~'))
+               &pos +:= 2
+               put(currworkinglst, u)
+               d := tab(upto('~'))
+               &pos +:= 2
+               put(currworkinglst, d)
+               t := tab(0)
+               insert(uset, u)
+               put(currworkinglst, t)
+               write(f, "   ",u, "   ",d, "   ",t)
+               }
+            put(currworking, l)
+            #insert(currworkingtbl, i, currworkinglst)
+            put(currworkingtbl, currworkinglst)
+            curr ||:= "---" || l || "\n"
+            &pos +:= 1 # move(1)
+            }
+         }
+
+      prevchangedrecords ? {
+         while not(pos(0)) do {
+            l := tab(find("\x1e"))
+            prevchangedlst := []
+            l ? {
+               f := tab(upto('~'))
+               &pos +:= 2
+               #put(prevchangedlst, f)
+               u := tab(upto('~'))
+               &pos +:= 2
+               put(prevchangedlst, u)
+               od := tab(upto('~'))
+               &pos +:= 2
+               put(prevchangedlst, od)
+               ot := tab(upto("-->"))
+               &pos +:= 4
+               put(prevchangedlst, ot)
+               cd := tab(upto('~'))
+               &pos +:= 2
+               put(prevchangedlst, cd)
+               ct := tab(0)
+               insert(uset, u)
+               put(prevchangedlst, ct)
+
+               write(f, "   ",u, "   ",od, "   ",ot,"   ",cd, "   ",ct)
+               }
+            put(prevchangedlst, l)
+            #insert(currworkingtbl, i, currworkinglst)
+            put(prevchangedtbl, prevchangedlst)
+            prev ||:= "---" || l || "\n"
+            &pos +:= 1 # move(1)
+            }
+         }
+      if \allfilesstr then {
+         allfilesstr ||:= " "
+         allfilesstr ? {
+            while lt := tab(upto(" ")) do {
+               put(fileslst, lt)
+               &pos +:= 1 # move(1)
+               }
+            }
+         }
+      every put(ulst, !uset)
+
+      every f := !view.uide.CurrentEditBox().get_contents() do
+         fcontents ||:= f || "\x1e"
+
+
+      projectdlg := Projects(currworkingtbl, prevchangedtbl,
+                                   fileName, projName, ulst, fileslst, fcontents)
+      projectdlg.show_modal()
+   end
+
+   method on_project_activity(ev)
+      session.Write("\\projActivity " || view.user_me || " " ||
+         (\view.projects_tree.object_get_selections()[1]).get_label()||
+         " " ||"")
+   end
+
+   method on_proj_member_activity(ev)
+      local active_userName
+      active_userName := trim((ev.get_source()).label, " ", 0)
+      session.Write("\\memberActivity " || view.user_me || " " ||
+         active_projName||" " ||active_userName)
+   end
+################## project code ################
+# End: moved from the class nshdlg.icn         #
+################################################
+
+   #
+   # New TabItem Method: Insert a New TabItem,  for a file, into the TabSet.
+   #
+   method sdproject_tabitem(ev,x,filename,file_contents, projname)
+      local tab_item_new, EditBox2
+      /projname  := "~~~~~"
+      tab_item_new := BufferTabItem()
+      if x==1 then {
+         if filename === "" then {
+            nullfilename := &window
+            &window  := &null
+               Notice("Enter File Name ...")
+            &window := nullfilename
+            }
+          else{
+             tab_item_new.set_label(filename||"(PF)")
+             idesession.ide_new_filename:=filename||"(PF)"
+             }
+         }
+      else {
+         filename := "Untitled"||idesession.counter||"(PF)"
+         tab_item_new.set_label(filename||"(PF)")
+         idesession.ide_new_filename:="Untitled"||idesession.counter||"(PF)"
+         idesession.counter +:= 1
+         }
+
+      EditBox := SCETL()
+      EditBox.set_pos("2", "8.5%")
+      EditBox.set_size("70%-4", "80%")
+      EditBox.set_attribs("bg=white","font=serif,13")
+      EditBox.set_contents(file_contents)
+      EditBox.connect(self, "on_editbox", CONTENT_CHANGED_EVENT)
+      tab_item_new.add(EditBox)
+      EditBox1:=EditBox
+$ifdef newwwwwwwwwwww
+      ActivityEditBox := EditableTextList()
+      ActivityEditBox.set_pos("70%+4", "8.5%")
+      ActivityEditBox.set_size("30%-8", "92%")
+      ActivityEditBox.set_attribs("bg=white","font=serif,13")
+      #put(projActivitylst, \updatedsdfilelines [tab_label])
+      ActivityEditBox.set_contents(projActivitylst)
+      editarea.add(ActivityEditBox)
+      EditBox3:=EditBox2
+$endif
+      MsgBox := ShellETL()
+      MsgBox.set_pos("2", "88.5%")
+      MsgBox.set_size("70%-4", "12%")
+      MsgBox.set_attribs("bg=white")
+      MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
+      MsgBox.set_contents(["Opened file "||filename||", project("||projname||")."])
+      tab_item_new.add(MsgBox)
+      MsgBox1 :=  MsgBox
+
+      view.uide.Toolbar(tab_item_new) #This call to add a toolbar
+
+      view.VCSC_tab.add(tab_item_new)
+      view.write_to_chat_win("New File ...")
+      tab_item_new.init()
+      view.resize()
+      view.VCSC_tab.set_which_one(tab_item_new)
+      view.is_subwin_hidden()
+
+      fileOpened := "TRUE"
+      fileCompiled := "FALSE"
+      tabs_num +:= 1
+      modified := &null
+      filefound := &null
+
+      updatedsdfilelines [view.tab_label] := ""
+      if not member(opened_files_set, filename) then {
+          insert(opened_files_set,filename)
+          insert(opened_files_locs, filename, \filedirectory)
+         }
+      return tabs_num
+  end
+
+  method update_sdproject_activity()
+     local u, fileName := "", projName := ""
+
+     (ide.CurrentTabItem().label) ? {
+        fileName := tab(find("(PF):"))
+        move(5)
+        projName := tab(0)
+        }
+     session.Write("\\projActivity " || view.user_me || " " ||projName ||
+                   " " ||fileName)
+  end
+
+  method on_editbox(e)
+     modified :=1
+  end
+  method on_error_check(ev)
+     view.uide.on_error_check(ev)
+  end
+
+   method setup()
+      self.set_attribs("size=618,347", "bg=pale gray", "fg=very dark red", "font=serif,bold,12")
+      files_tabset := TabSet()
+      files_tabset.set_pos("1", "1")
+      files_tabset.set_size("75%-2", "48%-2")
+      prev_changed := TabItem()
+      prev_changed.set_label("Previously Changed/Added")
+      prev_changed_tbl := Table()
+      prev_changed_tbl.set_pos("2", "15%")
+      prev_changed_tbl.set_size("100%-4", "85%-2")
+      prev_changed_tbl.set_attribs("bg=white")
+      prev_changed_tbl.set_select_one()
+      prev_changed_tbl.set_contents([])
+      prev_user := TableColumn()
+      prev_user.set_label("User")
+      prev_user.set_internal_alignment("l")
+      prev_user.set_column_width(90)
+      prev_changed_tbl.add_column(prev_user)
+      prev_open_date := TableColumn()
+      prev_open_date.set_label("Date")
+      prev_open_date.set_internal_alignment("l")
+      prev_open_date.set_column_width(90)
+      prev_changed_tbl.add_column(prev_open_date)
+      prev_open_time := TableColumn()
+      prev_open_time.set_label("Time")
+      prev_open_time.set_internal_alignment("l")
+      prev_open_time.set_column_width(90)
+      prev_changed_tbl.add_column(prev_open_time)
+      prev_close_date := TableColumn()
+      prev_close_date.set_label("Date")
+      prev_close_date.set_internal_alignment("l")
+      prev_close_date.set_column_width(90)
+      prev_changed_tbl.add_column(prev_close_date)
+      prev_close_time := TableColumn()
+      prev_close_time.set_label("Time")
+      prev_close_time.set_internal_alignment("l")
+      prev_close_time.set_column_width(90)
+      prev_changed_tbl.add_column(prev_close_time)
+      prev_changed.add(prev_changed_tbl)
+      prev_open_lbl := Label()
+      prev_open_lbl.set_pos("60%+4", "2")
+      prev_open_lbl.set_size("40%-4", "15%-2")
+      prev_open_lbl.set_attribs("bg=pale blue")
+      prev_open_lbl.set_internal_alignment("c")
+      prev_open_lbl.set_label("Close")
+      prev_changed.add(prev_open_lbl)
+      prev_close_lbl := Label()
+      prev_close_lbl.set_pos("20%+2", "2")
+      prev_close_lbl.set_size("40%-2", "15%-2")
+      prev_close_lbl.set_attribs("bg=pale blue")
+      prev_close_lbl.set_internal_alignment("c")
+      prev_close_lbl.set_label("Open")
+      prev_changed.add(prev_close_lbl)
+      files_tabset.add(prev_changed)
+      curr_working := TabItem()
+      curr_working.set_label("Currently Working")
+      curr_working_tbl := Table()
+      curr_working_tbl.set_pos("2", "2")
+      curr_working_tbl.set_size("100%-4", "100%-4")
+      curr_working_tbl.set_attribs("bg=white")
+      curr_working_tbl.set_select_one()
+      curr_working_tbl.set_contents([])
+      curr_user := TableColumn()
+      curr_user.set_label("User")
+      curr_user.set_internal_alignment("l")
+      curr_user.set_column_width(110)
+      curr_working_tbl.add_column(curr_user)
+      curr_date := TableColumn()
+      curr_date.set_label("Date")
+      curr_date.set_internal_alignment("l")
+      curr_date.set_column_width(110)
+      curr_working_tbl.add_column(curr_date)
+      curr_time := TableColumn()
+      curr_time.set_label("Time")
+      curr_time.set_internal_alignment("l")
+      curr_time.set_column_width(110)
+      curr_working_tbl.add_column(curr_time)
+      curr_working.add(curr_working_tbl)
+      files_tabset.add(curr_working)
+      files_tabset.set_which_one(prev_changed)
+      self.add(files_tabset)
+      diff_results_etl := EditableTextList()
+      diff_results_etl.set_pos("1", "53%")
+      diff_results_etl.set_size("75%-2", "40%-2")
+      diff_results_etl.set_draw_border()
+      diff_results_etl.set_attribs("bg=white")
+      diff_results_etl.set_contents([""])
+      self.add(diff_results_etl)
+      inspection_lst := List()
+      inspection_lst.set_pos("75%+2", "7%+2")
+      inspection_lst.set_size("25%-2", "7%")
+      inspection_lst.set_attribs("bg=white")
+      inspection_lst.set_tooltip("Who Changed? What files Changed?")
+      inspection_lst.connect(self, "on_inspection_lst", SELECTION_CHANGED_EVENT)
+      inspection_lst.set_selection_list(["File", "User"])
+      self.add(inspection_lst)
+      inspection_lbl := Label()
+      inspection_lbl.set_pos("75%+2", "1")
+      inspection_lbl.set_size("25%-2", "7%")
+      inspection_lbl.set_attribs("bg=pale blue")
+      inspection_lbl.set_internal_alignment("l")
+      inspection_lbl.set_label("View/Inspect")
+      self.add(inspection_lbl)
+      files_users_overlay := OverlaySet()
+      files_users_overlay.set_pos("75%+2", "15%")
+      files_users_overlay.set_size("25%-2", "50%")
+      users_overlay := OverlayItem()
+      users_lst := TextList()
+      users_lst.set_pos("1", "1")
+      users_lst.set_size("100%-2", "85%-2")
+      users_lst.set_draw_border()
+      users_lst.set_attribs("bg=white")
+      users_lst.set_tooltip("Users changed the file?")
+      users_lst.connect(self, "on_users_lst", MOUSE_PRESS_EVENT)
+      users_lst.set_select_one()
+      users_lst.set_contents([""])
+      users_overlay.add(users_lst)
+      inspectuserchanges_btn := TextButton()
+      inspectuserchanges_btn.set_pos("2%", "85%")
+      inspectuserchanges_btn.set_size("96%", "15%-2")
+      inspectuserchanges_btn.connect(self, "on_inspectuserchanges_btn", ACTION_EVENT)
+      inspectuserchanges_btn.clear_toggles()
+      inspectuserchanges_btn.set_label("Inspect Changes")
+      inspectuserchanges_btn.set_internal_alignment("c")
+      users_overlay.add(inspectuserchanges_btn)
+      files_users_overlay.add(users_overlay)
+      files_overlay := OverlayItem()
+      compare_lbl := Label()
+      compare_lbl.set_pos("2", "2")
+      compare_lbl.set_size("50%", "10%")
+      compare_lbl.set_attribs("bg=pale blue")
+      compare_lbl.set_internal_alignment("l")
+      compare_lbl.set_label("Compare:")
+      files_overlay.add(compare_lbl)
+      curr_ver_openedfile_txt := TextField()
+      curr_ver_openedfile_txt.set_pos("2", "12%+2")
+      curr_ver_openedfile_txt.set_size("100%-10", "15%")
+      curr_ver_openedfile_txt.set_draw_border()
+      curr_ver_openedfile_txt.set_attribs("bg=white")
+      curr_ver_openedfile_txt.set_contents("")
+      files_overlay.add(curr_ver_openedfile_txt)
+      with_lbl := Label()
+      with_lbl.set_pos("2", "35%")
+      with_lbl.set_size("50%", "10%")
+      with_lbl.set_attribs("bg=pale blue")
+      with_lbl.set_internal_alignment("l")
+      with_lbl.set_label("With:")
+      files_overlay.add(with_lbl)
+      filesversions_lst := List()
+      filesversions_lst.set_pos("2", "45%+2")
+      filesversions_lst.set_size("100%-10", "15%")
+      filesversions_lst.set_attribs("bg=white")
+      filesversions_lst.set_tooltip("File version to compare with?")
+      filesversions_lst.connect(self, "on_filesversions_lst", ACTION_EVENT)
+      filesversions_lst.set_selection_list([""])
+      files_overlay.add(filesversions_lst)
+      inspectfilechanges_btn := TextButton()
+      inspectfilechanges_btn.set_pos("2%", "85%")
+      inspectfilechanges_btn.set_size("96%", "15%-2")
+      inspectfilechanges_btn.connect(self, "on_inspectfilechanges_btn", ACTION_EVENT)
+      inspectfilechanges_btn.clear_toggles()
+      inspectfilechanges_btn.set_label("Inspect Changes")
+      inspectfilechanges_btn.set_internal_alignment("c")
+      files_overlay.add(inspectfilechanges_btn)
+      files_users_overlay.add(files_overlay)
+      files_users_overlay.set_which_one(files_overlay)
+      self.add(files_users_overlay)
+      border_1 := Border()
+      border_1.set_pos("75%+2", "65%")
+      border_1.set_size("25%-2", "35%-2")
+      border_1.set_internal_alignment("l")
+      ok_btn := TextButton()
+      ok_btn.set_pos("2", "77%-4")
+      ok_btn.set_size("50%-4", "23%")
+      ok_btn.connect(self, "on_ok_btn", ACTION_EVENT)
+      ok_btn.clear_toggles()
+      ok_btn.set_label("OK")
+      ok_btn.set_internal_alignment("c")
+      border_1.add(ok_btn)
+      cancel_btn := TextButton()
+      cancel_btn.set_pos("50%+2", "77%-4")
+      cancel_btn.set_size("50%-4", "23%")
+      cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
+      cancel_btn.clear_toggles()
+      cancel_btn.set_label("Cancel")
+      cancel_btn.set_internal_alignment("c")
+      border_1.add(cancel_btn)
+      label_1 := Label()
+      label_1.set_pos("4", "20%")
+      label_1.set_size("100%-8", "20%")
+      label_1.set_internal_alignment("c")
+      label_1.set_label("Are yo ready")
+      border_1.add(label_1)
+      label_2 := Label()
+      label_2.set_pos("4", "40%+2")
+      label_2.set_size("100%-8", "20%")
+      label_2.set_internal_alignment("c")
+      label_2.set_label("to commit?")
+      border_1.add(label_2)
+      self.add(border_1)
+      diffresults_lbl := Label()
+      diffresults_lbl.set_pos("1%", "48%")
+      diffresults_lbl.set_size("25%", "5%")
+      diffresults_lbl.set_attribs("bg=pale blue")
+      diffresults_lbl.set_internal_alignment("l")
+      diffresults_lbl.set_label("Commit Conflicts")
+      self.add(diffresults_lbl)
+      open_conflicts := TextButton()
+      open_conflicts.set_pos("25%", "92%+2")
+      open_conflicts.set_size("20%", "6%")
+      open_conflicts.connect(self, "on_open_conflicts", ACTION_EVENT)
+      open_conflicts.clear_toggles()
+      open_conflicts.set_label("Open Conflicts")
+      open_conflicts.set_internal_alignment("c")
+      self.add(open_conflicts)
+      clear_conflicts := TextButton()
+      clear_conflicts.set_pos("45%+2", "92%+2")
+      clear_conflicts.set_size("20%", "6%")
+      clear_conflicts.connect(self, "on_clear_conflicts", ACTION_EVENT)
+      clear_conflicts.clear_toggles()
+      clear_conflicts.set_label("Clear Conflicts")
+      clear_conflicts.set_internal_alignment("c")
+      self.add(clear_conflicts)
+   end
+
+   initially
+
+      self.Dialog.initially()
+end
+
+class memberColor : Dialog(projName, memColor_txt)
+
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      permission := "Public"
+   end
+
+   method on_cancel_btn(ev)
+      self.dispose()
+   end
+
+   method on_make_btn(ev)
+      local projName, projMember, memberColor, found := 0, g
+
+      projMember := view.user_me
+      memberColor := memColor_txt.selection_list[memColor_txt.get_selection()]
+
+      session.Write("\\setMemberColor "||active_projName||" "||projMember||
+                    " "||memberColor)
+
+      self.dispose()
+   end
+
+   method setup()
+      local memColor_lbl, make_btn, cancel_btn
+
+      self.set_attribs("size=294,150", "font=serif,bold,13", "label= Member Color", "bg=light gray")
+
+      memColor_lbl := Label()
+      memColor_lbl.set_pos("10", "26")
+      memColor_lbl.set_size("82", "20")
+      memColor_lbl.set_internal_alignment("l")
+      memColor_lbl.set_label("* Owner color:")
+      self.add(memColor_lbl)
+
+      memColor_txt := EditList()
+      memColor_txt.set_pos("100", "26")
+      memColor_txt.set_size("150", "27")
+      #memColor_txt.connect(self, "on_edit_fontcolor", SELECTION_CHANGED_EVENT)
+      memColor_txt.set_selection_list(["black", "red", "green", "blue", "cyan", "magenta", "yellow", "white"])
+      self.add(memColor_txt)
+
+
+      make_btn := TextButton()
+      make_btn.set_pos("60", "110")
+      make_btn.set_size("65", "28")
+      make_btn.connect(self, "on_make_btn", ACTION_EVENT)
+      make_btn.clear_toggles()
+      make_btn.set_label("Make")
+      make_btn.set_internal_alignment("c")
+      self.add(make_btn)
+      cancel_btn := TextButton()
+      cancel_btn.set_pos("135", "110")
+      cancel_btn.set_size("65", "28")
+      cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
+      cancel_btn.clear_toggles()
+      cancel_btn.set_label("Cancel")
+      cancel_btn.set_internal_alignment("c")
+      self.add(cancel_btn)
+   end
+
+   initially()
+      self.Dialog.initially()
+end
+
+#procedure main()
+#   local d
+#   d := Projects()
+#   d.show_modal()
+#end
+
+### Ivib-v2 layout ##
+#class|Canvas|17|Name Table|table|integer|0|27|string|border|integer|1|
+#string|curr_date|integer|1|string|curr_file|integer|1|string|curr_time
+#|integer|1|string|curr_user|integer|1|string|curr_working_tbl|integer|
+#1|string|editable_text_list|integer|1|string|inspectchanges_user_btn|i
+#nteger|2|string|inspection_lbl|integer|3|string|inspection_lst|integer
+#|1|string|label|integer|4|string|list|integer|2|string|ok_btn|integer|
+#1|string|on_inspectchanges_user_btn|integer|2|string|on_inspection_lst
+#|integer|1|string|on_ok_btn|integer|1|string|overlay_item|integer|2|st
+#ring|overlay_set|integer|1|string|prev_close_lbl|integer|1|string|prev
+#_open_lbl|integer|1|string|tab_item|integer|2|string|tab_set|integer|1
+#|string|table|integer|1|string|table_column|integer|6|string|text_butt
+#on|integer|4|string|text_field|integer|1|string|text_list|integer|1|Su
+#perClass Name|string|Dialog|Import Name|string|gui|Button Groups|class
+#|ButtonGroupSet|2|Parent Canvas|1|Boxes|list|0|Checkbox Groups|class|C
+#heckBoxGroupSet|2|Parent Canvas|1|Boxes|list|0|Gen Indent|integer|3|Ge
+#n Main|integer|1|Gen Component Setup|integer|1|Gen Init Dialog|integer
+#|1|Gen Initially|integer|1|Dialog Struct|class|CDialog|4|Min Width|nul
+#l|Min Height|null|Ticker Rate|null|Attribs|list|3|string|bg=pale gray|
+#string|fg=very dark red|string|font=serif,bold,12|Name|string|Projects
+#|Width|integer|618|Height|integer|347|Items|list|9|class|CanvasTabSet|
+#27|Parent Canvas|1|Name|string|files_tabset|Class Name|string|TabSet|I
+#mport Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W De
+#fault|null|H Default|null|X Spec|string|1|Y Spec|string|1|W Spec|strin
+#g|75%-2|H Spec|string|48%-2|X Align|string|l|Y Align|string|t|Is shade
+#d|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip
+#|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent
+# Component|1|Children|list|2|class|CanvasTabItem|28|Parent Canvas|1|Na
+#me|string|prev_changed|Class Name|string|TabItem|Import Name|string|gu
+#i|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default
+#|null|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|stri
+#ng|100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Sub
+#class|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Eve
+#nt Handlers|null|Class Variable|integer|1|Parent Component|10|Label|st
+#ring|Previously Changed/Added|Parent TabSet|10|Children|list|3|class|C
+#anvasTable|28|Parent Canvas|1|Name|string|prev_changed_tbl|Class Name|
+#string|Table|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H
+# Fix|null|W Default|null|H Default|null|X Spec|string|2|Y Spec|string|
+#15%|W Spec|string|100%-4|H Spec|string|85%-2|X Align|string|l|Y Align|
+#string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attri
+#bs|list|1|string|bg=white|Tooltip|null|Accel|null|Event Handlers|list|
+#0|Class Variable|integer|1|Parent Component|14|Select One|integer|1|Se
+#lect Many|null|Columns|list|5|class|CanvasTableColumn|6|Name|string|pr
+#ev_user|Class Variable|integer|1|Label|string|User|Column Width|intege
+#r|90|Internal Alignment|string|l|Auto width flag|null|class|CanvasTabl
+#eColumn|6|Name|string|prev_open_date|Class Variable|integer|1|Label|st
+#ring|Date|Column Width|integer|90|Internal Alignment|string|l|Auto wid
+#th flag|null|class|CanvasTableColumn|6|Name|string|prev_open_time|Clas
+#s Variable|integer|1|Label|string|Time|Column Width|integer|90|Interna
+#l Alignment|string|l|Auto width flag|null|class|CanvasTableColumn|6|Na
+#me|string|prev_close_date|Class Variable|integer|1|Label|string|Date|C
+#olumn Width|integer|90|Internal Alignment|string|l|Auto width flag|nul
+#l|class|CanvasTableColumn|6|Name|string|prev_close_time|Class Variable
+#|integer|1|Label|string|Time|Column Width|integer|90|Internal Alignmen
+#t|string|l|Auto width flag|null|class|CanvasLabel|27|Parent Canvas|1|N
+#ame|string|prev_open_lbl|Class Name|string|Label|Import Name|string|gu
+#i|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default
+#|null|X Spec|string|60%+4|Y Spec|string|2|W Spec|string|40%-4|H Spec|s
+#tring|15%-2|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button
+# Subclass|null|Draw Border|null|Attribs|list|1|string|bg=pale blue|Too
+#ltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Pa
+#rent Component|14|Label|string|Close|Internal Align|string|c|class|Can
+#vasLabel|27|Parent Canvas|1|Name|string|prev_close_lbl|Class Name|stri
+#ng|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix
+#|null|W Default|null|H Default|null|X Spec|string|20%+2|Y Spec|string|
+#2|W Spec|string|40%-2|H Spec|string|15%-2|X Align|string|l|Y Align|str
+#ing|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|
+#list|1|string|bg=pale blue|Tooltip|null|Accel|null|Event Handlers|list
+#|0|Class Variable|integer|1|Parent Component|14|Label|string|Open|Inte
+#rnal Align|string|c|class|CanvasTabItem|28|Parent Canvas|1|Name|string
+#|curr_working|Class Name|string|TabItem|Import Name|string|gui|X Fix|n
+#ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
+#pec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X
+# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
+#l|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handle
+#rs|null|Class Variable|integer|1|Parent Component|10|Label|string|Curr
+#ently Working|Parent TabSet|10|Children|list|1|class|CanvasTable|28|Pa
+#rent Canvas|1|Name|string|curr_working_tbl|Class Name|string|Table|Imp
+#ort Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defa
+#ult|null|H Default|null|X Spec|string|2|Y Spec|string|2|W Spec|string|
+#100%-4|H Spec|string|100%-4|X Align|string|l|Y Align|string|t|Is shade
+#d|null|Is Button Subclass|null|Draw Border|null|Attribs|list|1|string|
+#bg=white|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|
+#integer|1|Parent Component|32|Select One|integer|1|Select Many|null|Co
+#lumns|list|3|class|CanvasTableColumn|6|Name|string|curr_user|Class Var
+#iable|integer|1|Label|string|User|Column Width|integer|110|Internal Al
+#ignment|string|l|Auto width flag|null|class|CanvasTableColumn|6|Name|s
+#tring|curr_date|Class Variable|integer|1|Label|string|Date|Column Widt
+#h|integer|110|Internal Alignment|string|l|Auto width flag|null|class|C
+#anvasTableColumn|6|Name|string|curr_time|Class Variable|integer|1|Labe
+#l|string|Time|Column Width|integer|110|Internal Alignment|string|l|Aut
+#o width flag|null|Which One|14|class|CanvasEditableTextList|26|Parent
+#Canvas|1|Name|string|diff_results_etl|Class Name|string|EditableTextLi
+#st|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
+#W Default|null|H Default|null|X Spec|string|1|Y Spec|string|53%|W Spec
+#|string|75%-2|H Spec|string|40%-2|X Align|string|l|Y Align|string|t|Is
+# shaded|null|Is Button Subclass|null|Draw Border|integer|1|Attribs|lis
+#t|1|string|bg=white|Tooltip|null|Accel|null|Event Handlers|list|0|Clas
+#s Variable|integer|1|Parent Component|1|Contents|list|1|string||class|
+#CanvasList|28|Parent Canvas|1|Name|string|inspection_lst|Class Name|st
+#ring|List|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
+#x|null|W Default|null|H Default|null|X Spec|string|75%+2|Y Spec|string
+#|7%+2|W Spec|string|25%-2|H Spec|string|7%|X Align|string|l|Y Align|st
+#ring|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs
+#|list|1|string|bg=white|Tooltip|string|Who Changed? What files Changed
+#?|Accel|null|Event Handlers|list|1|list|2|string|SELECTION_CHANGED_EVE
+#NT|string|on_inspection_lst|Class Variable|integer|1|Parent Component|
+#1|Constant Label|null|Selection|integer|1|Selection List|list|2|string
+#|File|string|User|class|CanvasLabel|27|Parent Canvas|1|Name|string|ins
+#pection_lbl|Class Name|string|Label|Import Name|string|gui|X Fix|null|
+#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|
+#string|75%+2|Y Spec|string|1|W Spec|string|25%-2|H Spec|string|7%|X Al
+#ign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|D
+#raw Border|null|Attribs|list|1|string|bg=pale blue|Tooltip|null|Accel|
+#null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|1
+#|Label|string|View/Inspect|Internal Align|string|l|class|CanvasOverlay
+#Set|27|Parent Canvas|1|Name|string|files_users_overlay|Class Name|stri
+#ng|OverlaySet|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|
+#H Fix|null|W Default|null|H Default|null|X Spec|string|75%+2|Y Spec|st
+#ring|15%|W Spec|string|25%-2|H Spec|string|50%|X Align|string|l|Y Alig
+#n|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Att
+#ribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variab
+#le|integer|1|Parent Component|1|Children|list|2|class|CanvasOverlayIte
+#m|27|Parent Canvas|1|Name|string|users_overlay|Class Name|string|Overl
+#ayItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|n
+#ull|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W
+#Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t|
+#Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0
+#|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer|1|
+#Parent Component|54|Children|list|2|class|CanvasTextList|29|Parent Can
+#vas|1|Name|string|users_lst|Class Name|string|TextList|Import Name|str
+#ing|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H D
+#efault|null|X Spec|string|1|Y Spec|string|1|W Spec|string|100%-2|H Spe
+#c|string|85%-2|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
+#ton Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=white
+#|Tooltip|string|Users changed the file?|Accel|null|Event Handlers|list
+#|1|list|2|string|MOUSE_PRESS_EVENT|string|on_users_lst|Class Variable|
+#integer|1|Parent Component|58|Select One|integer|1|Select Many|null|Ch
+#ecked|list|1|null|Contents|list|1|string||class|CanvasTextButton|36|Pa
+#rent Canvas|1|Name|string|inspectuserchanges_btn|Class Name|string|Tex
+#tButton|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|
+#null|W Default|null|H Default|null|X Spec|string|2%|Y Spec|string|85%|
+#W Spec|string|96%|H Spec|string|15%-2|X Align|string|l|Y Align|string|
+#t|Is shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs
+#|list|0|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|AC
+#TION_EVENT|string|on_inspectuserchanges_btn|Class Variable|integer|1|P
+#arent Component|58|Label|string|Inspect Changes|No Keyboard|null|Img U
+#p|null|Img Down|null|Img Width|null|Img Height|null|Is Checked Flag|nu
+#ll|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button Group
+#|null|Internal Align|string|c|Parent OverlaySet|54|class|CanvasOverlay
+#Item|27|Parent Canvas|1|Name|string|files_overlay|Class Name|string|Ov
+#erlayItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
+#x|null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0
+#|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string
+#|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|lis
+#t|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer
+#|1|Parent Component|54|Children|list|5|class|CanvasLabel|27|Parent Can
+#vas|1|Name|string|compare_lbl|Class Name|string|Label|Import Name|stri
+#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
+#fault|null|X Spec|string|2|Y Spec|string|2|W Spec|string|50%|H Spec|st
+#ring|10%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Su
+#bclass|null|Draw Border|null|Attribs|list|1|string|bg=pale blue|Toolti
+#p|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Paren
+#t Component|71|Label|string|Compare:|Internal Align|string|l|class|Can
+#vasTextField|27|Parent Canvas|1|Name|string|curr_ver_openedfile_txt|Cl
+#ass Name|string|TextField|Import Name|string|gui|X Fix|null|Y Fix|null
+#|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2|Y
+# Spec|string|12%+2|W Spec|string|100%-10|H Spec|string|15%|X Align|str
+#ing|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bor
+#der|integer|1|Attribs|list|1|string|bg=white|Tooltip|null|Accel|null|E
+#vent Handlers|list|0|Class Variable|integer|1|Parent Component|71|Cont
+#ents|string||Filter String|string||class|CanvasLabel|27|Parent Canvas|
+#1|Name|string|with_lbl|Class Name|string|Label|Import Name|string|gui|
+#X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|n
+#ull|X Spec|string|2|Y Spec|string|35%|W Spec|string|50%|H Spec|string|
+#10%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclas
+#s|null|Draw Border|null|Attribs|list|1|string|bg=pale blue|Tooltip|nul
+#l|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Com
+#ponent|71|Label|string|With:|Internal Align|string|l|class|CanvasList|
+#28|Parent Canvas|1|Name|string|filesversions_lst|Class Name|string|Lis
+#t|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
+# Default|null|H Default|null|X Spec|string|2|Y Spec|string|45%+2|W Spe
+#c|string|100%-10|H Spec|string|15%|X Align|string|l|Y Align|string|t|I
+#s shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|1|
+#string|bg=white|Tooltip|string|File version to compare with?|Accel|nul
+#l|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_filesvers
+#ions_lst|Class Variable|integer|1|Parent Component|71|Constant Label|n
+#ull|Selection|integer|1|Selection List|list|1|string||class|CanvasText
+#Button|36|Parent Canvas|1|Name|string|inspectfilechanges_btn|Class Nam
+#e|string|TextButton|Import Name|string|gui|X Fix|integer|1|Y Fix|integ
+#er|1|W Fix|integer|1|H Fix|integer|1|W Default|null|H Default|null|X S
+#pec|string|2%|Y Spec|string|85%|W Spec|string|96%|H Spec|string|15%-2|
+#X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|in
+#teger|1|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event
+#Handlers|list|1|list|2|string|ACTION_EVENT|string|on_inspectfilechange
+#s_btn|Class Variable|integer|1|Parent Component|71|Label|string|Inspec
+#t Changes|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Im
+#g Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckB
+#oxGroup|null|Parent Button Group|null|Internal Align|string|c|Parent O
+#verlaySet|54|Which One|71|class|CanvasBorder|28|Parent Canvas|1|Name|s
+#tring|border_1|Class Name|string|Border|Import Name|string|gui|X Fix|n
+#ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
+#pec|string|75%+2|Y Spec|string|65%|W Spec|string|25%-2|H Spec|string|3
+#5%-2|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcla
+#ss|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event
+#Handlers|list|0|Class Variable|integer|1|Parent Component|1|Internal A
+#lignment|string|l|Children|list|4|class|CanvasTextButton|36|Parent Can
+#vas|1|Name|string|ok_btn|Class Name|string|TextButton|Import Name|stri
+#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
+#fault|null|X Spec|string|2|Y Spec|string|77%-4|W Spec|string|50%-4|H S
+#pec|string|23%|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
+#ton Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip|null|Ac
+#cel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_ok
+#_btn|Class Variable|integer|1|Parent Component|92|Label|string|OK|No K
+#eyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null|
+#Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|P
+#arent Button Group|null|Internal Align|string|c|class|CanvasTextButton
+#|36|Parent Canvas|1|Name|string|cancel_btn|Class Name|string|TextButto
+#n|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
+# Default|null|H Default|null|X Spec|string|50%+2|Y Spec|string|77%-4|W
+# Spec|string|50%-4|H Spec|string|23%|X Align|string|l|Y Align|string|t
+#|Is shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|
+#list|0|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACT
+#ION_EVENT|string|on_cancel_btn|Class Variable|integer|1|Parent Compone
+#nt|92|Label|string|Cancel|No Keyboard|null|Img Up|null|Img Down|null|I
+#mg Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|nu
+#ll|Parent CheckBoxGroup|null|Parent Button Group|null|Internal Align|s
+#tring|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_1|Class
+# Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|
+#null|H Fix|null|W Default|null|H Default|null|X Spec|string|4|Y Spec|s
+#tring|20%|W Spec|string|100%-8|H Spec|string|20%|X Align|string|l|Y Al
+#ign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|A
+#ttribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Vari
+#able|integer|1|Parent Component|92|Label|string|Are yo ready|Internal
+#Align|string|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_
+#2|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null
+#|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|4|Y
+# Spec|string|40%+2|W Spec|string|100%-8|H Spec|string|20%|X Align|stri
+#ng|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bord
+#er|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|C
+#lass Variable|integer|1|Parent Component|92|Label|string|to commit?|In
+#ternal Align|string|c|Title Obj|null|class|CanvasLabel|27|Parent Canva
+#s|1|Name|string|diffresults_lbl|Class Name|string|Label|Import Name|st
+#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
+#Default|null|X Spec|string|1%|Y Spec|string|48%|W Spec|string|25%|H Sp
+#ec|string|5%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butto
+#n Subclass|null|Draw Border|null|Attribs|list|1|string|bg=pale blue|To
+#oltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|P
+#arent Component|1|Label|string|Commit Conflicts|Internal Align|string|
+#l|class|CanvasTextButton|36|Parent Canvas|1|Name|string|open_conflicts
+#|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|
+#null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string
+#|25%|Y Spec|string|92%+2|W Spec|string|20%|H Spec|string|6%|X Align|st
+#ring|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Dr
+#aw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|l
+#ist|1|list|2|string|ACTION_EVENT|string|on_open_conflicts|Class Variab
+#le|integer|1|Parent Component|1|Label|string|Open Conflicts|No Keyboar
+#d|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Che
+#cked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent
+#Button Group|null|Internal Align|string|c|class|CanvasTextButton|36|Pa
+#rent Canvas|1|Name|string|clear_conflicts|Class Name|string|TextButton
+#|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
+#Default|null|H Default|null|X Spec|string|45%+2|Y Spec|string|92%+2|W
+#Spec|string|20%|H Spec|string|6%|X Align|string|l|Y Align|string|t|Is
+#shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|list
+#|0|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_
+#EVENT|string|on_clear_conflicts|Class Variable|integer|1|Parent Compon
+#ent|1|Label|string|Clear Conflicts|No Keyboard|null|Img Up|null|Img Do
+#wn|null|Img Width|null|Img Height|null|Is Checked Flag|null|Is Checkbo
+#x Flag|null|Parent CheckBoxGroup|null|Parent Button Group|null|Interna
+#l Align|string|c|Initial Focus|null|Event Handlers|list|0|
