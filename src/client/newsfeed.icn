@@ -1,0 +1,446 @@
+import gui
+$include "guih.icn"
+
+class ICINewsFeed (add_reply, del_reply, add_post,
+   del_post, tree_pop, view_post, sep_1, p_menu, newsfeed_lbl, 
+   xpos, ypos
+   )
+
+  method newsfeed_popup()
+     local t
+
+     tree_pop := PopupMenu()
+
+     p_menu := Menu()
+
+     tree_pop.set_menu(p_menu)
+
+     add_post := TextMenuItem()
+     add_post.set_label("Add Post")
+     add_post.connect(self, "on_add_post", ACTION_EVENT)
+     p_menu.add(add_post)
+     del_post := TextMenuItem()
+     del_post.set_label("Delete Post")
+     del_post.connect(self, "on_delete_post", ACTION_EVENT)
+     p_menu.add(del_post)
+     view_post := TextMenuItem()
+     view_post.set_label("View Post")
+     view_post.connect(self, "on_view_post", ACTION_EVENT)
+     p_menu.add(view_post)
+     sep_1 := MenuSeparator()
+     sep_1.set_is_shaded()
+     p_menu.add(sep_1)
+     add_reply := TextMenuItem()
+     add_reply.set_label("Add Reply")
+     add_reply.connect(self, "on_add_reply", ACTION_EVENT)
+     p_menu.add(add_reply)
+     del_reply := TextMenuItem()
+     del_reply.set_label("Delete Reply")
+     del_reply.connect(self, "on_delete_reply", ACTION_EVENT)
+     p_menu.add(del_reply)
+
+     view.add(tree_pop)
+     tree_pop.init()
+     tree_pop.resize()
+     tree_pop.popup()
+  end
+  #
+  #
+  #
+  method create_post(post_contents, repliesnum, flag)
+     local r, pcontents := "", feed_lbl, cdir, f
+
+     if string(post_contents) then
+        pcontents := post_contents
+     else every pcontents ||:= !post_contents || "$$"
+
+     if *pcontents >= 30 then
+        feed_lbl := trim(pcontents[1:30], "$", 0)
+     else feed_lbl := trim(pcontents, "$", 0)
+
+     r := view.newsfeed_tree.get_root_node()
+     if /repliesnum then {
+        node:=Node("label="||feed_lbl)
+        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+        }
+     else {
+        node:=Node("label="||feed_lbl)
+        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+        }
+     r.add(node)
+
+     #view.newsfeed_tree.expand()
+     session.Write("\\addFeed "||view.user_me||" "||pcontents||"@@"||flag||" "||"ALL:ALL")
+  end
+  #
+  #
+  #
+  method mycreate_post(feed_lbl, repliesnum, flag)
+     local r, pcontents := "", p, cdir, f
+
+     r := view.newsfeed_tree.get_root_node()
+
+     if /repliesnum then {
+        node:=Node("label="||feed_lbl)
+        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+        }
+     else {
+        node:=Node("label="||feed_lbl)
+        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+        }
+     r.add(node)
+     #view.newsfeed_tree.expand()
+  end
+  #
+  #
+  #
+  method on_add_reply(ev, post_lbl, reply_contents, flag)
+     local r, oldwindow, postnode, rcontents := "", f
+     /flag := 0
+
+     r:=view.newsfeed_tree.get_root_node()
+
+     postnode := \view.newsfeed_tree.object_get_selections()[1]
+     /post_lbl := \postnode.get_label()
+
+     if flag = 0 then {
+        /reply_contents := ""
+        &window := view.win
+           if postDialog("Enter Reply: ",,reply_contents,80)=="Okay" then {
+              view.resize()
+	      reply_contents := dialog_value[1]
+              }
+        &window := oldwindow
+        }
+
+     every rcontents ||:= !reply_contents || "$$"
+
+     if *rcontents >= 30 then
+        reply_lbl := trim(rcontents[1:30], "$", 0)
+     else reply_lbl := trim(rcontents, "$", 0)
+
+     add_reply_node(post_lbl, reply_lbl)
+     session.Write("\\replytoFeed "||view.user_me||" "||post_lbl||"@@"||rcontents)
+  end
+  #
+  # Add the new reply to the newsfeed tree
+  #
+  method add_reply_node(post_lbl, reply_lbl)
+     local node,child,r, rcontents := "", rcontents_lbl
+
+     r := view.newsfeed_tree.get_root_node()
+     node := view.Search_Tree(post_lbl,r)
+     child := Node("label="||\reply_lbl)
+     node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+     if /node then node := r
+     node.add(child)
+     #view.newsfeed_tree.expand()
+  end
+  #
+  # Delete the node from the NewsFeed tree
+  #
+  method del_node(feed_lbl, reply_lbl, flag)
+     local node, child, r, r2
+
+     r:= view.newsfeed_tree.get_root_node()
+     if flag = 1 then { #Remove the post from the tree
+        node:=view.Search_Tree(feed_lbl, r)
+        r.delete_node(node)
+        }
+     else { #Remove the reply from the post node
+        node := view.Search_Tree(feed_lbl, r)
+        r2 := view.Search_Tree(reply_lbl, node)
+        node.delete_node(r2)
+        }
+     #view.newsfeed_tree.expand()
+  end
+  #
+  #
+  #
+  method on_add_post(ev)
+     local oldwindow, post_contents
+     /post_contents := ""
+     oldwindow := &window
+     &window := view.win
+        if postDialog("Post Contents: ",,post_contents,80)=="Okay" then {
+           view.resize()
+	   post_contents := dialog_value[1]
+	   create_post(post_contents, ,0)
+           }
+     &window := oldwindow
+  end
+  #
+  #
+  #
+  method on_delete_post(ev)
+     local feednode, post_lbl, reply_lbl, flag := 1
+
+     feednode := view.newsfeed_tree.object_get_selections()[1]
+     feed_lbl := feednode.get_label()
+     reply_lbl := ""
+
+     del_node(feed_lbl, reply_lbl, flag)
+     session.Write("\\removeFeed "||feed_lbl||"@@"||
+                   reply_lbl||"@@"||flag||" "||view.user_me)
+  end
+  #
+  #
+  #
+  method handle_openfeed(feed_lbl, feed_contents)
+     local tab_id
+     local feed_label, feed_tab_item, EditBox,
+           fcontents_lst := [""]
+
+     feed_label :=  file_name(feed_lbl)
+     feed_tab_item := BufferTabItem()
+     feed_tab_item.set_label(feed_label)
+
+     feed_contents ? {
+        while not pos(0) do {
+           line := tab(find("$$"))
+           put(fcontents_lst, line)
+           move(2)
+           }
+        }
+
+     # A loop to check whether or not the file ifiles already open
+     # or if there is a different file open with the same name
+
+     # Will be changed later
+
+     # We don't have a files open with the same name, so 
+     # add a new tab with the file name
+
+     EditBox := EditableTextList()
+     EditBox.set_pos("2", "8.5%")
+     EditBox.set_size("100%-4", "90%")
+     EditBox.set_attribs("bg=white","font=serif,bold, 16", "fg=dark blue")
+     EditBox.set_contents(fcontents_lst)
+     EditBox.set_wrap_mode(90)
+     feed_tab_item.add(EditBox) 
+     view.VCSC_tab.add(feed_tab_item)
+     feed_tab_item.init()
+
+     view.resize()
+     view.is_subwin_hidden()
+  end
+  #
+  #
+  #
+  method on_view_post(ev)
+     local feednode, feed_lbl
+
+     feednode := view.newsfeed_tree.object_get_selections()[1]
+     feed_lbl := feednode.get_label()
+     session.Write("\\viewFeed "||view.user_me||" "||feed_lbl)
+  end
+  #
+  #
+  #
+  method on_delete_reply(ev)
+     local replynode, feednode, feed_lbl, reply_lbl, flag := 0
+
+     replynode := view.newsfeed_tree.object_get_selections()[1]
+     feednode  := replynode.get_parent_node()
+     feed_lbl  := feednode.get_label()
+     reply_lbl := replynode.get_label()
+
+     del_node(feed_lbl, reply_lbl, flag)
+     session.Write("\\removeFeed "||feed_lbl||"@@"||
+                   reply_lbl||"@@"||flag||" "||view.user_me)
+  end
+  #
+  #
+  #
+  method on_login_newsfeed_creation()
+      local feedName, log1, reply_lbl, feed_lbl
+      allfeedslst := []
+      view.newsfeed_tree.set_root_node(&null)
+      feeds_lbl := Node("label=NewsFeed")
+      view.newsfeed_tree.set_root_node(feeds_lbl)
+      tab(many(' '))
+      while not (pos(0)) do {
+	 feedName := tab(upto('['))
+         move(1)
+         if feedName ~== "" then {
+            put(allfeedslst, feedName)
+            create_newsfeed(feedName, ,1)
+            }
+         while not pos(0) & not(="]") do{
+            tab(many(' '))
+            reply_lbl := tab(find("@@"))
+	    move(2)
+	    if \reply_lbl then
+               on_add_reply_to_feed(feedName, reply_lbl)
+	    }
+	 #view.newsfeed_tree.expand()
+	 view.newsfeed_tree.tree_structure_changed()
+         move(1)
+         tab(many(' '))
+	 }
+  end
+
+  method create_newsfeed(feedName, feedOwner, flag)
+     local r, feedNode
+     r := view.newsfeed_tree.get_root_node()
+     feedNode:=Node("label="||feedName)
+     feedNode.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),
+                     editorimgs("newsfeed")])
+     r.add(feedNode)
+     if flag = 0 then
+        session.Write("\\say "||" new feed "|| feedName ||" is added")
+     #view.newsfeed_tree.expand()
+  end
+   #
+   # On add user to a group
+   #
+   method on_add_reply_to_feed(feedName, reply_lbl)
+      local feedNode
+      if /feedName then {
+         feedNode := \view.newsfeed_tree.object_get_selections()[1]
+         feedName := \feedNode.get_label()
+         }
+      add_reply_node(feedName, reply_lbl)
+   end
+
+   initially
+
+end
+
+################################
+
+global dialog_value, dialog_button
+
+$define ButtonWidth	 50	# minimum button width
+$define ButtonHeight	 30	# button height
+$define FieldWidth	 10	# default field width
+$define OpenWidth	 50	# default field width for Open/SaveDialog
+
+$define XOff		  0	# offset for text vidgets
+$define XOffButton	 85	# initial x offset for buttons
+$define XOffIncr	 15	# space between buttons
+
+class vdialog : Dialog(captions, labels, buttons, textfields, myanswer)
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+   end
+
+   method setup()
+   local nlines := *captions + *labels + 2
+   local label_2, text_button_1, text_field_1, i, cap
+
+      self.set_attribs("size=300," || (50 * nlines)-20)
+
+      every i := 1 to *captions do {
+	 cap := Label()
+	 cap.set_pos("10", "10")
+	 cap.set_internal_alignment("l")
+	 cap.set_label(captions[i])
+	 self.add(cap)
+	 }
+      every i := 1 to *labels do {
+	 text_field_1 := EditableTextList() #TextField()
+	 text_field_1.set_pos(10, 30)
+	 text_field_1.set_size(280, (50 * nlines) - 80)
+	 text_field_1.set_draw_border()
+	 text_field_1.set_wrap_mode(40)
+	 text_field_1.set_contents("")
+	 self.add(text_field_1)
+	 put(textfields, text_field_1)
+	 }
+      every i := 1 to *buttons do {
+	 text_button_1 := TextButton()
+	 text_button_1.set_pos( integer(i * 100 / (*buttons+1)) || "%-20",
+			       integer((*captions + *labels + 1)*100/nlines) ||
+			       "%+20")
+	 text_button_1.connect(self, "on_button", ACTION_EVENT)
+	 text_button_1.clear_toggles()
+	 text_button_1.set_label(buttons[i])
+	 text_button_1.set_internal_alignment("c")
+	 self.add(text_button_1)
+	 }
+   end
+
+   method on_button(ev)
+      myanswer := ev[1].label
+      dispose()
+   end
+
+initially(caps, labs, btns)
+   captions := caps
+   labels := labs
+   buttons := btns
+   textfields := []
+   self.Dialog.initially()
+end
+
+
+procedure postDialog ( # post dialog
+   win, captions, labels, defaults, widths, buttons, index,
+   temp_win, default_width, default_button, maxl, id, label_width, maxb, 
+   lead, pad, cwidth, dialog, maxw, y
+   )
+
+   if type(win) ~== "window" then {
+      win :=: captions :=: labels :=: defaults :=: widths :=: buttons :=:
+         index
+      win := &window
+      /win := temp_win := WOpen("canvas=hidden", "bg=gray")
+      }
+
+   /captions := []
+   /labels := []
+   /defaults := []
+   /widths := []
+   /buttons := ["Okay", "Cancel"]
+   /index := 1
+
+   if type(captions) ~== "list" then captions := [captions]
+   if type(labels) ~== "list" then labels := ([\labels] | [])
+   if type(defaults) ~== "list" then defaults := ([\defaults] | [])
+   if type(widths) ~== "list" then widths := ([\widths] | [default_width])
+   if type(buttons) ~== "list" then buttons := [buttons]
+
+   default_button := buttons[index] 		# null if out of bounds
+   default_width := widths[-1] | FieldWidth
+
+   maxl := 0
+   every maxl <:= *(labels | defaults | widths)
+   until *labels = maxl do put(labels, labels[-1] | "")
+   until *defaults = maxl do put(defaults, defaults[-1] | "")
+   until *widths = maxl do put(widths, widths[-1] | 10) 
+
+   id := 0
+
+   label_width := 0
+   every label_width <:= TextWidth(win, !labels)
+   if label_width > 0 then label_width +:= 15
+
+   maxb := 0
+   every maxb <:= TextWidth(win, !buttons)
+   maxb +:= 10
+   maxb <:= ButtonWidth
+
+   lead := WAttrib(win, "leading")
+   pad := 2 * lead
+   cwidth := WAttrib(win, "fwidth")
+
+   dialog := vdialog(captions, labels, buttons)
+
+   maxw := 0
+   every maxw <:= TextWidth(win, !captions)
+
+   y := -lead
+
+   dialog.show_modal()
+   dialog_button := dialog.myanswer
+   dialog_value := []
+   every put(dialog_value, (!(dialog.textfields)).get_contents())
+   return dialog_button
+end
