@@ -16,7 +16,7 @@ $include "guih.icn"
 record undo_rec(undo_type, undo_list, undo_x, undo_y, undoend_x, undoend_y,
 		redo_type, redo_list, redo_x, redo_y, redoend_x, redoend_y)
 
-global clipboard_contents, clipboard_list
+global clipboard_contents, clipboard_list, old_cursor_y, changedlines_set
 
 #
 # A scrollable editable text area.
@@ -99,6 +99,10 @@ class CETL : EditableTextList (
    method handle_cetl_messages(case_name, e, key, shortcut, cetl_cmd, msg)
        case case_name of {
           "cut" | "copy" | "paste" | "undo" | "redo"| "select_all" : {
+              if find("(PF)", ide.CurrentTabItem().label) then {
+                 store_changed_lines(self.cursor_y)
+                 store_changed_lines_events(self.cursor_y ||":"||case_name||"->")
+                 }
               if (found=0) then{
       	         if find(key,image(e)) then{
         	    e:= shortcut
@@ -130,6 +134,10 @@ class CETL : EditableTextList (
               }
            }
           "delete_line" | "delete_left" | "delete_right" : {
+              if find("(PF)", ide.CurrentTabItem().label) then {
+                 store_changed_lines(self.cursor_y)
+                 store_changed_lines_events(self.cursor_y ||":"||case_name||"->")
+                 }
               if (found=0) then{
                  if (idesession.Tidesession[counter-1].CIDE =="on") then{
                     if &shift then idesession.shift_pressed:=1
@@ -365,6 +373,11 @@ class CETL : EditableTextList (
 
       self.EditableTextList.handle_return(e)
       result:=Search_IDESession_Table()
+
+      if find("(PF)", ide.CurrentTabItem().label) then {
+         store_changed_lines(self.cursor_y)
+         store_changed_lines_events(self.cursor_y ||":"||"handle_return"||"->")
+         }
 
       pos:=find(" ",result)
       found:=integer(result[1:pos])
@@ -682,12 +695,37 @@ method get_list_from_clipboard()
    put(l,str)
    return l
 end
+
+method store_changed_lines(lineno)
+   local changedlines_str := "", fileName, projName
+   insert(changedlines_set, lineno)
+   ide.CurrentTabItem().label ? {
+      fileName := tab(find("(PF):"))
+      move(5)
+      projName := tab(0)
+      }
+   updatedsdfilelines [projName||":"||fileName] := changedlines_set
+
+   session.Write("\\updateChangeddLines "||world.nsh_dialog.user_me||" "||projName|| 
+                    " "||fileName||"&"||lineno)
+end
+
+method store_changed_lines_events(change_str)
+
+   ide.CurrentTabItem().label ? {
+      fileName := tab(find("(PF):"))
+      move(5)
+      projName := tab(0)
+      }
+   updatedsdfile_lines_events [projName||":"||fileName] ||:= change_str
+end
+
 #-----------------------
    initially(a[])
       self.EditableTextList.initially()
 
       #clipboard_contents := image(get_systemclipboard().get_content())
-
+      changedlines_set := set()
       self.cursor_x := self.cursor_y := 1
       highlightcolor := "65535,65535,32428"
       autoindent := &null

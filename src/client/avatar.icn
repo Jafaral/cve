@@ -393,10 +393,12 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    method actual_render()
       local S, select_id
       select_id := select3D.selectable("avatar:"||a_name, "on3d_avatar",
-					select3D.LEFT_CLICK, self)      
-					
-       select3D.add_action(select_id, "on3d_avatar_right",
-					select3D.RIGHT_CLICK, self)      
+                                       select3D.LEFT_CLICK, self)      
+
+      select3D.add_action(select_id, "on3d_avatar",
+                          select3D.RIGHT_CLICK, self)      
+      select3D.add_action(select_id, "on3d_avatar_right",
+                          select3D.LEFT_CLICK, self)      
 
       avatarWS := WSection(select_id)
       PushMatrix()
@@ -451,15 +453,30 @@ end
 # 3D selection event handling, click on avatar
 #
 method on3d_avatar()
+   ev := Event()
    world.nsh_dialog.write_to_chat_win("This is: ", image(a_name) )
+   on3d_avatar_right()
 end
 
 method on3d_avatar_right()
-   local m, s, t
-	if \pop3D then{
-	   if \(pop3D.is_open) then  pop3D.dispose()
-	   pop3D := &null
-	}
+   local m, s, t, lbl_img
+   if \pop3D then{
+      if \(pop3D.is_open) then  pop3D.dispose()
+         pop3D := &null
+      }
+$ifdef later
+   if \pop3DP then{
+      if \(pop3DP.is_open) then  pop3DP.dispose()
+         pop3DP := &null
+      }
+   if \pop3DF then{
+      if \(pop3DF.is_open) then  pop3DP.dispose()
+         pop3DF := &null
+      }
+$endif
+
+   # get the avatar projects' list
+   session.Write("\\memberProjectsList "||a_name||" "||view.user_me)
 
    /pop3D := PopupMenu3D()
    pop3D.is_ready := 1
@@ -478,7 +495,9 @@ method on3d_avatar_right()
    pop3D.add_menu_item("History ", self, "on_menu_history" )
    pop3D.add_menu_item("Active Quests ", self, "on_menu_active_quests" )
    pop3D.add_menu_item("Completed Quests ", self, "on_menu_completed_quests" )
-   
+   pop3D.add_separator()
+   lbl_img := "" #editorimgs("file")
+   pop3D.add_menu_item("Project Activity", self, "on_avat_project_activity",lbl_img)
 end
 
 method on_menu_tell(e)
@@ -499,6 +518,38 @@ end
 method on_menu_history(e)
    #world.nsh_dialog.write_to_chat_win("\\history " || a_name )
    session.Write("\\history " || a_name)
+end
+
+method on_avat_project_activity(ev)
+   local m, s, t, lbl_img
+
+   if \pop3D then{
+      if \(pop3D.is_open) then  pop3D.dispose()
+         pop3D := &null
+       }
+
+   # get the avatar projects' list
+   session.Write("\\memberProjectsList "||a_name||" "||view.user_me)
+
+   pop3DP := PopupMenu3D()
+   pop3DP.is_ready := 1
+
+   every u := !member_proj_set do {
+      if u ~== "" then {
+         pop3DP.add_menu_item(u, self, "on_selected_project_activity","")
+         }
+      }
+
+#   session.Write("\\getAccessedProjFiles "||view.user_me||" "||
+#      "ICIProject"||" "||a_name)
+end
+
+method on_selected_project_activity(ev)
+   local u, lbl_img
+
+   active_projName := trim((ev.get_source()).label, " ", 0)
+   session.Write("\\getAccessedProjFiles "||view.user_me||" "||
+      active_projName||" "||a_name)
 end
 
 #
@@ -1807,9 +1858,21 @@ end
 #
 class AvatarInventory(
    quest_done_table,    # key : npc name || ":" || quest title,  value : quest reward
-   quest_active_table   # key : npc name || ":" || quest title,  value : quest object
+   quest_active_table,   # key : npc name || ":" || quest title,  value : quest object
+   pending_inv_table
    )
    
+   method add_new_pinv(pinv)
+      local k
+      pending_inv_table[pinv.pid] := pinv
+    
+      # update the pending label counter to reflect the new added pinv
+      view.pendings_btn.set_label("Pendings("||*pending_inv_table ||")")
+      world.nsh_dialog.write_to_chat_win(
+      " a new pending invitation was added successfully to your inventory!" )
+      return
+   end
+
    method add_new_quest(npc_name, quest)
       local k
       k := npc_name || ":" ||quest.title
@@ -1877,4 +1940,5 @@ class AvatarInventory(
    initially
       quest_done_table := table(0)
       quest_active_table := table()
+      pending_inv_table := table()
 end # class AvatarInventory

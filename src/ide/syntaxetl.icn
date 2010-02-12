@@ -56,6 +56,7 @@ class SyntaxETL : EditableTextList(
         }
       # Reparse code when the cursor moves in the Y axis
       ReparseCode()
+#      set_line_color_table()
    end
 
    method handle_event(e)
@@ -197,6 +198,37 @@ class SyntaxETL : EditableTextList(
       return
    end
 
+   method set_line_color_table()
+      local str, line, userID, lines_str, line_num, ma_file := set()
+      members_accessed_file := []
+      line_color_table := table("pale greyish white")
+      if \active_projName &
+         \active_fileName then
+         str := changed_file_line_Table[active_projName||":"||         
+            active_fileName]
+
+      if \active_projName &
+         \active_fileName then
+      \str ? {
+         while not(pos(0)) do {
+            line := tab(find("&"))
+            move(1)
+            line ? {
+               line_num := integer(tab(find(":")))
+               move(1)
+               userID := tab(0)
+
+               line_color_table [line_num] := 
+                  membersColorTable[active_projName||":"||userID]
+               insert(ma_file, userID)
+               lines_str := tab(0)
+               }
+            }
+         }
+
+      every put(members_accessed_file, !ma_file)
+   end
+
    method draw_line(xp, yp, i, rev)
       local si, s, off, off1, off2, v, r, fh, asc, desc, line_off
 
@@ -209,13 +241,22 @@ class SyntaxETL : EditableTextList(
 
       left_string(self.cbwin, xp, yp, detab(s, self.tab_width + 1))
 
-      Fg(self.cbwin, "pale greyish white")  #rectangle color
+      set_line_color_table()
+
+      #if i = 5 then
+      #   Fg(self.cbwin, "pale greyish white")  #rectangle color
+      #else 
+
+      Fg(self.cbwin, line_color_table[i])  #rectangle color
+
       yp2 :=  yp + ((asc - desc)/2) - asc
 
       line_off := TextWidth(cwin,detab(*contents, self.tab_width + 1))+3
 
       FillRectangle(self.cbwin, xp - line_off, yp2, line_off, fh)#rectangle pos
+
       Fg(self.cbwin, "weak greyish blue")#line_num color
+
       #line_num pos
       left_string(self.cbwin, xp - TextWidth(self.cwin, detab(i, self.tab_width + 1)) - 3 , yp, i)
 

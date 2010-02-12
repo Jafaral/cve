@@ -8,9 +8,12 @@ UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	cSceneGr.u dispatch.u subwin3d.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	version.u mapimage.u penguin.u dog.u \
-	questdlg.u  questinvitationdlg.u datopen.u
+	questdlg.u  questinvitationdlg.u datopen.u \
+	../groups.u ../pendingsdlg.u ../forwarddlg.u projects.u newsfeed.u
 
-SHARED=	../SceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../cmdhelp.u
+SHARED=	../SceneGraph.u ../utilities.u ../services.u ../fileTransfer.u \
+	../logger.u ../commands.u ../portHandler.u ../cmdhelp.u ../groups.u \
+	../pendingsdlg.u ../forwarddlg.u projects.u   newsfeed.u
 
 IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 	../ide/cetl.u ../ide/projeditor.u ../ide/templates.u \
@@ -33,7 +36,8 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	cSceneGr.icn dispatch.icn subwin3d.icn ../SceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
-	CourseTabItem.icn questdlg.icn questinvitationdlg.icn
+	CourseTabItem.icn questdlg.icn questinvitationdlg.icn ../groups.icn \
+	../pendingsdlg.icn ../forwarddlg.icn projects.icn newsfeed.icn
 
 exes: shared model npc ide nsh.cmd cve
 
@@ -83,7 +87,8 @@ cve.u: cve.icn
 voip.u: voip.icn
 	$(UC) -c -u voip.icn
 
-nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u questdlg.u
+nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u \
+	questdlg.u projects.u  newsfeed.u
 	$(UC) -c -u -DNSH nshdlg
 
 ProjectMenubar.u: ProjectMenubar.icn 
@@ -142,6 +147,12 @@ penguin.u: penguin.icn
 
 penguin.icn:
 	cvs update penguin.icn
+
+projects.u: projects.icn
+	$(UC) -c -u projects
+
+newsfeed.u: newsfeed.icn 
+	$(UC) -c -u newsfeed
 
 zip:
 	zip cve-client.zip $(SRC) makefile cve.icn

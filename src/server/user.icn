@@ -18,6 +18,7 @@ $define ACTIVEQUESTS_DIR "active"
 $define COMPLETEDQUESTS_DIR "completed"
 
 record npc_quest ( npc_name ,title, score, qtime, qdate, url)
+record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
 
 class User(name,
 	   position,
@@ -40,7 +41,9 @@ class User(name,
 	   afk_duration,	# afk time since login
 	   afk_duration_total,	# afk time since account creation
 	   time_in_cve_total,	# time spent in the cve since account creation
-	   activity_status
+	   activity_status,
+	   pending_inv_table,
+           project_access_time
            )
 
    #
@@ -511,7 +514,8 @@ class User(name,
    
    method init_login()
       isLoggedIn := 1
-      login_time_stamp := &now   
+      login_time_stamp := &now
+      project_access_time := &now   
    end
    
    method set_afk()      
@@ -553,7 +557,7 @@ class User(name,
 	 }
    end
    
-   method get_activity_status()
+   method get_activity_status(is_owner_icon)
       if is_afk() & is_status("Online") then 
 	 return "Away"
       else
@@ -606,7 +610,64 @@ class User(name,
 	 write(" It seems this is the first time to create summary for ", name)
 
    end
-   
+
+   method load_pending_inv()
+      local line, fin, pinv #uname, psubject, ppriority, ptime, pcomment
+      # open the pending invitations file and get the data
+      if fin := open(USER_GLOBALPATH||PS||name||PS|| "pending_inv.log", "r") then {
+	 while line := read(fin) do {
+	    if line=="" then next
+	    if line=="INVPENDING_BEGIN" then
+	       ((line := read(fin)) | break)
+	    else
+	       break
+
+	    pinv := pending_invitation()
+
+	    line ? {
+    	       pinv.pid :=tab(upto(','))
+	       =", "
+	       pinv.uname :=tab(upto(','))
+	       =", "
+	       pinv.psubject := tab(upto(','))
+	       =", "
+	       pinv.ppriority := tab(upto(','))
+	       =", "
+	       pinv.pdate := tab(0)
+	       } # line
+	    pending_inv_table[pinv.pid] := pinv
+	       pinv.pcomment := ""
+	       while line:=read(fin) do{
+	          if line == "INVPENDING_END" then break
+	          pinv.pcomment ||:= line
+	          } #while
+
+	    }# while
+	 close(fin)
+	 }
+      else
+	 write(" No pending invitation file was found ", name)
+
+   end
+
+   method save_pending_inv()
+      local fout, pinv
+      if fout := open(USER_GLOBALPATH||PS||name||PS|| "pending_inv.log", "w") then{
+         every pinv := !pending_inv_table do{
+            write(fout, "INVPENDING_BEGIN")
+            write(fout, pinv.pid,", ",
+            		pinv.uname,", ",
+                        pinv.psubject,", ",
+                        pinv.ppriority,", ",
+                        pinv.pdate)
+            write(fout, pinv.pcomment)
+            write(fout, "INVPENDING_END")
+           }# every
+         }# if
+      else
+         write("can't create new file")
+   end
+
    method seconds_to_clock(t)
       local s , m , h
       s := t % 60
@@ -666,6 +727,7 @@ class User(name,
       time_in_cve_total := 0
       logins_count := 1 
       groups := table()
+      pending_inv_table:=table()
       position := IgnoreList := list()
       def_cmd := def_user := def_group := ""
       user_db := USER_DB
@@ -679,6 +741,7 @@ class User(name,
       VoicePort := 5000
       user_type := \type_in | "user"
       quests_path := USER_GLOBALPATH ||PS|| name ||PS|| INVENTORY_DIR ||PS|| QUESTS_DIR ||PS
-      load_active_quests()      
+      load_active_quests()
+      load_pending_inv()      
 end
 

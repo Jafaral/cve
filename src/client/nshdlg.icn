@@ -15,9 +15,49 @@ $include "../defaults.icn"
 
 global idesession,ide, maxtime, projectCreated,
        projectOpened, fileOpened, view, mynsh, projMenu, hostuser,
-       onlineusers_lst, showonline_checked, is_standalone, selected_user
+       onlineusers_lst, showonline_checked, is_standalone, selected_user,
+       selected_group, ici_groups, ici_newsfeed, new3dTab, initpath,
+       onlineusers_num, 
+       allusers_num, groups_num, interestgroups_num, projectdlg,
+       ici_pendings, fwrddlg, newsfeed, pendings_tbl, n_username,
+       allprojlst, selectedProjFileID, project_access_time, file_access_time,
+       projActivitylst, memberActivitylst, projMembersSet, active_projName
 
-class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, user_status_ddl, avatar_status_ticker, image_6)
+global sdprojfilesSet,     # Set to store opened software development file
+       updatedsdfilelines, # Table to store the changed file lines
+                           # the key is "fileName:projName"
+       updatedsdfile_lines_events, # Table to store the changed file lines 
+                                   # and events as string, the key is 
+                                   # "fileName:projName"
+       member_proj_set,   # set to store the selected member projects' names
+       ActivityEditBox,
+       activity_tabset,
+       general_tab, member_tab, 
+       all_activities_txtlst, 
+       general_info_txtlst,
+       currentlyworking_txtlst,
+       mostactive_txtlst, 
+       otherinfo_txtlst,
+       activity_border2,
+       general_info2_txtlst,
+       fileschanged_txtlst,
+       currentlyworking2_txtlst,
+       file2changed2_txtlst, 
+       otherinfo2_txtlst,
+       proj_members_lst,
+       sdp_flag,
+       cwfiles_set, addedfiles_set, # store files users currently working on
+       accessedfiles_set,            # accessed, and added
+       membersColorTable,             # stor the user specified color
+                                     # key is "projName:userID"
+       changed_file_line_Table,
+       line_color_table,
+       members_accessed_file,        # list to store members accessed
+                                    # a specific file
+       userhaveColor
+
+
+class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2)
 
    method eye(i:0)
    static oldx, oldy, oldz, oldlx, oldly, oldlz, tm
@@ -101,7 +141,6 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       teleport(rx,r.y,rz)
    end
 
-   
    #
    # It seems like this function is not being used anymore. 
    # original name "move()". renamed on May/27/2009 to "cam_move()"
@@ -202,7 +241,10 @@ end
    end
 
    method init_dialog()
-      local dw, dh, ww, wh, xpos, ypos, idesession_lbl, users_lbl, fin, no_reset
+      local dw, dh, ww, wh, xpos, ypos, 
+      idesession_lbl, users_lbl, groups_lbl, projects_lbl, newsfeed_lbl,
+      fin, no_reset
+
       view_3d := VCSC_tab.children[1]
       view_3d.set_label(MODEL_NAME)
       image_2.set_filename(DAT || "/images/logo.gif")
@@ -229,7 +271,10 @@ end
       tabs_num:=0
       users_guide_file:=0
       commands_file:=0
-      
+
+      openedprojfileTable := table() #store the opened file 
+                                     #associated with the project
+
       if &fail & fin := open ("dat"||PS||"last_session.ini") then{
 	 if (xpos := read(fin) & ypos := read(fin) &
 	     ww := read(fin) & wh := read(fin) ) then{
@@ -260,15 +305,27 @@ end
       if (world.userId == "guest") & / (world.password) then {
 	  gui::dispatcher.do_netline("\\dynstate NOUPDATE")
       }
+
 #Initialize Session Tree and Users Tree
       idesession_lbl:=Node("label=IDE Session")
       ide_session_tree.set_root_node(idesession_lbl)
       users_lbl := Node("label=Users")
       users_tree.set_root_node(users_lbl)
+      groups_lbl := Node("label=SCI Groups")
+      groups_tree.set_root_node(groups_lbl)
+      projects_lbl := Node("label=Projects")
+      projects_tree.set_root_node(projects_lbl)
+      newsfeed_lbl := Node("label=Feeds")
+      newsfeed_tree.set_root_node(newsfeed_lbl)
 
+#Groups/newsFedd Creation on Login
+      #ici_groups.on_login_groups_creation()
+      ici_newsfeed.on_login_newsfeed_creation()
+      groups_num := 0  # number of all available groups
+      interestgroups_num := 0  # number of all SIGs
       onlineusers_lst := []
-      
-      avatar_status_ticker := Ticker()      
+      allprojlst := []
+      avatar_status_ticker := Ticker()
    end
 
    method on_br(ev)
@@ -574,25 +631,20 @@ end
    #
    # Received lock request to the owner from a user
    #
-   method Received_IDE_Lock_Request(args)
+   method Received_IDE_Lock_Request(args, flag)
       local index,user,pos,file_name,oldwindow
       pos:=find(" ",args)
       user:=args[1:pos]
       index:=integer(args[pos+1:0])
       file_name:=idesession.Tidesession[index].IDEFile
-      oldwindow := &window
-      &window := &null
-         if TextDialog(user ||
-	 	       " is asking permission to start editing the "||
-                       file_name||" collaborative file.")=="Okay" then {
-            idesession.Change_IDE_Owner(user,index)
-            session.Write("\\CETLLockTransfer "||user||" "||index)
-            }
-         else { 
-            session.Write("\\tell "||user||
-                          " sorry, i'm still working on that file ")
-            }
-      &window := oldwindow
+      if flag == 1 then {
+         idesession.Change_IDE_Owner(user,index)
+         session.Write("\\CETLLockTransfer "||user||" "||index)
+         }
+      else { 
+         session.Write("\\tell "||user||
+                       " sorry, i'm still working on that file ")
+         }
    end
    #
    # Get Lock button
@@ -682,7 +734,20 @@ end
    # delete users logged out from the usersDisplayList
    #
    method delete_user_usertab(user)
-      session.deluser(user)
+      local i, found
+
+      i := 1
+      found := 0
+      while (i <= *session.usersList) & (found = 0) do {
+         if session.usersList[i] == user then {
+            found := 1
+            }
+         i +:= 1
+         }
+      #usersDisplayList.set_contents(session.usersList)
+      delete(session.usersList,i-1)
+      # The above code will be replaced with the following statement
+      # session.deluser(user)
    end
    
    #
@@ -691,7 +756,8 @@ end
    #
    method add_user_usertab(user)
       # missing intelligence here, don't put them on the list if they are on it
-      session.adduser(user)
+
+      session.adduser(user)  # put(session.usersList,user)
       view.all_users()
       if / (session.WhoIsUpList) then {
          stop()
@@ -714,7 +780,7 @@ end
    # 4-Check if the fg = "light yellow"; means a session is already exist
    # if theres no session between the two users, invitation will be send
    #
-   method on_user_invitation_btn(ev, user_name, file_name)
+   method on_user_invitation_btn(ev, user_name, file_name, sdp_flag)
       local index, found,
         edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
       hostuser := user_me
@@ -724,44 +790,42 @@ end
      \selected_user | fail 
      user_name := selected_user
      if (\user_name)&(user_name~==user_me) then { #user didn't choose himself
-              if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
-               view.write_to_chat_win("Please Choose a file tab")
-               }
-            else {# It is file Tab
-                 edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
-                 attrib:=edit_box_attribute[1]
-                 msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
-                 attrib1:=msg_box_attribute[1]
+     if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
+        view.write_to_chat_win("Please Choose a file tab")
+        }
+     else {# It is file Tab
+        edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
+        attrib:=edit_box_attribute[1]
+        msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
+        attrib1:=msg_box_attribute[1]
 
-               /file_name:=VCSC_tab.get_which_one().label
-               found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
-                 if find("light yellow",attrib) &
-                  find("light yellow",attrib1) then{#send events only to the yellow
-                  is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)
-                  #check if session already exist between these users
-                  if (found=0) &(is_owner=1) then {
-                     hostuser := user_me
-                     idesession.Invite_to_IDE(user_name,file_name,hostuser) 
-                       }# end if
-                  if found=1 then{
-                     view.write_to_chat_win(" You already have IDE session with " || user_name )
-                     }
-                  if is_owner=0 then{
-                     view.write_to_chat_win(" Sorry you are not the owner of the file " || file_name )
-                     }
-                  }
-               else {#white backround send invite without check ,also will save the EditBox
-                  hostuser := user_me
-                  idesession.Invite_to_IDE(user_name,file_name,hostuser) 
-                  }
-                  #}write("2 Invitwrite("2 Invitation counter is   --ation counter is   --
-               }# end else
-            } # end if
-         else {
-            view.write_to_chat_win(" Please select user other than yourself " )
-            }
+        /file_name:=VCSC_tab.get_which_one().label
+        found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
+        if find("light yellow",attrib) &
+           find("light yellow",attrib1) then {#send events only to the yellow
+           is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)
+           #check if session already exist between these users
+           if (found=0) &(is_owner=1) then {
+              hostuser := user_me
+              idesession.Invite_to_IDE(user_name, file_name, hostuser, sdp_flag)
+              }# end if
+           if found=1 then {
+              view.write_to_chat_win(" You already have IDE session with " || user_name )
+              }
+           if is_owner=0 then {
+              view.write_to_chat_win(" Sorry you are not the owner of the file " || file_name )
+              }
+           }
+        else {#white backround send invite without check ,also will save the EditBox
+           hostuser := user_me
+           idesession.Invite_to_IDE(user_name, file_name, hostuser, sdp_flag)
+           }
+        } # end else
+        } # end if
+     else {
+        view.write_to_chat_win(" Please select user other than yourself " )
+        }
    end
-
    #
    # Remove * from the owner, because he is not the owner anymore
    #
@@ -793,11 +857,11 @@ end
    #
    # Search IDE tree for specific node label
    #
-   method Search_Tree(file_name,root)          
+   method Search_Tree(file_name,root)
       local found:=0,j:=1
 
       while (j<=*root.subnodes) &(found=0) do{
-         if root.subnodes[j].label ==file_name then
+         if root.subnodes[j].label == file_name then
             found:=1
          j:=j+1
          }#end while
@@ -849,7 +913,7 @@ end
          r2:=ide_session_tree.get_root_node()
          root:=Search_Tree(file_name,r2)
          }
-      else if(found>1)&(user_me ~== master) then { #tree is not there
+      else if(\found>1)&(user_me ~== master) then { #tree is not there
          root:=Node("label="||file_name)
          r.add(root)
          Create_Session_SubTree(found-10,root,user)
@@ -890,7 +954,8 @@ end
       local i
 
       every i:=1 to *Luser do {
-         session.Write("\\CETLSendUser " || Luser[i]||" "||user_me||" "||index_counter) 
+         session.Write("\\CETLSendUser " || Luser[i]||" "||user_me||" "||
+                       index_counter)
          }
    end
    #
@@ -916,12 +981,12 @@ end
 
       r:=ide_session_tree.get_root_node()
       if file_or_user=1 then {#Remove the file from the tree
-         root:=Search_Tree(file_name,r)          
+         root:=Search_Tree(file_name,r)
          r.delete_node(root)
          }
       else {#Remove the user from the tree
-         root:=Search_Tree(file_name,r)          
-         r2:=Search_Tree(user,root)          
+         root:=Search_Tree(file_name,r)
+         r2:=Search_Tree(user,root)
          root.delete_node(r2)
          }
       ide_session_tree.expand()
@@ -957,39 +1022,40 @@ end
    # CETL_New 
    # Create a new tab in the reciever client
    # but ask user before openning the tab
-   method CETL_New(args)
+   method CETL_New(args, flag)
       local user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
-            Addcounter,found,str_users,Luser,gender,msg,msg_contents
+         Addcounter,found,str_users,Luser,gender,msg,msg_contents, sdp_flag,
+         mbox, ebox
 
-       args ? {
-          user := tab(find(" "))
-          &pos +:= 1
-          index_counter := integer(tab(find(" ")))
-          &pos +:= 1
-          slave := tab(find(" "))
-          &pos +:= 1
-          file_name := tab(find("|"))
-          &pos +:= 1
-          file_contents:= "\x1e"||tab(find("@@"))
-          &pos +:= 2
-          msg_contents:= "\x1e"||tab(find("$$"))
-          &pos +:= 2
-          hostuser:= "\x1e"||tab(find("\x1f"))
-          &pos +:= 1
-          Addcounter:= integer(tab(find(" ")))
-          &pos +:= 1
-          str_users:= tab(0)
-          }
+      args ? {
+         user := tab(find(" "))
+         &pos +:= 1
+         index_counter := integer(tab(find(" ")))
+         &pos +:= 1
+         slave := tab(find(" "))
+         &pos +:= 1
+         file_name := tab(find("|"))
+         &pos +:= 1
+         file_contents := tab(find("@@"))
+         &pos +:= 2
+         msg_contents := tab(find("$$"))
+         &pos +:= 2
+         hostuser:= tab(find("$$"))
+         &pos +:= 2
+         Addcounter:= integer(tab(find(" ")))
+         &pos +:= 1
+         str_users:= tab(find(" "))
+         &pos +:= 1
+         sdp_flag := integer(tab(0))
+         }
 
       idesession.CETL_SetFileContents(file_contents)
       idesession.CETL_SetMsgBoxContents(msg_contents, 0)
-      oldwindow := &window
-      &window := &null
-         gender:=Check_Gender(user)
-         if gender == "his" then msg:="him" else msg:="her"
-         if TextDialog(user ||
-                       " wants you to assist "||msg||" with "||gender||
-                       " "||file_name)=="Okay" then {
+#      oldwindow := &window
+#      &window := &null
+#         gender:=Check_Gender(user)
+#         if gender == "his" then msg:="him" else msg:="her"
+         if flag == 1 then {
             found:=idesession.Check_Session(slave,file_name,index_counter,2)
             if found~=0 then{
                view.write_to_chat_win(" You have a file with the name "||
@@ -1002,11 +1068,17 @@ end
                }
             else {
                if ide_file_contents ==="Empty" then {
+                  #if sdp_flag = 1 then
+                  #   projectdlg.sdproject_tabitem(,1,file_name,"")
+                  #else 
                   ide.new_tabitem(,1,file_name,"")
                   MsgBox1.set_contents([" "])
                   }
                else {
-                  ide.new_tabitem(,1,file_name,ide_file_contents)
+                  #if sdp_flag = 1 then
+                  #   projectdlg.sdproject_tabitem(,1,file_name|"test",ide_file_contents)
+                  #else 
+                  ide.new_tabitem(,1,file_name|"test",ide_file_contents)
                   MsgBox1.set_contents(ide_msgbox_contents)
                   }
                # If we have list of users already in the collaboration
@@ -1020,9 +1092,18 @@ end
                Create_Session_Tree(user,slave,user_me,file_name,found)
 
                session.Write("\\CETLaccept " || user||" "||index_counter||
-                             " "||file_name||" "||slave) 
+                             " "||file_name||" "||slave||" "||\sdp_flag) 
                session.Write("\\tell "||user || 
                              " is accepted to start the collaborative IDE")
+               session.Write("\\addFeed "||user_me||
+                  " is started a collaborative editing session with "||
+                  hostuser||"."||"@@"||0||" "||"Session:"||file_name)
+               session.Write("\\writeToWall "||user_me||
+                  " is started a collaborative editing session with  "||
+                  hostuser||".")
+               session.Write("\\writeToWall "||hostuser||
+                  " is started a collaborative editing session with  "||
+                  user_me||".")
                }
             }
          else {
@@ -1032,7 +1113,7 @@ end
                              index_counter-1) #reduce global counter
                }
             }
-      &window := oldwindow
+#      &window := oldwindow
    end
    #--------------------------------------------------------------------#
    #---------------------# End Collabortive IDE #-----------------------#
@@ -1266,7 +1347,7 @@ end
 
    method editor_tab()
       local editor:="yes"
-      if (VCSC_tab.get_which_one()).label===MODEL_NAME then {
+      if (VCSC_tab.get_which_one()).label===(MODEL_NAME | "Map") then {
          write_to_chat_win("operation not allowed during the 3D mode.")
          editor:="no"
          }
@@ -1330,6 +1411,22 @@ end
       if (ClassTabSet.get_which_one()).label === ("Users"|"IDE Users") then
          who_users()
    end
+
+   method showhistory_dlg(h_info[])
+      local oldwindow, history_info := ""
+      history_info ||:= !h_info
+      oldwindow := &window
+      &window := &null
+
+      if TextDialog([history_info, "\n"] )=="Okay" then {
+         dispose()
+         }
+      &window := oldwindow
+   end
+
+################################################
+#                                              #
+################################################
 
    method who_users()
       #if \session.IDESession then {
@@ -1458,12 +1555,13 @@ $endif
    end
 
    method on_users_tree(ev)
+      selected_node := "user"
       if ev.get_param() = -4 then
          selected_user := users_tree.object_get_cursor().get_label()
 
       if ev.get_param() = -6 then {
          selected_user := users_tree.object_get_cursor().get_label()
-         users_popup_menu()
+         ici_groups.users_popup_menu() #users_popup_menu()
          }
    end
    #
@@ -1615,26 +1713,26 @@ $endif
    method on_invite_to_new_ide_session(ev)
       if not find("New Session",(ev.get_source()).label) then
          filename:= (ev.get_source()).label
-      username := (\users_tree.object_get_selections()[1]).get_label()
+      n_username := (\users_tree.object_get_selections()[1]).get_label()
       if find("New Session",(ev.get_source()).label) then
          uide.handle_openfile(ev)
-      on_user_invitation_btn(ev, username, filename)
+      on_user_invitation_btn(ev, n_username, filename)
    end
    #
    # Invite user to join an existing collaboration session
    #
    method on_invite_to_existing_ide_session(ev)
-      username := (\users_tree.object_get_selections()[1]).get_label()
+      n_username := (\users_tree.object_get_selections()[1]).get_label()
       filename:= (ev.get_source()).label
-      on_user_invitation_btn(ev, username,)
+      on_user_invitation_btn(ev, n_username,)
    end
    #
    # Invite user to join an existing collaboration session
    #
    method on_invite_user_to_existing_ide_session(ev)
       filename := (\ide_session_tree.object_get_selections()[1]).get_label()
-      username := (ev.get_source()).label
-      on_user_invitation_btn(ev, username, filename)
+      n_username := (ev.get_source()).label
+      on_user_invitation_btn(ev, n_username, filename)
    end
 
    #
@@ -1741,6 +1839,37 @@ $endif
         idesession_popup_menu()
   end
 
+  method on_groups_tree(ev)
+     selected_node := "group"
+     selected_group := groups_tree.object_get_cursor().get_label()
+     if ev.get_param() = -6 then
+        ici_groups.groups_popup_menu()
+  end
+
+  method on_projects_tree(ev)
+     local projName
+     selectedProjFileID := 1
+     if ev.get_param() = -6 then
+        projectdlg.project_popup_menu()
+     else {
+        active_projName := (\projects_tree.object_get_selections()[1]).get_label()
+        if \active_projName then {
+           session.Write("\\membersColorList "||view.user_me||
+                         " "||active_projName)
+           }
+        session.Write("\\projMembersLst "||user_me||" "||\active_projName)
+        }
+  end
+
+  method on_pendings_btn(ev)
+     ici_pendings.show_modal()
+  end
+
+  method on_newsfeed_tree(ev)
+     if ev.get_param() = -6 then
+        ici_newsfeed.newsfeed_popup()
+  end
+
   method setup()
     local View_3D_overlay_item, border_14, class_browser_tab_item, users_tab_item, view_3d
     self.set_attribs("size=950,700", "resize=on", "label=CVE", "bg=very light whitish gray")
@@ -1788,7 +1917,7 @@ $endif
     class_browser_tab_item.add(FileBrowser)
     ClassTabSet.add(class_browser_tab_item)
     users_tab_item := TabItem()
-    users_tab_item.set_label("Users")
+    users_tab_item.set_label("Activity")
     usersDisplayList := TextList()
     usersDisplayList.set_pos(70, 144)
     usersDisplayList.set_size("46", "52")
@@ -1840,8 +1969,20 @@ $endif
     files_label.set_internal_alignment("l")
     files_label.set_label("Session Files")
     users_tab_item.add(files_label)
+    activity_mini_tabset := TabSet()
+    activity_mini_tabset.set_pos("2%", "31%")
+    activity_mini_tabset.set_size("96%", "68%")
+    mini_users_tab := TabItem()
+    mini_users_tab.set_label("Users")
+    user_status_ddl := List()
+    user_status_ddl.set_pos("94", "1")
+    user_status_ddl.set_size("100", "16")
+    user_status_ddl.set_attribs("font=serif, 12", "bg=light green")
+    user_status_ddl.connect(self, "on_user_status_ddl", SELECTION_CHANGED_EVENT)
+    user_status_ddl.set_selection_list(["Online", "Away", "Busy", "Offline"])
+    mini_users_tab.add(user_status_ddl)
     showonline_chkbx := CheckBox()
-    showonline_chkbx.set_pos("2%", "30%")
+    showonline_chkbx.set_pos("1", "1")
     showonline_chkbx.set_size("90", "16")
     showonline_chkbx.set_draw_border()
     showonline_chkbx.set_attribs("font=serif, bold, 12", "bg=very light whitish blue")
@@ -1849,22 +1990,40 @@ $endif
     showonline_chkbx.set_toggles()
     showonline_chkbx.set_is_checked()
     showonline_chkbx.set_label("Show Offline")
-    users_tab_item.add(showonline_chkbx)
-    user_status_ddl := List()
-    user_status_ddl.set_pos("94", "30%")
-    user_status_ddl.set_size("100", "16")
-    user_status_ddl.set_attribs("font=serif, 12", "bg=light green")
-    user_status_ddl.connect(self, "on_user_status_ddl", SELECTION_CHANGED_EVENT)
-    user_status_ddl.set_selection_list(["Online", "Away", "Busy", "Offline"])
-    users_tab_item.add(user_status_ddl)
+    mini_users_tab.add(showonline_chkbx)
     users_tree := Tree()
-    users_tree.set_pos("2%", "30%+18")
-    users_tree.set_size("96%", "64%")
+    users_tree.set_pos("1", "17")
+    users_tree.set_size("100%-2", "100%-18")
     users_tree.set_draw_border()
     users_tree.set_attribs("bg=white")
     users_tree.connect(self, "on_users_tree", MOUSE_RELEASE_EVENT)
     users_tree.set_select_one()
-    users_tab_item.add(users_tree)
+    mini_users_tab.add(users_tree)
+    activity_mini_tabset.add(mini_users_tab)
+    mini_groups_tab := TabItem()
+    mini_groups_tab.set_label("Groups")
+    groups_tree := Tree()
+    groups_tree.set_pos("1", "1")
+    groups_tree.set_size("100%-2", "100%-2")
+    groups_tree.set_draw_border()
+    groups_tree.set_attribs("bg=white")
+    groups_tree.connect(self, "on_groups_tree", MOUSE_RELEASE_EVENT)
+    groups_tree.set_select_one()
+    mini_groups_tab.add(groups_tree)
+    activity_mini_tabset.add(mini_groups_tab)
+    mini_projects_tab := TabItem()
+    mini_projects_tab.set_label("Projects")
+    projects_tree := Tree()
+    projects_tree.set_pos("1", "1")
+    projects_tree.set_size("100%-2", "100%-2")
+    projects_tree.set_draw_border()
+    projects_tree.set_attribs("bg=white")
+    projects_tree.connect(self, "on_projects_tree", MOUSE_RELEASE_EVENT)
+    projects_tree.set_select_one()
+    mini_projects_tab.add(projects_tree)
+    activity_mini_tabset.add(mini_projects_tab)
+    activity_mini_tabset.set_which_one(mini_users_tab)
+    users_tab_item.add(activity_mini_tabset)
     ClassTabSet.add(users_tab_item)
     inventory_tab_item := TabItem()
     inventory_tab_item.set_label("Inventory")
@@ -1985,7 +2144,18 @@ $endif
     label_20.set_label("Forum")
     online_courses.add(label_20)
     ClassTabSet.add(online_courses)
-    ClassTabSet.set_which_one(users_tab_item)
+    newsfeed_tab_item := TabItem()
+    newsfeed_tab_item.set_label("News Feed")
+    newsfeed_tree := Tree()
+    newsfeed_tree.set_pos("2", "2")
+    newsfeed_tree.set_size("100%-4", "100%-4")
+    newsfeed_tree.set_draw_border()
+    newsfeed_tree.set_attribs("bg=white")
+    newsfeed_tree.connect(self, "on_newsfeed_tree", MOUSE_RELEASE_EVENT)
+    newsfeed_tree.set_select_one()
+    newsfeed_tab_item.add(newsfeed_tree)
+    ClassTabSet.add(newsfeed_tab_item)
+    ClassTabSet.set_which_one(newsfeed_tab_item)
     browser.add(ClassTabSet)
     self.add(browser)
     editarea := Border()
@@ -1993,9 +2163,19 @@ $endif
     editarea.set_size("76.9%", "65.45%")
     editarea.set_attribs("resize=on")
     editarea.set_internal_alignment("l")
+
+projActivityTab_Setup()
+
+#    ActivityEditBox := EditableTextList()
+#    ActivityEditBox.set_pos("1%", "1%")
+#    ActivityEditBox.set_size("1", "1")
+#    ActivityEditBox.set_draw_border()
+#    ActivityEditBox.set_attribs("bg=white", "font=serif, 13")
+#    ActivityEditBox.set_contents([""])
+#    editarea.add(ActivityEditBox)
     VCSC_tab := BufferTabSet()
     VCSC_tab.set_pos("1%", "1%")
-    VCSC_tab.set_size("99%", "98%")
+    VCSC_tab.set_size("98%", "98%")
     VCSC_tab.set_attribs("resize=on", "font=serif,17")
     VCSC_tab.connect(self, "on_tab_selection", SELECTION_CHANGED_EVENT)
     view_3d := TabItem()
@@ -2082,8 +2262,205 @@ $endif
     x_button.set_internal_alignment("c", "c")
     x_button.set_scale_up()
     self.add(x_button)
+    pendings_btn := TextButton()
+    pendings_btn.set_pos("100%-84", "100%-20")
+    pendings_btn.set_size("84", "20")
+    pendings_btn.connect(self, "on_pendings_btn", ACTION_EVENT)
+    pendings_btn.clear_toggles()
+    pendings_btn.set_label("Pendings(0)")
+    pendings_btn.set_internal_alignment("c")
+    self.add(pendings_btn)
   end
 
+   method projActivityTab_Setup()
+      local activity_border, label_0, label_1, label_2, label_3, 
+            label_4, label_5, label_6, label_7, label_8, label_9, label_10
+
+      activity_tabset := TabSet()
+      activity_tabset.set_pos("1%", "1%")
+      activity_tabset.set_size("5", "5")
+      activity_tabset.connect(self, "on_activity_tabset", SELECTION_CHANGED_EVENT)
+
+      general_tab := TabItem()
+      general_tab.set_label("General Activity")
+      activity_border := Border()
+      activity_border.set_pos("1", "1")
+      activity_border.set_size("100%-2", "100%-2")
+      activity_border.set_internal_alignment("l")
+
+      label_0 := Label()
+      label_0.set_pos("2", "2")
+      label_0.set_size("100%-4", "5%")
+      label_0.set_attribs("bg=pale gray")
+      label_0.set_internal_alignment("l")
+      label_0.set_label("General Info:")
+      activity_border.add(label_0)
+      general_info_txtlst := TextList()
+      general_info_txtlst.set_pos("2", "5%+2")
+      general_info_txtlst.set_size("100%-4", "15%")
+      general_info_txtlst.set_attribs("bg=white", "font=serif, 13")
+      general_info_txtlst.set_contents([""])
+      activity_border.add(general_info_txtlst)
+
+      label_1 := Label()
+      label_1.set_pos("2", "20%+2")
+      label_1.set_size("100%-4", "5%")
+      label_1.set_attribs("bg=pale gray")
+      label_1.set_internal_alignment("l")
+      label_1.set_label("Currently Working:")
+      activity_border.add(label_1)
+      currentlyworking_txtlst := TextList()
+      currentlyworking_txtlst.set_pos("2", "25%+2")
+      currentlyworking_txtlst.set_size("100%-4", "15%")
+      currentlyworking_txtlst.set_attribs("bg=white", "font=serif, 13")
+      currentlyworking_txtlst.set_contents([""])
+      activity_border.add(currentlyworking_txtlst)
+
+
+      label_2 := Label()
+      label_2.set_pos("2", "40%+2")
+      label_2.set_size("100%-4", "5%")
+      label_2.set_attribs("bg=pale gray")
+      label_2.set_internal_alignment("l")
+      label_2.set_label("All File Activities:")
+      activity_border.add(label_2)
+      all_activities_txtlst := TextList()
+      all_activities_txtlst.set_pos("2", "45%+2")
+      all_activities_txtlst.set_size("100%-4", "15%")
+      all_activities_txtlst.set_attribs("bg=white", "font=serif, 13")
+      all_activities_txtlst.set_contents([""])
+      activity_border.add(all_activities_txtlst)
+
+      label_3 := Label()
+      label_3.set_pos("2", "60%+2")
+      label_3.set_size("100%-4", "5%")
+      label_3.set_attribs("bg=pale gray")
+      label_3.set_internal_alignment("l")
+      label_3.set_label("Most Active Member:")
+      activity_border.add(label_3)
+      mostactive_txtlst := TextList()
+      mostactive_txtlst.set_pos("2", "65%+2")
+      mostactive_txtlst.set_size("100%-4", "15%")
+      mostactive_txtlst.set_attribs("bg=white", "font=serif, 13")
+      mostactive_txtlst.set_contents([""])
+      activity_border.add(mostactive_txtlst)
+
+      label_4 := Label()
+      label_4.set_pos("2", "80%+2")
+      label_4.set_size("100%-4", "5%")
+      label_4.set_attribs("bg=pale gray")
+      label_4.set_internal_alignment("l")
+      label_4.set_label("Other Info:")
+      activity_border.add(label_4)
+      otherinfo_txtlst := TextList()
+      otherinfo_txtlst.set_pos("2", "85%+2")
+      otherinfo_txtlst.set_size("100%-4", "15%-2")
+      otherinfo_txtlst.set_attribs("bg=white", "font=serif, 13")
+      otherinfo_txtlst.set_contents([""])
+      activity_border.add(otherinfo_txtlst)
+
+      general_tab.add(activity_border)
+      activity_tabset.add(general_tab)
+      member_tab := TabItem()
+      member_tab.set_label("Members Activity")
+
+      activity_border2 := Border()
+      activity_border2.set_pos("1", "1")
+      activity_border2.set_size("100%-2", "100%-2")
+      activity_border2.set_internal_alignment("l")
+
+      label_5 := Label()
+      label_5.set_pos("4", "4")
+      label_5.set_size("100%-8", "5%")
+      label_5.set_internal_alignment("l")
+      label_5.set_label("Members Changed The File:")
+      activity_border2.add(label_5)
+
+      proj_members_lst := List()
+      proj_members_lst.set_pos("4", "5%+8")
+      proj_members_lst.set_size("100%-8", "5%")
+      proj_members_lst.connect(self, "on_proj_members_lst", SELECTION_CHANGED_EVENT)
+      proj_members_lst.set_selection_list([""])
+      activity_border2.add(proj_members_lst)
+
+      label_7 := Label()
+      label_7.set_pos("2", "12%")
+      label_7.set_size("100%-4", "5%")
+      label_7.set_attribs("bg=pale gray")
+      label_7.set_internal_alignment("l")
+      label_7.set_label("General Info:")
+      activity_border2.add(label_7)
+      general_info2_txtlst := TextList()
+      general_info2_txtlst.set_pos("2", "17%")
+      general_info2_txtlst.set_size("100%-4", "15%")
+      general_info2_txtlst.set_attribs("bg=white", "font=serif, 13")
+      general_info2_txtlst.set_contents([""])
+      activity_border2.add(general_info2_txtlst)
+
+      label_8 := Label()
+      label_8.set_pos("2", "32%")
+      label_8.set_size("100%-4", "5%")
+      label_8.set_attribs("bg=pale gray")
+      label_8.set_internal_alignment("l")
+      label_8.set_label("Files Changed:")
+      activity_border2.add(label_8)
+      fileschanged_txtlst := TextList()
+      fileschanged_txtlst.set_pos("2", "37%")
+      fileschanged_txtlst.set_size("100%-4", "15%")
+      fileschanged_txtlst.set_attribs("bg=white", "font=serif, 13")
+      fileschanged_txtlst.set_contents([""])
+      activity_border2.add(fileschanged_txtlst)
+
+
+      label_9 := Label()
+      label_9.set_pos("2", "52%")
+      label_9.set_size("100%-4", "5%")
+      label_9.set_attribs("bg=pale gray")
+      label_9.set_internal_alignment("l")
+      label_9.set_label("Currently Working:")
+      activity_border2.add(label_9)
+      currentlyworking2_txtlst := TextList()
+      currentlyworking2_txtlst.set_pos("2", "57%")
+      currentlyworking2_txtlst.set_size("100%-4", "15%")
+      currentlyworking2_txtlst.set_attribs("bg=white", "font=serif, 13")
+      currentlyworking2_txtlst.set_contents([""])
+      activity_border2.add(currentlyworking2_txtlst)
+
+      label_10 := Label()
+      label_10.set_pos("2", "72%")
+      label_10.set_size("100%-4", "5%")
+      label_10.set_attribs("bg=pale gray")
+      label_10.set_internal_alignment("l")
+      label_10.set_label("Most Active Member:")
+      activity_border2.add(label_10)
+      otherinfo2_txtlst := TextList()
+      otherinfo2_txtlst.set_pos("2", "77%+2")
+      otherinfo2_txtlst.set_size("100%-4", "15%")
+      otherinfo2_txtlst.set_attribs("bg=white", "font=serif, 13")
+      otherinfo2_txtlst.set_contents([""])
+      activity_border2.add(otherinfo2_txtlst)
+
+      member_tab.add(activity_border2)
+
+      activity_tabset.add(member_tab)
+      activity_tabset.set_which_one(general_tab)
+      editarea.add(activity_tabset)
+   end
+
+   method on_proj_members_lst()
+      userID := proj_members_lst.selection_list[proj_members_lst.get_selection()]
+      activity_border2.set_attribs("bg="||
+         membersColorTable[active_projName||":"||userID])
+   end
+
+   method on_activity_tabset()
+     ##proj_members_lst.set_selection_list(members_accessed_file)
+      if (activity_tabset.get_which_one()).label === "Members Activity" then {
+         proj_members_lst.set_selection_list(members_accessed_file)
+         }
+       resize()
+       display()
+    end
 initially
    self.Dialog.initially()
    cmds := Commands()
@@ -2093,6 +2470,29 @@ initially
    newJavaProject:=JProject()
    newUProject   :=UProject()
    projMenu:=ProjectMenubar(newJavaProject, newCppProject, newUProject)
+   ici_groups := ICIGroups()
+   ici_pendings := PendingsDlg()
+   fwrddlg := ForwardDlg()
+   ici_newsfeed := ICINewsFeed()
+   projectdlg := Projects()
+   pendings_tbl := table("")
+   sdprojfilesSet := set("")
+   projActivitylst := [""]
+   memberActivitylst := [""]
+   projMembersSet := set()
+   updatedsdfilelines := table("")
+   updatedsdfile_lines_events := table("")
+   membersColorTable := table("")
+   changed_file_line_Table := table("")
+   line_color_table := table("")
+   member_proj_set   := set("")
+
+   cwfiles_set := set()
+   accessedfiles_set := set()
+   addedfiles_set := set()
+
+#   d.show_modal()
+
    Voice := VoIP()
    reset()
 #   teleport_home()
@@ -2102,6 +2502,156 @@ initially
    idesession.dialog:=self
    ide:=IDE()
    mynsh := self
+end
+
+class makeProject : Dialog(friends_chkbox, public_chkbox, 
+      private_chkbox, projName_txt, memColor_txt, permission)
+
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      permission := "Public"
+   end
+
+   method on_private_chkbox(ev)
+      permission := "Private"
+   end
+
+   method on_public_chkbox(ev)
+      permission := "Public"
+   end
+
+   method on_friends_chkbox(ev)
+      permission := "Friends"
+   end
+
+   method on_cancel_btn(ev)
+      self.dispose()
+   end
+
+   method on_make_btn(ev)
+      local projName, projOwner, ownerColor, found := 0, g
+
+      projName := projName_txt.get_contents()
+      projOwner := view.user_me
+      ownerColor := memColor_txt.selection_list[memColor_txt.get_selection()]
+
+      every g := !allprojlst do
+         if g == projName then found := 1
+      if found = 0 then
+         session.Write("\\makeProject "||projName||" "||projOwner||" "||ownerColor||" "||permission)
+      else
+         session.Write("\\say "||projName||
+                             " is already there, try another name")
+      self.dispose()
+   end
+
+   method setup()
+      local cancel_btn, check_box_group_3, main_border, make_btn, permissions, projName_lbl, title_lbl,
+            memColor_lbl
+      self.set_attribs("size=294,235", "font=serif,bold,13", "label=New SD Project", "bg=light gray")
+      title_lbl := Label()
+      title_lbl.set_pos("10", "1")
+      title_lbl.set_size("200", "20")
+      title_lbl.set_internal_alignment("l")
+      title_lbl.set_label("Project Dialogs")
+      self.add(title_lbl)
+
+      memColor_lbl := Label()
+      memColor_lbl.set_pos("10", "26")
+      memColor_lbl.set_size("100", "20")
+      memColor_lbl.set_internal_alignment("l")
+      memColor_lbl.set_label("* Owner color:")
+      self.add(memColor_lbl)
+      #memColor_txt := TextField()
+      #memColor_txt.set_pos("100", "26")
+      #memColor_txt.set_size("150", "27")
+      #memColor_txt.set_draw_border()
+      #memColor_txt.set_contents("")
+      #self.add(memColor_txt)
+
+
+      memColor_txt := EditList()
+      memColor_txt.set_pos("112", "26")
+      memColor_txt.set_size("150", "27")
+      #memColor_txt.connect(self, "on_edit_fontcolor", SELECTION_CHANGED_EVENT)
+      memColor_txt.set_selection_list(["black", "red", "green", "blue", "cyan", "magenta", "yellow", "white"])
+      self.add(memColor_txt)
+
+      projName_lbl := Label()
+      projName_lbl.set_pos("10", "55")
+      projName_lbl.set_size("100", "20")
+      projName_lbl.set_internal_alignment("l")
+      projName_lbl.set_label("* Project name:")
+      self.add(projName_lbl)
+      projName_txt := TextField()
+      projName_txt.set_pos("112", "55")
+      projName_txt.set_size("100", "27")
+      projName_txt.set_draw_border()
+      projName_txt.set_contents("")
+      self.add(projName_txt)
+      main_border := Border()
+      main_border.set_pos("5", "85")
+      main_border.set_size(285, 114)
+      main_border.set_internal_alignment("l")
+      permissions := Label()
+      permissions.set_pos("10", "10")
+      permissions.set_size("90", "20")
+      permissions.set_internal_alignment("l")
+      permissions.set_label("Permissions:")
+      main_border.add(permissions)
+      check_box_group_3 := CheckBoxGroup()
+      private_chkbox := CheckBox()
+      private_chkbox.set_pos("10", "33")
+      private_chkbox.set_size("250", "20")
+      private_chkbox.connect(self, "on_private_chkbox", ACTION_EVENT)
+      private_chkbox.set_toggles()
+      check_box_group_3.add(private_chkbox)
+      check_box_group_3.set_which_one(private_chkbox)
+      private_chkbox.set_label("Private (Groups Members Only)")
+      main_border.add(private_chkbox)
+      public_chkbox := CheckBox()
+      public_chkbox.set_pos("10", "58")
+      public_chkbox.set_size("250", "20")
+      public_chkbox.connect(self, "on_public_chkbox", ACTION_EVENT)
+      public_chkbox.set_toggles()
+      check_box_group_3.add(public_chkbox)
+      public_chkbox.set_label("Public (Community)")
+      main_border.add(public_chkbox)
+      friends_chkbox := CheckBox()
+      friends_chkbox.set_pos("10", "84")
+      friends_chkbox.set_size("250", "20")
+      friends_chkbox.connect(self, "on_friends_chkbox", ACTION_EVENT)
+      friends_chkbox.set_toggles()
+      check_box_group_3.add(friends_chkbox)
+      friends_chkbox.set_label("Friends")
+      main_border.add(friends_chkbox)
+      self.add(main_border)
+      make_btn := TextButton()
+      make_btn.set_pos("60", "205")
+      make_btn.set_size("65", "28")
+      make_btn.connect(self, "on_make_btn", ACTION_EVENT)
+      make_btn.clear_toggles()
+      make_btn.set_label("Make")
+      make_btn.set_internal_alignment("c")
+      self.add(make_btn)
+      cancel_btn := TextButton()
+      cancel_btn.set_pos("135", "205")
+      cancel_btn.set_size("65", "28")
+      cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
+      cancel_btn.clear_toggles()
+      cancel_btn.set_label("Cancel")
+      cancel_btn.set_internal_alignment("c")
+      self.add(cancel_btn)
+   end
+
+   initially()
+      self.Dialog.initially()
 end
 
 
@@ -2352,474 +2902,555 @@ $endif
    end
 
 ### Ivib-v2 layout ##
-#class|Canvas|17|Name Table|table|integer|0|82|string|CurrentActiveRoom
+#class|Canvas|17|Name Table|table|integer|0|83|string|CurrentActiveRoom
 #_list|integer|1|string|CurrentRoom_label|integer|1|string|Dial_btn|int
 #eger|1|string|Local_Off_btn|integer|1|string|Off_btn|integer|1|string|
 #VoiceDisabled_btn|integer|2|string|border|integer|14|string|check_box|
 #integer|4|string|check_box_group|integer|1|string|class_btn|integer|1|
 #string|copy_btn|integer|1|string|courseslist|integer|1|string|custom|i
 #nteger|5|string|cut_btn|integer|1|string|delete_btn|integer|1|string|e
-#dit_list|integer|1|string|editable_text_list|integer|4|string|find_btn
+#dit_list|integer|1|string|editable_text_list|integer|5|string|find_btn
 #|integer|1|string|htoolbar|integer|1|string|icon|integer|5|string|icon
-#_button|integer|12|string|image|integer|6|string|label|integer|26|stri
+#_button|integer|12|string|image|integer|6|string|label|integer|27|stri
 #ng|line|integer|4|string|list|integer|3|string|makeexe_btn|integer|1|s
-#tring|menu|integer|16|string|menu_bar|integer|2|string|menu_separator|
-#integer|1|string|method_btn|integer|1|string|new_btn|integer|2|string|
-#on_Dial_btn|integer|1|string|on_Off_btn|integer|1|string|on_class_btn|
-#integer|1|string|on_copy_btn|integer|1|string|on_courselist|integer|1|
-#string|on_cut_btn|integer|1|string|on_delete_btn|integer|1|string|on_f
-#ind_btn|integer|1|string|on_makeexe_btn|integer|1|string|on_method_btn
-#|integer|1|string|on_new_btn|integer|2|string|on_open_btn|integer|1|st
-#ring|on_paste_btn|integer|4|string|on_phone_btn|integer|1|string|on_pr
-#ocedure_btn|integer|1|string|on_run_btn|integer|1|string|on_save_btn|i
-#nteger|1|string|on_saveas_btn|integer|1|string|on_sound_btn|integer|2|
-#string|on_undo_btn|integer|1|string|on_username|integer|1|string|on_vi
-#ewall_btn|integer|9|string|on_viewfiles_btn|integer|1|string|on_viewfi
-#lesmsgs_btn|integer|1|string|open_btn|integer|1|string|overlay_item|in
-#teger|4|string|overlay_set|integer|2|string|panel|integer|4|string|pas
-#te_btn|integer|4|string|phone_btn|integer|1|string|procedure_btn|integ
-#er|1|string|run_btn|integer|1|string|save_btn|integer|1|string|saveas_
-#btn|integer|1|string|sizer|integer|1|string|sound_btn|integer|2|string
-#|tab_item|integer|11|string|tab_set|integer|2|string|table|integer|1|s
-#tring|text_button|integer|35|string|text_field|integer|1|string|text_l
-#ist|integer|11|string|text_menu_item|integer|45|string|toolbox|integer
-#|2|string|tree|integer|5|string|undo_btn|integer|1|string|username|int
-#eger|1|string|users_label|integer|2|string|viewall_btn|integer|9|strin
-#g|viewfiles_btn|integer|1|string|viewfilesmsgs_btn|integer|1|SuperClas
-#s Name|string|Dialog|Import Name|string|gui|Button Groups|class|Button
-#GroupSet|2|Parent Canvas|1|Boxes|list|0|Checkbox Groups|class|CheckBox
-#GroupSet|2|Parent Canvas|1|Boxes|list|1|class|CanvasCheckBoxGroup|6|Na
-#me|string|check_box_group_1|Number|integer|1|Class Name|string|CheckBo
-#xGroup|Import Name|string|gui|Class Variable|integer|1|Which One|null|
-#Gen Indent|integer|2|Gen Main|integer|1|Gen Component Setup|integer|1|
-#Gen Init Dialog|integer|1|Gen Initially|integer|1|Dialog Struct|class|
-#CDialog|4|Min Width|integer|700|Min Height|integer|515|Ticker Rate|nul
-#l|Attribs|list|3|string|resize=on|string|label=CVE|string|bg=very ligh
-#t whitish gray|Name|string|NSHDialog|Width|integer|950|Height|integer|
-#700|Items|list|5|class|CanvasBorder|28|Parent Canvas|1|Name|string|cha
-#tarea|Class Name|string|Border|Import Name|string|gui|X Fix|null|Y Fix
-#|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|strin
-#g|23.1%|Y Spec|string|4.6%|W Spec|string|76.9%|H Spec|string|27.6%|X A
-#lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|
-#Draw Border|null|Attribs|list|1|string|resize=on|Tooltip|null|Accel|nu
-#ll|Event Handlers|list|0|Class Variable|integer|1|Parent Component|1|I
-#nternal Alignment|string|l|Children|list|2|class|CanvasTextField|27|Pa
-#rent Canvas|1|Name|string|chat_input|Class Name|string|TextField|Impor
-#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
-#t|null|H Default|null|X Spec|string|1.4%|Y Spec|string|77.8%|W Spec|st
-#ring|97.2%|H Spec|string|17%|X Align|string|l|Y Align|string|t|Is shad
-#ed|null|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|2|s
-#tring|bg=very light whitish green|string|resize=on|Tooltip|null|Accel|
-#null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_chat|C
-#lass Variable|integer|1|Parent Component|11|Contents|string||Filter St
-#ring|string||class|CanvasTextList|29|Parent Canvas|1|Name|string|chat_
-#output|Class Name|string|TextList|Import Name|string|gui|X Fix|null|Y 
-#Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|st
-#ring|1.5%|Y Spec|string|3%|W Spec|string|97.2%|H Spec|string|71.3%|X A
-#lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|
-#Draw Border|integer|1|Attribs|list|2|string|bg=very light whitish yell
-#ow|string|resize=on|Tooltip|null|Accel|null|Event Handlers|list|0|Clas
-#s Variable|integer|1|Parent Component|11|Select One|null|Select Many|n
-#ull|Checked|list|1|null|Contents|list|1|string||Title Obj|null|class|C
-#anvasBorder|28|Parent Canvas|1|Name|string|browser|Class Name|string|B
-#order|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|nu
-#ll|W Default|null|H Default|null|X Spec|string|0|Y Spec|string|33.95%|
-#W Spec|string|22%|H Spec|string|65.45%|X Align|string|l|Y Align|string
-#|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|lis
-#t|1|string|resize=on|Tooltip|null|Accel|null|Event Handlers|list|0|Cla
-#ss Variable|integer|1|Parent Component|1|Internal Alignment|string|l|C
-#hildren|list|1|class|CanvasTabSet|27|Parent Canvas|1|Name|string|Class
-#TabSet|Class Name|string|BufferTabSet|Import Name|string|gui|X Fix|nul
-#l|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spe
-#c|string|2|Y Spec|string|1|W Spec|string|100%-4|H Spec|string|100%-4|X
-# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
-#l|Draw Border|null|Attribs|list|2|string|font=serif,17|string|fg=#6300
-#00|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_
-#EVENT|string|on_ClassTabSet|Class Variable|integer|1|Parent Component|
-#24|Children|list|4|class|CanvasTabItem|28|Parent Canvas|1|Name|string|
-#class_browser_tab_item|Class Name|string|TabItem|Import Name|string|gu
-#i|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default
-#|null|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|stri
-#ng|100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Sub
-#class|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Eve
-#nt Handlers|null|Class Variable|null|Parent Component|28|Label|string|
-#Class Browser|Parent TabSet|28|Children|list|1|class|CanvasTree|29|Par
-#ent Canvas|1|Name|string|FileBrowser|Class Name|string|ClassBrowser|Im
-#port Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Def
-#ault|null|H Default|null|X Spec|string|2%|Y Spec|string|8%|W Spec|stri
-#ng|96%|H Spec|string|90%|X Align|string|l|Y Align|string|t|Is shaded|n
-#ull|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|2|strin
-#g|bg=white|string|font=serif,15|Tooltip|null|Accel|null|Event Handlers
-#|list|1|list|2|string|SELECTION_CHANGED_EVENT|string|on_filebrowser_cl
-#ick|Class Variable|integer|1|Parent Component|33|Select One|integer|1|
-#Select Many|null|Show Root Handles|integer|1|Show Root|integer|1|class
-#|CanvasTabItem|28|Parent Canvas|1|Name|string|users_tab_item|Class Nam
-#e|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|nu
-#ll|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|in
-#teger|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align
-#|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attr
-#ibs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|
-#null|Parent Component|28|Label|string|Users|Parent TabSet|28|Children|
-#list|9|class|CanvasTextList|29|Parent Canvas|1|Name|string|usersDispla
-#yList|Class Name|string|TextList|Import Name|string|gui|X Fix|null|Y F
-#ix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|int
-#eger|70|Y Spec|integer|144|W Spec|string|46|H Spec|string|52|X Align|s
-#tring|l|Y Align|string|t|Is shaded|integer|1|Is Button Subclass|null|D
-#raw Border|integer|1|Attribs|list|1|string|bg=white|Tooltip|null|Accel
-#|null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|
-#40|Select One|integer|1|Select Many|null|Checked|list|1|null|Contents|
-#list|1|string||class|CanvasTextButton|36|Parent Canvas|1|Name|string|u
-#ser_invitation_btn|Class Name|string|TextButton|Import Name|string|gui
-#|X Fix|null|Y Fix|null|W Fix|integer|1|H Fix|integer|1|W Default|null|
-#H Default|null|X Spec|string|33|Y Spec|string|220|W Spec|string|45%|H 
-#Spec|string|6%|X Align|string|l|Y Align|string|t|Is shaded|integer|1|I
-#s Button Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip|nu
-#ll|Accel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|
-#on_user_invitation_btn|Class Variable|integer|1|Parent Component|40|La
-#bel|string|Invite User|No Keyboard|null|Img Up|null|Img Down|null|Img 
-#Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|
-#Parent CheckBoxGroup|null|Parent Button Group|null|Internal Align|stri
-#ng|c|class|CanvasTree|29|Parent Canvas|1|Name|string|ide_session_tree|
-#Class Name|string|Tree|Import Name|string|gui|X Fix|null|Y Fix|null|W 
-#Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2%|Y S
-#pec|string|5%|W Spec|string|96%|H Spec|string|25%|X Align|string|l|Y A
-#lign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|integ
-#er|1|Attribs|list|1|string|bg=white|Tooltip|null|Accel|null|Event Hand
-#lers|list|1|list|2|string|MOUSE_RELEASE_EVENT|string|on_ide_session_tr
-#ee|Class Variable|integer|1|Parent Component|40|Select One|integer|1|S
-#elect Many|null|Show Root Handles|integer|1|Show Root|integer|1|class|
-#CanvasTextButton|36|Parent Canvas|1|Name|string|exit_session_btn|Class
-# Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|null|W
-# Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|36|Y 
-#Spec|string|246|W Spec|string|45%|H Spec|string|6%|X Align|string|l|Y 
-#Align|string|t|Is shaded|integer|1|Is Button Subclass|integer|1|Draw B
-#order|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|
-#1|list|2|string|ACTION_EVENT|string|on_exit_session_btn|Class Variable
-#|integer|1|Parent Component|40|Label|string|Exit Session|No Keyboard|n
-#ull|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Checke
-#d Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent But
-#ton Group|null|Internal Align|string|c|class|CanvasTextButton|36|Paren
-#t Canvas|1|Name|string|get_lock_btn|Class Name|string|TextButton|Impor
-#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
-#t|null|H Default|null|X Spec|string|37|Y Spec|string|273|W Spec|string
-#|45%|H Spec|string|6%|X Align|string|l|Y Align|string|t|Is shaded|inte
-#ger|1|Is Button Subclass|integer|1|Draw Border|null|Attribs|list|0|Too
-#ltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|
-#string|on_get_lock_btn|Class Variable|integer|1|Parent Component|40|La
-#bel|string|Take Turn|No Keyboard|null|Img Up|null|Img Down|null|Img Wi
-#dth|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Pa
-#rent CheckBoxGroup|null|Parent Button Group|null|Internal Align|string
-#|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|files_label|Class 
-#Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|n
-#ull|H Fix|null|W Default|integer|1|H Default|null|X Spec|string|2%|Y S
-#pec|string|0|W Spec|integer|72|H Spec|string|4%|X Align|string|l|Y Ali
-#gn|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|At
-#tribs|list|2|string|font=serif, bold, 12|string|bg=very light whitish 
-#blue|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|inte
-#ger|1|Parent Component|40|Label|string|Session Files|Internal Align|st
-#ring|l|class|CanvasCheckBox|35|Parent Canvas|1|Name|string|showonline_
-#chkbx|Class Name|string|CheckBox|Import Name|string|gui|X Fix|null|Y F
-#ix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|str
-#ing|2%|Y Spec|string|30%|W Spec|string|90|H Spec|string|16|X Align|str
-#ing|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Dra
-#w Border|integer|1|Attribs|list|2|string|font=serif, bold, 12|string|b
-#g=very light whitish blue|Tooltip|null|Accel|null|Event Handlers|list|
-#1|list|2|string|ACTION_EVENT|string|on_showonline_chkbx|Class Variable
-#|integer|1|Parent Component|40|Label|string|Show Offline|No Keyboard|n
-#ull|Img Up|string|(0=shadow;1=hilite;~=trans)13,c6,~~~~~~~~~~~~~~11111
-#111111~~11111111110~~11~~~~~~~00~~11~~~~~~~00~~11~~~~~~~00~~11~~~~~~~0
-#0~~11~~~~~~~00~~11~~~~~~~00~~11~~~~~~~00~~11000000000~~10000000000~~~~
-#~~~~~~~~~~|Img Down|string|(b=black;0=shadow;1=hilite;~=trans)13,c6,~~
-#~~~~~~~~~~~~00000000001~~00000000001~~00~~~~~~~11~~00~bbbbb~11~~00~bbb
-#bb~11~~00~bbbbb~11~~00~bbbbb~11~~00~bbbbb~11~~00~~~~~~~11~~01111111111
-#~~11111111111~~~~~~~~~~~~~~|Img Width|integer|13|Img Height|integer|13
-#|Is Checked Flag|integer|1|Is Checkbox Flag|integer|1|Parent CheckBoxG
-#roup|null|Parent Button Group|null|class|CanvasList|28|Parent Canvas|1
-#|Name|string|user_status_ddl|Class Name|string|List|Import Name|string
-#|gui|X Fix|integer|1|Y Fix|integer|1|W Fix|integer|1|H Fix|integer|1|W
-# Default|null|H Default|null|X Spec|string|94|Y Spec|string|30%|W Spec
-#|string|100|H Spec|string|16|X Align|string|l|Y Align|string|t|Is shad
-#ed|null|Is Button Subclass|null|Draw Border|null|Attribs|list|2|string
-#|font=serif, 12|string|bg=light green|Tooltip|null|Accel|null|Event Ha
-#ndlers|list|1|list|2|string|SELECTION_CHANGED_EVENT|string|on_user_sta
-#tus_ddl|Class Variable|integer|1|Parent Component|40|Constant Label|nu
-#ll|Selection|integer|1|Selection List|list|4|string|Online|string|Away
-#|string|Busy|string|Offline|class|CanvasTree|29|Parent Canvas|1|Name|s
-#tring|users_tree|Class Name|string|Tree|Import Name|string|gui|X Fix|n
-#ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
-#pec|string|2%|Y Spec|string|30%+18|W Spec|string|96%|H Spec|string|64%
-#|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|n
-#ull|Draw Border|integer|1|Attribs|list|1|string|bg=white|Tooltip|null|
-#Accel|null|Event Handlers|list|1|list|2|string|MOUSE_RELEASE_EVENT|str
-#ing|on_users_tree|Class Variable|integer|1|Parent Component|40|Select 
-#One|integer|1|Select Many|null|Show Root Handles|integer|1|Show Root|i
-#nteger|1|class|CanvasTabItem|28|Parent Canvas|1|Name|string|inventory_
-#tab_item|Class Name|string|TabItem|Import Name|string|gui|X Fix|null|Y
-# Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|i
-#nteger|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X Alig
-#n|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Dra
-#w Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|nu
-#ll|Class Variable|integer|1|Parent Component|28|Label|string|Inventory
-#|Parent TabSet|28|Children|list|2|class|CanvasLabel|27|Parent Canvas|1
-#|Name|string|activequestslbl|Class Name|string|Label|Import Name|strin
-#g|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Def
-#ault|null|X Spec|integer|4|Y Spec|integer|23|W Spec|string|102|H Spec|
-#string|25|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button S
-#ubclass|null|Draw Border|null|Attribs|list|1|string|bg=whitish blue|To
-#oltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|P
-#arent Component|80|Label|string| Active Quests|Internal Align|string|l
-#|class|CanvasTextList|29|Parent Canvas|1|Name|string|activequeststl|Cl
-#ass Name|string|TextList|Import Name|string|gui|X Fix|null|Y Fix|null|
-#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2|Y 
-#Spec|string|50|W Spec|string|100%-4|H Spec|string|145|X Align|string|l
-#|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|i
-#nteger|1|Attribs|list|2|string|bg=pale blue|string|font=serif,bold,15|
-#Tooltip|null|Accel|null|Event Handlers|list|2|list|2|string|ACTION_EVE
-#NT|string|on_activequeststl|list|2|string|MOUSE_PRESS_EVENT|string|on_
-#activequeststl|Class Variable|integer|1|Parent Component|80|Select One
-#|integer|1|Select Many|null|Checked|list|1|null|Contents|list|1|string
-#||class|CanvasTabItem|28|Parent Canvas|1|Name|string|online_courses|Cl
-#ass Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W
-# Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y 
-#Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|
-#Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|nu
-#ll|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class Va
-#riable|integer|1|Parent Component|28|Label|string|Courses|Parent TabSe
-#t|28|Children|list|15|class|CanvasLabel|27|Parent Canvas|1|Name|string
-#|label_16|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y 
-#Fix|null|W Fix|null|H Fix|null|W Default|integer|1|H Default|integer|1
-#|X Spec|string|44|Y Spec|string|10|W Spec|integer|110|H Spec|integer|1
-#5|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|
-#null|Draw Border|null|Attribs|list|2|string|fg=#630000|string|font=ser
-#if,14,bold|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variabl
-#e|integer|1|Parent Component|93|Label|string|NMVCSC classes|Internal A
-#lign|string|l|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_1
-#7|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null
-#|W Fix|null|H Fix|null|W Default|integer|1|H Default|integer|1|X Spec|
-#integer|66|Y Spec|integer|210|W Spec|integer|63|H Spec|integer|15|X Al
-#ign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|D
-#raw Border|null|Attribs|list|2|string|fg=#630000|string|font=serif,14,
-#bold|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|inte
-#ger|1|Parent Component|93|Label|string|Instructor|Internal Align|strin
-#g|l|class|CanvasEditList|29|Parent Canvas|1|Name|string|courseslist|Cl
-#ass Name|string|EditList|Import Name|string|gui|X Fix|null|Y Fix|null|
-#W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X Spec|intege
-#r|41|Y Spec|integer|159|W Spec|string|125|H Spec|integer|27|X Align|st
-#ring|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bo
-#rder|null|Attribs|list|1|string|fg=#630000|Tooltip|string|Please Click
-# on Course button to refresh contents|Accel|null|Event Handlers|list|1
-#|list|2|string|SELECTION_CHANGED_EVENT|string|on_courselist|Class Vari
-#able|integer|1|Parent Component|93|Contents|string||Selection|integer|
-#1|Selection List|list|1|string||Filter String|string||class|CanvasLabe
-#l|27|Parent Canvas|1|Name|string|label_13|Class Name|string|Label|Impo
-#rt Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defau
-#lt|integer|1|H Default|integer|1|X Spec|string|63|Y Spec|integer|35|W 
-#Spec|integer|59|H Spec|integer|15|X Align|string|l|Y Align|string|t|Is
-# shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|2|s
-#tring|fg=#630000|string|font=serif,14,bold|Tooltip|null|Accel|null|Eve
-#nt Handlers|list|0|Class Variable|integer|1|Parent Component|93|Label|
-#string|Fall 2006|Internal Align|string|l|class|CanvasLabel|27|Parent C
-#anvas|1|Name|string|teachername|Class Name|string|Label|Import Name|st
-#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
-#Default|integer|1|X Spec|string|9|Y Spec|string|241|W Spec|string|175|
-#H Spec|integer|15|X Align|string|l|Y Align|string|c|Is shaded|null|Is 
-#Button Subclass|null|Draw Border|null|Attribs|list|2|string|fg=black|s
-#tring|font=serif,14,bold|Tooltip|null|Accel|null|Event Handlers|list|1
-#|list|2|string|ACTION_EVENT|string|on_username_1|Class Variable|intege
-#r|1|Parent Component|93|Label|string|teacher|Internal Align|string|c|c
-#lass|CanvasLine|26|Parent Canvas|1|Name|string|line_1|Class Name|strin
-#g|Line|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|n
-#ull|W Default|null|H Default|integer|1|X Spec|string|3|Y Spec|integer|
-#55|W Spec|string|200|H Spec|integer|3|X Align|string|l|Y Align|string|
-#t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list
-#|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|intege
-#r|1|Parent Component|93|Is vertical flag|null|class|CanvasLine|26|Pare
-#nt Canvas|1|Name|string|line_2|Class Name|string|Line|Import Name|stri
-#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
-#fault|integer|1|X Spec|integer|4|Y Spec|integer|114|W Spec|string|200|
-#H Spec|integer|3|X Align|string|l|Y Align|string|t|Is shaded|null|Is B
-#utton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel
-#|null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|
-#93|Is vertical flag|null|class|CanvasLabel|27|Parent Canvas|1|Name|str
-#ing|username|Class Name|string|Label|Import Name|string|gui|X Fix|null
-#|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X
-# Spec|string|16|Y Spec|string|89|W Spec|string|175|H Spec|integer|15|X
-# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
-#l|Draw Border|null|Attribs|list|2|string|fg=black|string|font=serif,14
-#,bold|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTI
-#ON_EVENT|string|on_username_1|Class Variable|integer|1|Parent Componen
-#t|93|Label|string|username|Internal Align|string|c|class|CanvasLabel|2
-#7|Parent Canvas|1|Name|string|teacheremail|Class Name|string|Label|Imp
-#ort Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defa
-#ult|null|H Default|integer|1|X Spec|string|11|Y Spec|string|259|W Spec
-#|string|175|H Spec|integer|15|X Align|string|l|Y Align|string|t|Is sha
-#ded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|2|strin
-#g|fg=black|string|font=serif,14,bold|Tooltip|null|Accel|null|Event Han
-#dlers|list|0|Class Variable|integer|1|Parent Component|93|Label|string
-#|teacher@institue.edu|Internal Align|string|c|class|CanvasLine|26|Pare
-#nt Canvas|1|Name|string|line_3|Class Name|string|Line|Import Name|stri
-#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
-#fault|integer|1|X Spec|string|3|Y Spec|integer|198|W Spec|string|200|H
-# Spec|integer|3|X Align|string|l|Y Align|string|t|Is shaded|null|Is Bu
-#tton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|
-#null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|9
-#3|Is vertical flag|null|class|CanvasLabel|27|Parent Canvas|1|Name|stri
-#ng|label_15|Class Name|string|Label|Import Name|string|gui|X Fix|null|
-#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X 
-#Spec|string|15|Y Spec|integer|65|W Spec|string|175|H Spec|integer|15|X
-# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
-#l|Draw Border|null|Attribs|list|2|string|fg=#630000|string|font=serif,
-#14,bold|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|i
-#nteger|1|Parent Component|93|Label|string|You have logged in as |Inter
-#nal Align|string|c|class|CanvasTextList|29|Parent Canvas|1|Name|string
-#|forumlist|Class Name|string|TextList|Import Name|string|gui|X Fix|nul
-#l|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spe
-#c|string|103|Y Spec|string|349|W Spec|string|175|H Spec|string|70|X Al
-#ign|string|c|Y Align|string|c|Is shaded|null|Is Button Subclass|null|D
-#raw Border|integer|1|Attribs|list|3|string|bg=white|string|font=serif,
-#14|string|fg=black|Tooltip|null|Accel|null|Event Handlers|list|0|Class
-# Variable|integer|1|Parent Component|93|Select One|null|Select Many|nu
-#ll|Checked|list|1|null|Contents|list|1|string||class|CanvasLine|26|Par
-#ent Canvas|1|Name|string|line_4|Class Name|string|Line|Import Name|str
-#ing|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H D
-#efault|integer|1|X Spec|integer|3|Y Spec|integer|280|W Spec|integer|20
-#0|H Spec|integer|3|X Align|string|l|Y Align|string|t|Is shaded|null|Is
-# Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Acc
-#el|null|Event Handlers|list|0|Class Variable|integer|1|Parent Componen
-#t|93|Is vertical flag|null|class|CanvasLabel|27|Parent Canvas|1|Name|s
-#tring|label_21|Class Name|string|Label|Import Name|string|gui|X Fix|nu
-#ll|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1
-#|X Spec|integer|101|Y Spec|integer|139|W Spec|string|175|H Spec|intege
-#r|17|X Align|string|c|Y Align|string|c|Is shaded|null|Is Button Subcla
-#ss|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event 
-#Handlers|list|0|Class Variable|integer|1|Parent Component|93|Label|str
-#ing|Courses|Internal Align|string|c|class|CanvasLabel|27|Parent Canvas
-#|1|Name|string|label_20|Class Name|string|Label|Import Name|string|gui
-#|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|
-#null|X Spec|integer|102|Y Spec|integer|296|W Spec|integer|196|H Spec|i
-#nteger|17|X Align|string|c|Y Align|string|c|Is shaded|null|Is Button S
-#ubclass|null|Draw Border|null|Attribs|list|2|string|font=serif,14,bold
-#|string|fg=#630000|Tooltip|null|Accel|null|Event Handlers|list|0|Class
-# Variable|integer|1|Parent Component|93|Label|string|Forum|Internal Al
-#ign|string|c|Which One|40|Title Obj|null|class|CanvasBorder|28|Parent 
-#Canvas|1|Name|string|editarea|Class Name|string|Border|Import Name|str
-#ing|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H D
-#efault|null|X Spec|string|23.1%|Y Spec|string|33.95%|W Spec|string|76.
-#9%|H Spec|string|65.45%|X Align|string|l|Y Align|string|t|Is shaded|nu
-#ll|Is Button Subclass|null|Draw Border|null|Attribs|list|1|string|resi
-#ze=on|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|int
-#eger|1|Parent Component|1|Internal Alignment|string|l|Children|list|1|
-#class|CanvasTabSet|27|Parent Canvas|1|Name|string|VCSC_tab|Class Name|
-#string|BufferTabSet|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix
-#|null|H Fix|null|W Default|null|H Default|null|X Spec|string|1%|Y Spec
-#|string|1%|W Spec|string|99%|H Spec|string|98%|X Align|string|l|Y Alig
-#n|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Att
-#ribs|list|2|string|resize=on|string|font=serif,17|Tooltip|null|Accel|n
-#ull|Event Handlers|list|1|list|2|string|SELECTION_CHANGED_EVENT|string
-#|on_tab_selection|Class Variable|integer|1|Parent Component|147|Childr
-#en|list|2|class|CanvasTabItem|28|Parent Canvas|1|Name|string|view_3d|C
-#lass Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|
-#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y
-# Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l
-#|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|n
-#ull|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class V
-#ariable|null|Parent Component|151|Label|string|Science Hall|Parent Tab
-#Set|151|Children|list|1|class|CanvasBorder|28|Parent Canvas|1|Name|str
-#ing|view_border|Class Name|string|Border|Import Name|string|gui|X Fix|
-#null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X 
-#Spec|string|1%|Y Spec|string|1%|W Spec|string|99%|H Spec|string|99%|X 
+#tring|menu|integer|18|string|menu_bar|integer|2|string|menu_button|int
+#eger|2|string|menu_separator|integer|1|string|method_btn|integer|1|str
+#ing|new_btn|integer|2|string|on_Dial_btn|integer|1|string|on_Off_btn|i
+#nteger|1|string|on_class_btn|integer|1|string|on_copy_btn|integer|1|st
+#ring|on_courselist|integer|1|string|on_cut_btn|integer|1|string|on_del
+#ete_btn|integer|1|string|on_find_btn|integer|1|string|on_makeexe_btn|i
+#nteger|1|string|on_method_btn|integer|1|string|on_new_btn|integer|2|st
+#ring|on_open_btn|integer|1|string|on_paste_btn|integer|4|string|on_pho
+#ne_btn|integer|1|string|on_procedure_btn|integer|1|string|on_run_btn|i
+#nteger|1|string|on_save_btn|integer|1|string|on_saveas_btn|integer|1|s
+#tring|on_sound_btn|integer|2|string|on_undo_btn|integer|1|string|on_us
+#ername|integer|1|string|on_viewall_btn|integer|9|string|on_viewfiles_b
+#tn|integer|1|string|on_viewfilesmsgs_btn|integer|1|string|open_btn|int
+#eger|1|string|overlay_item|integer|4|string|overlay_set|integer|2|stri
+#ng|panel|integer|4|string|paste_btn|integer|4|string|phone_btn|integer
+#|1|string|procedure_btn|integer|1|string|run_btn|integer|1|string|save
+#_btn|integer|1|string|saveas_btn|integer|1|string|sizer|integer|1|stri
+#ng|sound_btn|integer|2|string|tab_item|integer|15|string|tab_set|integ
+#er|3|string|table|integer|1|string|text_button|integer|36|string|text_
+#field|integer|2|string|text_list|integer|11|string|text_menu_item|inte
+#ger|45|string|toolbox|integer|2|string|tree|integer|8|string|undo_btn|
+#integer|1|string|username|integer|1|string|users_label|integer|2|strin
+#g|viewall_btn|integer|9|string|viewfiles_btn|integer|1|string|viewfile
+#smsgs_btn|integer|1|SuperClass Name|string|Dialog|Import Name|string|g
+#ui|Button Groups|class|ButtonGroupSet|2|Parent Canvas|1|Boxes|list|0|C
+#heckbox Groups|class|CheckBoxGroupSet|2|Parent Canvas|1|Boxes|list|1|c
+#lass|CanvasCheckBoxGroup|6|Name|string|check_box_group_1|Number|intege
+#r|1|Class Name|string|CheckBoxGroup|Import Name|string|gui|Class Varia
+#ble|integer|1|Which One|null|Gen Indent|integer|2|Gen Main|integer|1|G
+#en Component Setup|integer|1|Gen Init Dialog|integer|1|Gen Initially|i
+#nteger|1|Dialog Struct|class|CDialog|4|Min Width|integer|700|Min Heigh
+#t|integer|515|Ticker Rate|null|Attribs|list|3|string|resize=on|string|
+#label=CVE|string|bg=very light whitish gray|Name|string|NSHDialog|Widt
+#h|integer|950|Height|integer|700|Items|list|6|class|CanvasBorder|28|Pa
+#rent Canvas|1|Name|string|chatarea|Class Name|string|Border|Import Nam
+#e|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nul
+#l|H Default|null|X Spec|string|23.1%|Y Spec|string|4.6%|W Spec|string|
+#76.9%|H Spec|string|27.6%|X Align|string|l|Y Align|string|t|Is shaded|
+#null|Is Button Subclass|null|Draw Border|null|Attribs|list|1|string|re
+#size=on|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|i
+#nteger|1|Parent Component|1|Internal Alignment|string|l|Children|list|
+#2|class|CanvasTextField|27|Parent Canvas|1|Name|string|chat_input|Clas
+#s Name|string|TextField|Import Name|string|gui|X Fix|null|Y Fix|null|W
+# Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|1.4%|
+#Y Spec|string|77.8%|W Spec|string|97.2%|H Spec|string|17%|X Align|stri
+#ng|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bord
+#er|integer|1|Attribs|list|2|string|bg=very light whitish green|string|
+#resize=on|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|
+#ACTION_EVENT|string|on_chat|Class Variable|integer|1|Parent Component|
+#11|Contents|string||Filter String|string||class|CanvasTextList|29|Pare
+#nt Canvas|1|Name|string|chat_output|Class Name|string|TextList|Import 
+#Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|
+#null|H Default|null|X Spec|string|1.5%|Y Spec|string|3%|W Spec|string|
+#97.2%|H Spec|string|71.3%|X Align|string|l|Y Align|string|t|Is shaded|
+#null|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|2|stri
+#ng|bg=very light whitish yellow|string|resize=on|Tooltip|null|Accel|nu
+#ll|Event Handlers|list|0|Class Variable|integer|1|Parent Component|11|
+#Select One|null|Select Many|null|Checked|list|1|null|Contents|list|1|s
+#tring||Title Obj|null|class|CanvasBorder|28|Parent Canvas|1|Name|strin
+#g|browser|Class Name|string|Border|Import Name|string|gui|X Fix|null|Y
+# Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|s
+#tring|0|Y Spec|string|33.95%|W Spec|string|22%|H Spec|string|65.45%|X 
 #Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null
 #|Draw Border|null|Attribs|list|1|string|resize=on|Tooltip|null|Accel|n
-#ull|Event Handlers|list|0|Class Variable|integer|1|Parent Component|15
-#6|Internal Alignment|string|l|Children|list|1|class|CanvasOverlaySet|2
-#7|Parent Canvas|1|Name|string|Science_Hall_overlay|Class Name|string|O
-#verlaySet|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
-#x|null|W Default|null|H Default|null|X Spec|string|4|Y Spec|string|4|W
-# Spec|string|100%-8|H Spec|string|100%-8|X Align|string|l|Y Align|stri
-#ng|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|l
-#ist|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|int
-#eger|1|Parent Component|159|Children|list|1|class|CanvasOverlayItem|27
-#|Parent Canvas|1|Name|string|View_3D_overlay_item|Class Name|string|Ov
-#erlayItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
-#x|null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0
-#|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string
-#|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|lis
-#t|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|null|Pa
-#rent Component|163|Children|list|1|class|CanvasBorder|28|Parent Canvas
-#|1|Name|string|border_14|Class Name|string|Border|Import Name|string|g
-#ui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defaul
-#t|null|X Spec|string|1%|Y Spec|string|1%|W Spec|string|98%|H Spec|stri
-#ng|98%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subc
-#lass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Even
-#t Handlers|list|0|Class Variable|null|Parent Component|167|Internal Al
-#ignment|string|l|Children|list|1|class|CanvasCustom|25|Parent Canvas|1
-#|Name|string|subwin|Class Name|string|Subwindow3D|Import Name|string|g
-#ui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defaul
-#t|null|X Spec|string|5|Y Spec|string|12|W Spec|string|100%-12|H Spec|s
-#tring|100%-12|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
-#on Subclass|null|Draw Border|integer|1|Attribs|list|1|string|resize=on
-#|Tooltip|null|Accel|null|Event Handlers|list|4|list|2|string|ACTION_EV
-#ENT|string|on_subwin|list|2|string|BUTTON_RELEASE_EVENT|string|on_br|l
-#ist|2|string|MOUSE_RELEASE_EVENT|string|on_mr|list|2|string|KEY_PRESS_
-#EVENT|string|on_kp|Class Variable|integer|1|Parent Component|170|Title
-# Obj|null|Parent OverlaySet|163|Which One|167|Title Obj|null|class|Can
-#vasTabItem|28|Parent Canvas|1|Name|string|view_map|Class Name|string|T
-#abItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|n
-#ull|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W 
-#Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t|
-#Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0
-#|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer|1|
-#Parent Component|151|Label|string|Map|Parent TabSet|151|Children|list|
-#1|class|CanvasImage|29|Parent Canvas|1|Name|string|image_5|Class Name|
-#string|MapImage|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|nul
-#l|H Fix|null|W Default|null|H Default|null|X Spec|string|2%|Y Spec|str
-#ing|2%|W Spec|string|96%|H Spec|string|96%|X Align|string|l|Y Align|st
-#ring|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs
-#|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|i
-#nteger|1|Parent Component|181|File name|string|dat/images/map.gif|X In
-#ternal Alignment|string|c|Y Internal Alignment|string|c|Scale Up Flag|
-#integer|1|Which One|156|Title Obj|null|class|CanvasBorder|28|Parent Ca
-#nvas|1|Name|string|toolbox|Class Name|string|Border|Import Name|string
-#|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
-#ult|null|X Spec|string|0|Y Spec|string|32|W Spec|string|22%|H Spec|str
-#ing|27.6%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button S
-#ubclass|null|Draw Border|null|Attribs|list|1|string|resize=on|Tooltip|
-#null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent 
-#Component|1|Internal Alignment|string|l|Children|list|3|class|CanvasIm
-#age|29|Parent Canvas|1|Name|string|image_2|Class Name|string|Image|Imp
-#ort Name|string|gui|X Fix|integer|1|Y Fix|null|W Fix|null|H Fix|null|W
-# Default|null|H Default|null|X Spec|string|72%|Y Spec|string|10|W Spec
-#|string|80|H Spec|string|80|X Align|string|c|Y Align|string|t|Is shade
+#ull|Event Handlers|list|0|Class Variable|integer|1|Parent Component|1|
+#Internal Alignment|string|l|Children|list|1|class|CanvasTabSet|27|Pare
+#nt Canvas|1|Name|string|ClassTabSet|Class Name|string|BufferTabSet|Imp
+#ort Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defa
+#ult|null|H Default|null|X Spec|string|2|Y Spec|string|1|W Spec|string|
+#100%-4|H Spec|string|100%-4|X Align|string|l|Y Align|string|t|Is shade
 #d|null|Is Button Subclass|null|Draw Border|null|Attribs|list|2|string|
-#resize=on|string|bg=very medium gray|Tooltip|null|Accel|null|Event Han
-#dlers|list|0|Class Variable|integer|1|Parent Component|187|File name|s
-#tring|dat/nmsulogo.gif|X Internal Alignment|string|c|Y Internal Alignm
-#ent|string|c|Scale Up Flag|integer|1|class|CanvasLabel|27|Parent Canva
-#s|1|Name|string|label_3|Class Name|string|Label|Import Name|string|gui
-#|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|
-#null|X Spec|string|97|Y Spec|string|95|W Spec|string|50%|H Spec|string
-#|12%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcla
-#ss|null|Draw Border|null|Attribs|list|2|string|font=serif, bold, itali
-#c,12|string|fg=very dark red|Tooltip|null|Accel|null|Event Handlers|li
-#st|0|Class Variable|integer|1|Parent Component|187|Label|string|Comput
-#er Science|Internal Align|string|c|class|CanvasImage|29|Parent Canvas|
-#1|Name|string|image_6|Class Name|string|Image|Import Name|string|gui|X
-# Fix|integer|1|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defau
-#lt|null|X Spec|string|52|Y Spec|string|10|W Spec|string|80|H Spec|stri
-#ng|80|X Align|string|c|Y Align|string|t|Is shaded|null|Is Button Subcl
-#ass|null|Draw Border|null|Attribs|list|2|string|resize=on|string|bg=ve
-#ry medium gray|Tooltip|null|Accel|null|Event Handlers|list|0|Class Var
-#iable|integer|1|Parent Component|187|File name|string|dat/images/cve_8
-#0.gif|X Internal Alignment|string|c|Y Internal Alignment|string|c|Scal
-#e Up Flag|null|Title Obj|null|class|CanvasImage|29|Parent Canvas|1|Nam
-#e|string|x_button|Class Name|string|Image|Import Name|string|gui|X Fix
-#|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X
-# Spec|string|22%|Y Spec|string|32.5%|W Spec|string|1.1%|H Spec|string|
-#1.45%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcl
+#font=serif,17|string|fg=#630000|Tooltip|null|Accel|null|Event Handlers
+#|list|1|list|2|string|ACTION_EVENT|string|on_ClassTabSet|Class Variabl
+#e|integer|1|Parent Component|24|Children|list|5|class|CanvasTabItem|28
+#|Parent Canvas|1|Name|string|class_browser_tab_item|Class Name|string|
+#TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|
+#null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W
+# Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t
+#|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|
+#0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|null|Pare
+#nt Component|28|Label|string|Class Browser|Parent TabSet|28|Children|l
+#ist|1|class|CanvasTree|29|Parent Canvas|1|Name|string|FileBrowser|Clas
+#s Name|string|ClassBrowser|Import Name|string|gui|X Fix|null|Y Fix|nul
+#l|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2%
+#|Y Spec|string|8%|W Spec|string|96%|H Spec|string|90%|X Align|string|l
+#|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|i
+#nteger|1|Attribs|list|2|string|bg=white|string|font=serif,15|Tooltip|n
+#ull|Accel|null|Event Handlers|list|1|list|2|string|SELECTION_CHANGED_E
+#VENT|string|on_filebrowser_click|Class Variable|integer|1|Parent Compo
+#nent|33|Select One|integer|1|Select Many|null|Show Root Handles|intege
+#r|1|Show Root|integer|1|class|CanvasTabItem|28|Parent Canvas|1|Name|st
+#ring|users_tab_item|Class Name|string|TabItem|Import Name|string|gui|X
+# Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|nu
+#ll|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|
+#100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcla
+#ss|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event 
+#Handlers|null|Class Variable|null|Parent Component|28|Label|string|Act
+#ivity|Parent TabSet|28|Children|list|7|class|CanvasTextList|29|Parent 
+#Canvas|1|Name|string|usersDisplayList|Class Name|string|TextList|Impor
+#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
+#t|null|H Default|null|X Spec|integer|70|Y Spec|integer|144|W Spec|stri
+#ng|46|H Spec|string|52|X Align|string|l|Y Align|string|t|Is shaded|int
+#eger|1|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|1|st
+#ring|bg=white|Tooltip|null|Accel|null|Event Handlers|list|0|Class Vari
+#able|integer|1|Parent Component|40|Select One|integer|1|Select Many|nu
+#ll|Checked|list|1|null|Contents|list|1|string||class|CanvasTextButton|
+#36|Parent Canvas|1|Name|string|user_invitation_btn|Class Name|string|T
+#extButton|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|integer|1
+#|H Fix|integer|1|W Default|null|H Default|null|X Spec|string|33|Y Spec
+#|string|220|W Spec|string|45%|H Spec|string|6%|X Align|string|l|Y Alig
+#n|string|t|Is shaded|integer|1|Is Button Subclass|integer|1|Draw Borde
+#r|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|1|li
+#st|2|string|ACTION_EVENT|string|on_user_invitation_btn|Class Variable|
+#integer|1|Parent Component|40|Label|string|Invite User|No Keyboard|nul
+#l|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Checked 
+#Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Butto
+#n Group|null|Internal Align|string|c|class|CanvasTree|29|Parent Canvas
+#|1|Name|string|ide_session_tree|Class Name|string|Tree|Import Name|str
+#ing|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H D
+#efault|null|X Spec|string|2%|Y Spec|string|5%|W Spec|string|96%|H Spec
+#|string|25%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button
+# Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=white|To
+#oltip|null|Accel|null|Event Handlers|list|1|list|2|string|MOUSE_RELEAS
+#E_EVENT|string|on_ide_session_tree|Class Variable|integer|1|Parent Com
+#ponent|40|Select One|integer|1|Select Many|null|Show Root Handles|inte
+#ger|1|Show Root|integer|1|class|CanvasTextButton|36|Parent Canvas|1|Na
+#me|string|exit_session_btn|Class Name|string|TextButton|Import Name|st
+#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
+#Default|null|X Spec|string|36|Y Spec|string|246|W Spec|string|45%|H Sp
+#ec|string|6%|X Align|string|l|Y Align|string|t|Is shaded|integer|1|Is 
+#Button Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip|null
+#|Accel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on
+#_exit_session_btn|Class Variable|integer|1|Parent Component|40|Label|s
+#tring|Exit Session|No Keyboard|null|Img Up|null|Img Down|null|Img Widt
+#h|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Pare
+#nt CheckBoxGroup|null|Parent Button Group|null|Internal Align|string|c
+#|class|CanvasTextButton|36|Parent Canvas|1|Name|string|get_lock_btn|Cl
+#ass Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|nul
+#l|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|37
+#|Y Spec|string|273|W Spec|string|45%|H Spec|string|6%|X Align|string|l
+#|Y Align|string|t|Is shaded|integer|1|Is Button Subclass|integer|1|Dra
+#w Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|li
+#st|1|list|2|string|ACTION_EVENT|string|on_get_lock_btn|Class Variable|
+#integer|1|Parent Component|40|Label|string|Take Turn|No Keyboard|null|
+#Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Checked Fl
+#ag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button 
+#Group|null|Internal Align|string|c|class|CanvasLabel|27|Parent Canvas|
+#1|Name|string|files_label|Class Name|string|Label|Import Name|string|g
+#ui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|integer|1|H D
+#efault|null|X Spec|string|2%|Y Spec|string|0|W Spec|integer|72|H Spec|
+#string|4%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button S
+#ubclass|null|Draw Border|null|Attribs|list|2|string|font=serif, bold, 
+#12|string|bg=very light whitish blue|Tooltip|null|Accel|null|Event Han
+#dlers|list|0|Class Variable|integer|1|Parent Component|40|Label|string
+#|Session Files|Internal Align|string|l|class|CanvasTabSet|27|Parent Ca
+#nvas|1|Name|string|activity_mini_tabset|Class Name|string|TabSet|Impor
+#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
+#t|null|H Default|null|X Spec|string|2%|Y Spec|string|31%|W Spec|string
+#|96%|H Spec|string|68%|X Align|string|l|Y Align|string|t|Is shaded|nul
+#l|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null
+#|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Comp
+#onent|40|Children|list|3|class|CanvasTabItem|28|Parent Canvas|1|Name|s
+#tring|mini_users_tab|Class Name|string|TabItem|Import Name|string|gui|
+#X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|n
+#ull|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string
+#|100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcl
 #ass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event
-# Handlers|list|3|list|2|string|MOUSE_PRESS_EVENT|string|on_press|list|
-#2|string|MOUSE_DRAG_EVENT|string|on_x|list|2|string|MOUSE_RELEASE_EVEN
-#T|string|on_release|Class Variable|integer|1|Parent Component|1|File n
-#ame|string|dat/xbtn.gif|X Internal Alignment|string|c|Y Internal Align
-#ment|string|c|Scale Up Flag|integer|1|Initial Focus|null|Event Handler
-#s|list|0|
+# Handlers|null|Class Variable|integer|1|Parent Component|67|Label|stri
+#ng|Users|Parent TabSet|67|Children|list|3|class|CanvasList|28|Parent C
+#anvas|1|Name|string|user_status_ddl|Class Name|string|List|Import Name
+#|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null
+#|H Default|null|X Spec|string|94|Y Spec|string|1|W Spec|string|100|H S
+#pec|string|16|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
+#on Subclass|null|Draw Border|null|Attribs|list|2|string|font=serif, 12
+#|string|bg=light green|Tooltip|null|Accel|null|Event Handlers|list|1|l
+#ist|2|string|SELECTION_CHANGED_EVENT|string|on_user_status_ddl|Class V
+#ariable|integer|1|Parent Component|71|Constant Label|null|Selection|in
+#teger|1|Selection List|list|4|string|Online|string|Away|string|Busy|st
+#ring|Offline|class|CanvasCheckBox|35|Parent Canvas|1|Name|string|showo
+#nline_chkbx|Class Name|string|CheckBox|Import Name|string|gui|X Fix|nu
+#ll|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Sp
+#ec|string|1|Y Spec|string|1|W Spec|string|90|H Spec|string|16|X Align|
+#string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|
+#Draw Border|integer|1|Attribs|list|2|string|font=serif, bold, 12|strin
+#g|bg=very light whitish blue|Tooltip|null|Accel|null|Event Handlers|li
+#st|1|list|2|string|ACTION_EVENT|string|on_showonline_chkbx|Class Varia
+#ble|integer|1|Parent Component|71|Label|string|Show Offline|No Keyboar
+#d|null|Img Up|string|(0=shadow;1=hilite;~=trans)13,c6,~~~~~~~~~~~~~~11
+#111111111~~11111111110~~11~~~~~~~00~~11~~~~~~~00~~11~~~~~~~00~~11~~~~~
+#~~00~~11~~~~~~~00~~11~~~~~~~00~~11~~~~~~~00~~11000000000~~10000000000~
+#~~~~~~~~~~~~~|Img Down|string|(b=black;0=shadow;1=hilite;~=trans)13,c6
+#,~~~~~~~~~~~~~~00000000001~~00000000001~~00~~~~~~~11~~00~bbbbb~11~~00~
+#bbbbb~11~~00~bbbbb~11~~00~bbbbb~11~~00~bbbbb~11~~00~~~~~~~11~~01111111
+#111~~11111111111~~~~~~~~~~~~~~|Img Width|integer|13|Img Height|integer
+#|13|Is Checked Flag|integer|1|Is Checkbox Flag|integer|1|Parent CheckB
+#oxGroup|null|Parent Button Group|null|class|CanvasTree|29|Parent Canva
+#s|1|Name|string|users_tree|Class Name|string|Tree|Import Name|string|g
+#ui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defaul
+#t|null|X Spec|string|1|Y Spec|string|17|W Spec|string|100%-2|H Spec|st
+#ring|100%-18|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butto
+#n Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=white|T
+#ooltip|null|Accel|null|Event Handlers|list|1|list|2|string|MOUSE_RELEA
+#SE_EVENT|string|on_users_tree|Class Variable|integer|1|Parent Componen
+#t|71|Select One|integer|1|Select Many|null|Show Root Handles|integer|1
+#|Show Root|integer|1|class|CanvasTabItem|28|Parent Canvas|1|Name|strin
+#g|mini_groups_tab|Class Name|string|TabItem|Import Name|string|gui|X F
+#ix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null
+#|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|10
+#0%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass
+#|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Ha
+#ndlers|null|Class Variable|integer|1|Parent Component|67|Label|string|
+#Groups|Parent TabSet|67|Children|list|1|class|CanvasTree|29|Parent Can
+#vas|1|Name|string|groups_tree|Class Name|string|Tree|Import Name|strin
+#g|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Def
+#ault|null|X Spec|string|1|Y Spec|string|1|W Spec|string|100%-2|H Spec|
+#string|100%-2|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
+#on Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=white|
+#Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|MOUSE_RELE
+#ASE_EVENT|string|on_groups_tree|Class Variable|integer|1|Parent Compon
+#ent|87|Select One|integer|1|Select Many|null|Show Root Handles|integer
+#|1|Show Root|integer|1|class|CanvasTabItem|28|Parent Canvas|1|Name|str
+#ing|mini_projects_tab|Class Name|string|TabItem|Import Name|string|gui
+#|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|
+#null|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|strin
+#g|100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subc
+#lass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Even
+#t Handlers|null|Class Variable|integer|1|Parent Component|67|Label|str
+#ing|Projects|Parent TabSet|67|Children|list|1|class|CanvasTree|29|Pare
+#nt Canvas|1|Name|string|projects_tree|Class Name|string|Tree|Import Na
+#me|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nu
+#ll|H Default|null|X Spec|string|1|Y Spec|string|1|W Spec|string|100%-2
+#|H Spec|string|100%-2|X Align|string|l|Y Align|string|t|Is shaded|null
+#|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|1|string|b
+#g=white|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|MO
+#USE_RELEASE_EVENT|string|on_projects_tree|Class Variable|integer|1|Par
+#ent Component|94|Select One|integer|1|Select Many|null|Show Root Handl
+#es|integer|1|Show Root|integer|1|Which One|71|class|CanvasTabItem|28|P
+#arent Canvas|1|Name|string|inventory_tab_item|Class Name|string|TabIte
+#m|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
+# Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W Spec|
+#string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t|Is sh
+#aded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tool
+#tip|null|Accel|null|Event Handlers|null|Class Variable|integer|1|Paren
+#t Component|28|Label|string|Inventory|Parent TabSet|28|Children|list|2
+#|class|CanvasLabel|27|Parent Canvas|1|Name|string|activequestslbl|Clas
+#s Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix
+#|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|4|Y Spec
+#|integer|23|W Spec|string|102|H Spec|string|25|X Align|string|l|Y Alig
+#n|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Att
+#ribs|list|1|string|bg=whitish blue|Tooltip|null|Accel|null|Event Handl
+#ers|list|0|Class Variable|integer|1|Parent Component|101|Label|string|
+# Active Quests|Internal Align|string|l|class|CanvasTextList|29|Parent 
+#Canvas|1|Name|string|activequeststl|Class Name|string|TextList|Import 
+#Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|
+#null|H Default|null|X Spec|string|2|Y Spec|string|50|W Spec|string|100
+#%-4|H Spec|string|145|X Align|string|l|Y Align|string|t|Is shaded|null
+#|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|2|string|b
+#g=pale blue|string|font=serif,bold,15|Tooltip|null|Accel|null|Event Ha
+#ndlers|list|2|list|2|string|ACTION_EVENT|string|on_activequeststl|list
+#|2|string|MOUSE_PRESS_EVENT|string|on_activequeststl|Class Variable|in
+#teger|1|Parent Component|101|Select One|integer|1|Select Many|null|Che
+#cked|list|1|null|Contents|list|1|string||class|CanvasTabItem|28|Parent
+# Canvas|1|Name|string|online_courses|Class Name|string|TabItem|Import 
+#Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|
+#null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W Spec|string|10
+#0%|H Spec|string|100%|X Align|string|l|Y Align|string|t|Is shaded|null
+#|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|
+#Accel|null|Event Handlers|null|Class Variable|integer|1|Parent Compone
+#nt|28|Label|string|Courses|Parent TabSet|28|Children|list|15|class|Can
+#vasLabel|27|Parent Canvas|1|Name|string|label_16|Class Name|string|Lab
+#el|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
+#W Default|integer|1|H Default|integer|1|X Spec|string|44|Y Spec|string
+#|10|W Spec|integer|110|H Spec|integer|15|X Align|string|l|Y Align|stri
+#ng|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|l
+#ist|2|string|fg=#630000|string|font=serif,14,bold|Tooltip|null|Accel|n
+#ull|Event Handlers|list|0|Class Variable|integer|1|Parent Component|11
+#4|Label|string|NMVCSC classes|Internal Align|string|l|class|CanvasLabe
+#l|27|Parent Canvas|1|Name|string|label_17|Class Name|string|Label|Impo
+#rt Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defau
+#lt|integer|1|H Default|integer|1|X Spec|integer|66|Y Spec|integer|210|
+#W Spec|integer|63|H Spec|integer|15|X Align|string|l|Y Align|string|t|
+#Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|2
+#|string|fg=#630000|string|font=serif,14,bold|Tooltip|null|Accel|null|E
+#vent Handlers|list|0|Class Variable|integer|1|Parent Component|114|Lab
+#el|string|Instructor|Internal Align|string|l|class|CanvasEditList|29|P
+#arent Canvas|1|Name|string|courseslist|Class Name|string|EditList|Impo
+#rt Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defau
+#lt|null|H Default|integer|1|X Spec|integer|41|Y Spec|integer|159|W Spe
+#c|string|125|H Spec|integer|27|X Align|string|l|Y Align|string|t|Is sh
+#aded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|1|stri
+#ng|fg=#630000|Tooltip|string|Please Click on Course button to refresh 
+#contents|Accel|null|Event Handlers|list|1|list|2|string|SELECTION_CHAN
+#GED_EVENT|string|on_courselist|Class Variable|integer|1|Parent Compone
+#nt|114|Contents|string||Selection|integer|1|Selection List|list|1|stri
+#ng||Filter String|string||class|CanvasLabel|27|Parent Canvas|1|Name|st
+#ring|label_13|Class Name|string|Label|Import Name|string|gui|X Fix|nul
+#l|Y Fix|null|W Fix|null|H Fix|null|W Default|integer|1|H Default|integ
+#er|1|X Spec|string|63|Y Spec|integer|35|W Spec|integer|59|H Spec|integ
+#er|15|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcl
+#ass|null|Draw Border|null|Attribs|list|2|string|fg=#630000|string|font
+#=serif,14,bold|Tooltip|null|Accel|null|Event Handlers|list|0|Class Var
+#iable|integer|1|Parent Component|114|Label|string|Fall 2006|Internal A
+#lign|string|l|class|CanvasLabel|27|Parent Canvas|1|Name|string|teacher
+#name|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|n
+#ull|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X Spec|st
+#ring|9|Y Spec|string|241|W Spec|string|175|H Spec|integer|15|X Align|s
+#tring|l|Y Align|string|c|Is shaded|null|Is Button Subclass|null|Draw B
+#order|null|Attribs|list|2|string|fg=black|string|font=serif,14,bold|To
+#oltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT
+#|string|on_username_1|Class Variable|integer|1|Parent Component|114|La
+#bel|string|teacher|Internal Align|string|c|class|CanvasLine|26|Parent 
+#Canvas|1|Name|string|line_1|Class Name|string|Line|Import Name|string|
+#gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defau
+#lt|integer|1|X Spec|string|3|Y Spec|integer|55|W Spec|string|200|H Spe
+#c|integer|3|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button
+# Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null
+#|Event Handlers|list|0|Class Variable|integer|1|Parent Component|114|I
+#s vertical flag|null|class|CanvasLine|26|Parent Canvas|1|Name|string|l
+#ine_2|Class Name|string|Line|Import Name|string|gui|X Fix|null|Y Fix|n
+#ull|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X Spec|in
+#teger|4|Y Spec|integer|114|W Spec|string|200|H Spec|integer|3|X Align|
+#string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw 
+#Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list
+#|0|Class Variable|integer|1|Parent Component|114|Is vertical flag|null
+#|class|CanvasLabel|27|Parent Canvas|1|Name|string|username|Class Name|
+#string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H
+# Fix|null|W Default|null|H Default|integer|1|X Spec|string|16|Y Spec|s
+#tring|89|W Spec|string|175|H Spec|integer|15|X Align|string|l|Y Align|
+#string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attri
+#bs|list|2|string|fg=black|string|font=serif,14,bold|Tooltip|null|Accel
+#|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_usern
+#ame_1|Class Variable|integer|1|Parent Component|114|Label|string|usern
+#ame|Internal Align|string|c|class|CanvasLabel|27|Parent Canvas|1|Name|
+#string|teacheremail|Class Name|string|Label|Import Name|string|gui|X F
+#ix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|inte
+#ger|1|X Spec|string|11|Y Spec|string|259|W Spec|string|175|H Spec|inte
+#ger|15|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subc
+#lass|null|Draw Border|null|Attribs|list|2|string|fg=black|string|font=
+#serif,14,bold|Tooltip|null|Accel|null|Event Handlers|list|0|Class Vari
+#able|integer|1|Parent Component|114|Label|string|teacher@institue.edu|
+#Internal Align|string|c|class|CanvasLine|26|Parent Canvas|1|Name|strin
+#g|line_3|Class Name|string|Line|Import Name|string|gui|X Fix|null|Y Fi
+#x|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X Spec
+#|string|3|Y Spec|integer|198|W Spec|string|200|H Spec|integer|3|X Alig
+#n|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Dra
+#w Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|li
+#st|0|Class Variable|integer|1|Parent Component|114|Is vertical flag|nu
+#ll|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_15|Class Nam
+#e|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null
+#|H Fix|null|W Default|null|H Default|integer|1|X Spec|string|15|Y Spec
+#|integer|65|W Spec|string|175|H Spec|integer|15|X Align|string|l|Y Ali
+#gn|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|At
+#tribs|list|2|string|fg=#630000|string|font=serif,14,bold|Tooltip|null|
+#Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Compo
+#nent|114|Label|string|You have logged in as |Internal Align|string|c|c
+#lass|CanvasTextList|29|Parent Canvas|1|Name|string|forumlist|Class Nam
+#e|string|TextList|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|n
+#ull|H Fix|null|W Default|null|H Default|null|X Spec|string|103|Y Spec|
+#string|349|W Spec|string|175|H Spec|string|70|X Align|string|c|Y Align
+#|string|c|Is shaded|null|Is Button Subclass|null|Draw Border|integer|1
+#|Attribs|list|3|string|bg=white|string|font=serif,14|string|fg=black|T
+#ooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|
+#Parent Component|114|Select One|null|Select Many|null|Checked|list|1|n
+#ull|Contents|list|1|string||class|CanvasLine|26|Parent Canvas|1|Name|s
+#tring|line_4|Class Name|string|Line|Import Name|string|gui|X Fix|null|
+#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|integer|1|X 
+#Spec|integer|3|Y Spec|integer|280|W Spec|integer|200|H Spec|integer|3|
+#X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nu
+#ll|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handl
+#ers|list|0|Class Variable|integer|1|Parent Component|114|Is vertical f
+#lag|null|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_21|Cla
+#ss Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fi
+#x|null|H Fix|null|W Default|null|H Default|integer|1|X Spec|integer|10
+#1|Y Spec|integer|139|W Spec|string|175|H Spec|integer|17|X Align|strin
+#g|c|Y Align|string|c|Is shaded|null|Is Button Subclass|null|Draw Borde
+#r|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Cl
+#ass Variable|integer|1|Parent Component|114|Label|string|Courses|Inter
+#nal Align|string|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|la
+#bel_20|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix
+#|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integ
+#er|102|Y Spec|integer|296|W Spec|integer|196|H Spec|integer|17|X Align
+#|string|c|Y Align|string|c|Is shaded|null|Is Button Subclass|null|Draw
+# Border|null|Attribs|list|2|string|font=serif,14,bold|string|fg=#63000
+#0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer
+#|1|Parent Component|114|Label|string|Forum|Internal Align|string|c|cla
+#ss|CanvasTabItem|28|Parent Canvas|1|Name|string|newsfeed_tab_item|Clas
+#s Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W F
+#ix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Sp
+#ec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y 
+#Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null
+#|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class Vari
+#able|integer|1|Parent Component|28|Label|string|News Feed|Parent TabSe
+#t|28|Children|list|1|class|CanvasTree|29|Parent Canvas|1|Name|string|n
+#ewsfeed_tree|Class Name|string|Tree|Import Name|string|gui|X Fix|null|
+#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|
+#string|2|Y Spec|string|2|W Spec|string|100%-4|H Spec|string|100%-4|X A
+#lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|
+#Draw Border|integer|1|Attribs|list|1|string|bg=white|Tooltip|null|Acce
+#l|null|Event Handlers|list|1|list|2|string|MOUSE_RELEASE_EVENT|string|
+#on_newsfeed_tree|Class Variable|integer|1|Parent Component|168|Select 
+#One|integer|1|Select Many|null|Show Root Handles|integer|1|Show Root|i
+#nteger|1|Which One|168|Title Obj|null|class|CanvasBorder|28|Parent Can
+#vas|1|Name|string|editarea|Class Name|string|Border|Import Name|string
+#|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
+#ult|null|X Spec|string|23.1%|Y Spec|string|33.95%|W Spec|string|76.9%|
+#H Spec|string|65.45%|X Align|string|l|Y Align|string|t|Is shaded|null|
+#Is Button Subclass|null|Draw Border|null|Attribs|list|1|string|resize=
+#on|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|intege
+#r|1|Parent Component|1|Internal Alignment|string|l|Children|list|2|cla
+#ss|CanvasEditableTextList|26|Parent Canvas|1|Name|string|ActivityEditB
+#ox|Class Name|string|EditableTextList|Import Name|string|gui|X Fix|nul
+#l|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spe
+#c|string|1%|Y Spec|string|1%|W Spec|string|1|H Spec|string|1|X Align|s
+#tring|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw B
+#order|integer|1|Attribs|list|2|string|bg=white|string|font=serif, 13|T
+#ooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|
+#Parent Component|175|Contents|list|1|string||class|CanvasTabSet|27|Par
+#ent Canvas|1|Name|string|VCSC_tab|Class Name|string|BufferTabSet|Impor
+#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
+#t|null|H Default|null|X Spec|string|1%|Y Spec|string|1%|W Spec|string|
+#98%|H Spec|string|98%|X Align|string|l|Y Align|string|t|Is shaded|null
+#|Is Button Subclass|null|Draw Border|null|Attribs|list|2|string|resize
+#=on|string|font=serif,17|Tooltip|null|Accel|null|Event Handlers|list|1
+#|list|2|string|SELECTION_CHANGED_EVENT|string|on_tab_selection|Class V
+#ariable|integer|1|Parent Component|175|Children|list|2|class|CanvasTab
+#Item|28|Parent Canvas|1|Name|string|view_3d|Class Name|string|TabItem|
+#Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W D
+#efault|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W Spec|st
+#ring|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t|Is shad
+#ed|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Toolti
+#p|null|Accel|null|Event Handlers|null|Class Variable|null|Parent Compo
+#nent|183|Label|string|Science Hall|Parent TabSet|183|Children|list|1|c
+#lass|CanvasBorder|28|Parent Canvas|1|Name|string|view_border|Class Nam
+#e|string|Border|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|nul
+#l|H Fix|null|W Default|null|H Default|null|X Spec|string|1%|Y Spec|str
+#ing|1%|W Spec|string|99%|H Spec|string|99%|X Align|string|l|Y Align|st
+#ring|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs
+#|list|1|string|resize=on|Tooltip|null|Accel|null|Event Handlers|list|0
+#|Class Variable|integer|1|Parent Component|188|Internal Alignment|stri
+#ng|l|Children|list|1|class|CanvasOverlaySet|27|Parent Canvas|1|Name|st
+#ring|Science_Hall_overlay|Class Name|string|OverlaySet|Import Name|str
+#ing|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H D
+#efault|null|X Spec|string|4|Y Spec|string|4|W Spec|string|100%-8|H Spe
+#c|string|100%-8|X Align|string|l|Y Align|string|t|Is shaded|null|Is Bu
+#tton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|
+#null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|1
+#91|Children|list|1|class|CanvasOverlayItem|27|Parent Canvas|1|Name|str
+#ing|View_3D_overlay_item|Class Name|string|OverlayItem|Import Name|str
+#ing|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H D
+#efault|null|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spe
+#c|string|100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
+#on Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|nu
+#ll|Event Handlers|null|Class Variable|null|Parent Component|195|Childr
+#en|list|1|class|CanvasBorder|28|Parent Canvas|1|Name|string|border_14|
+#Class Name|string|Border|Import Name|string|gui|X Fix|null|Y Fix|null|
+#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|1%|Y
+# Spec|string|1%|W Spec|string|98%|H Spec|string|98%|X Align|string|l|Y
+# Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|nul
+#l|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class V
+#ariable|null|Parent Component|199|Internal Alignment|string|l|Children
+#|list|1|class|CanvasCustom|25|Parent Canvas|1|Name|string|subwin|Class
+# Name|string|Subwindow3D|Import Name|string|gui|X Fix|null|Y Fix|null|
+#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|5|Y 
+#Spec|string|12|W Spec|string|100%-12|H Spec|string|100%-12|X Align|str
+#ing|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bor
+#der|integer|1|Attribs|list|1|string|resize=on|Tooltip|null|Accel|null|
+#Event Handlers|list|4|list|2|string|ACTION_EVENT|string|on_subwin|list
+#|2|string|BUTTON_RELEASE_EVENT|string|on_br|list|2|string|MOUSE_RELEAS
+#E_EVENT|string|on_mr|list|2|string|KEY_PRESS_EVENT|string|on_kp|Class 
+#Variable|integer|1|Parent Component|202|Title Obj|null|Parent OverlayS
+#et|195|Which One|199|Title Obj|null|class|CanvasTabItem|28|Parent Canv
+#as|1|Name|string|view_map|Class Name|string|TabItem|Import Name|string
+#|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
+#ult|null|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|s
+#tring|100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button 
+#Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|
+#Event Handlers|null|Class Variable|integer|1|Parent Component|183|Labe
+#l|string|Map|Parent TabSet|183|Children|list|1|class|CanvasImage|29|Pa
+#rent Canvas|1|Name|string|image_5|Class Name|string|MapImage|Import Na
+#me|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nu
+#ll|H Default|null|X Spec|string|2%|Y Spec|string|2%|W Spec|string|96%|
+#H Spec|string|96%|X Align|string|l|Y Align|string|t|Is shaded|null|Is 
+#Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Acce
+#l|null|Event Handlers|list|0|Class Variable|integer|1|Parent Component
+#|213|File name|string|dat/images/map.gif|X Internal Alignment|string|c
+#|Y Internal Alignment|string|c|Scale Up Flag|integer|1|Which One|188|T
+#itle Obj|null|class|CanvasBorder|28|Parent Canvas|1|Name|string|toolbo
+#x|Class Name|string|Border|Import Name|string|gui|X Fix|null|Y Fix|nul
+#l|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|0|
+#Y Spec|string|32|W Spec|string|22%|H Spec|string|27.6%|X Align|string|
+#l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|
+#null|Attribs|list|1|string|resize=on|Tooltip|null|Accel|null|Event Han
+#dlers|list|0|Class Variable|integer|1|Parent Component|1|Internal Alig
+#nment|string|l|Children|list|3|class|CanvasImage|29|Parent Canvas|1|Na
+#me|string|image_2|Class Name|string|Image|Import Name|string|gui|X Fix
+#|integer|1|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|n
+#ull|X Spec|string|72%|Y Spec|string|10|W Spec|string|80|H Spec|string|
+#80|X Align|string|c|Y Align|string|t|Is shaded|null|Is Button Subclass
+#|null|Draw Border|null|Attribs|list|2|string|resize=on|string|bg=very 
+#medium gray|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variab
+#le|integer|1|Parent Component|219|File name|string|dat/nmsulogo.gif|X 
+#Internal Alignment|string|c|Y Internal Alignment|string|c|Scale Up Fla
+#g|integer|1|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_3|C
+#lass Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W 
+#Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|97|Y S
+#pec|string|95|W Spec|string|50%|H Spec|string|12%|X Align|string|l|Y A
+#lign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|
+#Attribs|list|2|string|font=serif, bold, italic,12|string|fg=very dark 
+#red|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integ
+#er|1|Parent Component|219|Label|string|Computer Science|Internal Align
+#|string|c|class|CanvasImage|29|Parent Canvas|1|Name|string|image_6|Cla
+#ss Name|string|Image|Import Name|string|gui|X Fix|integer|1|Y Fix|null
+#|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|52|
+#Y Spec|string|10|W Spec|string|80|H Spec|string|80|X Align|string|c|Y 
+#Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null
+#|Attribs|list|2|string|resize=on|string|bg=very medium gray|Tooltip|nu
+#ll|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Co
+#mponent|219|File name|string|dat/images/cve_80.gif|X Internal Alignmen
+#t|string|c|Y Internal Alignment|string|c|Scale Up Flag|null|Title Obj|
+#null|class|CanvasImage|29|Parent Canvas|1|Name|string|x_button|Class N
+#ame|string|Image|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|nu
+#ll|H Fix|null|W Default|null|H Default|null|X Spec|string|22%|Y Spec|s
+#tring|32.5%|W Spec|string|1.1%|H Spec|string|1.45%|X Align|string|l|Y 
+#Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null
+#|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|3|list|2|s
+#tring|MOUSE_PRESS_EVENT|string|on_press|list|2|string|MOUSE_DRAG_EVENT
+#|string|on_x|list|2|string|MOUSE_RELEASE_EVENT|string|on_release|Class
+# Variable|integer|1|Parent Component|1|File name|string|dat/xbtn.gif|X
+# Internal Alignment|string|c|Y Internal Alignment|string|c|Scale Up Fl
+#ag|integer|1|class|CanvasTextButton|36|Parent Canvas|1|Name|string|pen
+#dings_btn|Class Name|string|TextButton|Import Name|string|gui|X Fix|nu
+#ll|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Sp
+#ec|string|100%-84|Y Spec|string|100%-20|W Spec|string|84|H Spec|string
+#|20|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclas
+#s|integer|1|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Ev
+#ent Handlers|list|1|list|2|string|ACTION_EVENT|string|on_pendings_btn|
+#Class Variable|integer|1|Parent Component|1|Label|string|Pendings(0)|N
+#o Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|nu
+#ll|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|nul
+#l|Parent Button Group|null|Internal Align|string|c|Initial Focus|null|
+#Event Handlers|list|0|

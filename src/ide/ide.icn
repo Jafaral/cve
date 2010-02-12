@@ -219,10 +219,10 @@ class IDE (events,
    #
    # New TabItem Method: Insert a New TabItem,  for a file, into the TabSet.
    #
-   method new_tabitem(ev,x,filename,file_contents)
+   method new_tabitem(ev,x,filename,file_contents, projName)
       local tab_item_new
 
-      tab_item_new := BufferTabItem()  
+      tab_item_new := BufferTabItem()
       if x==1 then {
          if filename === "" then {
             nullfilename := &window
@@ -255,7 +255,14 @@ class IDE (events,
       MsgBox.set_size("100%-4", "12%")
       MsgBox.set_attribs("bg=white")
       MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
-      MsgBox.set_contents([" "])
+      if \projName ~== "" then {
+         MsgBox.set_contents(["Opened file "||filename||", project("||projName||")."])
+         tab_item_new.set_label(filename||"(PF):"||projName)
+         }
+      else {
+         MsgBox.set_contents([""])
+         tab_item_new.set_label(filename)
+         }
       tab_item_new.add(MsgBox)
       MsgBox1 :=  MsgBox
 
@@ -527,7 +534,7 @@ class IDE (events,
   #
   #  Open File Menu Item Method
   #
-  method handle_openfile(ev, filename)
+  method handle_openfile(ev, filename, type, projName)
      local line, nchars, fd, file, found, which_tab, fin
      local tab_id, c
 
@@ -583,7 +590,14 @@ class IDE (events,
         if find(".o",filename) then
            view.write_to_chat_win("can not open "||filename)
 	else {
-	   new_tabitem(,1,file_name(filename),file_contents) 
+           if type === "sdp" then {
+              sdp_flag := 1
+	      new_tabitem(,1,file_name(filename), file_contents, projName)
+              }
+           else {
+              sdp_flag := 0
+              new_tabitem(,1,file_name(filename),file_contents, "")
+              }
 	   view.FileBrowser.addreplace(file_contents, tab_label, 0)
            msg := "opened " || filename || ", " || *file_contents ||
                   " lines, " || nchars || " characters"
@@ -604,6 +618,7 @@ class IDE (events,
      view.is_subwin_hidden()
      tabs_num +:= 1
   end
+
   #
   #  Open Project Menu Item Method
   #
@@ -687,10 +702,10 @@ $endif
   # Close File Menu Item Method
   #
   method handle_closefile(ev, c)
-     local file_name,counter:=1,found:=1,t,
-           edit_box_attribute:=[],attrib:="",user_me, ix:=1
+     local file_name, counter := 1, found := 1, t, u, projName, fileName, fn,
+           edit_box_attribute := [], attrib := "", user_me, ix := 1
 
-      if /c then c :=  CurrentTabItem()
+     if /c then c :=  CurrentTabItem()
      if (view.VCSC_tab.get_which_one()).label === "Science Hall" then {
         view.write_to_chat_win("3D View can't be closed")
         }
@@ -705,6 +720,28 @@ $endif
         view.VCSC_tab.remove(c)
         view.write_to_chat_win("closed " ||
 			       (view.VCSC_tab.get_which_one()).label)
+        }
+
+     tab_label := (view.VCSC_tab.get_which_one()).label
+     if find("(PF)", tab_label) then {
+        every u := !sdprojfilesSet do {
+           u ? {
+              projName := tab(find(":"))
+              move(1)
+              fileName := tab(0)
+              }
+           tab_label ? fn := tab(find("(PF)"))
+
+           activity_tabset.set_pos("1%", "1%")
+           activity_tabset.set_size("5", "5")
+           view.VCSC_tab.set_pos("1%", "1%")
+           view.VCSC_tab.set_size("98%", "98%")
+           view.VCSC_tab.resize()
+
+           if fileName == fn then
+              session.Write("\\projfileClose "||projName||" "||fileName||
+                            " "||view.user_me)
+           }
         }
      #
      #########Start collaborative IDE code ##########
@@ -732,7 +769,7 @@ $endif
 	                 file_name || " " || counter-1)
            }
         }
-
+$ifdef later
      t := (view.VCSC_tab.get_which_one()).label
      if t === ("Science Hall"|"Voice" | "Map") then {
         view.write_to_chat_win(t || " can't be closed")
@@ -742,6 +779,7 @@ $endif
         delete(opened_files_locs,c.label)
         tabs_num -:= 1
         }
+$endif
   end
 
   #
@@ -777,13 +815,13 @@ $endif
      new_msgbox_contents := MsgBox.get_contents()
      if new_file_contents[1]~=="" then{
         every i:=1 to *new_file_contents do{
-           file_contents ||:= new_file_contents[i] || &ascii[31]
+           file_contents ||:= new_file_contents[i] || "X$~$X"
            }
         }
 
      if new_msgbox_contents[1]~=="" then{
         every i:=1 to *new_msgbox_contents do{
-           msgbox_contents ||:= new_msgbox_contents[i] || &ascii[31]
+           msgbox_contents ||:= new_msgbox_contents[i] || "X$~$X"
            }
         }
      ide_file_contents := file_contents
@@ -1286,7 +1324,7 @@ $else
      if fdir[0] == "\\" then
         fdir := fdir
      else fdir := fdir|| "\\"
-     write("dirrrrrrrrrrrrrrrrrrr ", image(chdir()))
+
      cmd := "wiconx "||cmd
 $endif
 
@@ -1576,7 +1614,7 @@ $else
 $endif
      numfiles+:=1
      if /filename | filename=="" | filename[-1]==("\\"|"/") then {
-        MsgBox.set_contents(["Enter File Name to save"])
+        #MsgBox.set_contents(["Enter File Name to save"])
         return
         }
 
@@ -1626,7 +1664,7 @@ $endif
         }
      else stop("which ", image(args1), " failed")
 
-     which ||:= " "||args2
+     which ||:= " "||filedirectory||args2
      (pty := open(which,"prw")) | stop("open failed")
 
      debugger := 1
@@ -1670,8 +1708,8 @@ $endif
               ptybuffer := ""
            }
         } #while
-
-	show_compile_message_to_collaboration(dlst)
+     showanyerror(wiconlog, dlst)
+     show_compile_message_to_collaboration(dlst)
   end
   #
   #

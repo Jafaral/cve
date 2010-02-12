@@ -649,31 +649,31 @@ end
   end
 # 
 #Create_New_IDESession
-#create new elemt in Tidesession table
+#create new element in Tidesession table
 #
-method Create_New_IDESession(table_index,owner,user,Tab, OwnerMsg, fileName,
-			     CETL,user_me,Luser)
+method Create_New_IDESession(table_index,owner,user,Ownertab, OwnerMsg, fileName,
+   CETL,user_me,Luser)
 
-   local new_colored_tab,found,ide_prop
+   local new_colored_tab,foundok,ide_prop
 
-   if \Tab then{
-      Tab.set_attribs("bg=light yellow")
+   if \Ownertab then{
+      Ownertab.set_attribs("bg=light yellow")
       OwnerMsg.set_attribs("bg=light yellow")
-      Tab.init()
+      Ownertab.init()
       OwnerMsg.init()
       #Attributes get set only when init() is called
-      Tab.display()
+      Ownertab.display()
       OwnerMsg.display()
       if owner ~== user_me then {
-	 Tab.clear_accepts_focus()
-         Tab.mouse_locked:=1
-         Tab.scroll_locked:=1
+	 Ownertab.clear_accepts_focus()
+         Ownertab.mouse_locked:=1
+         Ownertab.scroll_locked:=1
          OwnerMsg.clear_accepts_focus()
          OwnerMsg.mouse_locked:=1
          OwnerMsg.scroll_locked:=1
          }
       if /Tidesession[table_index] then { #has on and
-	 ide_prop:=IDE_Properties(owner,Tab,OwnerMsg,fileName,CETL,owner,[])
+	 ide_prop:=IDE_Properties(owner,Ownertab,OwnerMsg,fileName,CETL,owner,[])
 	 Tidesession[table_index]:=ide_prop
          }
        if *\Luser>0 then{#add user list
@@ -681,11 +681,12 @@ method Create_New_IDESession(table_index,owner,user,Tab, OwnerMsg, fileName,
            }
        Table_Index:=table_index
        put(Tidesession[table_index].Lusers,user)
-       found := *Tidesession[table_index].Lusers
-       if found>1 then {
-          found:=table_index+10
+       foundok := *Tidesession[table_index].Lusers
+       if foundok>1 then {
+          foundok:=foundok+10
+
            }
-       return found
+       return foundok
     }
 end
 #
@@ -745,7 +746,7 @@ end
 #Invite_to_IDE()  
 #Called from nshdlg to invite user to IDE session
 #
-method Invite_to_IDE(user_name,file_name,hostuser)
+method Invite_to_IDE(user_name,file_name,hostuser, sdp_flag)
    #save tab to use it later
    Ownertab:=world.nsh_dialog.VCSC_tab.get_which_one().get_children()
    OwnerMsg := Ownertab[2]
@@ -758,8 +759,9 @@ method Invite_to_IDE(user_name,file_name,hostuser)
       }
    world.nsh_dialog.write_to_chat_win(" I am asking to open editor with "||
                                       user_name )
-   session.Write("\\CETLOpen " || user_name||" "||file_name||"|"||
-                 ide_file_contents||"@@"||ide_msgbox_contents||"$$"||hostuser)
+
+  session.Write("\\CETLOpen " ||user_name||" "||file_name||"|"||
+                 ide_file_contents||"@@"||ide_msgbox_contents||"$$"||hostuser||" "|| sdp_flag)
 end
 
    #
@@ -767,9 +769,9 @@ end
    # Handle Keyboard and mouse events for the user
    #
 method Receive_CETL_Event(args,event_type,obj_type)
-   local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,
-      coord_value,
-      new_scrol_event,scroll_only,L,scrol_type,table_index, tab_obj, pos1
+      local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,
+         coord_value,new_scrol_event,scroll_only,L,scrol_type,table_index, 
+         tab_obj, pos1
 
    scroll_only := 0
    pos:=find(" ",args)
@@ -900,16 +902,19 @@ method Receive_CETL_Event(args,event_type,obj_type)
    #
    method CETL_Received_Accept(args)
       local pos,owner,oldwindow,file_name,ide_prop,slave,user_me,found
-    
-      pos:=find(" ",args) 
-      owner:=args[1:pos]
-      args:=args[pos+1:0]
-      pos:=find(" ",args) 
-      index_counter:=integer(args[1:pos])
-      args:=args[pos+1:0]
-      pos:=find(" ",args) 
-      file_name:=args[1:pos]
-      slave:=args[pos+1:0]
+
+      args ? {
+         owner := tab(find(" "))
+         move(1)
+         index_counter := integer(tab(find(" ")))
+         move(1)
+         file_name := tab(find(" "))
+         move(1)
+         slave := tab(find(" "))
+         move(1)
+         sdp_flag := tab(0)
+         }
+
       user_me:=world.nsh_dialog.user_me
       found:=Create_New_IDESession(index_counter, owner, slave, Ownertab,
 				   OwnerMsg, file_name, "on", user_me)
@@ -920,18 +925,16 @@ method Receive_CETL_Event(args,event_type,obj_type)
    # get the file contents to but them in the editableTextList
    #
    method CETL_SetFileContents(FileBuffer)#read file and save it in string
-       local L:=[],i,pos1:=0,pos2:=1, line_contents:=""
+       local L:=[], line_contents:=""
 
-       i:=0
        ide_file_contents := []
-       pos1:=find(" ",FileBuffer)
-       every pos2:= find(&ascii[31],FileBuffer) do{
-          line_contents := FileBuffer[pos1+1:pos2]
-          if i>0 then
+       FileBuffer ? {
+          while not(pos(0)) do {
+             line_contents := tab(find("X$~$X"))
              put(L,line_contents)
-          pos1 := pos2
-          i:=i+1
-        }
+             move(5)
+             }
+          }
        ide_file_contents := L
    end
 

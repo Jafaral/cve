@@ -685,10 +685,28 @@ $endif
    end
 
    method on_exit(ev)
-      local sqlstmt,s,s2,row,row1,s1
+      local sqlstmt,s,s2,row,row1,s1, fout
       s2 := 0
-#      s := view.courseslist.get_contents()
+      #s := view.courseslist.get_contents()
       / (view.clientIP) := "0.0.0.0"
+
+     ts := view.VCSC_tab
+     every i := 1 to *(ts.children) do {
+        if find("(PF)", ((ts.children)[i]).label) then {
+           every u := !sdprojfilesSet do {
+
+              if u ~== "" then {
+              u ? {
+                 projName := tab(find(":"))
+                 move(1)
+                 fileName := tab(0)
+                 }
+              session.Write("\\projfileClose "||projName||" "||fileName||
+                               " "||view.user_me)
+                 }
+              } 
+           }
+        }
 
       if \world.moodle.return_moodle_conn() then {
 	 sqlstmt := "select id from mdl_course where shortname='" || s || "'"

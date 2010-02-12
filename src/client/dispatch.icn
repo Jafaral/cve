@@ -2,6 +2,8 @@ import gui
 $include "keysyms.icn"
 $include "../defaults.icn"
 
+link "../groups"
+
 #
 # N3Dispatcher is a custom dispatcher.  Currently it knows about 3D
 # subwindows but we will extend it for networked 3D applications.
@@ -9,6 +11,9 @@ $include "../defaults.icn"
 
 # Please note that the control keys ^a,^o,^y were used to play sounds in cve
 
+record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
+
+global openedprojfileTable #stores the opened files associated with their projects
 
 class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
                 xdelta, ydelta, lookdelta)
@@ -209,6 +214,12 @@ method do_netline(buffer)
    local i, j, k, l
    local shape, avtname, onn, nnn, msg_from, msg_in, quest_web_page, s
    local quest_title, is_active_quest, word
+
+   local feedlst, replylst, feed_contents, reply_contents,rcontents, flag, 
+      fileName, sigName, sigOwner, objName, objType, projName, projOwner, 
+      project_access_time, file_access_time, currentlyworkingrecords, 
+      previuoslychangedrecords, allfilesstr, difflst, pinv, userID, command,
+      objOwner, ustatus, openedFile_contents, removedFile, removedUser
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -458,19 +469,19 @@ method do_netline(buffer)
       "inform" : {
 	 #session.checkP2P(parsed[2])
 	 parsed[2] ? {
-# 	    if = "USERS" then {
-# 	       world.all_registered_users := table()
-# 	       tab(many(' '))
-# 	       while not (pos(0)) do {
-# 		  tab(many(' '))
-# 		  if \(word := tab(upto(' ') | 0)) then{
-#                      put(world.all_registered_users, word)
-# 		     }
-#                   }
-#                   showonline_checked := 0
-#                   view.users_tree.set_root_node(&null)
-# 		  view.all_users(&null, 0)
-# 	       }
+	    if = "GROUPS" then{
+	       view.groups_tree.set_root_node(&null)
+	       ici_groups.on_login_groups_creation()
+	       }
+	    else if = "PROJECTS" then{
+	       view.projects_tree.set_root_node(&null)
+	       projectdlg.all_projects()
+	       }
+	    else if = "NEWSFEED" then{
+	       view.newsfeed_tree.set_root_node(&null)
+	       ici_newsfeed.on_login_newsfeed_creation()
+	       }
+	    else
 	    if ="\\inform" & (avtname := tab(find(" leaves"))) &
 		=" leaves " & (onn := tab(find(" and enters "))) &
 		=" and enters " & (nnn := trim(tab(0))) then {
@@ -569,12 +580,395 @@ method do_netline(buffer)
       "WEBopen":{
 	 world.nsh_dialog.Recieved_Url(parsed[2])
 	 }
+     #
+     # NewsFeed commands
+     #
+     "addFeed" :{
+        feedlst := []
+        parsed[2] ? {
+           userID := tab(find(" "))
+           move(1)
+           feed_lbl := tab(0)
+           }
+        if userID ~== view.user_me then
+           ici_newsfeed.mycreate_post(feed_lbl, ,0)
+        }
+     "removeFeed" :{
+        parsed[2] ? {
+           feed_lbl := tab(find("@@"))
+           move(2)
+           reply_lbl := tab(find("@@"))
+           move(2)
+           flag := tab(0)
+           }
+        ici_newsfeed.del_node(feed_lbl, reply_lbl, flag)
+        }
+     "viewFeed" :{
+        buffer ? {
+           command := tab(find(" "))
+           move(1)
+           feed_lbl := tab(find("@@"))
+           move(2)
+           feed_contents:= tab(0)
+           }
+        ici_newsfeed.handle_openfeed(feed_lbl, feed_contents)
+        }
+     "replytoFeed" :{
+
+        replylst := []
+        buffer ? {
+           command := tab(find(" "))
+           move(1)
+           userID := tab(find(" "))
+           move(1)
+           feed_lbl := tab(find("@@"))
+           move(2)
+           reply_lbl:= tab(0)
+           }
+
+        if userID ~== view.user_me then
+           ici_newsfeed.add_reply_node(feed_lbl, reply_lbl)
+        }
+     #
+     # Group commands
+     #
+
+     "groupInvite"    : {
+        ici_pendings.ide_pendings(parsed[2])
+        }
+     "addFriend"    : {
+        ici_pendings.ide_pendings(parsed[2])
+        }
+     "makesig"	      : {
+        parsed[2] ? {
+           sigName := tab(find(" "))
+           move(1)
+           sigOwner:= tab(0)
+           }
+        ici_groups.create_group(sigName, sigOwner, 0)
+        }
+     "groupRemove"    : {
+        ici_groups.delete_node_from_group_tree(parsed[2], "", 1)
+        }
+     "groupJoin"      : {
+        ici_pendings.ide_pendings(parsed[2])
+        }
+     "groupLeave"    : {
+        parsed[2] ? {
+           userID := tab(find(" "))
+           move(1)
+           sigName:= tab(0)
+           }
+        ici_groups.delete_node_from_group_tree(sigName, userID, 0)
+        }
+     "sciAdduser"   : {
+        parsed[2] ? {
+           command := tab(find(" "))
+           move(1)
+           objType := tab(find(" "))
+           move(1)
+           userID  := tab(find(" "))
+           move(1)
+           objName := tab(find(" "))
+           move(1)
+           objOwner:= tab(0)
+           }
+        if objType == "sig" then
+           ici_groups.on_add_user_to_group(objName, userID, "online")
+#        else if objType == "project" then
+#           projectdlg.on_add_user_to_project(objName, userID, "online")
+        }
+     "userRemove"    : {
+        buffer := parsed[2]
+        buffer ? {
+           removedUser := tab(find(" "))
+           move(1)
+           sigName:= tab(0)
+           }
+        ici_groups.delete_node_from_group_tree(sigName, removedUser, 0)
+        }
+     "changeStatus"    : {
+        parsed[2] ? {
+           userID := tab(find(" "))
+           move(1)
+           ustatus := tab(0)
+           }
+        world.all_registered_users [userID] := ustatus
+        }
+     "userProfile"    : {
+        ici_groups.profile_tab(parsed[2])
+        }
+     "memberProjectsList" : {
+        parsed[2] ? {
+           while not(pos(0)) do {
+              projName := tab(find(" "))
+              move(1)
+              insert(member_proj_set, projName)
+              }
+           }
+        }
+     "makeProject"	      : {
+        buffer := parsed[2]
+        buffer ? {
+           projName := tab(find(" "))
+           move(1)
+           projOwner := tab(0)
+           }
+        projectdlg.create_project(projName, projOwner, 0)
+        }
+     "projectDelete"    : {
+        projectdlg.delete_node_from_project_tree(parsed[2], "", 1)
+        }
+
+     "getProjectInfo" : {
+        ici_groups.setProject_info(parsed[2])
+        }
+     "getAccountSettings" : {
+         ici_groups.myAccountSettings(parsed[2])
+         }
+     "getPrivacySettings" : {
+         ici_groups.myPrivacySettings(parsed[2])
+         }
+     "projfileOpen"   : {
+        openedFile_contents := []
+        parsed[2] ? {
+           fileName := tab(find(" "))
+           move(1)
+           projName := tab(find(" "))
+           move(1)
+           project_access_time := tab(find(" "))
+           move(1)
+           file_access_time := tab(find(" "))
+           move(1)
+           file_contents    := tab(0)
+           }
+        file_contents ? {
+           while not (pos(0)) do {
+              l := tab(find("xx1e"))
+              put(openedFile_contents, l)
+              move(4)
+              }
+           }
+
+        openedprojfileTable[fileName] := projName
+        updatedsdfilelines [projName||":"||fileName] := ""
+        ide.new_tabitem(, 1, fileName, openedFile_contents, projName)
+        activity_tabset_setup()
+        }
+     "projfileAdd"     :{
+        parsed[2] ? {
+           projName := tab(upto(' '))
+           move(1)
+           fileName := tab(0)
+           }
+        projectdlg.on_add_file_to_project(projName, fileName)
+        }
+     "projfileDelete"     :{
+        buffer := parsed[2]
+        buffer ? {
+           removedFile := tab(upto(' '))
+           move(1)
+           projName := tab(0)
+           }
+        projectdlg.on_delete_file_from_project(projName, removedFile)
+        }
+     "readytoCommit"   : {
+        parsed[2] ? {
+           fileName := tab(upto(' '))
+           move(1)
+           projName := tab(upto(' '))
+           move(1)
+           currentlyworkingrecords := tab(upto("^^^"))
+           move(3)
+           previuoslychangedrecords := tab(upto("^^^"))
+           move(3)
+           allfilesstr := tab(0)
+           }
+        projectdlg.readytoCheckOut(projName, fileName, currentlyworkingrecords,
+           previuoslychangedrecords, allfilesstr)
+        }
+     "commitChanges"   : {
+        parsed[2] ? {
+           fileName := tab(upto(' '))
+           move(1)
+           projName := tab(upto(' '))
+           move(1)
+           currentlyworkingrecords := tab(upto("^^^"))
+           move(3)
+           previuoslychangedrecords := tab(0)
+           }
+        }
+     "checkdiff"       : {
+        difflst := []
+        parsed[2] ? {
+           while not (pos(0)) do {
+              l := tab(upto("\x1e"))
+              put(difflst, l)
+              move(1)
+              }
+           }
+        projectdlg.diff_results_etl.set_contents(difflst)
+        }
+     "projActivity": {
+        if parsed[2] === "PROJ_ACTIVITY" then {
+           projActivitylst := [""]
+           }
+        else {
+           put(projActivitylst, parsed[2])
+           world.nsh_dialog.write_to_chat_win(parsed[2])
+           }
+        }
+     "membersColorList": {
+        membersColorTable := table("")
+
+        parsed[2] ? {
+           projName := tab(find(" "))
+           move(1)
+           mem_color_lst := tab(0)
+          }
+        mem_color_lst ? {
+           while not(pos(0)) do {
+              l := tab(find(","))
+              move(1)
+              \l ? {
+                 userID := tab(find(":"))
+                 move(1)
+                 ucolor := tab(0)
+                 membersColorTable[projName||":"||userID]:= ucolor
+                 }
+              }
+           }
+        }
+     "checkMemberColor": {
+        parsed[2] ? {
+           projName := tab(find(" "))
+           move(1)
+           colorfound := integer(tab(0))
+          }
+        projectdlg.on_set_member_color(projName, colorfound)
+        }
+     "getUpdatedLines": {
+        changed_file_line_Table := table("")
+        parsed[2] ? {
+           projName := tab(find(" "))
+           move(1)
+           fileName := tab(find(" "))
+           move(1)
+           updatedlines_str := tab(0)
+          }
+        changed_file_line_Table[projName||":"||fileName]:= updatedlines_str
+        }
+     "memberActivity"  : {
+        if parsed[2] === "MEMBER_ACTIVITY" then {
+           memberActivitylst := [""]
+           }
+        else {
+           put(memberActivitylst, parsed[2])
+           world.nsh_dialog.write_to_chat_win(parsed[2])
+           }
+        }
+     "getAccessedProjFiles"  : {
+        cwfiles_set := set()
+        addedfiles_set := set()
+        accessedfiles_set := set()
+
+        parsed[2] ? {
+           cwfiles_msg := tab(find("&"))
+           move(1)
+           accessedfiles_msg := tab(find("&"))
+           move(1)
+           addedfiles_msg := tab(0)
+           cwfiles_msg ? {
+              while not(pos(0)) do {
+                 f := tab(find(" "))
+                 insert(cwfiles_set, f)
+                 move(1)
+                 } 
+              }
+           accessedfiles_msg ? {
+              while not(pos(0)) do {
+                 f := tab(find(" "))
+                 insert(accessedfiles_set, f)
+                 move(1)
+                 } 
+              }
+           addedfiles_msg ? {
+              while not(pos(0)) do {
+                 f := tab(find(" "))
+                 insert(addedfiles_set, f)
+                 move(1)
+                 } 
+              }
+           }
+        on_selected_project_pop3D()
+        #world.nsh_dialog.write_to_chat_win(parsed[2])
+        }
+     "projMembersLst"  : {
+        projMembersSet := set()
+        parsed[2] ? {
+           while not(pos(0)) do {
+              u := tab(find(","))
+              move(1)
+              if u ~== "" then
+                 insert(projMembersSet, u)
+              }
+           }
+        }
+     "projectInvite": {
+        ici_pendings.ide_pendings(parsed[2])
+        }
+     "projectJoin" : {
+        ici_pendings.ide_pendings(parsed[2])
+        }
+     "sendtoGroup" : {
+        ici_pendings.ide_pendings(parsed[2])
+        }
+     "getEmail" : {
+      \parsed[2] ? {
+         while line := tab(upto("NEWLINE")) do {
+            &pos +:= 7
+            put(msg_txt, line)
+            }
+         line := tab(0)
+         if line ~== "" then
+            put(msg_txt, line)
+         }
+      &window  := &null
+         showEmaildlg.show_modal()
+      &window := sav
+      sav := &window
+
+      showEmaildlg.sendto_msg_box.set_contents(msg_txt)
+
+#        ici_pendings.ide_pendings(parsed[2])
+        }
+     #
+     #
+     #
+     "ADDPending"    : {
+        pinv := pending_invitation()
+        parsed[2] ? {
+           pinv.pid :=tab(upto(','))
+           =", "
+           pinv.uname :=tab(upto(','))
+           =", "
+           pinv.psubject := tab(upto(','))
+           =", "
+           pinv.ppriority := tab(upto(','))
+           =", "
+           pinv.pdate := tab(upto(','))
+           =", "
+           pinv.pcomment := tab(0) | ""
+           } # line
+        world.user_inventory.add_new_pinv(pinv)
+        }
+     "FWDPendingSuggest": {fwrddlg.fwd_suggest(parsed[2])}
 
       #
       # Start Collaborative IDE commands
       #
 
-     "CETLOpen"       : {world.nsh_dialog.CETL_New(parsed[2])}
+     "CETLOpen"       : {ici_pendings.ide_pendings(parsed[2])}
 
      "CETLaccept"     : {idesession.CETL_Received_Accept(parsed[2])}
 
@@ -609,7 +1003,7 @@ method do_netline(buffer)
 
      "CETLSendUser"   : {idesession.Add_User_To_IDE_Session(parsed[2])}
 
-     "CETLLock"       : {world.nsh_dialog.Received_IDE_Lock_Request(parsed[2])}
+     "CETLLock"       : {ici_pendings.ide_pendings(parsed[2])}
 
      "CETLLockTransfer":{idesession.Transfer_IDE_Lock(parsed[2])}
 
@@ -1194,10 +1588,17 @@ $endif
 	   pop3D := &null
 	}
 	
-	
 	if \pop3D then{
 	   pop3D.is_ready := &null
 	   pop3D.popup()
+	   }
+	if \pop3DP then{
+	   pop3DP.is_ready := &null
+	   pop3DP.popup()
+	   }
+	if \pop3DF then{
+	   pop3DF.is_ready := &null
+	   pop3DF.popup()
 	   }
 	
         }
@@ -1259,8 +1660,11 @@ $endif
 	       else if member(whiteboards, x) then do_whiteboard(x)
 	       else write("unknown selector ", image(x))
 
-               #view.users_tree.set_root_node(&null)
-               #view.all_users()
+               if *sdprojfilesSet > 1 then {
+#                  projectdlg.update_sdproject_activity()
+#                  \ActivityEditBox.set_contents(projActivitylst)
+                  }
+
 	       # do at least one step per select() for smoother animation
 	       # do_nullstep()
 	       }
@@ -1272,6 +1676,196 @@ $endif
 	 world.Refresh()
 	 }
    end
+   
+   method activity_tabset_setup()
+      local i, L, L1, firststop, secondstop, thirdstop, fourthstop,
+            firststop2, secondstop2, thirdstop2,
+            active_proj, user_id, color_lbl, name_lbl, k
+      local firstlst := [""], secondlst := [""], thirdlst := [""],
+         fourthlst := [""],  fifthlst := [""]
+      local firstlst2 := [""], secondlst2 := [""], 
+         thirdlst2 := [""], fourthlst2 := [""]
+
+      view.VCSC_tab.set_pos("1%", "1%")
+      view.VCSC_tab.set_size("70%-4", "98%") #"98%", "98%")
+      view.VCSC_tab.resize()
+
+      #
+      # General Activity
+      #
+      i := 1
+      every L := !projActivitylst do {
+#         if not find("=========================", L) then {
+            if find("Currently Working", L) then {
+               firststop := i
+               every j:= 1 to firststop - 1 do {
+                  L1 := projActivitylst[j]
+                  if L1 ~== "" then {
+                     put(firstlst, L1)
+                     }
+                  }
+               }
+            if find("All File Activities", L) then {
+               secondstop := i
+               every j:= firststop + 1 to secondstop - 1 do {
+                  L1 := projActivitylst[j]
+                  if L1 ~== "" then
+                     put(secondlst, projActivitylst[j])
+                  }
+               }
+            if find("Most Active Member :", L) then {
+               thirdstop := i
+               every j:= secondstop + 1 to thirdstop - 1 do {
+                  L1 := projActivitylst[j]
+                  if L1 ~== "" then
+                     put(thirdlst, projActivitylst[j])
+                  }
+               }
+            if find("Other Info", L) then {
+               fourthstop := i
+               every j:= thirdstop + 1 to fourthstop - 1 do {
+                  L1 := projActivitylst[j]
+                  if L1 ~== "" then
+                     put(fourthlst, projActivitylst[j])
+                  }
+               }
+            i +:= 1
+#            }
+         }
+
+      every j:= fourthstop + 1 to *projActivitylst do {
+         L1 := projActivitylst[j]
+         if L1 ~== "" then
+           put(fifthlst, projActivitylst[j])
+         }
+      #
+      # Member Activity
+      #
+      i := 1
+      every L := !memberActivitylst do {
+#         if not find("=========================", L) then {
+            if find("Files Changed", L) then {
+               firststop2 := i
+               every j:= 1 to firststop2 - 1 do {
+                  L1 := memberActivitylst[j]
+                  if L1 ~== "" then
+                     put(firstlst2, memberActivitylst[j])
+                  }
+               }
+            if find("Currently Working On", L) then {
+               secondstop2 := i
+               every j:= firststop2 + 1 to secondstop2 - 1 do {
+                  L1 := memberActivitylst[j]
+                  if L1 ~== "" then
+                     put(secondlst2, memberActivitylst[j])
+                  }
+               }
+            if find("Other Info", L) then {
+               thirdstop2 := i
+               every j:= secondstop2 + 1 to thirdstop2 - 1 do {
+                  L1 := memberActivitylst[j]
+                  if L1 ~== "" then
+                     put(thirdlst2, memberActivitylst[j])
+                  }
+               }
+            i +:= 1
+#            }
+         }
+
+      every j:= thirdstop2 + 1 to *memberActivitylst do {
+         L1 := memberActivitylst[j]
+         if L1 ~== "" then
+           put(fourthlst2, memberActivitylst[j])
+         }
+
+
+      activity_tabset.set_pos("71%+4", "1%")
+      activity_tabset.set_size("29%-8", "98%")
+
+      general_info_txtlst.set_contents(firstlst)
+      currentlyworking_txtlst.set_contents(secondlst)
+      all_activities_txtlst.set_contents(thirdlst)
+      otherinfo_txtlst.set_contents(fourthlst)
+      mostactive_txtlst.set_contents(fifthlst)
+
+      general_info2_txtlst.set_contents(firstlst2)
+      fileschanged_txtlst.set_contents(secondlst2)
+      currentlyworking2_txtlst.set_contents(thirdlst2)
+      otherinfo2_txtlst.set_contents(fourthlst2)
+
+
+$ifdef later
+      color_start_y := 2
+      name_start_y  := 22
+      every k := key(membersColorTable) do {
+         k ? {
+           active_proj := tab(find(":"))
+           move(1)
+           user_id := tab(0)
+           }
+
+         color_lbl := Label()
+         color_lbl.set_pos("2%", "2%") #color_start_y)
+         color_lbl.set_size("10%", "5%")
+         color_lbl.set_attribs("bg=red")#||membersColorTable[k])
+         color_lbl.set_internal_alignment("l")
+         color_lbl.set_label("")
+         member_tab.add(color_lbl)
+         name_lbl := Label()
+         name_lbl.set_pos("14%", "2%")
+         name_lbl.set_size("50%", "5%")
+         name_lbl.set_internal_alignment("l")
+         name_lbl.set_label("user_id")
+         member_tab.add(name_lbl)
+         color_start_y +:= 5
+         name_start_y +:= 5
+         }
+$endif
+      view.VCSC_tab.resize()
+      view.editarea.resize()
+   end
+
+
+   method on_selected_project_pop3D()
+
+      if \pop3DP then{
+         if \(pop3DP.is_open) then  pop3DP.dispose()
+            pop3DP := &null
+         }
+
+      pop3DF := PopupMenu3D()
+      pop3DF.is_ready := 1
+
+      if *cwfiles_set > 0 then {
+         every u := \(!cwfiles_set) do {
+            if u ~== "" then {
+               lbl_img := editorimgs ("red")
+               pop3DF.add_menu_item(u, self, "on_projfile_menu_item",lbl_img)
+               }
+            }
+         }
+      if *accessedfiles_set > 0 then {
+         every u := \(!accessedfiles_set) do {
+            if u ~== "" then {
+               lbl_img := editorimgs ("blue")
+               pop3DF.add_menu_item(u, self, "on_projfile_menu_item",lbl_img)
+               }
+            }
+         }
+      if *addedfiles_set > 0 then {
+         every u := \(!addedfiles_set) do {
+            if u ~== "" then {
+               lbl_img := editorimgs ("green")
+               pop3DF.add_menu_item(u, self, "on_projfile_menu_item",lbl_img)
+               }
+            }
+         }
+   end
+
+   # will open the highlighted file
+   method on_projfile_menu_item()
+   end
+
 initially
    connections := []
    xdelta := ydelta := lookdelta := 0
