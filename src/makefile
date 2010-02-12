@@ -4,7 +4,9 @@
 
 include ../makedefs
 
-SRCU= utilities.u SceneGraph.u services.u fileTransfer.u logger.u commands.u portHandler.u cmdhelp.u version.u
+SRCU= utilities.u SceneGraph.u services.u fileTransfer.u logger.u \
+	commands.u portHandler.u cmdhelp.u version.u groups.u pendingsdlg.u \
+	forwarddlg.u
 
 all: $(SRCU)
 
@@ -34,6 +36,15 @@ portHandler.u: portHandler.icn
 
 version.u: version.icn
 	$(UC) -c -u version
+
+groups.u: groups.icn
+	$(UC) -c -u groups
+
+pendingsdlg.u: pendingsdlg.icn
+	$(UC) -c -u pendingsdlg
+
+forwarddlg.u: forwarddlg.icn
+	$(UC) -c -u forwarddlg
 
 clean:
 	$(DEL) $(SRCU) uniclass.*
