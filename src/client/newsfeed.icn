@@ -1,3 +1,11 @@
+################################################################
+#   File:     newsfeed.icn
+#   Subject:  Contains all the newsfeed management methods.
+#
+#   Author:   Hani Bani-Salameh
+#   Date:     February 18, 2010
+################################################################
+
 import gui
 $include "guih.icn"
 
@@ -60,17 +68,21 @@ class ICINewsFeed (add_reply, del_reply, add_post,
 
      r := view.newsfeed_tree.get_root_node()
      if /repliesnum then {
-        node:=Node("label="||feed_lbl)
-        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+        node:=Node("label="||feed_lbl||"<ALL>")
+        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),
+           editorimgs("newsfeed")])
         }
      else {
-        node:=Node("label="||feed_lbl)
-        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+        node:=Node("label="||feed_lbl||"<ALL>")
+        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),
+           editorimgs("newsfeed")])
         }
      r.add(node)
 
-     #view.newsfeed_tree.expand()
-     session.Write("\\addFeed "||view.user_me||" "||pcontents||"@@"||flag||" "||"ALL:ALL")
+     view.newsfeed_tree.expand()
+     view.newsfeed_tree.tree_structure_changed()
+     session.Write("\\addFeed "||view.user_me||" "||pcontents||"@@"||
+        flag||" "||"ALL:ALL")
   end
   #
   #
@@ -79,7 +91,6 @@ class ICINewsFeed (add_reply, del_reply, add_post,
      local r, pcontents := "", p, cdir, f
 
      r := view.newsfeed_tree.get_root_node()
-
      if /repliesnum then {
         node:=Node("label="||feed_lbl)
         node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
@@ -89,13 +100,15 @@ class ICINewsFeed (add_reply, del_reply, add_post,
         node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
         }
      r.add(node)
-     #view.newsfeed_tree.expand()
+     view.newsfeed_tree.expand()
+     view.newsfeed_tree.tree_structure_changed()
   end
   #
   #
   #
   method on_add_reply(ev, post_lbl, reply_contents, flag)
-     local r, oldwindow, postnode, rcontents := "", f
+     local r, oldwindow, postnode, rcontents := "", f,
+        reply_lbl
      /flag := 0
 
      r:=view.newsfeed_tree.get_root_node()
@@ -134,7 +147,8 @@ class ICINewsFeed (add_reply, del_reply, add_post,
      node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
      if /node then node := r
      node.add(child)
-     #view.newsfeed_tree.expand()
+     view.newsfeed_tree.expand()
+     view.newsfeed_tree.tree_structure_changed()
   end
   #
   # Delete the node from the NewsFeed tree
@@ -152,7 +166,8 @@ class ICINewsFeed (add_reply, del_reply, add_post,
         r2 := view.Search_Tree(reply_lbl, node)
         node.delete_node(r2)
         }
-     #view.newsfeed_tree.expand()
+     view.newsfeed_tree.expand()
+     view.newsfeed_tree.tree_structure_changed()
   end
   #
   #
@@ -173,7 +188,7 @@ class ICINewsFeed (add_reply, del_reply, add_post,
   #
   #
   method on_delete_post(ev)
-     local feednode, post_lbl, reply_lbl, flag := 1
+     local feednode, feed_lbl, reply_lbl, flag := 1
 
      feednode := view.newsfeed_tree.object_get_selections()[1]
      feed_lbl := feednode.get_label()
@@ -253,7 +268,7 @@ class ICINewsFeed (add_reply, del_reply, add_post,
   #
   #
   method on_login_newsfeed_creation()
-      local feedName, log1, reply_lbl, feed_lbl
+      local feedName, log1, reply_lbl, feed_lbl, feeds_lbl, allfeedslst
       allfeedslst := []
       view.newsfeed_tree.set_root_node(&null)
       feeds_lbl := Node("label=NewsFeed")
@@ -262,7 +277,7 @@ class ICINewsFeed (add_reply, del_reply, add_post,
       while not (pos(0)) do {
 	 feedName := tab(upto('['))
          move(1)
-         if feedName ~== "" then {
+         if \feedName ~== "" then {
             put(allfeedslst, feedName)
             create_newsfeed(feedName, ,1)
             }
@@ -273,7 +288,7 @@ class ICINewsFeed (add_reply, del_reply, add_post,
 	    if \reply_lbl then
                on_add_reply_to_feed(feedName, reply_lbl)
 	    }
-	 #view.newsfeed_tree.expand()
+	 view.newsfeed_tree.expand()
 	 view.newsfeed_tree.tree_structure_changed()
          move(1)
          tab(many(' '))
@@ -289,7 +304,8 @@ class ICINewsFeed (add_reply, del_reply, add_post,
      r.add(feedNode)
      if flag = 0 then
         session.Write("\\say "||" new feed "|| feedName ||" is added")
-     #view.newsfeed_tree.expand()
+     view.newsfeed_tree.expand()
+     view.newsfeed_tree.tree_structure_changed()
   end
    #
    # On add user to a group

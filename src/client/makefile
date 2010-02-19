@@ -9,11 +9,12 @@ UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	version.u mapimage.u penguin.u dog.u \
 	questdlg.u  questinvitationdlg.u datopen.u \
-	../groups.u ../pendingsdlg.u ../forwarddlg.u projects.u newsfeed.u
+	../groups.u ../pendingsdlg.u ../forwarddlg.u projects.u newsfeed.u \
+        profile.u
 
 SHARED=	../SceneGraph.u ../utilities.u ../services.u ../fileTransfer.u \
 	../logger.u ../commands.u ../portHandler.u ../cmdhelp.u ../groups.u \
-	../pendingsdlg.u ../forwarddlg.u projects.u   newsfeed.u
+	../pendingsdlg.u ../forwarddlg.u projects.u   newsfeed.u profile.u
 
 IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 	../ide/cetl.u ../ide/projeditor.u ../ide/templates.u \
@@ -37,7 +38,7 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
 	CourseTabItem.icn questdlg.icn questinvitationdlg.icn ../groups.icn \
-	../pendingsdlg.icn ../forwarddlg.icn projects.icn newsfeed.icn
+	../pendingsdlg.icn ../forwarddlg.icn projects.icn newsfeed.icn profile.icn
 
 exes: shared model npc ide nsh.cmd cve
 
@@ -88,7 +89,7 @@ voip.u: voip.icn
 	$(UC) -c -u voip.icn
 
 nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u \
-	questdlg.u projects.u  newsfeed.u
+	questdlg.u projects.u  newsfeed.u profile.u
 	$(UC) -c -u -DNSH nshdlg
 
 ProjectMenubar.u: ProjectMenubar.icn 
@@ -150,6 +151,9 @@ penguin.icn:
 
 projects.u: projects.icn
 	$(UC) -c -u projects
+
+profile.u: profile.icn
+	$(UC) -c -u profile
 
 newsfeed.u: newsfeed.icn 
 	$(UC) -c -u newsfeed

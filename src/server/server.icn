@@ -604,7 +604,7 @@ class Server(listen_UDP_sock,
                      "wall.log", "a") then {
                      write(f, userID || " " || msg)
                      write(f, &dateline)
-                     write("-------------------------")
+                     write(f, "-------------------------")
                      write()
                      close(f)
                      }
@@ -613,7 +613,7 @@ class Server(listen_UDP_sock,
                      write(f, userID || " " || mpart_1 || " " || userID_2 ||
                         " " ||mpart_2)
                      write(f, &dateline)
-                     write("-------------------------")
+                     write(f, "-------------------------")
                      write()
                      close(f)
                      }
@@ -634,27 +634,23 @@ class Server(listen_UDP_sock,
                   move(1)
                   objName := tab(0)
                   }
-write()
-write("addFeed  buffer          ", image(buffer))
-write("addFeed  pcontents       ", image(pcontents))
-write("addFeed  who_is_allowed  ", image(who_is_allowed))
-write("addFeed  objName         ", image(objName))
-write()
+
                if *pcontents >= 30 then
                   feed_lbl := trim(pcontents[1:30], "$", 0)
                else feed_lbl := trim(pcontents, "$", 0)
 
-               if who_is_allowed == ("Group" | "Project" |
-                  "Session") then {
-                  feed_lbl := userID || " " || feed_lbl
-                  }
+#               if who_is_allowed == ("Group" | "Project" |
+#                  "Session") then {
+#                  feed_lbl := userID || " " || feed_lbl
+#                  }
 
-write("addFeed  feed_lbl         ", image(feed_lbl))
 
                if \flag = 0 then {
-write("addFeed  flag         ", image(flag))
                   f := open(NEWSFEED_GLOBALPATH||PS||
-                     feed_lbl||"("||who_is_allowed||").log", "w") | stop("open failed")
+                     feed_lbl||"<"||who_is_allowed||">.log", "w") | {
+                     write("can not add feed")
+                     fail
+                     }
                   write(f, "User: ", userID, "     Date/Time: ", &dateline)
                   write(f, "==================================================")
                   pcontents ? {
@@ -666,7 +662,6 @@ write("addFeed  flag         ", image(flag))
                      }
                   close(f)
                   }
-write("addFeed  before call      ", image(who_is_allowed))
                addFeed_nodes(sock, userID, feed_lbl, who_is_allowed, objName)
                }
             "removeFeed" :{
@@ -761,8 +756,10 @@ write("addFeed  before call      ", image(who_is_allowed))
                every feed_name := !open(NEWSFEED_GLOBALPATH||PS) do {
                   if \find(feed_lbl, feed_name) then feed_lbl := feed_name
                   }
-               f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "a") |
-                    stop("open failed")
+               f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "a") | {
+                    write("can not add feed reply")
+                    fail
+                    }
                write(f,  " ")
                write(f, "          "||"Replied >>>> "||userID||
                      " Date/Time: ",&dateline)
@@ -850,7 +847,10 @@ write("addFeed  before call      ", image(who_is_allowed))
                setPermission(sigName, permission, "sig")
 
                f := open(GROUP_GLOBALPATH||PS||sigName||PS||
-                         "msgs"||PS||"msgs.log", "w") | stop("open failed")
+                         "msgs"||PS||"msgs.log", "w") | {
+                 write("can not create group")
+                 fail
+                 }
                close(f)
 
                sendtoMany(sigOwner, sigName||" "||sigOwner, "makesig", 0)
@@ -1027,14 +1027,19 @@ write("msgto       ", image(msgto))
                   "profile") then {
                   #get user's general information
                   if log1 := open(USER_GLOBALPATH||PS||requested_profile_id||
-                     PS||"info.log", "r") then {
+                     PS||requested_profile_id||".reg", "r") then {
                      alluserinfo := ""
                      while u := read(log1) do {
                         alluserinfo ||:=  u || "&&"
                         }
                      close(log1)
                      }
-                  trim(alluserinfo, "&&", 0)
+write("requested_profile_id   ", image(requested_profile_id))
+write(image(USER_GLOBALPATH||PS||requested_profile_id||PS||requested_profile_id||".reg"))
+write("alluserinfo   ", image(alluserinfo))
+
+                  if \alluserinfo then
+                     trim(alluserinfo, "&&", 0)
                   #get user's friend list
                   if f := open(USER_GLOBALPATH||PS||requested_profile_id||PS||
                      "friends.log", "r") then {
@@ -1121,7 +1126,6 @@ write("msgto       ", image(msgto))
                      usrWall := ""
                      while u := read(log1) do {
                         usrWall ||:=  u || "&&"
-write("u         ", image(u))
                         }
                      close(log1)
                      }
@@ -1672,7 +1676,6 @@ write("u         ", image(u))
                #sendtoMany(userID, userID||" "||projName, "projectLeave", 0)
                }
            "projActivity"  : {
-write("projActivity      ", image(buffer))
               buffer ? {
                  command := tab(find(" "))
                  move(1)
@@ -2433,7 +2436,6 @@ write("projActivity      ", image(buffer))
                   allgroupslst ||:=  usr || ":" ||u.get_activity_status(1) ||"_owner,"
                else
                   allgroupslst ||:=  usr || ":Offline_owner,"
-#write("allgroupslst     ", image(allgroupslst))
               close(log1)
             }
          trim(allgroupslst, ",", 0)
@@ -2703,7 +2705,6 @@ write("projActivity      ", image(buffer))
             }
          else put(lst, fname)
          }
-      every write(!lst)
       return lst
    end
    #
@@ -2906,7 +2907,8 @@ write("projActivity      ", image(buffer))
          every u := !ulst do {
             if rec_obj := getUser(u) then {
                sock_to := Tuser_sock[rec_obj]
-               sendtoOne(sock_to, userID||" "||feed_lbl, "addFeed", sock_to)
+               sendtoOne(sock_to, userID||" "||feed_lbl||"<"||
+                  who_is_allowed||">", "addFeed", sock_to)
                }
             }
          }
@@ -2917,12 +2919,14 @@ write("projActivity      ", image(buffer))
          every u := !ulst do {
             if rec_obj := getUser(u) then {
                sock_to := Tuser_sock[rec_obj]
-               sendtoOne(sock_to, userID||" "||feed_lbl, "addFeed", sock_from)
+               sendtoOne(sock_to, userID||" "||feed_lbl||"<"||
+                  who_is_allowed||">", "addFeed", sock_from)
                }
             }
          }
       else if who_is_allowed == ("Session"|"ALL") then {
-         sendtoMany(userID, userID||" "||feed_lbl, "addFeed", 1)
+         sendtoMany(userID, userID||" "||feed_lbl||"<"||
+            who_is_allowed||">", "addFeed", 1)
          }
    end
 
@@ -4921,7 +4925,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.46 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.47 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

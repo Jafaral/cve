@@ -1,3 +1,11 @@
+################################################################
+#   File:     projects.icn
+#   Subject:  Contains all the SD projects management methods.
+#
+#   Author:   Hani Bani-Salameh
+#   Date:     February 18, 2010
+################################################################
+
 import gui
 $include "guih.icn"
 
@@ -109,7 +117,7 @@ class Projects : Dialog(
          commit_project_file, sep_0, sep_1, sep_2, sep_3,
          projects_tree_root, changed_project, newfile, new_project_name,
          file_name, userID, ustat, delete_project_file, project_activity_summary,
-         user_activity_summary, active_usr, ucolor, uc,
+         user_activity_summary, active_usr, ucolor, uc, avat,
          p, proj_Set := set()
 
       selectedProjFileID  := 1
@@ -126,7 +134,8 @@ class Projects : Dialog(
       every p := !allprojlst do
          insert(proj_Set, p)
 
-   if \member(proj_Set, selected_node) then {
+   if \member(proj_Set, selected_node) |
+      (selected_node == "Projects") then {
       project_main := Menu()
       project_main.set_label("Project")
 
@@ -458,7 +467,7 @@ class Projects : Dialog(
       projName := projNode.get_label()
 
       session.Write("\\projectLeave "||view.user_me||" "||projName)
-      #view.groups_tree.expand()
+      view.groups_tree.expand()
       view.projects_tree.tree_structure_changed()
 
    end
@@ -801,7 +810,9 @@ class Projects : Dialog(
    # New TabItem Method: Insert a New TabItem,  for a file, into the TabSet.
    #
    method sdproject_tabitem(ev,x,filename,file_contents, projname)
-      local tab_item_new, EditBox2
+      local tab_item_new, EditBox1, EditBox2, modified, 
+         filefound, nullfilename
+
       /projname  := "~~~~~"
       tab_item_new := BufferTabItem()
       if x==1 then {
@@ -886,7 +897,7 @@ $endif
   end
 
   method on_editbox(e)
-     modified :=1
+     local modified :=1
   end
   method on_error_check(ev)
      view.uide.on_error_check(ev)
@@ -1132,7 +1143,7 @@ class memberColor : Dialog(projName, memColor_txt)
    end
 
    method init_dialog()
-      permission := "Public"
+      local permission := "Public"
    end
 
    method on_cancel_btn(ev)

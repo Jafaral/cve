@@ -19,7 +19,7 @@ global idesession,ide, maxtime, projectCreated,
        selected_group, ici_groups, ici_newsfeed, new3dTab, initpath,
        onlineusers_num, 
        allusers_num, groups_num, interestgroups_num, projectdlg,
-       ici_pendings, fwrddlg, newsfeed, pendings_tbl, n_username,
+       ici_pendings, ici_profile, fwrddlg, newsfeed, pendings_tbl, n_username,
        allprojlst, selectedProjFileID, project_access_time, file_access_time,
        projActivitylst, memberActivitylst, projMembersSet, active_projName
 
@@ -1854,8 +1854,8 @@ $endif
      else {
         active_projName := (\projects_tree.object_get_selections()[1]).get_label()
         if \active_projName then {
-           session.Write("\\membersColorList "||view.user_me||
-                         " "||active_projName)
+           session.Write("\\membersColorList "||user_me||
+              " "||\active_projName)
            }
         session.Write("\\projMembersLst "||user_me||" "||\active_projName)
         }
@@ -2448,6 +2448,7 @@ projActivityTab_Setup()
    end
 
    method on_proj_members_lst()
+      local userID
       userID := proj_members_lst.selection_list[proj_members_lst.get_selection()]
       activity_border2.set_attribs("bg="||
          membersColorTable[active_projName||":"||userID])
@@ -2471,8 +2472,10 @@ initially
    newUProject   :=UProject()
    projMenu:=ProjectMenubar(newJavaProject, newCppProject, newUProject)
    ici_groups := ICIGroups()
+   ici_profile := Profile()
    ici_pendings := PendingsDlg()
    fwrddlg := ForwardDlg()
+
    ici_newsfeed := ICINewsFeed()
    projectdlg := Projects()
    pendings_tbl := table("")
