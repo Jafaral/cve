@@ -1,8 +1,17 @@
+#
+# makefile for the CVE client
+#
 
+# Inherit common definitions. Mainly platform specific command names.
 include ../../makedefs
 
-# makefile for the CVE client
+#
+# Object file macros. Used mainly in gigantic link commands.
+#
 
+#
+# UFILES are the .u files for the current directory (i.e. the client)
+#
 UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	nshdlg.u texture.u pop3Ddlg.u \
 	cSceneGr.u dispatch.u subwin3d.u \
@@ -12,10 +21,16 @@ UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	../groups.u ../pendingsdlg.u ../forwarddlg.u projects.u newsfeed.u \
         profile.u
 
+#
+# SHARED are the .u files shared between client and server
+#
 SHARED=	../SceneGraph.u ../utilities.u ../services.u ../fileTransfer.u \
 	../logger.u ../commands.u ../portHandler.u ../cmdhelp.u ../groups.u \
-	../pendingsdlg.u ../forwarddlg.u projects.u   newsfeed.u profile.u
+	../pendingsdlg.u ../forwarddlg.u
 
+#
+# IDE are the .u files that make up the CVE IDE
+#
 IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 	../ide/cetl.u ../ide/projeditor.u ../ide/templates.u \
 	../ide/cproject.u ../ide/jproject.u ../ide/uproject.u \
@@ -23,6 +38,9 @@ IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 	../ide/utags.u ../ide/fontdialog.u ../ide/shelletl.u \
 	../ide/configoptions.u ../ide/matchparen.u
 
+#
+# MODEL are the .u files that make up the CVE virtual spaces and objects
+#
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
 	../model/Pen.u ../model/Door.u ../model/Book.u ../model/Box.u \
@@ -41,10 +59,16 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	CourseTabItem.icn questdlg.icn questinvitationdlg.icn ../groups.icn \
 	../pendingsdlg.icn ../forwarddlg.icn projects.icn newsfeed.icn profile.icn
 
+#
+# List of targets to build, starting with library directories.
+#
 exes: shared model npc ide nsh.cmd cve
 
 $(SHARED): shared
 
+#
+# Directory targets. Recursively call make in the other directories.
+#
 shared:
 	cd .. && make
 
@@ -57,24 +81,9 @@ ide:
 npc: 
 	cd ../npc && make quest.u
 
-datopen.u: datopen.icn
-	$(UC) -c -u datopen
-
-mapimage.u: mapimage.icn
-	$(UC) -c -u mapimage
-
-Moodle.u: nshdlg.icn Moodle.icn
-	$(UC) -c -u Moodle
-
-CourseTabItem.u: nshdlg.icn CourseTabItem.icn
-	$(UC) -c -u CourseTabItem
-
-textest: textest.u texture.u ../logger.u ../commands.u
-	$(UC) -G textest
-
-textest.u: textest.icn
-	$(UC) -c -u textest.icn
-
+#
+# Executable targets, built by linking .u files.
+#
 nsh.cmd: $(UFILES) $(MODEL) $(IDE) $(SHARED)
 	$(UC) -Z -G -o nsh.cmd  $(UFILES) $(MODEL) $(IDE) $(SHARED) ../npc/quest.u
 	$(COPY) nsh.cmd ../../bin
@@ -83,12 +92,33 @@ cve: cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../po
 	$(UC) -G cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
 	-$(COPY) cve$(EXE) ../../bin
 
+#
+# Source file targets. Normally a compile with a -c -u option.
+# Extra dependencies only when $include, import, or inherit.
+# Packages may have internal ordering requirements.
+#
+
+datopen.u: datopen.icn
+	$(UC) -c -u datopen
+
+mapimage.u: mapimage.icn
+	$(UC) -c -u mapimage
+
+# dependencies need re-examining
+Moodle.u: nshdlg.icn Moodle.icn
+	$(UC) -c -u Moodle
+
+# dependencies need re-examining
+CourseTabItem.u: nshdlg.icn CourseTabItem.icn
+	$(UC) -c -u CourseTabItem
+
 cve.u: cve.icn
 	$(UC) -c -u cve
 
 voip.u: voip.icn
 	$(UC) -c -u voip.icn
 
+# dependencies need re-examining
 nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u \
 	questdlg.u projects.u  newsfeed.u profile.u
 	$(UC) -c -u -DNSH nshdlg
@@ -96,6 +126,7 @@ nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u \
 ProjectMenubar.u: ProjectMenubar.icn 
 	$(UC) -c -u ProjectMenubar
 
+# dependencies need re-examining
 dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u pop3Ddlg.u
 	$(UC) -c -u dispatch
 
@@ -123,6 +154,7 @@ questinvitationdlg.u: questinvitationdlg.icn
 questdlg.u: questdlg.icn
 	$(UC) -c -u questdlg
 
+# $include's ../defaults
 nsh-world.u: nsh-world.icn ../defaults.icn 
 	$(UC) -c -u nsh-world
 
@@ -132,23 +164,15 @@ nsh.u: nsh.icn
 dehtml.u: dehtml.icn
 	$(UC) -c -u dehtml
 
-dehtml.icn:
-	cvs update dehtml.icn
-
+# client Scene Graph inherits from ../SceneGraph
 cSceneGr.u: cSceneGr.icn ../SceneGraph.u
 	IPATH=.. $(UC) -c -u cSceneGr
 
 dog.u: dog.icn 
 	$(UC) -c -u dog
 
-dog.icn:
-	cvs update dog.icn
-
 penguin.u: penguin.icn 
 	$(UC) -c -u penguin
-
-penguin.icn:
-	cvs update penguin.icn
 
 projects.u: projects.icn
 	$(UC) -c -u projects
@@ -159,6 +183,16 @@ profile.u: profile.icn
 newsfeed.u: newsfeed.icn 
 	$(UC) -c -u newsfeed
 
+amaker.u: amaker.icn
+	unicon -c amaker
+
+version.u: ../version.icn
+	$(UC) -c -u ../version
+
+#
+# Utility targets.
+#
+
 zip:
 	zip cve-client.zip $(SRC) makefile cve.icn
 
@@ -166,15 +200,6 @@ clean:
 	$(DEL) $(UFILES) nsh.cmd uniclass.dir uniclass.pag ../../bin/nsh.cmd ../uniclass.dir ../uniclass.pag cve cve.u logindlg.u amaker.u portHandler.u Moodle.u CourseTabItem.u  ProjectMenubar.u
 	cd ../model && make clean
 
-#amaker.u: amaker.icn
-#	$(UC) -c amaker
-
 #amaker.cmd:
 #	$(UC) -o amaker.cmd amaker.u
 #	$(COPY) amaker.cmd ../../bin
-
-amaker.u: amaker.icn
-	unicon -c amaker
-
-version.u: ../version.icn
-	$(UC) -c -u ../version
