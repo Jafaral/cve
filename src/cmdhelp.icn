@@ -16,23 +16,23 @@ class cmdHelper(helpfile, logger, Tsyntax, Tdescription)
       close(fd)
 
       file_contents ? {
-	 while cmd := trim(tab(upto('{')), ' ', 0) do {
+	 while cmd := trim(tab(find("{")), ' ', 0) do {
             move(1)
-            meat := tab(upto('}')) | { 
+            meat := tab(find("}")) | { 
                logger.logit("loadHelpFile(): failed parsing; parse error }") 
                fail
             }
             meat ? {
-               while (field := trim(tab(upto('(')), ' ', 0)) do {
+               while (field := trim(tab(find("(")), ' ', 0)) do {
                   move(1)
                   case field of {
                      "syntax": {
-                        element := trim(tab(upto(')')), ' ', 0)
+                        element := trim(tab(find(")")), ' ', 0)
                         move(1)
                         Tsyntax[cmd] := element
                      }
                      "description": {
-                        element := trim(tab(upto(')')), ' ', 0)
+                        element := trim(tab(find(")")), ' ', 0)
                         move(1)
                         Tdescription[cmd] := element
                      }
@@ -44,7 +44,7 @@ class cmdHelper(helpfile, logger, Tsyntax, Tdescription)
                   }
                }
                move(1)
-               write (tab(upto('}')))
+               write (tab(find("}")))         
             }
             move(1)
 	}
