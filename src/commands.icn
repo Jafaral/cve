@@ -8,15 +8,15 @@ link strings
 
 class Commands(commands,   # list of valid commands
                wchar )     # set of valid chars in a command string
-   
+
    ######  CLIENT + SERVER COMMANDS
-   
+
    # extract & validate user command from user input
    # returns list of 2 strings
    #    1 command
    #    2 args ( everything after first blank
    # fail if invalid command format
-   
+
    method ParseCommand( datagram )
       local pos, dgram, parsed, cmd, msg, first
       dgram := trim(datagram,'\n\r', 0) || " "
@@ -26,13 +26,13 @@ class Commands(commands,   # list of valid commands
 	 move(1)
 	 msg := tab(0)
 	 }
-      
+
       if first == ("\\"|"/") then{
-	 if cmd == "s" then 
+	 if cmd == "s" then
 	    cmd :="say"
 	 else if cmd == ("t"|"w") then
 	    cmd :="tell"
-	    
+
 	 if member(commands, cmd) then{
 	    parsed := [ cmd, trim(msg,' \n\r',0) ]
             return parsed
@@ -43,7 +43,7 @@ class Commands(commands,   # list of valid commands
      	 #		Can't recognize this command:",parsed[1])
          #fail
 	 }
-   end 
+   end
 
    #
    # This is similar to ParseCommand, but is a generator instead, to handle
@@ -51,14 +51,14 @@ class Commands(commands,   # list of valid commands
    # server. Each time it suspends a list of two items:
    #  1. Command  (minus the initial backslash)
    #  2. Args  (one string -- the data following the first space until end of
-   #     string or the next commadn)   
+   #     string or the next commadn)
    method newParseCommand( datagram )
-      local position := 1         
+      local position := 1
       local space_pos, dtg
       local parsed := list()
-      
+
       datagram := trim(datagram,'\n\r')
-      if datagram == "" then return "" 
+      if datagram == "" then return ""
       repeat {
          position := find("\\", datagram[2:0]) | *datagram
          dtg := trim(datagram[2:position+1], ' ', 0) || " "
@@ -67,24 +67,24 @@ class Commands(commands,   # list of valid commands
          parsed := [trim(dtg[1:space_pos+1], ' ',0),
 		    trim(dtg[space_pos+1:0], ' \n\r', 0)]
          suspend parsed
-         
+
          datagram := datagram[position+1:0]
          if datagram === "" then fail
       }
-   end  
+   end
 
    method commandIs( buffer, target_command )
       local parsed
 
-      if not ( parsed := ParseCommand( buffer ) ) then fail  
+      if not ( parsed := ParseCommand( buffer ) ) then fail
       if not ( parsed[1] == target_command ) then fail
 
-      return SplitArgs(parsed[2])     
+      return SplitArgs(parsed[2])
    end
 
    method SplitArgs( string )
       local  L, arg
-      
+
       L := []
       string ? while tab(upto(wchar)) do {
 	 if ="\"" then {  # quoted arg
@@ -96,48 +96,48 @@ class Commands(commands,   # list of valid commands
 	     put(L, tab(many(wchar)))
 	 }
       }
-      
-      return L   
+
+      return L
    end
-   
+
    method LoginCommand( datagram )
       local parsed
 
-      if not ( parsed := ParseCommand( datagram ) ) then fail  
+      if not ( parsed := ParseCommand( datagram ) ) then fail
       if not ( parsed[1] == "login" ) then fail
       #if find( " ", parsed[2] ) then fail      # no blanks in user id
-      
+
       return parsed
    end
-      
+
    method wasSuccessfull( datagram )
       local parsed
-      
-      if not ( parsed := ParseCommand( datagram ) ) then fail  
+
+      if not ( parsed := ParseCommand( datagram ) ) then fail
       if not ( parsed[1] == "success" ) then fail
       return parsed[2]
    end
 
    method wasUnSuccessfull( datagram )
       local parsed
-      
-      if not ( parsed := ParseCommand( datagram ) ) then fail  
+
+      if not ( parsed := ParseCommand( datagram ) ) then fail
       if not ( parsed[1] == "failure" ) then fail
-      
+
       return parsed[2]
    end
-	
+
    ######  END CLIENT + SERVER COMMANDS
-   
-   initially() 
+
+   initially()
 
       # bpalmer: I added : to the list of acceptable wchar; what
       # implications does this have? Benefits are that it'd let us
       # specify times without the : being replaced by whitespace
 
-      # valid chars 
+      # valid chars
       wchar := &letters ++ &digits ++ ':.-_/^\\\'\"!@$%&*()~+=?<>#[]{}|;,'
-      
+
       commands :=
 	 set("admin:list", "admin:add", "admin:remove", "admin:quit",
 	     "admin:change", "afk", "allow", "allusers" , "attrib", "avatar",
@@ -181,7 +181,7 @@ class Commands(commands,   # list of valid commands
              "checkdiff", "ADDPending", "DELPending", "FWDPendingSuggest",
              "sendtoGroup", "getEmail", "setPermissions", "projActivity",
              "memberActivity", "projMembersLst", "memberProjectsList",
-             "getAccessedProjFiles", "updateChangedLines",
+             "getAccessedProjFiles", "updateChangedLines", "storeChangedLines",
              "storeUpdatedLines", "membersColorList",
              "getUpdatedLines", "checkMemberColor", "setMemberColor",
              "writeToWall", "^k"
@@ -199,7 +199,7 @@ class Commands(commands,   # list of valid commands
       #  "move"  - uid x y z angle    moves uid's avatar to point specified
       #                 will be sent automatically when avatar moves
       #                 can also be sent from command window
-      #  "update" - causes all logged in users to re-broadcast their avatar 
+      #  "update" - causes all logged in users to re-broadcast their avatar
       #            this is done when a new user logs in to give them a complete
       #             set of avatars
       #  "quit!" - quick kill everything - net kill is not real clean
@@ -208,5 +208,5 @@ class Commands(commands,   # list of valid commands
       #  todo:
       #   re-work \say  -  stays in mode till changed
       #           modes  \say room  \say all  \say group \say class  \say uid
-      #  "whoami"               
+      #  "whoami"
 end
