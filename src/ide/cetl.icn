@@ -100,8 +100,8 @@ class CETL : EditableTextList (
        case case_name of {
           "cut" | "copy" | "paste" | "undo" | "redo"| "select_all" : {
               if find("(PF)", ide.CurrentTabItem().label) then {
-                 store_changed_lines(self.cursor_y)
-                 store_changed_lines_events(self.cursor_y ||":"||case_name||"->")
+                 update_changed_lines(self.cursor_y)
+                 update_changed_lines_events(self.cursor_y ||":"||case_name||"->")
                  }
               if (found=0) then{
       	         if find(key,image(e)) then{
@@ -111,10 +111,10 @@ class CETL : EditableTextList (
 		    if case_name === "paste" then {
                        #clipboard_contents := get_systemclipboard().get_content()
 
-                       session.Write("\\CETLPaste " || counter-1||" "|| 
+                       session.Write("\\CETLPaste " || counter-1||" "||
                                            image(clipboard_contents))
 
-                       session.Write("\\CETLhostuser " || counter-1||" "|| 
+                       session.Write("\\CETLhostuser " || counter-1||" "||
                                            image(hostuser))
 
                        session.Write(cetl_cmd || counter-1||" "||image(e))
@@ -135,8 +135,8 @@ class CETL : EditableTextList (
            }
           "delete_line" | "delete_left" | "delete_right" : {
               if find("(PF)", ide.CurrentTabItem().label) then {
-                 store_changed_lines(self.cursor_y)
-                 store_changed_lines_events(self.cursor_y ||":"||case_name||"->")
+                 update_changed_lines(self.cursor_y)
+                 update_changed_lines_events(self.cursor_y ||":"||case_name||"->")
                  }
               if (found=0) then{
                  if (idesession.Tidesession[counter-1].CIDE =="on") then{
@@ -149,7 +149,7 @@ class CETL : EditableTextList (
           "vsb" | "hsb": {
               if (found=0) then{
                  if (idesession.Tidesession[counter-1].CIDE =="on") then{
-      		    session.Write(cetl_cmd || msg) 
+      		    session.Write(cetl_cmd || msg)
 	            }
                  }
               }
@@ -171,7 +171,7 @@ class CETL : EditableTextList (
                 }
             }
          "default" :{
- 
+
             if (found=0) then{
                if (idesession.Tidesession[counter-1].CIDE =="on") then {
                   if (\e ~== "-10") then { # exclude maximize/minimize window events
@@ -375,8 +375,8 @@ class CETL : EditableTextList (
       result:=Search_IDESession_Table()
 
       if find("(PF)", ide.CurrentTabItem().label) then {
-         store_changed_lines(self.cursor_y)
-         store_changed_lines_events(self.cursor_y ||":"||"handle_return"||"->")
+         update_changed_lines(self.cursor_y)
+         update_changed_lines_events(self.cursor_y ||":"||"handle_return"||"->")
          }
 
       pos:=find(" ",result)
@@ -627,7 +627,7 @@ class CETL : EditableTextList (
                sblnks +:= 8 - (posx-1)%8
                posx +:= (8 -  (posx-1)%8) - 1
                }
-            else 
+            else
                posx +:= 1
             } # while
          }
@@ -652,7 +652,7 @@ class CETL : EditableTextList (
       old_view_list_size := *view_list
       old_mw := long_line.tw
       old_cursor_x := cursor_x
-      old_cursor_y := *view_list 
+      old_cursor_y := *view_list
       old_has_region := has_region() | &null
       changed := &null
    end
@@ -681,7 +681,7 @@ method get_list_from_clipboard()
    large_str := WAttrib("selection") #get_systemclipboard().get_content()
    if /large_str then fail
    l := []
-   
+
    while end1 := upto("\n",large_str,start,0) do {
       str := large_str[start:end1]
       if p := upto(&ascii--blank1,str) then
@@ -696,7 +696,7 @@ method get_list_from_clipboard()
    return l
 end
 
-method store_changed_lines(lineno)
+method update_changed_lines(lineno)
    local changedlines_str := "", fileName, projName
    insert(changedlines_set, lineno)
    ide.CurrentTabItem().label ? {
@@ -705,12 +705,15 @@ method store_changed_lines(lineno)
       projName := tab(0)
       }
    updatedsdfilelines [projName||":"||fileName] := changedlines_set
-
-   session.Write("\\updateChangeddLines "||world.nsh_dialog.user_me||" "||projName|| 
-                    " "||fileName||"&"||lineno)
+write("lineno     ", image(lineno))
+   session.Write("\\getUpdatedLines " || world.nsh_dialog.user_me || " " ||projName||
+      " " ||fileName)
+   self.display()
+   session.Write("\\updateChangedLines "||world.nsh_dialog.user_me||" "||
+      projName||" "||fileName||"&"||lineno)
 end
 
-method store_changed_lines_events(change_str)
+method update_changed_lines_events(change_str)
 
    ide.CurrentTabItem().label ? {
       fileName := tab(find("(PF):"))

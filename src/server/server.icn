@@ -197,7 +197,7 @@ class Server(listen_UDP_sock,
             driver.type := \user_type | "user"
 
           addUser(driver, user_id)
-	  
+
          # Tell the user user they logged in OK. Tell everyone
          # else about the new user. Tell everyone how many
          # users are online.
@@ -248,13 +248,13 @@ class Server(listen_UDP_sock,
          # use getRecipientUsers and sentToSelected
 
          sendtoMany( driver.socket, message, "avatar", 0)
-	 
+
 	 #
 	 # Tell the user about his active quests
 	 #
 	 new_user := Tusername_user[driver.user.name]
 	 every q := !(new_user.active_quests_table) do{
-	    message := "\\npcmsg " || 
+	    message := "\\npcmsg " ||
 	       (if \q.npc_name then ( q.npc_name||":") else "") ||
 	       "Quest Title("|| q.title || ") URL Active " || q.url
 	    driver.pending_output ||:= message || "\n"
@@ -576,9 +576,9 @@ class Server(listen_UDP_sock,
         #############################################
             "writeToWall" :{
                buffer ? {
-                  command := tab(upto(" "))
+                  command := tab(find(" "))
                   move(1)
-                  userID :=  tab(upto(" "))
+                  userID :=  tab(find(" "))
                   move(1)
                   msg     := tab(0)
                   }
@@ -594,9 +594,9 @@ class Server(listen_UDP_sock,
 			      }
 			   else {
 				  msg ? {
-					 mpart_1 := tab(upto(" "))
+					 mpart_1 := tab(find(" "))
 					 move(1)
-					 userID_2 := tab(upto(" "))
+					 userID_2 := tab(find(" "))
 					 move(1)
 					 mpart_2 := tab(0)
 				     }
@@ -622,9 +622,9 @@ class Server(listen_UDP_sock,
 			   }
             "addFeed" :{
                buffer ? {
-                  command := tab(upto(" "))
+                  command := tab(find(" "))
                   move(1)
-                  userID := tab(upto(" "))
+                  userID := tab(find(" "))
                   move(1)
                   pcontents := tab(find("@@"))
                   move(2)
@@ -666,7 +666,7 @@ class Server(listen_UDP_sock,
                }
             "removeFeed" :{
                buffer ? {
-                  command := tab(upto(" "))
+                  command := tab(find(" "))
                   move(1)
                   feed_lbl := tab(find("@@"))
                   move(2)
@@ -724,9 +724,9 @@ class Server(listen_UDP_sock,
                }
             "viewFeed" :{
                buffer ? {
-                  command := tab(upto(" "))
+                  command := tab(find(" "))
                   move(1)
-                  userID  := tab(upto(" "))
+                  userID  := tab(find(" "))
                   move(1)
                   feed_lbl := tab(0)
                   }
@@ -744,9 +744,9 @@ class Server(listen_UDP_sock,
                }
             "replytoFeed" :{
                buffer ? {
-                  command := tab(upto(" "))
+                  command := tab(find(" "))
                   move(1)
-                  userID := tab(upto(" "))
+                  userID := tab(find(" "))
                   move(1)
                   feed_lbl := tab(find("@@"))
                   move(2)
@@ -993,15 +993,12 @@ class Server(listen_UDP_sock,
                snode := params[5]
                every i:= 6 to *params do
                   msg ||:= params[i]
-write("sigName         ", image(sigName))
-write("snode         ", image(snode))
-write("msg           ", image(msg))
                setMsg(sock, sigName, recipient, sender, snode, msg)
                }
             "getEmail"   : {
                params := Cmds.SplitArgs(buffer)
                buffer ? {
-                  command := tab(upto(" "))
+                  command := tab(find(" "))
                   &pos +:= 1
                   msgfrom := tab(find(" --> "))
                   &pos +:= 5
@@ -1009,9 +1006,6 @@ write("msg           ", image(msg))
                   &pos +:= 5
                   dt := tab(0)# data and time
                   }
-write("msgfrom     ", image(msgfrom))
-write("msgto       ", image(msgto))
-
                getMsg(sock, msgfrom, msgto, dt)
                }
         #############################################
@@ -1034,10 +1028,6 @@ write("msgto       ", image(msgto))
                         }
                      close(log1)
                      }
-write("requested_profile_id   ", image(requested_profile_id))
-write(image(USER_GLOBALPATH||PS||requested_profile_id||PS||requested_profile_id||".reg"))
-write("alluserinfo   ", image(alluserinfo))
-
                   if \alluserinfo then
                      trim(alluserinfo, "&&", 0)
                   #get user's friend list
@@ -1056,43 +1046,42 @@ write("alluserinfo   ", image(alluserinfo))
                   every sigName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(GROUP_GLOBALPATH)))))) do {
                      if \isMember(sigName, requested_profile_id, "sig") |
-                        \isOwner(requested_profile_id, sigName, "sig") then {
-                        #allgroupslst ||:=  sigName || "("
-                        #allinterestslst ||:=  sigName || "("
-
-                        if log1 := open(GROUP_GLOBALPATH||PS||sigName||PS||
+                        \isOwner(requested_profile_id, sigName, "sig") |
+                        (\getPermission(sigName, "sig") == "Public") then {
+                        if map(sigName) ==("cpp" | "java" |
+                           "unicon" | "se&uml") then {
+                           allinterestslst ||:=  sigName || "("
+                           if log1 := open(GROUP_GLOBALPATH||PS||sigName||PS||
                                         "members.log","r") then {
-                           if  map(sigName) ==("cpp" | "java" |
-                                               "unicon" | "se&uml") then {
-                              allinterestslst ||:=  sigName || "("
                               while u := read(log1) do
                                  allinterestslst ||:=  u ||","
-                               }
-                           else {
-                              allgroupslst ||:=  sigName || "("
-                              while u := read(log1) do
-                                 allgroupslst ||:=  u ||","
+                              close(log1)
                               }
-                           close(log1)
+                           if log1 := open(GROUP_GLOBALPATH||PS||sigName||
+                              PS||"owner.log","r") then {
+                              while u := read(log1) do
+                                 allinterestslst ||:=  u ||","
+                              close(log1)
+                              }
+                           trim(allinterestslst, ",", 0)
+                           allinterestslst ||:=  ") "
                            }
-                        if log1 := open(GROUP_GLOBALPATH||PS||sigName||PS||
-                                        "owner.log","r") then {
-                           if  map(sigName) ==("cpp" | "java" |
-                                               "unicon" | "se&uml") then {
-                              #allinterestslst ||:=  sigName || "("
-                               while u := read(log1) do
-                                  allinterestslst ||:=  u ||","
-                               trim(allinterestslst, ",", 0)
-                               allinterestslst ||:=  ") "
-                               }
-                           else {
-                              #allgroupslst ||:=  sigName || "("
+                        else {
+                           allgroupslst ||:=  sigName || "("
+                           if log1 := open(GROUP_GLOBALPATH||PS||sigName||PS||
+                                        "members.log","r") then {
                               while u := read(log1) do
                                  allgroupslst ||:=  u ||","
-                              trim(allgroupslst, ",", 0)
-                              allgroupslst ||:=  ") "
+                              close(log1)
                               }
-                           close(log1)
+                           if log1 := open(GROUP_GLOBALPATH||PS||sigName||
+                              PS||"owner.log","r") then {
+                              while u := read(log1) do
+                                 allgroupslst ||:=  u ||","
+                              close(log1)
+                              }
+                           trim(allgroupslst, ",", 0)
+                           allgroupslst ||:=  ") "
                            }
                         }
                      }
@@ -1100,8 +1089,9 @@ write("alluserinfo   ", image(alluserinfo))
                   every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(PROJECT_GLOBALPATH)))))) do {
                      if \isMember(projName, requested_profile_id, "project") |
-                        \isOwner(requested_profile_id, projName, "project")
-                        then {
+                        \isOwner(requested_profile_id, projName, "project") |
+                        \getPermission(projName, "project") === "Public" then {
+
                         allprojectslst ||:=  projName || "("
                         if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
                                         "members.log","r") then {
@@ -1115,8 +1105,8 @@ write("alluserinfo   ", image(alluserinfo))
                               allprojectslst ||:=  u ||","
                            close(log1)
                            }
-                           trim(allprojectslst, ",", 0)
-                           allprojectslst ||:=  ") "
+                        trim(allprojectslst, ",", 0)
+                        allprojectslst ||:=  ") "
                         }
                      }
 
@@ -1155,7 +1145,7 @@ write("alluserinfo   ", image(alluserinfo))
                }
             "setAccountSettings" : {
                buffer ? {
-                  command  := tab(upto(' '))
+                  command  := tab(find(" "))
                   move(1)
                   userID   := tab(find("&&"))
                   move(2)
@@ -1181,7 +1171,7 @@ write("alluserinfo   ", image(alluserinfo))
                }
             "setPrivacySettings" : {
                buffer ? {
-                  command  := tab(upto(' '))
+                  command  := tab(find(" "))
                   move(1)
                   userID   := tab(find("&&"))
                   move(2)
@@ -1292,46 +1282,18 @@ write("alluserinfo   ", image(alluserinfo))
                fileName  := params[3]
                userID := params[4]
 
-               if \isMember(projName, userID, "project") |
-                  \isOwner(userID, projName, "project") then {
-                  project_access_time := &now
-                  file_access_time := &now
-                  fd := open(PROJECT_GLOBALPATH||PS||projName||PS||projName ||
-                             "_access.log", "a")
-                  write(fd, "User : "||userID)
-                  write(fd, "File : "||fileName)
-                  write(fd, "Project Access Time : "||
-                     seconds_to_clock(project_access_time))
-                  write(fd, "File Access Time    : "||
-                     seconds_to_clock(file_access_time))
-                  write(fd, "-------------------------------------------")
-                  close(fd)
+               permissionType := getPermission(projName, "project")
 
-                  fbuffer := fileName || " " || projName || " "||project_access_time||
-                             " "||file_access_time||" "
-                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                               PS||"files"||PS||fileName, "r") then {
-                     while l:= read(f) do
-                        fbuffer ||:= l || "xx1e"
-                     close(f)
-                     }
-                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                     "members_activity"||PS||"currently_working.log",
-                     "a") then {
-                     write(f, fileName||" "||userID||" "||&now)
-                     close(f)
-                     }
-                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                     "files_activity"||PS||"files_activities.log",
-                     "a") then {
-                     write(f, fileName||" "||userID||" "||&now||" "||"-----"||
-                              " "||"Opened")
-                     close(f)
-                     }
-                  sendtoOne(userID, fbuffer, "projfileOpen", userID)
+               if \isMember(projName, userID, "project") |
+                  \isOwner(userID, projName, "project") |
+                  \permissionType == "Public"  then {
+                  on_projfileOpen(projName, fileName, userID)
+                  }
+               else if \permissionType == "Friends" then {
+                  if \isFriend(getOwner(projName, "project"), userID) then
+                     on_projfileOpen(projName, fileName, userID)
                   }
                }
-
             "projfileClose"       : {
                currentlyworkingrecords := ""
                previuoslychangedrecords := ""
@@ -1416,7 +1378,10 @@ write("alluserinfo   ", image(alluserinfo))
                   move(1)
                   fcontents := tab(0)
                   }
-               if isMember(projName, userID, "project") then {
+
+               if \isMember(projName, userID, "project") |
+                  \isOwner(userID, projName, "project") |
+                  \permissionType == "Public"  then {
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||"files"||
                                PS||fileName, "w") then {
                      fcontents ? {
@@ -1431,15 +1396,30 @@ write("alluserinfo   ", image(alluserinfo))
 
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                      "members_activity"||PS||"currently_working.log",
-                     "a") then {
+                     "w") then {
                      write(f, fileName||" "||userID||" "||&now)
                      close(f)
                      }
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                      "files_activity"||PS||"files_activities.log",
-                     "a") then {
+                     "w") then {
                      write(f, fileName||" "||userID||" "||&now||" "||"-----"||
                               " "||"Added")
+                     close(f)
+                     }
+
+                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                     "files_activity"||PS||fileName||"_changedlines.log",
+                     "w") then {
+                     #write(f, 0||":"||userID)
+                     close(f)
+                     }
+
+                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                     "files_activity"||PS||fileName||
+                     "_changedlines_with_uncommitted("||
+                     userID||").log","w") then {
+                     #write(f, 0||":"||userID)
                      close(f)
                      }
 
@@ -1473,7 +1453,7 @@ write("alluserinfo   ", image(alluserinfo))
                   move(1)
                   fileName := tab(find(" "))
                   move(1)
-                  userID := tab(find(" "))
+                  userID := trim(tab(find(" ")), " ", 0)
                   move(1)
                   fcontents := tab(0)
                   }
@@ -1521,17 +1501,19 @@ write("alluserinfo   ", image(alluserinfo))
                   write(f, \closedfileinfo ||" --> " || &date || " ~ " || &clock)
                   close(f)
                   }
+               if /find('.', fileName) then
+                  old_ver := fileName||"-"||userID
+               else
+                  old_ver := fileName[1:find('.', fileName)]||"-"||userID||
+                     "."||fileName[find('.', fileName)+1:0]
 
-               old_ver := fileName[1:find('.', fileName)]||"-"||userID||
-                          "."||fileName[find('.', fileName)+1:0]
-
+               if \old_ver then
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                   "files"||PS||old_ver, "w") then {
                   fcontents ? {
                     while not(pos(0)) do {
                        l := tab(upto("\x1e"))
                        move(1)
-                       write(image(l))
                        write(f, l)
                        }
                      }
@@ -1539,18 +1521,19 @@ write("alluserinfo   ", image(alluserinfo))
                   }
 
                allfilesstr := ""
-               every u :=("."~==(".."~==("CVS"~==("cvs"~==(!open(chdir()||PS||"files")))))) do{
+               every u :=("."~==(".."~==("CVS"~==("cvs"~==(!open(chdir()||
+                  PS||"files")))))) do{
                  if find(fileName[1:find('.', fileName)]||"-", u) then {
                     allfilesstr ||:=  u || " "
                     }
                  }
                trim(allfilesstr, " ", 0)
 
-               sendtoOne(userID, fileName || " " || projName || " " || currentlyworkingrecords ||
-                         "^^^" || previuoslychangedrecords || "^^^" || allfilesstr,
-                         "readytoCommit", userID)
+               sendtoOne(userID, fileName || " " || projName || " " ||
+                  currentlyworkingrecords ||
+                  "^^^" || previuoslychangedrecords || "^^^" || allfilesstr,
+                  "readytoCommit", userID)
                }
-
            "commitChanges"       : {
                buffer ? {
                   command := tab(find(" "))
@@ -1568,15 +1551,41 @@ write("alluserinfo   ", image(alluserinfo))
                   "files"||PS||fileName, "w") then {
                   fcontents ? {
                      while not(pos(0)) do {
-                        l := tab(upto("\x1e"))
+                        l := tab(find("\x1e"))
                         write(f, l)
                         move(1)
                         }
                      }
                   close(f)
                   }
+
+               if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                  "files_activity"||PS||fileName||
+                  "_changedlines_with_uncommitted("||
+                  userID||").log","r") then {
+                  if log2 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                     "files_activity"||PS||fileName||
+                     "_changedlines.log", "a") then {
+                     while l := read(log1) do {
+                        if l ~== "" then {
+                           write(log2, l)
+                           }
+                        }
+                     close(log2)
+                     }
+                  close(log1)
+                  }
+
+               if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                  "files_activity"||PS||fileName||
+                  "_changedlines_with_uncommitted("||
+                  userID||").log","w") then {
+                  close(log1)
+                  }
+
                #send a message to the whole group members showing that
                # the user committed chnages to file fileName
+
                }
            "checkdiff"       : {
                buffer ? {
@@ -1675,8 +1684,8 @@ write("alluserinfo   ", image(alluserinfo))
                   }
                #sendtoMany(userID, userID||" "||projName, "projectLeave", 0)
                }
-           "projActivity"  : {
-              buffer ? {
+            "projActivity"  : {
+               buffer ? {
                  command := tab(find(" "))
                  move(1)
                  userID :=  tab(find(" "))
@@ -1685,25 +1694,46 @@ write("alluserinfo   ", image(alluserinfo))
                  move(1)
                  fileName := tab(0)
                  }
-              if \isOwner(userID, projName, "project") |
-                 \isMember(projName, userID,"project") then
-                 project_history(userID, projName, fileName)
-              }
-           "membersColorList"  : {
-              buffer ? {
+
+               if \isMember(projName, userID, "project") |
+                  \isOwner(userID, projName, "project") |
+                  (\getPermission(projName, "project") === "Public") then {
+                  project_history(userID, projName, fileName)
+                  }
+               else if \permissionType == "Friends" then {
+                  if \isFriend(getOwner(projName, "project"), userID) then
+                     project_history(userID, projName, fileName)
+                  }
+               }
+            "membersColorList"  : {
+               buffer ? {
                  command := tab(find(" "))
                  move(1)
                  userID :=  tab(find(" "))
                  move(1)
                  projName := tab(0)
                  }
-              if \isOwner(userID, projName, "project") |
-                 \isMember(projName, userID,"project") then {
-                 sendtoOne(userID, projName||" "||getMemberColorList(projName),
-                                   "membersColorList", userID)
-                 }
-              }
-           "checkMemberColor" :{ # check if the user already
+
+               if \isOwner (userID, projName, "project") |
+                  \isMember(userID, projName, "project") then {
+                  sendtoOne(userID, projName||" "||getMemberColorList(projName),
+                     "membersColorList", userID)
+                  }
+               else {
+                  if getPermission(projName, "project") === "Friends" then {
+                     projOwner := getOwner(projName, "project")
+                     if \isFriend(projOwner, userID) then {
+                        sendtoOne(userID, projName||" "||getMemberColorList(projName),
+                           "membersColorList", userID)
+                        }
+                     }
+                  else if getPermission(projName, "project") === "Public" then {
+                     sendtoOne(userID, projName||" "||getMemberColorList(projName),
+                     "membersColorList", userID)
+                     }
+                  }
+               }
+            "checkMemberColor" :{ # check if the user already
                                  # have a color in the project
               colorfound := 0
               buffer ? {
@@ -1787,7 +1817,7 @@ write("alluserinfo   ", image(alluserinfo))
                                "_changedlines.log", "r") then {
                   if log2 := open(PROJECT_GLOBALPATH||PS||projName||PS||
                                "files_activity"||PS||fileName||
-                               "_changedlines_buffer.log", "w") then {
+                               "_changedlines_buffer.log", "a") then {
                      while l := read(log1) do {
                         if l ~== "" then {
                            write(log2, l)
@@ -1803,7 +1833,7 @@ write("alluserinfo   ", image(alluserinfo))
                                "_changedlines.log", "r") then {
                   if log2 := open(PROJECT_GLOBALPATH||PS||projName||PS||
                                "files_activity"||PS||fileName||
-                               "_changedlines_with_uncommitted.log", "w") then {
+                               "_changedlines_with_uncommitted.log", "a") then {
                      while l := read(log1) do {
                         if l ~== "" then {
                            write(log2, l)
@@ -1815,19 +1845,62 @@ write("alluserinfo   ", image(alluserinfo))
                   }
 
                }
+
+            # store previously changed lines in a table
+            # called commited_line_user_table
+            # and in log file called filename_changedlines_buffer.log
+            "storeChangedLines"  : {
+               commited_line_user_table := table()
+
+               buffer ? {
+                  command  := tab(find(" "))
+                  move(1)
+                  userID   := tab(find(" "))
+                  move(1)
+                  projName := tab(find(" "))
+                  move(1)
+                  fileName := tab(0)
+                  }
+
+               if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                               "files_activity"||PS||fileName||
+                               "_changedlines.log", "r") then {
+                  while l := read(log1) do {
+                     if l ~== "" then {
+                        l ? {
+                           l_no := tab(find(":"))
+                           move(1)
+                           old_userID := tab(0)
+                           }
+                         }
+
+                     commited_line_user_table[l_no] := old_userID
+                     }
+                  close(log1)
+                  }
+               if log2 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                               "files_activity"||PS||fileName||
+                               "_changedlines_buffer.log", "w") then {
+                  every l := key(commited_line_user_table) do {
+                     write(log2, l||":"||commited_line_user_table[l])
+                     }
+                     close(log2)
+                  }
+              }
+
             "updateChangedLines"  : {
                line_user_table := table()
                buffer ? {
-                 command := tab(find(" "))
-                 move(1)
-                 userID := tab(find(" "))
-                 move(1)
-                 projName := tab(find(" "))
-                 move(1)
-                 fileName := tab(find("&"))
-                 move(1)
-                 lineno :=  tab(0)
-                 }
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  projName := tab(find(" "))
+                  move(1)
+                  fileName := tab(find("&"))
+                  move(1)
+                  lineno :=  tab(0)
+                  }
 
                if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
                                "files_activity"||PS||fileName||
@@ -1848,33 +1921,54 @@ write("alluserinfo   ", image(alluserinfo))
                line_user_table[lineno] := userID
 
                if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                               "files_activity"||PS||fileName||
-                               "_changedlines_with_uncommitted.log", "w") then {
-                  every l := key(line_user_table) do
+                  "files_activity"||PS||fileName||
+                  "_changedlines_with_uncommitted("||
+                  userID||").log", "a") then {
+                  every l := key(line_user_table) do {
                      write(log1, l||":"||line_user_table[l])
+                     }
                   close(log1)
                   }
-              }
+               }
+
             "getUpdatedLines"  : {
                updatedlines_str := ""
                buffer ? {
-                 command := tab(find(" "))
-                 move(1)
-                 userID := tab(find(" "))
-                 move(1)
-                 projName := tab(find(" "))
-                 move(1)
-                 fileName := tab(0)
-                 }
-               if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                               "files_activity"||PS||fileName||
-                               "_changedlines_with_uncommitted.log", "r") then {
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  projName := tab(find(" "))
+                  move(1)
+                  fileName := tab(0)
+                  }
+
+               if log1 := open(PROJECT_GLOBALPATH||PS||projName||
+                  PS||"files_activity"||PS||fileName||
+                  "_changedlines.log", "r") then {
                   while l := read(log1) do {
-                     if l ~== "" then updatedlines_str ||:= l ||"&"
+                     updatedlines_str ||:= l ||"&"
                      }
-                  sendtoOne(userID, projName||" "||fileName||" "||updatedlines_str,
-                            "getUpdatedLines", userID)
                   close(log1)
+                  }
+
+               every clines_file :=("."~==(".."~==("CVS"~==("cvs"~==(
+                  !open(PROJECT_GLOBALPATH||PS||projName||PS||
+                  "files_activity")))))) do {
+                  if find( fileName||"_changedlines_with_uncommitted(",
+                     clines_file) then {
+                     if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                        "files_activity"||PS||clines_file, "r") then {
+                        while l := read(log1) do {
+                           #if l ~== "" then 
+                           updatedlines_str ||:= l ||"&"
+                           }
+                        if updatedlines_str ~== "" then
+                           sendtoOne(userID, projName||" "||fileName||" "||
+                              updatedlines_str,"getUpdatedLines", userID)
+                        close(log1)
+                        }
+                     }
                   }
                }
         #############################################
@@ -1992,12 +2086,12 @@ write("alluserinfo   ", image(alluserinfo))
             "npcmsg":   {
                npcmsg( username, buffer )
             }
-	    
-            "afk":    { 
+
+            "afk":    {
 	       if Tsock_user[sock].set_afk() & Tsock_user[sock].is_status("Online") then
 		     sendtoMany( sock, parsed[2], "afk", 1 )
 	       }
-            "back":   { 
+            "back":   {
 	       if Tsock_user[sock].set_back(parsed[2]) then {
 		  if Tsock_user[sock].is_status_not("Away") then
 		     sendtoMany( sock, parsed[2], "back", 1 )
@@ -2249,7 +2343,7 @@ write("alluserinfo   ", image(alluserinfo))
 
    #
    #Send IDE events
-   #   
+   #
    method handle_CETL_Event(sock_from, args,event_type, obj_type)
         local recipient, params, rec_obj, client, pos, user_file_name,
               sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
@@ -2356,6 +2450,50 @@ write("alluserinfo   ", image(alluserinfo))
 	 allusers_str ||:=  u || ","
          }
 	 if allusers_str~=="" then return allusers_str
+   end
+
+   method on_projfileOpen(projName, fileName, userID)
+      project_access_time := &now
+      file_access_time := &now
+      if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||projName ||
+         "_access.log", "a") then {
+         write(fd, "User : "||userID)
+         write(fd, "File : "||fileName)
+         write(fd, "Project Access Time : "||
+            seconds_to_clock(project_access_time))
+         write(fd, "File Access Time    : "||
+            seconds_to_clock(file_access_time))
+         write(fd, "-------------------------------------------")
+         close(fd)
+         }
+
+      fbuffer := fileName || " " || projName || " "||project_access_time||
+         " "||file_access_time||" "
+      if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+         PS||"files"||PS||fileName, "r") then {
+         while l:= read(f) do
+            fbuffer ||:= l || "xx1e"
+         close(f)
+         }
+      if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+         "members_activity"||PS||"currently_working.log",
+         "a") then {
+         write(f, fileName||" "||userID||" "||&now)
+         close(f)
+         }
+      if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+         "files_activity"||PS||"files_activities.log",
+         "a") then {
+         write(f, fileName||" "||userID||" "||&now||" "||"-----"||
+            " "||"Opened")
+         close(f)
+         }
+      if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+        "files_activity"||PS||fileName||"_changedlines.log",
+        "w") then {
+        close(f)
+        }
+      sendtoOne(userID, fbuffer, "projfileOpen", userID)
    end
 
    method get_all_projects()
@@ -2647,6 +2785,14 @@ write("alluserinfo   ", image(alluserinfo))
             close(log1)
             }
          }
+      else if objType === "project" then {
+         if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
+                         "permissions.log", "w") then {
+            write(log1, permission)
+            close(log1)
+            }
+         }
+
       else if objType === "profile" then{
          if log1 := open(USER_GLOBALPATH||PS||objName||PS||
                          "permissions.log", "w") then {
@@ -2660,9 +2806,16 @@ write("alluserinfo   ", image(alluserinfo))
    # Friends
    #
    method getPermission(objName, objType)
-      local log1, permission := "Everyone"
+      local log1, permission := "Public"
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
+                         "permissions.log", "r") then {
+            permission := read(log1)
+            close(log1)
+            }
+         }
+      else if objType === "project" then {
+         if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
                          "permissions.log", "r") then {
             permission := read(log1)
             close(log1)
@@ -2872,9 +3025,9 @@ write("alluserinfo   ", image(alluserinfo))
       local recipient, rec_obj, sock_to,
          p_pid, p_uname, new_user, pinv
       buffer ? {
-         tab(upto(',')) # skip the command
+         tab(find(",")) # skip the command
          =", "
-         p_pid := tab(upto(','))
+         p_pid := tab(find(","))
          =", "
          p_uname := tab(0)
          } # line
@@ -2930,7 +3083,7 @@ write("alluserinfo   ", image(alluserinfo))
          }
    end
 
-  
+
 ##
 ##   method CETL_New
 ##
@@ -3654,7 +3807,7 @@ end
 	       user_list ||:= ":"|| x.get_activity_status()
 	    else if  x.is_afk() | x.is_status("Away") then
 	       user_list ||:= ":afk " || x.get_afk_duration()
-	    else 
+	    else
 	       user_list ||:= ":Online"
 
             user_list ||:= ",\n"
@@ -4244,15 +4397,15 @@ end
 #
    method user_history(source, args)
       local target, message, rec_obj, params, act
-      
+
       params := Cmds.SplitArgs(args)
       target := params[2]
-      /target := source      
+      /target := source
       rec_obj := getUser(target)
-      
+
       act := params[3]
       /act := "user"
-      
+
       case act of{
 	 "QuestActive" : {
 	    if \rec_obj then # the user is online so get his info
@@ -4273,12 +4426,12 @@ end
 	       message := get_offline_user_summary(target)
 	    } # default
 	 } # case
-      
+
 
       /message := " history not available for: " || target
       sendtoOne(source, message, "history", source)
    end
-   
+
    #
    # tell: finds out which user you want to talk to and sends the message
    #
@@ -4327,12 +4480,12 @@ end
    method npcmsg(source, args)
       local recipient, message, params, rec_obj, sock_to, i, quest_title, qscore
       local reason_cant_take_quest
-   
+
       if find("Quest Clear", args) then{
 	 \(Tusername_user[source]).clear_all_quests()
 	 return
       }
-      
+
       params := Cmds.SplitArgs(args)
 
       recipient := params[2]
@@ -4354,17 +4507,17 @@ end
                    "say", source)
          return
       }
-      
+
       message ? {
 	 if ="Quest " then{
 	    if ="Title(" then{		# we have a quest title in this msg
 	       quest_title := tab(find(")"))
 	       move(2)				# skip ") " after the quest title
 	       if ="URL" then{
-		  if reason_cant_take_quest := 
+		  if reason_cant_take_quest :=
 		     Tusername_user[recipient].can_not_take_quest(source, quest_title)
 		     then{
-			message := "Quest Title(" || quest_title || 
+			message := "Quest Title(" || quest_title ||
 				    ") Info " || reason_cant_take_quest
 			sendtoOne(source, message, "npcmsg",recipient )
 			fail
@@ -4498,6 +4651,7 @@ end
       }
 
       every i := key(Tsocket_drivers) do {
+         if \target then
          if Tsocket_drivers[i].user.name == target then {
              to_driver := Tsocket_drivers[i]
              break
@@ -4525,7 +4679,7 @@ end
 		  (\from_driver).pending_output ||:= formulate_chat(target ||
 		     " is away from the keyboard (afk)",
 		     "inform", from_user) || "\n"
-		  
+
 	       }
             # no matter if the user is afk or not,
             # the message should still be sent
@@ -4601,15 +4755,15 @@ end
 	    data := trim(data, ' \r\n',0)
 	    data ? {
 	       if i := upto('\r\n') then
-		  auth := tab(i) 
+		  auth := tab(i)
 	       else
 		  auth:= tab(0)
-	       
+
 	       auth := trim(auth, ' ', 0)
-	       
+
 	       if /auth then{
 		  write(&errout, "can't read pwfile ", image(pwfile))
-		  sendRaw(sock, "Error: Can't access authentication data." || 
+		  sendRaw(sock, "Error: Can't access authentication data." ||
 		     " Please contact system administrtor" , "failure")
 		  }
 	       else{
@@ -4629,7 +4783,7 @@ end
              return user_type
 	 else{
 	    write(&errout, "pass ", image(pass), " ~== ", image(auth))
-	    sendRaw(sock, "User/Password does not match" , "failure") 
+	    sendRaw(sock, "User/Password does not match" , "failure")
 	    }
          }
       else {
@@ -4648,7 +4802,7 @@ end
       local user
 
       if /uid then fail
-	 
+
       if \(user := Tusername_user [uid] ) then
 	 return user
 
@@ -4702,13 +4856,13 @@ end
       user_to_go := Tsock_user[net]
 
       if \user_to_go then {
-	 
+
 	 delete(Tusername_user, user_to_go.name)
-	 
+
 	 if user_to_go.name ~== "system" then{
 	    # Let the state handler know
 	    dynStHandler.removeUser(Cmds,net, Tsock_user,user_to_go)
-	    
+
 	    # for every group he was in remove him
 	    every this_group := key(user_to_go.groups) do {
 	       Tname_group[this_group].membership -:= 1
@@ -4716,34 +4870,34 @@ end
 	       if Tname_group[this_group].membership = 0 then
 		  delete(Tname_group, this_group)
 	    }
-	    
-	    
+
+
 	    message := "User: "|| user_to_go.name || " is logging out. "
 	    sendtoMany( net, message, "inform", 1)
 	    sendtoMany( net, user_to_go.name, "DeleteUser", 1)
-	    
+
 	    if IDECounter>0 then {
 	       Delete_User_From_IDE(user_to_go.name,net)
 	       #if user logged out it will be deleted from all sessions, also if it is the owner it's entry from the table has to be removed
 	    }
-	    
+
 	    message := " " || user_to_go.name # delete remote copies of Xuser avatars
 	    sendtoMany( net, message, "delavatar", 1)
-	    
+
 	    if /noconfirmflag then {
 	       sendtoOne(net, "You have logged out!", "logout", net)
 	       writes(net, Tsocket_drivers[net].pending_output)
 	    }
 	 }
       } # \user.to_go
-      
+
       Tsocket_drivers[net].pending_output := ""
       #  this command goes back to originator like an ack and
       #  does the actual work on the client side
 
       delete( Tsocket_drivers, net  )
       delete( Tuser_sock, user_to_go )
-      
+
       every i := 1 to *socket_list do {
          if socket_list[i] === net then {
             delete(socket_list, i)
@@ -4770,7 +4924,7 @@ end
             "user": { count_users +:= 1 }
             "listen": {  }
 	    "npc" : { count_npcs +:= 1 }
-            default: { write("Unknown type of socket " || 
+            default: { write("Unknown type of socket " ||
                image(Tsocket_drivers[x].type) || " in Status()") }
          }
       }
@@ -4925,7 +5079,7 @@ end
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.47 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.48 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -5014,7 +5168,7 @@ end
    Tuser_sock  := table() # - same data in both tables, keyed for
    Tname_group := table() # the group name as key and the group obj as value
    Tide := table()        # all users in IDE session
-   
+
    Tusername_user := table()
 
    Cmds         := Commands() # server commands table & methods

@@ -223,6 +223,7 @@ class IDE (events,
       local tab_item_new
 
       tab_item_new := BufferTabItem()
+
       if x==1 then {
          if filename === "" then {
             nullfilename := &window
@@ -286,6 +287,51 @@ class IDE (events,
           insert(opened_files_locs, filename, \filedirectory)
          }
       return tabs_num
+   end
+   #
+   # New SDP TabItem Method: Insert a New TabItem,  
+   # for a software development file, into the TabSet.
+   #
+   method new_tabitem_sdp(ev,x,myfilename,file_contents, projName)
+      local mtab_item_new, mytab_label
+
+      mtab_item_new := BufferTabItem()
+
+      EditBox := SCETL()
+      EditBox.set_pos("2", "8.5%")
+      EditBox.set_size("100%-4", "80%")
+      EditBox.set_attribs("bg=white","font=serif,13")
+      EditBox.set_contents(file_contents)
+      EditBox.connect(self, "on_editbox", CONTENT_CHANGED_EVENT)
+      mtab_item_new.add(EditBox) 
+      EditBox1:=EditBox
+      MsgBox := ShellETL()
+      MsgBox.set_pos("2", "88.5%")
+      MsgBox.set_size("100%-4", "12%")
+      MsgBox.set_attribs("bg=white")
+      MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
+      MsgBox.set_contents(["Opened file "||myfilename||
+         ", project("||projName||")."])
+      mtab_item_new.set_label(myfilename)
+
+      mtab_item_new.add(MsgBox)
+      MsgBox1 :=  MsgBox
+
+      Toolbar(mtab_item_new) #This call to add a toolbar
+
+      view.VCSC_tab.add(mtab_item_new)
+
+      view.write_to_chat_win("New File ...")
+      (CurrentTabItem()).set_label("Map")
+      mtab_item_new.init()
+      view.resize()
+      view.VCSC_tab.set_which_one(mtab_item_new)
+      view.is_subwin_hidden()
+
+      if not member(opened_files_set, myfilename) then {
+          insert(opened_files_set,myfilename)
+          insert(opened_files_locs, myfilename, \filedirectory)
+         }
   end
 
   #
@@ -591,8 +637,9 @@ class IDE (events,
            view.write_to_chat_win("can not open "||filename)
 	else {
            if type === "sdp" then {
+              filename := file_name(filename)||"(PF):"||projName
               sdp_flag := 1
-	      new_tabitem(,1,file_name(filename), file_contents, projName)
+	      new_tabitem_sdp(, 1, filename, file_contents, projName)
               }
            else {
               sdp_flag := 0
