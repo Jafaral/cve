@@ -45,6 +45,7 @@ class Profile(
    #
    acct_settings_border, email_lbl, name_lbl, password_lbl, privacy_lbl,
    separater_1, separater_2, separater_3, separater_4, separater_5,
+   separater_6, separater_7, separater_8, separater_9, separater_10,
    username_lbl, email_txt, fullname_txt, password_txt, privacy_txt,
    username_txt, email_change_btn, name_change_btn, password_change_btn,
    privacy_change_btn, username_change_btn,
@@ -69,6 +70,7 @@ class Profile(
       interestgroups_num := 0
       onlineuserslst := []
       intresets_usersTbl := table()
+
       profile_info ? {
          userID := tab(find("$$"))
          move(2)
@@ -100,7 +102,6 @@ class Profile(
       profile_border.set_attribs("bg=white", "font=serif, bold, 14")
       profile_border.set_internal_alignment("l")
       profile_main_overlay.add(profile_border)
-
       info_lbl := Label()
       info_lbl.set_pos("4", "4")
       info_lbl.set_size("32%-2", "5%-2")
@@ -135,7 +136,8 @@ class Profile(
       friends_lbl.set_size("32%-2", "5%-2")
       friends_lbl.set_attribs("font=times, bold, 16", "fg=dark gray")
       friends_lbl.set_internal_alignment("l")
-      friends_lbl.set_label("Friends ("||*friendslst||" total, "||onlineusers_num||" online)")
+      friends_lbl.set_label("Friends ("||*friendslst||" total, "||
+         onlineusers_num||" online)")
       profile_border.add(friends_lbl)
 
       fddlist := List()
@@ -143,7 +145,8 @@ class Profile(
       fddlist.set_size("32%-2", "7%")
       fddlist.set_attribs("font=times, bold, 12", "bg=pale gray")
       fddlist.set_selection_list(friendslst)
-      fddlist.connect(self, "on_friends_drop_down_list",SELECTION_CHANGED_EVENT)
+      fddlist.connect(self, "on_friends_drop_down_list", 
+         SELECTION_CHANGED_EVENT)
       profile_border.add(fddlist)
 
       friends_etl := TextList()
@@ -153,7 +156,7 @@ class Profile(
       friends_etl.set_contents(friendslst)
       profile_border.add(friends_etl)
 
-      sigsList := []
+      sigsList := set()
       allsigsLst ? {
          while not (pos(0)) do {
             sigMembersLst := []
@@ -164,13 +167,13 @@ class Profile(
             move(1)
             sigMembers ? {
                while not (pos(0)) do {
-                  userID := tab(upto(','))
+                  userID := tab(find(","))
                   put(sigMembersLst, userID)
                   move(1)
                   }
                }
             if \sigName then {
-               put(sigsList,sigName)
+               insert(sigsList,sigName)
                sig_usersTbl[sigName] := sigMembersLst
                }
             }
@@ -184,22 +187,25 @@ class Profile(
       groups_lbl.set_label("Groups ("||groups_num||", "||")")
       profile_border.add(groups_lbl)
 
+      u := []
+      every put(u, !sigsList)
+
       gddlist := List()
       gddlist.set_pos("68%-2", "5%+2")
       gddlist.set_size("32%-4", "7%")
       gddlist.set_attribs("font=times, bold, 12", "bg=pale gray")
       gddlist.connect(self, "on_groups_drop_down_list",SELECTION_CHANGED_EVENT)
-      gddlist.set_selection_list(sigsList)
+      gddlist.set_selection_list(u)
       profile_border.add(gddlist)
 
       groups_etl := TextList()
       groups_etl.set_pos("68%-2", "12%")
       groups_etl.set_size("32%-4", "21%")
       groups_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
-      groups_etl.set_contents(sigsList)
+      groups_etl.set_contents(u)
       profile_border.add(groups_etl)
 
-      if openedprofile === view.user_me then {
+      if openedprofile === world.nsh_dialog.user_me then {
          settings_menu_btn := MenuButton()
          settings_menu_btn.set_pos("82%", "4")
          settings_menu_btn.set_size("18%-4", "5%-2")
@@ -225,7 +231,7 @@ class Profile(
       separater_0.set_internal_alignment("c")
       profile_border.add(separater_0)
 
-      projsList := []
+      projsList := set()
       allprojectsLst ? {
          while not (pos(0)) do {
             projMembersLst := []
@@ -235,12 +241,12 @@ class Profile(
             move(1)
             projMembers ? {
                while not (pos(0)) do {
-                  userID := tab(upto(','))
+                  userID := tab(find(","))
                   put(projMembersLst, userID)
                   move(1)
                   }
                }
-            put(projsList,projName)
+            insert(projsList,projName)
             proj_usersTbl[projName] := projMembersLst
             }
          }
@@ -253,12 +259,16 @@ class Profile(
       projects_lbl.set_label("Projects")
       profile_border.add(projects_lbl)
 
+      u := []
+      every put(u, !projsList)
+
       pddlist := List()
       pddlist.set_pos("4", "39%+2")
       pddlist.set_size("32%-2", "7%-2")
       pddlist.set_attribs("font=times, bold, 12", "bg=pale gray")
-      pddlist.connect(self,"on_projects_drop_down_list",SELECTION_CHANGED_EVENT)
-      pddlist.set_selection_list(projsList)
+      pddlist.connect(self,"on_projects_drop_down_list", 
+         SELECTION_CHANGED_EVENT)
+      pddlist.set_selection_list(u)
       profile_border.add(pddlist)
 
       projects_tabset := TabSet()
@@ -272,7 +282,7 @@ class Profile(
       projects_etl.set_size("100%-4", "100%-4")
       projects_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
       projects_etl.set_select_one()
-      projects_etl.set_contents(projsList)
+      projects_etl.set_contents(u)
       proj_info.add(projects_etl)
       projects_tabset.add(proj_info)
 
@@ -292,7 +302,7 @@ class Profile(
       projects_tabset.set_which_one(proj_info)
       profile_border.add(projects_tabset)
 
-      interestsList := []
+      interestsList := set()
       allinterestsLst ? {
          while not (pos(0)) do {
             intrMembersLst := []
@@ -303,12 +313,12 @@ class Profile(
             move(1)
             \intrMembers ? {
                while not (pos(0)) do {
-                  userID := tab(upto(','))
+                  userID := tab(find(","))
                   put(intrMembersLst, userID)
                   move(1)
                   }
                }
-            put(interestsList, intrName)
+            insert(interestsList, intrName)
             if \intrName then
                intresets_usersTbl[intrName] := intrMembersLst
             }
@@ -321,27 +331,29 @@ class Profile(
       interests_lbl.set_internal_alignment("l")
       interests_lbl.set_label("Interests ("||interestgroups_num||" Groups)")
       profile_border.add(interests_lbl)
-
+      u := []
+      every put(u, !interestsList)
       iddlist := List()
       iddlist.set_pos("34%", "39%+2")
       iddlist.set_size("32%-2", "7%-2")
       iddlist.set_attribs("font=times, bold, 12", "bg=pale gray")
-      iddlist.connect(self,"on_interests_drop_down_list",SELECTION_CHANGED_EVENT)
-      iddlist.set_selection_list(interestsList)
+      iddlist.connect(self,"on_interests_drop_down_list", 
+         SELECTION_CHANGED_EVENT)
+      iddlist.set_selection_list(u)
       profile_border.add(iddlist)
 
       interests_etl := TextList()
       interests_etl.set_pos("34%", "46%+2")
       interests_etl.set_size("32%-2", "21%")
       interests_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
-      interests_etl.set_contents(interestsList)
+      interests_etl.set_contents(u)
       profile_border.add(interests_etl)
 
       calendar := Image()
       calendar.set_pos("34%", "67%")
       calendar.set_size("32%-2", "32%")
       calendar.set_draw_border()
-      calendar.set_filename("dat/uidaho/textures/calendar.gif")
+      #calendar.set_filename("dat/uidaho/textures/calendar.gif")
       calendar.set_internal_alignment("c", "c")
       profile_border.add(calendar)
 
@@ -371,15 +383,14 @@ class Profile(
       wall_etl.set_wrap_mode("width")
       profile_border.add(wall_etl)
 
-
       profile_overlay.add(profile_main_overlay)
-
 
       #
       # Begin of Account Settings Overlay Components
       #
       profile_account_settings_overlay := OverlayItem()
-      profile_account_settings_overlay.set_attribs("size=532,333", "bg=pale gray")
+      profile_account_settings_overlay.set_attribs("size=532,333", 
+         "bg=pale gray")
 
       acct_settings_lbl := Label()
       acct_settings_lbl.set_pos("35%", "2%")
@@ -388,14 +399,17 @@ class Profile(
       acct_settings_lbl.set_internal_alignment("c")
       acct_settings_lbl.set_label("Account Settings")
       profile_account_settings_overlay.add(acct_settings_lbl)
+
       acct_settings_save_btn := Label()
       acct_settings_save_btn.set_pos("40%", "86%+5")
       acct_settings_save_btn.set_size("20%", "5%")
       acct_settings_save_btn.set_attribs("font=times, bold, 20", "fg=dark gray")
-      acct_settings_save_btn.connect(self, "on_acct_settings_save_btn", MOUSE_PRESS_EVENT)
+      acct_settings_save_btn.connect(self, "on_acct_settings_save_btn", 
+         MOUSE_PRESS_EVENT)
       acct_settings_save_btn.set_internal_alignment("c")
       acct_settings_save_btn.set_label("Save Changes")
       profile_account_settings_overlay.add(acct_settings_save_btn)
+
       acct_settings_border := Border()
       acct_settings_border.set_pos("12%", "12%")
       acct_settings_border.set_size("74%", "74%")
@@ -409,6 +423,7 @@ class Profile(
       separater_1.set_label("")
       separater_1.set_internal_alignment("c")
       acct_settings_border.add(separater_1)
+
       separater_2 := TextButton()
       separater_2.set_pos("2", "30%-3")
       separater_2.set_size("100%-4", "6")
@@ -417,6 +432,7 @@ class Profile(
       separater_2.set_label("")
       separater_2.set_internal_alignment("c")
       acct_settings_border.add(separater_2)
+
       separater_3 := TextButton()
       separater_3.set_pos("2", "50%-5")
       separater_3.set_size("100%-4", "6")
@@ -425,6 +441,7 @@ class Profile(
       separater_3.set_label("")
       separater_3.set_internal_alignment("c")
       acct_settings_border.add(separater_3)
+
       separater_4 := TextButton()
       separater_4.set_pos("2", "70%-7")
       separater_4.set_size("100%-4", "6")
@@ -433,6 +450,7 @@ class Profile(
       separater_4.set_label("")
       separater_4.set_internal_alignment("c")
       acct_settings_border.add(separater_4)
+
       separater_5 := TextButton()
       separater_5.set_pos("2", "90%-9")
       separater_5.set_size("100%-4", "6")
@@ -441,6 +459,7 @@ class Profile(
       separater_5.set_label("")
       separater_5.set_internal_alignment("c")
       acct_settings_border.add(separater_5)
+
       name_lbl := Label()
       name_lbl.set_pos("2", "10%-20")
       name_lbl.set_size("15%", "18")
@@ -448,6 +467,7 @@ class Profile(
       name_lbl.set_internal_alignment("l")
       name_lbl.set_label("Name")
       acct_settings_border.add(name_lbl)
+
       email_lbl := Label()
       email_lbl.set_pos("2", "50%-24")
       email_lbl.set_size("15%", "18")
@@ -455,6 +475,7 @@ class Profile(
       email_lbl.set_internal_alignment("l")
       email_lbl.set_label("Email")
       acct_settings_border.add(email_lbl)
+
       username_lbl := Label()
       username_lbl.set_pos("2", "30%-22")
       username_lbl.set_size("15%", "18")
@@ -462,6 +483,7 @@ class Profile(
       username_lbl.set_internal_alignment("l")
       username_lbl.set_label("Username")
       acct_settings_border.add(username_lbl)
+
       password_lbl := Label()
       password_lbl.set_pos("2", "70%-28")
       password_lbl.set_size("15%", "18")
@@ -469,6 +491,7 @@ class Profile(
       password_lbl.set_internal_alignment("l")
       password_lbl.set_label("Password")
       acct_settings_border.add(password_lbl)
+
       privacy_lbl := Label()
       privacy_lbl.set_pos("2", "90%-30")
       privacy_lbl.set_size("15%", "18")
@@ -476,6 +499,7 @@ class Profile(
       privacy_lbl.set_internal_alignment("l")
       privacy_lbl.set_label("Privacy")
       acct_settings_border.add(privacy_lbl)
+
       fullname_txt := Label()
       fullname_txt.set_pos("50%", "10%+4")
       fullname_txt.set_size("50%-10", "18")
@@ -483,6 +507,7 @@ class Profile(
       fullname_txt.set_internal_alignment("l")
       fullname_txt.set_label("Name")
       acct_settings_border.add(fullname_txt)
+
       username_txt := Label()
       username_txt.set_pos("50%", "30%+4")
       username_txt.set_size("50%-10", "18")
@@ -490,6 +515,7 @@ class Profile(
       username_txt.set_internal_alignment("l")
       username_txt.set_label("Username")
       acct_settings_border.add(username_txt)
+
       email_txt := Label()
       email_txt.set_pos("50%", "50%")
       email_txt.set_size("50%-10", "18")
@@ -497,6 +523,7 @@ class Profile(
       email_txt.set_internal_alignment("l")
       email_txt.set_label("Email")
       acct_settings_border.add(email_txt)
+
       password_txt := Label()
       password_txt.set_pos("50%", "70%-2")
       password_txt.set_size("50%-10", "18")
@@ -504,6 +531,7 @@ class Profile(
       password_txt.set_internal_alignment("l")
       password_txt.set_label("Password")
       acct_settings_border.add(password_txt)
+
       privacy_txt := Label()
       privacy_txt.set_pos("50%", "90%-4")
       privacy_txt.set_size("50%-10", "18")
@@ -511,6 +539,7 @@ class Profile(
       privacy_txt.set_internal_alignment("l")
       privacy_txt.set_label("Privacy")
       acct_settings_border.add(privacy_txt)
+
       name_change_btn := TextButton()
       name_change_btn.set_pos("90%-15", "10%-19")
       name_change_btn.set_size("10%+10", "18")
@@ -520,6 +549,7 @@ class Profile(
       name_change_btn.set_label("Change")
       name_change_btn.set_internal_alignment("c")
       acct_settings_border.add(name_change_btn)
+
       username_change_btn := TextButton()
       username_change_btn.set_pos("90%-15", "30%-20")
       username_change_btn.set_size("10%+10", "18")
@@ -529,6 +559,7 @@ class Profile(
       username_change_btn.set_label("Change")
       username_change_btn.set_internal_alignment("c")
       acct_settings_border.add(username_change_btn)
+
       email_change_btn := TextButton()
       email_change_btn.set_pos("90%-15", "50%-21")
       email_change_btn.set_size("10%+10", "18")
@@ -538,6 +569,7 @@ class Profile(
       email_change_btn.set_label("Change")
       email_change_btn.set_internal_alignment("c")
       acct_settings_border.add(email_change_btn)
+
       password_change_btn := TextButton()
       password_change_btn.set_pos("90%-15", "70%-23")
       password_change_btn.set_size("10%+10", "18")
@@ -547,6 +579,7 @@ class Profile(
       password_change_btn.set_label("Change")
       password_change_btn.set_internal_alignment("c")
       acct_settings_border.add(password_change_btn)
+
       privacy_change_btn := TextButton()
       privacy_change_btn.set_pos("90%-15", "90%-25")
       privacy_change_btn.set_size("10%+10", "22")
@@ -556,7 +589,9 @@ class Profile(
       privacy_change_btn.set_label("Change")
       privacy_change_btn.set_internal_alignment("c")
       acct_settings_border.add(privacy_change_btn)
+
       profile_account_settings_overlay.add(acct_settings_border)
+
       #
       # End of Account Settings Overlay
       #
@@ -565,7 +600,8 @@ class Profile(
       # Begin of Privacy Settings Overlay Components
       #
       profile_privacy_settings_overlay := OverlayItem()
-      profile_privacy_settings_overlay.set_attribs("size=532,333", "bg=very light gray")
+      profile_privacy_settings_overlay.set_attribs("size=532,333", 
+         "bg=very light gray")
 
       privacy_settings_lbl := Label()
       privacy_settings_lbl.set_pos("35%", "2%")
@@ -580,46 +616,50 @@ class Profile(
       privacy_settings_border.set_size("70%", "70%")
       privacy_settings_border.set_attribs("size=532,333", "bg=pale gray")
       privacy_settings_border.set_internal_alignment("l")
-      separater_1 := TextButton()
-      separater_1.set_pos("2", "12%-1")
-      separater_1.set_size("100%-4", "6")
-      separater_1.set_attribs("bg=red")
-      separater_1.clear_toggles()
-      separater_1.set_label("")
-      separater_1.set_internal_alignment("c")
-      privacy_settings_border.add(separater_1)
-      separater_2 := TextButton()
-      separater_2.set_pos("2", "30%-3")
-      separater_2.set_size("100%-4", "6")
-      separater_2.set_attribs("bg=red")
-      separater_2.clear_toggles()
-      separater_2.set_label("")
-      separater_2.set_internal_alignment("c")
-      privacy_settings_border.add(separater_2)
-      separater_3 := TextButton()
-      separater_3.set_pos("2", "48%-5")
-      separater_3.set_size("100%-4", "6")
-      separater_3.set_attribs("bg=red")
-      separater_3.clear_toggles()
-      separater_3.set_label("")
-      separater_3.set_internal_alignment("c")
-      privacy_settings_border.add(separater_3)
-      separater_4 := TextButton()
-      separater_4.set_pos("2", "66%-7")
-      separater_4.set_size("100%-4", "6")
-      separater_4.set_attribs("bg=red")
-      separater_4.clear_toggles()
-      separater_4.set_label("")
-      separater_4.set_internal_alignment("c")
-      privacy_settings_border.add(separater_4)
-      separater_5 := TextButton()
-      separater_5.set_pos("2", "84%-9")
-      separater_5.set_size("100%-4", "6")
-      separater_5.set_attribs("bg=red")
-      separater_5.clear_toggles()
-      separater_5.set_label("")
-      separater_5.set_internal_alignment("c")
-      privacy_settings_border.add(separater_5)
+      separater_6 := TextButton()
+      separater_6.set_pos("2", "12%-1")
+      separater_6.set_size("100%-4", "6")
+      separater_6.set_attribs("bg=red")
+      separater_6.clear_toggles()
+      separater_6.set_label("")
+      separater_6.set_internal_alignment("c")
+      privacy_settings_border.add(separater_6)
+
+      separater_7 := TextButton()
+      separater_7.set_pos("2", "30%-3")
+      separater_7.set_size("100%-4", "6")
+      separater_7.set_attribs("bg=red")
+      separater_7.clear_toggles()
+      separater_7.set_label("")
+      separater_7.set_internal_alignment("c")
+      privacy_settings_border.add(separater_7)
+
+      separater_8 := TextButton()
+      separater_8.set_pos("2", "48%-5")
+      separater_8.set_size("100%-4", "6")
+      separater_8.set_attribs("bg=red")
+      separater_8.clear_toggles()
+      separater_8.set_label("")
+      separater_8.set_internal_alignment("c")
+      privacy_settings_border.add(separater_8)
+
+      separater_9 := TextButton()
+      separater_9.set_pos("2", "66%-7")
+      separater_9.set_size("100%-4", "6")
+      separater_9.set_attribs("bg=red")
+      separater_9.clear_toggles()
+      separater_9.set_label("")
+      separater_9.set_internal_alignment("c")
+      privacy_settings_border.add(separater_9)
+
+      separater_10 := TextButton()
+      separater_10.set_pos("2", "84%-9")
+      separater_10.set_size("100%-4", "6")
+      separater_10.set_attribs("bg=red")
+      separater_10.clear_toggles()
+      separater_10.set_label("")
+      separater_10.set_internal_alignment("c")
+      privacy_settings_border.add(separater_10)
 
       privacy_lbl := Label()
       privacy_lbl.set_pos("10%", "12%-20")
@@ -660,37 +700,43 @@ class Profile(
       privacy_lst.set_pos("60%", "12%-22")
       privacy_lst.set_size("30%", "20")
       privacy_lst.connect(self, "on_privacy_lst", ACTION_EVENT)
-      privacy_lst.set_selection_list(["Everyone", "Friends Only", "Groups Only", "Projects Only"])
+      privacy_lst.set_selection_list(["Everyone", "Friends Only", 
+         "Groups Only", "Projects Only"])
       privacy_settings_border.add(privacy_lst)
       projects_lst := List()
       projects_lst.set_pos("60%", "30%-24")
       projects_lst.set_size("30%", "20")
       projects_lst.connect(self, "on_projects_lst", ACTION_EVENT)
-      projects_lst.set_selection_list(["Everyone", "Friends Only", "Groups Only", "Projects Only"])
+      projects_lst.set_selection_list(["Everyone", "Friends Only", 
+         "Groups Only", "Projects Only"])
       privacy_settings_border.add(projects_lst)
       groups_lst := List()
       groups_lst.set_pos("60%", "48%-26")
       groups_lst.set_size("30%", "20")
       groups_lst.connect(self, "on_groups_lst", ACTION_EVENT)
-      groups_lst.set_selection_list(["Everyone", "Friends Only", "Groups Only", "Projects Only"])
+      groups_lst.set_selection_list(["Everyone", "Friends Only", 
+         "Groups Only", "Projects Only"])
       privacy_settings_border.add(groups_lst)
       newsfeed_lst := List()
       newsfeed_lst.set_pos("60%", "66%-28")
       newsfeed_lst.set_size("30%", "20")
       newsfeed_lst.connect(self, "on_newsfeed_lst", ACTION_EVENT)
-      newsfeed_lst.set_selection_list(["Everyone", "Friends Only", "Groups Only", "Projects Only"])
+      newsfeed_lst.set_selection_list(["Everyone", "Friends Only", 
+         "Groups Only", "Projects Only"])
       privacy_settings_border.add(newsfeed_lst)
       status_lst := List()
       status_lst.set_pos("60%", "84%-30")
       status_lst.set_size("30%", "20")
       status_lst.connect(self, "on_status_lst", ACTION_EVENT)
-      status_lst.set_selection_list(["Everyone", "Friends Only", "Groups Only", "Projects Only"])
+      status_lst.set_selection_list(["Everyone", "Friends Only", 
+         "Groups Only", "Projects Only"])
       privacy_settings_border.add(status_lst)
       privacy_settings_save_btn := Label()
       privacy_settings_save_btn.set_pos("35%", "86%+5")
       privacy_settings_save_btn.set_size("30%", "5%")
       privacy_settings_save_btn.set_attribs("font=times, bold, 20", "fg=dark gray")
-      privacy_settings_save_btn.connect(self, "on_privacy_settings_save_btn", MOUSE_PRESS_EVENT)
+      privacy_settings_save_btn.connect(self, "on_privacy_settings_save_btn", 
+         MOUSE_PRESS_EVENT)
       privacy_settings_save_btn.set_internal_alignment("c")
       privacy_settings_save_btn.set_label("Save Changes")
       privacy_settings_border.add(privacy_settings_save_btn)
@@ -700,18 +746,19 @@ class Profile(
       # End of Privacy Settings Overlay
       #
 
-      profile_overlay.set_which_one(profile_main_overlay)
 
       profile_overlay.add(profile_account_settings_overlay)
       profile_overlay.add(profile_privacy_settings_overlay)
 
-      profile_tab_item.add(profile_overlay)
-      view.VCSC_tab.add(profile_tab_item)
-      #profile_tab_item.init()
-      #view.resize()
-      #view.VCSC_tab.set_which_one(tab_item_new)
+      profile_overlay.set_which_one(profile_main_overlay)
 
-      #profile_tab_item.set_label(\infolst[1] || " Profile")
+      profile_tab_item.add(profile_overlay)
+      world.nsh_dialog.VCSC_tab.add(profile_tab_item)
+      profile_tab_item.set_label(\infolst[1] || " Profile")
+      profile_tab_item.init()
+      world.nsh_dialog.VCSC_tab.resize()
+      world.nsh_dialog.VCSC_tab.set_which_one(profile_tab_item)
+
    end
 
    #
@@ -738,7 +785,8 @@ class Profile(
          username_txt.label || "&&" || email_txt.label  || "&&" ||
          password_txt.label || "&&" || privacy_txt.label
 
-      session.Write("\\setAccountSettings "|| view.user_me||"&&"||fcontents)
+      session.Write("\\setAccountSettings "|| world.nsh_dialog.user_me||
+         "&&"||fcontents)
       profile_overlay.set_which_one(profile_main_overlay)
    end
    #
@@ -860,11 +908,12 @@ class Profile(
    method on_privacy_settings_save_btn()
       local fcontents
       fcontents := privacy_lst.selection_list[privacy_lst.get_selection()] ||
-         "&&" || projects_lst.selection_list[projects_lst.get_selection()]  ||
+         "&&" || projects_lst.selection_list[projects_lst.get_selection()] ||
          "&&" || groups_lst.selection_list[groups_lst.get_selection()] ||
          "&&" || newsfeed_lst.selection_list[newsfeed_lst.get_selection()] ||
          "&&" || status_lst.selection_list[status_lst.get_selection()]
-      session.Write("\\setPrivacySettings "|| view.user_me||"&&"||fcontents)
+      session.Write("\\setPrivacySettings "|| world.nsh_dialog.user_me||
+         "&&"||fcontents)
       profile_overlay.set_which_one(profile_main_overlay)
    end
 
@@ -902,7 +951,8 @@ class Profile(
    #
    method on_projects_drop_down_list(ev)
       sProject := pddlist.selection_list[pddlist.get_selection()]
-      session.Write("\\getProjectInfo "||sProject||" "||view.user_me)
+      session.Write("\\getProjectInfo "||sProject||" "||
+         world.nsh_dialog.user_me)
    end
 
    method setProject_info(info)
@@ -965,7 +1015,7 @@ class Profile(
                   fname := tab(find(":"))
                   move(1)
                   r1 := projfiles_tree.get_root_node()
-                  new_root:= view.Search_Tree(fname,r1)
+                  new_root:= world.nsh_dialog.Search_Tree(fname,r1)
                   r2 := Node()
                   r2.set_label(fname)
                   r2.set_bmps([editorimgs("file"),editorimgs("file"),
@@ -993,12 +1043,12 @@ class Profile(
    end
 
    method on_privacy_settings(ev)
-      session.Write("\\getPrivacySettings "|| view.user_me)
+      session.Write("\\getPrivacySettings "|| world.nsh_dialog.user_me)
       profile_overlay.set_which_one(profile_privacy_settings_overlay)
    end
 
    method on_acct_settings(ev)
-      session.Write("\\getAccountSettings "|| view.user_me)
+      session.Write("\\getAccountSettings "|| world.nsh_dialog.user_me)
       profile_overlay.set_which_one(profile_account_settings_overlay)
   end
 

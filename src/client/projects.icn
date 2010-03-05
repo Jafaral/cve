@@ -131,11 +131,13 @@ class Projects : Dialog(
       selected_node := view.projects_tree.object_get_cursor().get_label()
       selected_node := trim(selected_node, " ", 0)
 
-      every p := !allprojlst do
+      every p := !allprojlst do {
          insert(proj_Set, p)
+         }
 
-   if \member(proj_Set, selected_node) |
-      (selected_node == "Projects") then {
+   #if member(proj_Set, selected_node) &
+   #   (selected_node == "Projects") then
+      {
       project_main := Menu()
       project_main.set_label("Project")
 
@@ -186,7 +188,8 @@ class Projects : Dialog(
       sep_0.set_is_shaded()
       p_menu.add(sep_0)
          }
-   else {
+   #else
+      {
       file_main := Menu()
       file_main.set_label("File")
 
@@ -228,7 +231,6 @@ class Projects : Dialog(
       add_project_file.add(new_project_name)
 
       file_main.add(add_project_file)
-
 
       commit_project_file := TextMenuItem()
       commit_project_file.set_label("Commit")
@@ -545,13 +547,18 @@ class Projects : Dialog(
       session.Write("\\memberActivity " || view.user_me || " " ||
                     active_projName||" " ||view.user_me)
       session.Write("\\membersColorList " || view.user_me || " " ||projName)
-      session.Write("\\storeUpdatedLines " || view.user_me || " " ||projName||
-                    " " ||fileName)
+
+      #store the previously changed lines in a table
+      session.Write("\\storeChangedLines "||view.user_me||" "||projName||
+	                      " "||fileName)
+
       session.Write("\\getUpdatedLines " || view.user_me || " " ||projName||
                     " " ||fileName)
       session.Write("\\projfileOpen "||projName||" "||fileName||
                     " "||view.user_me)
       session.Write("\\checkMemberColor "||projName||" "||view.user_me)
+
+
    end
 
    method on_set_member_color(projName, colorfound)
@@ -587,9 +594,9 @@ class Projects : Dialog(
 
       every f := !view.uide.CurrentEditBox().get_contents() do
          fcontents ||:= f || "\x1e"
-
-      session.Write("\\readytoCommit " || projName || " " || fileName || " " ||
-                    view.user_me || " " || fcontents)
+      # Checks if the user is ready to commit
+      session.Write("\\readytoCommit "||projName||" "||fileName||" "||
+                    view.user_me||" "||fcontents)
    end
 
    method on_add_file_to_project(projName, fileName)
@@ -602,7 +609,7 @@ class Projects : Dialog(
 
       r := view.projects_tree.get_root_node()
       node := view.Search_Tree(projName, r)
-      newfile := Node("label= "||fileName)
+      newfile := Node("label= "||fileName||"(PF):"||projName)
       if /node then node := r
 
       newfile.set_bmps([editorimgs("file"),editorimgs("file"),
@@ -636,7 +643,7 @@ class Projects : Dialog(
             projlst := tab(find("&&&"))
             move(3)
             projlst ? {
-               projName := trim(tab(upto("("))," ", 0)
+               projName := trim(tab(find("("))," ", 0)
                put(allprojlst, projName)
                ptree := view.projects_tree.get_root_node()
                projs_lbl := Node("always_expandable=t")
@@ -715,13 +722,13 @@ class Projects : Dialog(
             l := tab(find("\x1e"))
             currworkinglst := []
             l ? {
-               f := tab(upto('~'))
+               f := tab(find("~"))
                &pos +:= 2
                #put(currworkinglst, f)
-               u := tab(upto('~'))
+               u := tab(find("~"))
                &pos +:= 2
                put(currworkinglst, u)
-               d := tab(upto('~'))
+               d := tab(find("~"))
                &pos +:= 2
                put(currworkinglst, d)
                t := tab(0)
@@ -742,19 +749,19 @@ class Projects : Dialog(
             l := tab(find("\x1e"))
             prevchangedlst := []
             l ? {
-               f := tab(upto('~'))
+               f := tab(find("~"))
                &pos +:= 2
                #put(prevchangedlst, f)
-               u := tab(upto('~'))
+               u := tab(find("~"))
                &pos +:= 2
                put(prevchangedlst, u)
-               od := tab(upto('~'))
+               od := tab(find("~"))
                &pos +:= 2
                put(prevchangedlst, od)
-               ot := tab(upto("-->"))
+               ot := tab(find("-->"))
                &pos +:= 4
                put(prevchangedlst, ot)
-               cd := tab(upto('~'))
+               cd := tab(find("~"))
                &pos +:= 2
                put(prevchangedlst, cd)
                ct := tab(0)
@@ -773,7 +780,7 @@ class Projects : Dialog(
       if \allfilesstr then {
          allfilesstr ||:= " "
          allfilesstr ? {
-            while lt := tab(upto(" ")) do {
+            while lt := tab(find(" ")) do {
                put(fileslst, lt)
                &pos +:= 1 # move(1)
                }
@@ -805,84 +812,6 @@ class Projects : Dialog(
 ################## project code ################
 # End: moved from the class nshdlg.icn         #
 ################################################
-
-   #
-   # New TabItem Method: Insert a New TabItem,  for a file, into the TabSet.
-   #
-   method sdproject_tabitem(ev,x,filename,file_contents, projname)
-      local tab_item_new, EditBox1, EditBox2, modified, 
-         filefound, nullfilename
-
-      /projname  := "~~~~~"
-      tab_item_new := BufferTabItem()
-      if x==1 then {
-         if filename === "" then {
-            nullfilename := &window
-            &window  := &null
-               Notice("Enter File Name ...")
-            &window := nullfilename
-            }
-          else{
-             tab_item_new.set_label(filename||"(PF)")
-             idesession.ide_new_filename:=filename||"(PF)"
-             }
-         }
-      else {
-         filename := "Untitled"||idesession.counter||"(PF)"
-         tab_item_new.set_label(filename||"(PF)")
-         idesession.ide_new_filename:="Untitled"||idesession.counter||"(PF)"
-         idesession.counter +:= 1
-         }
-
-      EditBox := SCETL()
-      EditBox.set_pos("2", "8.5%")
-      EditBox.set_size("70%-4", "80%")
-      EditBox.set_attribs("bg=white","font=serif,13")
-      EditBox.set_contents(file_contents)
-      EditBox.connect(self, "on_editbox", CONTENT_CHANGED_EVENT)
-      tab_item_new.add(EditBox)
-      EditBox1:=EditBox
-$ifdef newwwwwwwwwwww
-      ActivityEditBox := EditableTextList()
-      ActivityEditBox.set_pos("70%+4", "8.5%")
-      ActivityEditBox.set_size("30%-8", "92%")
-      ActivityEditBox.set_attribs("bg=white","font=serif,13")
-      #put(projActivitylst, \updatedsdfilelines [tab_label])
-      ActivityEditBox.set_contents(projActivitylst)
-      editarea.add(ActivityEditBox)
-      EditBox3:=EditBox2
-$endif
-      MsgBox := ShellETL()
-      MsgBox.set_pos("2", "88.5%")
-      MsgBox.set_size("70%-4", "12%")
-      MsgBox.set_attribs("bg=white")
-      MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
-      MsgBox.set_contents(["Opened file "||filename||", project("||projname||")."])
-      tab_item_new.add(MsgBox)
-      MsgBox1 :=  MsgBox
-
-      view.uide.Toolbar(tab_item_new) #This call to add a toolbar
-
-      view.VCSC_tab.add(tab_item_new)
-      view.write_to_chat_win("New File ...")
-      tab_item_new.init()
-      view.resize()
-      view.VCSC_tab.set_which_one(tab_item_new)
-      view.is_subwin_hidden()
-
-      fileOpened := "TRUE"
-      fileCompiled := "FALSE"
-      tabs_num +:= 1
-      modified := &null
-      filefound := &null
-
-      updatedsdfilelines [view.tab_label] := ""
-      if not member(opened_files_set, filename) then {
-          insert(opened_files_set,filename)
-          insert(opened_files_locs, filename, \filedirectory)
-         }
-      return tabs_num
-  end
 
   method update_sdproject_activity()
      local u, fileName := "", projName := ""
