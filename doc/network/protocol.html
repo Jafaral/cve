@@ -1,6 +1,26 @@
 <html><head><title>CVE Network Protocol</title></head><body>
 
-<h2> CVE Network Protocol: Working Draft </h2>
+<h2> CVE Network Protocol </h2>
+
+by Clinton Jeffery, with help
+<p>
+
+This document describes version 0.3 of the CVE Network Protocol as of
+3/11/10.
+The document has historically served as a design (read: wishful thinking)
+document, which the implementation has never achieved.  Various
+additions to the implementation have not been incorporated here,
+limiting the usefulness of this document.  This situation is under repair.
+<p>
+
+At present
+CVE uses an ASCII, line-oriented human-readable text protocol, similar to
+a chat or MUD protocol.  At present, CVE uses TCP only.  At present, CVE is
+a monolithic server.
+
+
+<h3> Requirements </h3>
+
 
 The CVE protocol has the following requirements:
 
@@ -8,21 +28,17 @@ The CVE protocol has the following requirements:
 
 <li> The protocol must support a rich set of chat capabilities:
      chat in room, chat in interest groups, chat with everyone...
-     Chat is appropriate for a TCP-based protocol.
 
-</li><li> The protocol must support a rich set of interactions with the
-     virtual environment.  Eventually these will include avatar motion
-     and actions, manipulation of whiteboard/chalkboard, etc.  Those
-     interactions which are transient (e.g. avatar motion) are appropriate
-     for UDP, while those that are persistent (e.g. writing on a whiteboard)
-     are appropriate for TCP.
+<li> The protocol must support a rich set of interactions with the
+     virtual environment.  Supported interactions include avatar motion
+     and actions, manipulation of whiteboard/chalkboard, etc.
 
-</li><li> The protocol must support a rich set of interactions with computer
+<li> The protocol must support a rich set of interactions with computer
      science educational applications, such as text editors and compilers.
      These tools will be integrated into the environment; we do not have
      to work with existing tools unmodified.
 
-</li><li> The protocol must be somewhat concise.  Later versions may include
+<li> The protocol must be somewhat concise.  Later versions may include
      compression on large packets.
 
 </li><li> The protocol must be somewhat secure.  Later versions may include
@@ -30,22 +46,37 @@ The CVE protocol has the following requirements:
 
 </li></ul>
 
-<h3> Where to Start </h3>
 
-<ul>
-<li> Start with TCP-only connections.  When we add UDP,
-     the messages will be identical, just on a different channel.
-</li><li> Each normal, individual message is self-contained, human readable,
-     on a single line.
-</li><li> So far everything is going through a single server.
-     We may add peer/peer capabilities down the road, especially for
-     e.g. audio/video direct connections.
-</li></ul>
+<h3> Design </h3>
 
-<h3> Examples </h3>
+The protocol design section should include syntax of messages in general;
+sort of the general packet parsing.  It starts with
 
-These examples are intended to give you the flavor of what we are doing.
-This list is not complete nor is it written in stone.  Some of these items
+<pre>
+
+\command arguments* \n
+
+</pre>
+
+Most commands are short, but some commands are quite long, including tasks
+such as sending messages with many text lines in them. Newlines are escaped
+(or mangled, if you prefer) in such messages.  TCP does not guarantee delivery
+of an entire command in a single packet. The client and server must queue up
+incoming unfinished commands until their newline is received.  Multiple
+commands are generally batched into a single packet in order to reduce
+OS overhead.
+
+
+<h3> Protocol Message Types by Example </h3>
+
+These examples convey the flavor of the protocol.
+This list is not complete nor entirely correct.
+Things that are/were planned but not implemented should be moved
+down to the future work section.
+
+<p>
+
+Some of these items
 are really local client commands, not network protocol commands.  For each
 command we need to ask: does it need to go the server?  and then: which
 client(s) should the server forward it on to?  and then: does it require
@@ -152,14 +183,14 @@ A discussion on 12/19/05 produced the following
 <table>
 <tbody><tr><th> Example         </th><th> Description
 
-</th></tr><tr><td> \move 0,0,3.5   </td><td> move to (x,y,z)
+</th></tr><tr><td> \goto 0,0,3.5   </td><td> move to (x,y,z)
+</td></tr><tr><td> \goto sh371     </td><td> move (teleport) to sh371
 </td></tr><tr><td> \look           </td><td> get a 2D detailed look at nearest 2D object
 </td></tr><tr><td> \look board     </td><td> get a 2D detailed look at the nearest whiteboard
 </td></tr><tr><td> \look screen    </td><td> get a 2D detailed look at the nearest PC screen
 </td></tr><tr><td> \look up        </td><td> go back to 3D view
 
 </td></tr><tr><td> \look 0,0,3.5   </td><td> (turn and) look at (x,y,z)
-</td></tr><tr><td> \move sh371     </td><td> move (teleport) to sh371
 </td></tr><tr><td> \pen red        </td><td> set the current pen to red
 </td></tr><tr><td> \whiteboard sh118b-a  </td><td> set/lock the current whiteboard to sh118b-a
 </td></tr><tr><td> \draw 50,50     </td><td> set (x,y) on the nearest board to current pen color
@@ -257,4 +288,51 @@ Issues:
 
 </li><li> Invitation-based session creation.
 </li></ul>
+
+
+<h3> Future Work </h3>
+
+<h4> UDP </h4>
+
+Those interactions which are transient (e.g. avatar motion) are appropriate
+for a UDP subsystem.
+
+<h4> Model Editing </h4>
+
+The purpose of a Model Editing subsystem in the protocol is to allow dynamic
+changes to the CVE model to be seen by others.  A module that is of particular
+interest in planning for such a protocol is model/CVEBuilder.icn, which
+reads/parses .dat files and constructs virtual objects from them.
+
+Some basic issues include:
+<ul>
+<li> should a single server process support multiple
+models, such that someone can login to model A and within it, create a
+model B.
+<li> how to error check each creation or edit
+<li> whether to bundle certain edits explicitly in the protocol. For example,
+     suppose you push a wall to increase a room's size -- the room(s)
+     behind the wall should probably shrink correspondingly, or reject such
+     an edit.
+</ul>
+<p>
+
+<table>
+<tbody>
+<tr><th> Editing Message         </th><th> Description
+<tr><td> \make class name params <td> create a new virtual object
+<tr><td> \move name params <td> alter coordinates of virtual object
+<tr><td> \edit name param=val ... <td> alter attributes of virtual object
+<tr><td> \texture dat/uidaho/jeb121/sign.gif ... <td> upload a texture
+</table>
+<p>
+
+Examples:
+<pre>
+\make Room bedroom5 13.2 0 11 5 3.3 4.4
+(          name       x  y  x w  h   l  texture (defaults) )
+\edit bedroom5 floor=floor.gif
+</pre>
+
+
 </body></html>
