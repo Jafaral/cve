@@ -34,8 +34,8 @@ class Profile(
    pddlist, # project drop-down list
    iddlist, # interests drop-down list
    info_etl, friends_etl, groups_etl, projects_etl, interests_etl,
-   newsfeed_etl,   info_lbl, friends_lbl, groups_lbl, projects_lbl,
-   interests_lbl, newsfeed_lbl, projects_tabset, proj_files,
+   newsfeed_etl,   info_lbl, friends_lbl, groups_lbl, p_groups_lbl,
+   projects_lbl, interests_lbl, newsfeed_lbl, projects_tabset, proj_files,
    exit_menu, 
    acct_settings_lbl,
    profile_overlay, profile_main_overlay, profile_privacy_settings_overlay,
@@ -57,6 +57,7 @@ class Profile(
    )
 
    method profile_tab(profile_info)
+      local u
 
       infolst := []
       friendslst := []
@@ -179,13 +180,13 @@ class Profile(
             }
          }
 
-      groups_lbl := Label()
-      groups_lbl.set_pos("68%-2", "4")
-      groups_lbl.set_size("32%-4", "5%-2")
-      groups_lbl.set_attribs("font=times, bold, 16", "fg=dark gray")
-      groups_lbl.set_internal_alignment("l")
-      groups_lbl.set_label("Groups ("||groups_num||", "||")")
-      profile_border.add(groups_lbl)
+      p_groups_lbl := Label()
+      p_groups_lbl.set_pos("68%-2", "4")
+      p_groups_lbl.set_size("32%-4", "5%-2")
+      p_groups_lbl.set_attribs("font=times, bold, 16", "fg=dark gray")
+      p_groups_lbl.set_internal_alignment("l")
+      p_groups_lbl.set_label(groups_num-1||" Groups")
+      profile_border.add(p_groups_lbl)
 
       u := []
       every put(u, !sigsList)
@@ -307,6 +308,7 @@ class Profile(
          while not (pos(0)) do {
             intrMembersLst := []
             intrName := trim(tab(find("(")), " ", 0)
+
             interestgroups_num +:= 1
             move(1)
             intrMembers := tab(find(")"))
@@ -329,7 +331,7 @@ class Profile(
       interests_lbl.set_size("32%-2", "5%-4")
       interests_lbl.set_attribs("font=times, bold, 16", "fg=dark gray")
       interests_lbl.set_internal_alignment("l")
-      interests_lbl.set_label("Interests ("||interestgroups_num||" Groups)")
+      interests_lbl.set_label("Interests ("||interestgroups_num-1||" Groups)")
       profile_border.add(interests_lbl)
       u := []
       every put(u, !interestsList)
@@ -924,8 +926,11 @@ class Profile(
    # User's profile : on friends drop-down list change/select
    #
    method on_friends_drop_down_list(ev)
-      ici_profile. on_view_profile(, 
-         fddlist.selection_list[fddlist.get_selection()])
+      local userID
+      userID := fddlist.selection_list[fddlist.get_selection()]
+
+      if \userID then
+         ici_groups.on_view_profile(ev, userID)
    end
 
    method acct_settings_setup()
@@ -941,9 +946,12 @@ class Profile(
    # User's profile : on groups drop-down list change/select
    #
    method on_groups_drop_down_list(ev)
-      local sigName,  # selected group
-            updatedlst
+      local sigName  # selected group
+
       sigName := gddlist.selection_list[gddlist.get_selection()]
+      write("groups_num-1"||" Groups, ("||sigName||": "||" Members)")
+      p_groups_lbl.set_label(groups_num-1||" Groups, ["||sigName||" : "||
+                           *(sig_usersTbl[sigName])||" Member(s)]")
       groups_etl.set_contents(sig_usersTbl[sigName])
    end
    #
@@ -1056,36 +1064,13 @@ class Profile(
    # User's profile : on interests drop-down list change/select
    #
    method on_interests_drop_down_list(ev)
-      local sProject, # selected project
-         lst, updatedlst, sInterest, f, projOwner, userID
+      local sInterest  # selected sig
 
       sInterest := iddlist.selection_list[iddlist.get_selection()]
-      lst := []
-      updatedlst := []
 
-      chdir(initpath)
-
-      chdir(DAT||"/"||"groups"||"/")
-      if f := open(chdir()||"/"||sInterest||"/"||
-                   "owner.txt", "r") then {
-         projOwner := read(f)
-         put(\lst, "    "||projOwner || " *")
-         close(f)
-         }
-
-      if f := open(chdir()||"/"||sInterest||"/"||
-                   "members.txt", "r") then {
-         while userID := read(f) do {
-            put(\lst, "    "||userID)
-            }
-         close(f)
-         }
-      put(updatedlst, "Owner    : "||sInterest)
-      put(updatedlst, "Members  : "||*lst)
-      every put(updatedlst, !lst)
-      interests_lbl.set_label("Interests ("||interestgroups_num||"):("||
-                              sInterest||":"||*lst||" members)")
-      interests_etl.set_contents(updatedlst)
+      interests_lbl.set_label(interestgroups_num||" SIGs"||", ["||sInterest||
+         " : "||*(intresets_usersTbl[sInterest])||" Member(s)]")
+      interests_etl.set_contents(intresets_usersTbl[sInterest])
    end
    #
    # On add friend invitation
