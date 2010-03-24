@@ -117,12 +117,12 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
             else if pendings_tbl[index][3] == "Join Project" then
                projectdlg.accept_project_join_request(myargs)
 
-            session.Write("\\DELPending "||pendings_tbl[index][1] ||", "||
-            pendings_tbl[index][2]) # delete a pending invitation record
+#            session.Write("\\DELPending "||pendings_tbl[index][1] ||", "||
+#            pendings_tbl[index][2]) # delete a pending invitation record
 
-            delete(world.user_inventory.pending_inv_table, index)
-            delete(pendings_tbl, index)
-            view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
+#            delete(world.user_inventory.pending_inv_table, index)
+#            delete(pendings_tbl, index)
+#            view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
             }
          "Ignore" : {
             flag := 0
@@ -214,6 +214,15 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          default : {
             }
          }
+      # delete a pending invitation record
+      session.Write("\\DELPending "||pendings_tbl[index][1] ||", "||
+         pendings_tbl[index][2]||", "||view.user_me) 
+
+      delete(world.user_inventory.pending_inv_table, index)
+      delete(pendings_tbl, index)
+      pending_activity_tbl.set_contents(pendings_tbl)
+      view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
+      self.resize()
       self.dispose()
    end
 
@@ -250,7 +259,8 @@ $endif
    end
 
    method on_pending_activity_tbl(ev)
-      index := pending_activity_tbl.get_selections()[1] # selected inv. index
+      # selected inv. index
+      index := pending_activity_tbl.get_selections()[1]
 
       if pendings_tbl[index][3] == "IDE Session" then
          actionsList := ["Accept", "Ignore", "Forward", "Chat", "Email", 
