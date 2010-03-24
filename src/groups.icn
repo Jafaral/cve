@@ -52,12 +52,18 @@ class ICIGroups (
          mysession, session_name, projSet := set(),
          permissionsLst := ["Private", "Public", "Friends"]
 
+
       tree_pop := PopupMenu()
-
       p_menu := Menu()
-
       tree_pop.set_menu(p_menu)
 
+      tree_pop.set_attribs("bg=white")
+
+      selected_node := view.users_tree.object_get_cursor().get_label()
+      selected_node := trim(selected_node, " ", 0)
+      selected_node_depth := (view.users_tree.object_get_cursor()).depth
+
+   if selected_node_depth == (2) then {
       location := TextMenuItem()
       location.set_label("Location: ")
       p_menu.add(location)
@@ -222,17 +228,18 @@ class ICIGroups (
       ide_take_turn.set_label("IDE: Take Turn")
       ide_take_turn.connect(self, "on_ide_take_turn", ACTION_EVENT)
       p_menu.add(ide_take_turn)
-
       view.add(tree_pop)
       tree_pop.init()
       tree_pop.resize()
       tree_pop.popup()
+      }
    end
    #
    # This popup menu allows the user to do :
    # Invite for collaboration session, leave session,
    # and IDE take turn
    #
+$ifdef moved_to_nshdlg
    method idesession_popup_menu()
       local tree_pop, p_menu, invite_to_ide_session,
          leave_ide_session, ide_take_turn, sep_1,
@@ -274,11 +281,18 @@ class ICIGroups (
       ide_take_turn.connect(self, "on_ide_take_turn", ACTION_EVENT)
       p_menu.add(ide_take_turn)
 
+      ide_activit_history := TextMenuItem()
+      ide_activit_history.set_label("Activity History")
+      ide_activit_history.connect(self, "on_ide_activit_history", ACTION_EVENT)
+      p_menu.add(ide_activit_history)
+
       view.add(tree_pop)
       tree_pop.init()
       tree_pop.resize()
       tree_pop.popup()
    end
+$endif
+
    #
    # This popup menu allows the user to do :
    # Invite to joing group, remove user from group, send message to group,
@@ -290,19 +304,16 @@ class ICIGroups (
          u, avat, usrSet := set()
 
       tree_pop := PopupMenu()
-
       p_menu := Menu()
-
       tree_pop.set_menu(p_menu)
 
-      every u := key(world.all_registered_users) do {
-         insert(usrSet, u)
-         }
+      tree_pop.set_attribs("bg=white")
 
       selected_node := view.groups_tree.object_get_cursor().get_label()
       selected_node := trim(selected_node, " ", 0)
+      selected_node_depth := (view.groups_tree.object_get_cursor()).depth
 
-   if member(usrSet, selected_node) then {
+   if selected_node_depth == 3 then {
       del_usr_menu := TextMenuItem()
       del_usr_menu.set_label("Remove User from Group")
       del_usr_menu.connect(self, "on_remove_user", ACTION_EVENT)
@@ -311,15 +322,14 @@ class ICIGroups (
       view_profile_menu.set_label("View Profile")
       view_profile_menu.connect(self, "on_view_group_member_profile", ACTION_EVENT)
       p_menu.add(view_profile_menu)
-      sep_1 := MenuSeparator()
-      sep_1.set_is_shaded()
-      p_menu.add(sep_1)
       }
-   else {
+   if selected_node_depth == 1 then {
       add_grp_menu := TextMenuItem()
       add_grp_menu.set_label("Add Group")
       add_grp_menu.connect(self, "on_add_group", ACTION_EVENT)
       p_menu.add(add_grp_menu)
+      }
+   if selected_node_depth == 2 then {
       del_grp_menu := TextMenuItem()
       del_grp_menu.set_label("Remove Group")
       del_grp_menu.connect(self, "on_remove_group", ACTION_EVENT)
@@ -565,10 +575,11 @@ class ICIGroups (
       userNode := \view.users_tree.object_get_selections()[1]
       userID := userNode.get_label()
       if not find("New Session",(ev.get_source()).label) then
-         fileName:= (ev.get_source()).label
+         fileName := (ev.get_source()).label
       else {
-         fileName := view.tab_label
-         view.uide.handle_openfile(ev)
+         fileName := world.nsh_dialog.tab_label
+         if view.uide.handle_openfile(ev) then
+            fileName := world.nsh_dialog.tab_label
          }
       if find("(PF)", fileName) then {
          fileName ? {
@@ -588,7 +599,7 @@ class ICIGroups (
       local fileName, userID, userNode, sdp_flag := 0, fn, projName
 
       userNode := \view.users_tree.object_get_selections()[1]
-      userID := userNode.get_label()
+      userID := \userNode.get_label()
 
       fileName:= (ev.get_source()).label
       if find("(PF)", fileName) then {
@@ -614,6 +625,17 @@ class ICIGroups (
    #
    method on_ide_take_turn(ev)
       view.on_get_lock_btn()
+   end
+   #
+   # View Session's Activity History
+   #
+   method on_ide_activit_history(ev)
+      local sNode, sName
+
+      sNode := view.ide_session_tree.object_get_selections()[1]
+      sName := sName.get_label()
+
+      session.Write("\\sessionActivity "||sName||" "||view.user_me)
    end
    #
    # On remove user from a group
