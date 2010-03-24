@@ -807,10 +807,19 @@ method do_netline(buffer)
         }
      "projActivity": {
         if parsed[2] === "PROJ_ACTIVITY" then {
-           projActivitylst := [""]
+           projActivitylst := []
            }
         else {
            put(projActivitylst, parsed[2])
+           world.nsh_dialog.write_to_chat_win(parsed[2])
+           }
+        }
+     "sessionActivity": {
+        if parsed[2] === "SESSION_ACTIVITY" then {
+           sessionActivitylst := []
+           }
+        else {
+           put(sessionActivitylst, parsed[2])
            world.nsh_dialog.write_to_chat_win(parsed[2])
            }
         }
@@ -958,6 +967,11 @@ method do_netline(buffer)
            } # line
         world.user_inventory.add_new_pinv(pinv)
         }
+#     "DELPending"    : {
+#        parsed[2]
+#        delete(pendings_tbl, parsed[2])
+#        }
+
      "FWDPendingSuggest": {fwrddlg.fwd_suggest(parsed[2])}
 
       #
@@ -1678,10 +1692,10 @@ $endif
       local i, j, L, L1, firststop, secondstop, thirdstop, fourthstop,
             firststop2, secondstop2, thirdstop2,
             active_proj, user_id, color_lbl, name_lbl, k
-      local firstlst := [""], secondlst := [""], thirdlst := [""],
-         fourthlst := [""],  fifthlst := [""]
-      local firstlst2 := [""], secondlst2 := [""], 
-         thirdlst2 := [""], fourthlst2 := [""]
+      local firstlst := [], secondlst := [], thirdlst := [],
+         fourthlst := [],  fifthlst := []
+      local firstlst2 := [], secondlst2 := [], 
+         thirdlst2 := [], fourthlst2 := []
 
       view.VCSC_tab.set_pos("1%", "1%")
       view.VCSC_tab.set_size("70%-4", "98%") #"98%", "98%")
@@ -1692,10 +1706,10 @@ $endif
       #
       i := 1
       every L := !projActivitylst do {
-#         if not find("=========================", L) then {
+#         if L ~== "" then {
             if find("Currently Working", L) then {
                firststop := i
-               every j:= 1 to firststop - 1 do {
+               every j:= 2 to firststop - 2 do {
                   L1 := projActivitylst[j]
                   if L1 ~== "" then {
                      put(firstlst, L1)
@@ -1738,6 +1752,7 @@ $endif
       #
       # Member Activity
       #
+
       i := 1
       every L := !memberActivitylst do {
 #         if not find("=========================", L) then {
@@ -1778,12 +1793,13 @@ $endif
 
       activity_tabset.set_pos("71%+4", "1%")
       activity_tabset.set_size("29%-8", "98%")
+      activity_tabset.resize()
 
       general_info_txtlst.set_contents(firstlst)
       currentlyworking_txtlst.set_contents(secondlst)
       all_activities_txtlst.set_contents(thirdlst)
-      otherinfo_txtlst.set_contents(fourthlst)
-      mostactive_txtlst.set_contents(fifthlst)
+      mostactive_txtlst.set_contents(fourthlst)
+      otherinfo_txtlst.set_contents(fifthlst)
 
       general_info2_txtlst.set_contents(firstlst2)
       fileschanged_txtlst.set_contents(secondlst2)
