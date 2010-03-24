@@ -18,16 +18,20 @@ $endif
 global active_projName, active_fileName
 
 class Projects : Dialog(
-   ctbl, ptbl, fileName, projName, usrlst, fileslst, fcontents, #variables passed from nshdlg
-                                                          #when object created
-   curr_date, curr_file, curr_time, curr_user, curr_working,
+   ctbl, ptbl, fileName, projName, usrlst, #variables passed
+   fileslst, fcontents,                    #when object created
+                                                                
+   curr_start_date, curr_file, curr_time_spent, curr_user, curr_working,
    curr_working_tbl, diff_results_etl, files_tabset, prev_changed,
-   prev_changed_tbl, prev_close_date, prev_close_time, prev_file,
-   prev_open_date, prev_open_time, prev_user, files_overlay,
+   prev_changed_tbl, prev_end_date, prev_close_time, prev_file,
+   prev_start_date, prev_open_time, prev_user, files_overlay,
    files_users_overlay, inspection_lbl, inspection_lst, users_overlay,
    prev_open_lbl, ok_btn, prev_close_lbl, border_1, label_1, label_2,
-   cancel_btn, inspectchanges_btn, users_lst, compare_lbl, curr_ver_openedfile_txt,
-   with_lbl, filesversions_lst, inspectfilechanges_btn, inspectuserchanges_btn, diffresults_lbl, clear_conflicts, open_conflicts)
+   cancel_btn, inspectchanges_btn, users_lst, compare_lbl, 
+   curr_ver_openedfile_txt, with_lbl, filesversions_lst, 
+   inspectfilechanges_btn, inspectuserchanges_btn, diffresults_lbl, 
+   clear_conflicts, open_conflicts,
+   prev_time_spent)
    method component_setup()
       self.setup()
    end
@@ -78,9 +82,13 @@ class Projects : Dialog(
    end
 
    method on_inspectfilechanges_btn(ev)
-      local compare_file, with_file
-      compare_file := curr_ver_openedfile_txt.get_contents(fileName)
+      local compare_file, with_filem, fcontents := "", f
+      compare_file := curr_ver_openedfile_txt.get_contents()
       with_file    := filesversions_lst.selection_list[filesversions_lst.get_selection()]
+
+      every f := !view.uide.CurrentEditBox().get_contents() do
+         fcontents ||:= f || "\x1e"
+
       session.Write("\\checkdiff " || projName || " " || view.user_me || " " ||
                     compare_file || " " || with_file|| " " || fcontents)
 
@@ -109,8 +117,7 @@ class Projects : Dialog(
 ################################################
 
    method project_popup_menu()
-      local tree_pop, p_menu,
-         project_main, file_main,
+      local tree_pop, p_menu, project_main, file_main,
          add_project, delete_project, invite_project, invited_usr,
          join_project, projName,
          leave_project, add_project_file, open_project_file, close_project_file,
@@ -122,34 +129,28 @@ class Projects : Dialog(
 
       selectedProjFileID  := 1
       tree_pop := PopupMenu()
-
-
       p_menu := Menu()
       tree_pop.set_menu(p_menu)
 
+      tree_pop.set_attribs("bg=white")
 
       selected_node := view.projects_tree.object_get_cursor().get_label()
       selected_node := trim(selected_node, " ", 0)
+      selected_node_depth := (view.projects_tree.object_get_cursor()).depth
 
-      every p := !allprojlst do {
-         insert(proj_Set, p)
-         }
-
-   #if member(proj_Set, selected_node) &
-   #   (selected_node == "Projects") then
-      {
+   if selected_node_depth == (1 | 2) then {
       project_main := Menu()
       project_main.set_label("Project")
 
       add_project := TextMenuItem()
       add_project.set_label("Add")
-#      add_project.set_img_left(editorimgs("newfile"))
+#     add_project.set_img_left(editorimgs("newfile"))
       add_project.connect(self, "on_add_project", ACTION_EVENT)
       project_main.add(add_project)
 
       delete_project := TextMenuItem()
       delete_project.set_label("Delete")
-#      delete_project.set_img_left(editorimgs("closefile"))
+#     delete_project.set_img_left(editorimgs("closefile"))
       delete_project.connect(self, "on_delete_project", ACTION_EVENT)
       project_main.add(delete_project)
 
@@ -159,7 +160,7 @@ class Projects : Dialog(
       every userID := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(userID)) then {
 	    ustat := avat.get_activity_status()
-#         if ustat == ("online" | "away" | "busy") then {
+#        if ustat == ("online" | "away" | "busy") then {
             if userID ~== view.user_me then {
                invited_usr := TextMenuItem()
                invited_usr.set_label(userID)
@@ -167,7 +168,7 @@ class Projects : Dialog(
                                    ACTION_EVENT)
                invite_project.add(invited_usr)
                }
-#            }
+#           }
             }
          }
       project_main.add(invite_project)
@@ -187,9 +188,8 @@ class Projects : Dialog(
       sep_0 := MenuSeparator()
       sep_0.set_is_shaded()
       p_menu.add(sep_0)
-         }
-   #else
-      {
+      }
+   if selected_node_depth == (2 | 3) then {
       file_main := Menu()
       file_main.set_label("File")
 
@@ -256,11 +256,12 @@ class Projects : Dialog(
       file_main.add(close_project_file)
 
       p_menu.add(file_main)
+         }
 
+   if selected_node_depth == 2 then {
       sep_3 := MenuSeparator()
       sep_3.set_is_shaded()
       p_menu.add(sep_3)
-         }
       project_activity_summary := TextMenuItem()
       project_activity_summary.set_label("Project Activity")
       project_activity_summary.connect(self, "on_project_activity", ACTION_EVENT)
@@ -282,7 +283,7 @@ class Projects : Dialog(
          user_activity_summary.add(active_usr)
          }
       p_menu.add(user_activity_summary)
-
+      }
       view.add(tree_pop)
       tree_pop.init()
       tree_pop.resize()
@@ -557,9 +558,7 @@ class Projects : Dialog(
       session.Write("\\projfileOpen "||projName||" "||fileName||
                     " "||view.user_me)
       session.Write("\\checkMemberColor "||projName||" "||view.user_me)
-
-
-   end
+  end
 
    method on_set_member_color(projName, colorfound)
       local mc
@@ -710,71 +709,61 @@ class Projects : Dialog(
    end
 
    method readytoCheckOut(projName, fileName, currworkingrecords,
-                          prevchangedrecords, allfilesstr)
+      prevchangedrecords, allfilesstr)
+
       local fcontents := "", currworkinglst, prevchangedlst,
          currworking := [], prevchanged := [], uset := set(), ulst := [],
-         fileslst := [], curr := "", prev := ""
-      local f, u, d, t, od, ot, cd, ct, l, lt, currworkingtbl := [],
-         prevchangedtbl := []
+         fileslst := [], curr := "", prev := "", f, u, d, t, od, ot, cd, ct,
+         l, lt, currworkingtbl := [], prevchangedtbl := []
 
       currworkingrecords ? {
          while not(pos(0)) do {
             l := tab(find("\x1e"))
+            move(1)
             currworkinglst := []
             l ? {
-               f := tab(find("~"))
-               &pos +:= 2
-               #put(currworkinglst, f)
-               u := tab(find("~"))
-               &pos +:= 2
+               f := tab(find(" ")) # File
+               move(1)
+               u := tab(find(" ")) # User
+               move(1)
                put(currworkinglst, u)
-               d := tab(find("~"))
-               &pos +:= 2
-               put(currworkinglst, d)
-               t := tab(0)
+               d := tab(0)         # Start Time
+               put(currworkinglst, seconds_to_clock(d))
                insert(uset, u)
-               put(currworkinglst, t)
-               write(f, "   ",u, "   ",d, "   ",t)
+               put(currworkinglst, seconds_to_clock(&now-d))  #Store Time Spent
                }
+
             put(currworking, l)
-            #insert(currworkingtbl, i, currworkinglst)
             put(currworkingtbl, currworkinglst)
             curr ||:= "---" || l || "\n"
-            &pos +:= 1 # move(1)
             }
          }
 
       prevchangedrecords ? {
          while not(pos(0)) do {
             l := tab(find("\x1e"))
+            move(1)
             prevchangedlst := []
             l ? {
-               f := tab(find("~"))
-               &pos +:= 2
-               #put(prevchangedlst, f)
-               u := tab(find("~"))
-               &pos +:= 2
+               f := tab(find(" ")) # File
+               move(1)
+               u := tab(find(" ")) # User
+               move(1)
                put(prevchangedlst, u)
-               od := tab(find("~"))
-               &pos +:= 2
-               put(prevchangedlst, od)
-               ot := tab(find("-->"))
-               &pos +:= 4
-               put(prevchangedlst, ot)
-               cd := tab(find("~"))
-               &pos +:= 2
-               put(prevchangedlst, cd)
-               ct := tab(0)
+               od := tab(find(" "))      # Start Time
+               move(1)
+               put(prevchangedlst, seconds_to_clock(od))
+               cd := tab(find(" "))      # End Time
+               move(1)
+               put(prevchangedlst, seconds_to_clock(cd))
+               # Store Time Spent
+               put(prevchangedlst, seconds_to_clock(cd - od)) 
+               act := tab(0)       # Action
                insert(uset, u)
-               put(prevchangedlst, ct)
-
-               write(f, "   ",u, "   ",od, "   ",ot,"   ",cd, "   ",ct)
                }
-            put(prevchangedlst, l)
-            #insert(currworkingtbl, i, currworkinglst)
+            put(prevchanged, l)
             put(prevchangedtbl, prevchangedlst)
             prev ||:= "---" || l || "\n"
-            &pos +:= 1 # move(1)
             }
          }
       if \allfilesstr then {
@@ -782,18 +771,17 @@ class Projects : Dialog(
          allfilesstr ? {
             while lt := tab(find(" ")) do {
                put(fileslst, lt)
-               &pos +:= 1 # move(1)
+               move(1)
                }
             }
          }
-      every put(ulst, !uset)
 
-      every f := !view.uide.CurrentEditBox().get_contents() do
-         fcontents ||:= f || "\x1e"
+      every put(ulst, \(!uset))
 
+      fcontents := view.uide.CurrentEditBox().get_contents()
 
       projectdlg := Projects(currworkingtbl, prevchangedtbl,
-                                   fileName, projName, ulst, fileslst, fcontents)
+         fileName, projName, ulst, fileslst, fcontents)
       projectdlg.show_modal()
    end
 
@@ -801,6 +789,17 @@ class Projects : Dialog(
       session.Write("\\projActivity " || view.user_me || " " ||
          (\view.projects_tree.object_get_selections()[1]).get_label()||
          " " ||"")
+   end
+
+   method seconds_to_clock(t)
+      local s , m , h
+      s := t % 60
+      m := (t/60) % 60
+      h := t/3600
+      if s<10 then s:="0"||s
+      if m<10 then m:="0"||m
+
+      return  h || ":" || m || ":" || s
    end
 
    method on_proj_member_activity(ev)
@@ -833,59 +832,49 @@ class Projects : Dialog(
   end
 
    method setup()
-      self.set_attribs("size=618,347", "bg=pale gray", "fg=very dark red", "font=serif,bold,12")
+      self.set_attribs("size=500,347", "bg=pale gray", "fg=very dark red", "font=serif,bold,12")
       files_tabset := TabSet()
       files_tabset.set_pos("1", "1")
       files_tabset.set_size("75%-2", "48%-2")
+
+#prev_changed tab item
       prev_changed := TabItem()
-      prev_changed.set_label("Previously Changed/Added")
+      prev_changed.set_label("Changed_Added")
       prev_changed_tbl := Table()
       prev_changed_tbl.set_pos("2", "15%")
       prev_changed_tbl.set_size("100%-4", "85%-2")
       prev_changed_tbl.set_attribs("bg=white")
       prev_changed_tbl.set_select_one()
       prev_changed_tbl.set_contents([])
+
       prev_user := TableColumn()
       prev_user.set_label("User")
       prev_user.set_internal_alignment("l")
       prev_user.set_column_width(90)
       prev_changed_tbl.add_column(prev_user)
-      prev_open_date := TableColumn()
-      prev_open_date.set_label("Date")
-      prev_open_date.set_internal_alignment("l")
-      prev_open_date.set_column_width(90)
-      prev_changed_tbl.add_column(prev_open_date)
-      prev_open_time := TableColumn()
-      prev_open_time.set_label("Time")
-      prev_open_time.set_internal_alignment("l")
-      prev_open_time.set_column_width(90)
-      prev_changed_tbl.add_column(prev_open_time)
-      prev_close_date := TableColumn()
-      prev_close_date.set_label("Date")
-      prev_close_date.set_internal_alignment("l")
-      prev_close_date.set_column_width(90)
-      prev_changed_tbl.add_column(prev_close_date)
-      prev_close_time := TableColumn()
-      prev_close_time.set_label("Time")
-      prev_close_time.set_internal_alignment("l")
-      prev_close_time.set_column_width(90)
-      prev_changed_tbl.add_column(prev_close_time)
+
+      prev_start_date := TableColumn()
+      prev_start_date.set_label("Start")
+      prev_start_date.set_internal_alignment("l")
+      prev_start_date.set_column_width(90)
+      prev_changed_tbl.add_column(prev_start_date)
+
+      prev_end_date := TableColumn()
+      prev_end_date.set_label("End")
+      prev_end_date.set_internal_alignment("l")
+      prev_end_date.set_column_width(90)
+      prev_changed_tbl.add_column(prev_end_date)
+
+      prev_time_spent := TableColumn()
+      prev_time_spent.set_label("Time Spent")
+      prev_time_spent.set_internal_alignment("l")
+      prev_time_spent.set_column_width(90)
+      prev_changed_tbl.add_column(prev_time_spent)
+
       prev_changed.add(prev_changed_tbl)
-      prev_open_lbl := Label()
-      prev_open_lbl.set_pos("60%+4", "2")
-      prev_open_lbl.set_size("40%-4", "15%-2")
-      prev_open_lbl.set_attribs("bg=pale blue")
-      prev_open_lbl.set_internal_alignment("c")
-      prev_open_lbl.set_label("Close")
-      prev_changed.add(prev_open_lbl)
-      prev_close_lbl := Label()
-      prev_close_lbl.set_pos("20%+2", "2")
-      prev_close_lbl.set_size("40%-2", "15%-2")
-      prev_close_lbl.set_attribs("bg=pale blue")
-      prev_close_lbl.set_internal_alignment("c")
-      prev_close_lbl.set_label("Open")
-      prev_changed.add(prev_close_lbl)
       files_tabset.add(prev_changed)
+
+#curr_working tab item
       curr_working := TabItem()
       curr_working.set_label("Currently Working")
       curr_working_tbl := Table()
@@ -894,25 +883,31 @@ class Projects : Dialog(
       curr_working_tbl.set_attribs("bg=white")
       curr_working_tbl.set_select_one()
       curr_working_tbl.set_contents([])
+
       curr_user := TableColumn()
       curr_user.set_label("User")
       curr_user.set_internal_alignment("l")
       curr_user.set_column_width(110)
       curr_working_tbl.add_column(curr_user)
-      curr_date := TableColumn()
-      curr_date.set_label("Date")
-      curr_date.set_internal_alignment("l")
-      curr_date.set_column_width(110)
-      curr_working_tbl.add_column(curr_date)
-      curr_time := TableColumn()
-      curr_time.set_label("Time")
-      curr_time.set_internal_alignment("l")
-      curr_time.set_column_width(110)
-      curr_working_tbl.add_column(curr_time)
+
+      curr_start_date := TableColumn()
+      curr_start_date.set_label("Start")
+      curr_start_date.set_internal_alignment("l")
+      curr_start_date.set_column_width(110)
+      curr_working_tbl.add_column(curr_start_date)
+
+      curr_time_spent := TableColumn()
+      curr_time_spent.set_label("Time Spent")
+      curr_time_spent.set_internal_alignment("l")
+      curr_time_spent.set_column_width(110)
+      curr_working_tbl.add_column(curr_time_spent)
+
       curr_working.add(curr_working_tbl)
+
       files_tabset.add(curr_working)
       files_tabset.set_which_one(prev_changed)
       self.add(files_tabset)
+
       diff_results_etl := EditableTextList()
       diff_results_etl.set_pos("1", "53%")
       diff_results_etl.set_size("75%-2", "40%-2")
@@ -920,6 +915,7 @@ class Projects : Dialog(
       diff_results_etl.set_attribs("bg=white")
       diff_results_etl.set_contents([""])
       self.add(diff_results_etl)
+
       inspection_lst := List()
       inspection_lst.set_pos("75%+2", "7%+2")
       inspection_lst.set_size("25%-2", "7%")
@@ -928,6 +924,7 @@ class Projects : Dialog(
       inspection_lst.connect(self, "on_inspection_lst", SELECTION_CHANGED_EVENT)
       inspection_lst.set_selection_list(["File", "User"])
       self.add(inspection_lst)
+
       inspection_lbl := Label()
       inspection_lbl.set_pos("75%+2", "1")
       inspection_lbl.set_size("25%-2", "7%")
@@ -935,6 +932,7 @@ class Projects : Dialog(
       inspection_lbl.set_internal_alignment("l")
       inspection_lbl.set_label("View/Inspect")
       self.add(inspection_lbl)
+
       files_users_overlay := OverlaySet()
       files_users_overlay.set_pos("75%+2", "15%")
       files_users_overlay.set_size("25%-2", "50%")
@@ -1132,281 +1130,3 @@ class memberColor : Dialog(projName, memColor_txt)
    initially()
       self.Dialog.initially()
 end
-
-#procedure main()
-#   local d
-#   d := Projects()
-#   d.show_modal()
-#end
-
-### Ivib-v2 layout ##
-#class|Canvas|17|Name Table|table|integer|0|27|string|border|integer|1|
-#string|curr_date|integer|1|string|curr_file|integer|1|string|curr_time
-#|integer|1|string|curr_user|integer|1|string|curr_working_tbl|integer|
-#1|string|editable_text_list|integer|1|string|inspectchanges_user_btn|i
-#nteger|2|string|inspection_lbl|integer|3|string|inspection_lst|integer
-#|1|string|label|integer|4|string|list|integer|2|string|ok_btn|integer|
-#1|string|on_inspectchanges_user_btn|integer|2|string|on_inspection_lst
-#|integer|1|string|on_ok_btn|integer|1|string|overlay_item|integer|2|st
-#ring|overlay_set|integer|1|string|prev_close_lbl|integer|1|string|prev
-#_open_lbl|integer|1|string|tab_item|integer|2|string|tab_set|integer|1
-#|string|table|integer|1|string|table_column|integer|6|string|text_butt
-#on|integer|4|string|text_field|integer|1|string|text_list|integer|1|Su
-#perClass Name|string|Dialog|Import Name|string|gui|Button Groups|class
-#|ButtonGroupSet|2|Parent Canvas|1|Boxes|list|0|Checkbox Groups|class|C
-#heckBoxGroupSet|2|Parent Canvas|1|Boxes|list|0|Gen Indent|integer|3|Ge
-#n Main|integer|1|Gen Component Setup|integer|1|Gen Init Dialog|integer
-#|1|Gen Initially|integer|1|Dialog Struct|class|CDialog|4|Min Width|nul
-#l|Min Height|null|Ticker Rate|null|Attribs|list|3|string|bg=pale gray|
-#string|fg=very dark red|string|font=serif,bold,12|Name|string|Projects
-#|Width|integer|618|Height|integer|347|Items|list|9|class|CanvasTabSet|
-#27|Parent Canvas|1|Name|string|files_tabset|Class Name|string|TabSet|I
-#mport Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W De
-#fault|null|H Default|null|X Spec|string|1|Y Spec|string|1|W Spec|strin
-#g|75%-2|H Spec|string|48%-2|X Align|string|l|Y Align|string|t|Is shade
-#d|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip
-#|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent
-# Component|1|Children|list|2|class|CanvasTabItem|28|Parent Canvas|1|Na
-#me|string|prev_changed|Class Name|string|TabItem|Import Name|string|gu
-#i|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default
-#|null|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|stri
-#ng|100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Sub
-#class|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Eve
-#nt Handlers|null|Class Variable|integer|1|Parent Component|10|Label|st
-#ring|Previously Changed/Added|Parent TabSet|10|Children|list|3|class|C
-#anvasTable|28|Parent Canvas|1|Name|string|prev_changed_tbl|Class Name|
-#string|Table|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H
-# Fix|null|W Default|null|H Default|null|X Spec|string|2|Y Spec|string|
-#15%|W Spec|string|100%-4|H Spec|string|85%-2|X Align|string|l|Y Align|
-#string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attri
-#bs|list|1|string|bg=white|Tooltip|null|Accel|null|Event Handlers|list|
-#0|Class Variable|integer|1|Parent Component|14|Select One|integer|1|Se
-#lect Many|null|Columns|list|5|class|CanvasTableColumn|6|Name|string|pr
-#ev_user|Class Variable|integer|1|Label|string|User|Column Width|intege
-#r|90|Internal Alignment|string|l|Auto width flag|null|class|CanvasTabl
-#eColumn|6|Name|string|prev_open_date|Class Variable|integer|1|Label|st
-#ring|Date|Column Width|integer|90|Internal Alignment|string|l|Auto wid
-#th flag|null|class|CanvasTableColumn|6|Name|string|prev_open_time|Clas
-#s Variable|integer|1|Label|string|Time|Column Width|integer|90|Interna
-#l Alignment|string|l|Auto width flag|null|class|CanvasTableColumn|6|Na
-#me|string|prev_close_date|Class Variable|integer|1|Label|string|Date|C
-#olumn Width|integer|90|Internal Alignment|string|l|Auto width flag|nul
-#l|class|CanvasTableColumn|6|Name|string|prev_close_time|Class Variable
-#|integer|1|Label|string|Time|Column Width|integer|90|Internal Alignmen
-#t|string|l|Auto width flag|null|class|CanvasLabel|27|Parent Canvas|1|N
-#ame|string|prev_open_lbl|Class Name|string|Label|Import Name|string|gu
-#i|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default
-#|null|X Spec|string|60%+4|Y Spec|string|2|W Spec|string|40%-4|H Spec|s
-#tring|15%-2|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button
-# Subclass|null|Draw Border|null|Attribs|list|1|string|bg=pale blue|Too
-#ltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Pa
-#rent Component|14|Label|string|Close|Internal Align|string|c|class|Can
-#vasLabel|27|Parent Canvas|1|Name|string|prev_close_lbl|Class Name|stri
-#ng|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix
-#|null|W Default|null|H Default|null|X Spec|string|20%+2|Y Spec|string|
-#2|W Spec|string|40%-2|H Spec|string|15%-2|X Align|string|l|Y Align|str
-#ing|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|
-#list|1|string|bg=pale blue|Tooltip|null|Accel|null|Event Handlers|list
-#|0|Class Variable|integer|1|Parent Component|14|Label|string|Open|Inte
-#rnal Align|string|c|class|CanvasTabItem|28|Parent Canvas|1|Name|string
-#|curr_working|Class Name|string|TabItem|Import Name|string|gui|X Fix|n
-#ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
-#pec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X
-# Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|nul
-#l|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handle
-#rs|null|Class Variable|integer|1|Parent Component|10|Label|string|Curr
-#ently Working|Parent TabSet|10|Children|list|1|class|CanvasTable|28|Pa
-#rent Canvas|1|Name|string|curr_working_tbl|Class Name|string|Table|Imp
-#ort Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defa
-#ult|null|H Default|null|X Spec|string|2|Y Spec|string|2|W Spec|string|
-#100%-4|H Spec|string|100%-4|X Align|string|l|Y Align|string|t|Is shade
-#d|null|Is Button Subclass|null|Draw Border|null|Attribs|list|1|string|
-#bg=white|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|
-#integer|1|Parent Component|32|Select One|integer|1|Select Many|null|Co
-#lumns|list|3|class|CanvasTableColumn|6|Name|string|curr_user|Class Var
-#iable|integer|1|Label|string|User|Column Width|integer|110|Internal Al
-#ignment|string|l|Auto width flag|null|class|CanvasTableColumn|6|Name|s
-#tring|curr_date|Class Variable|integer|1|Label|string|Date|Column Widt
-#h|integer|110|Internal Alignment|string|l|Auto width flag|null|class|C
-#anvasTableColumn|6|Name|string|curr_time|Class Variable|integer|1|Labe
-#l|string|Time|Column Width|integer|110|Internal Alignment|string|l|Aut
-#o width flag|null|Which One|14|class|CanvasEditableTextList|26|Parent
-#Canvas|1|Name|string|diff_results_etl|Class Name|string|EditableTextLi
-#st|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
-#W Default|null|H Default|null|X Spec|string|1|Y Spec|string|53%|W Spec
-#|string|75%-2|H Spec|string|40%-2|X Align|string|l|Y Align|string|t|Is
-# shaded|null|Is Button Subclass|null|Draw Border|integer|1|Attribs|lis
-#t|1|string|bg=white|Tooltip|null|Accel|null|Event Handlers|list|0|Clas
-#s Variable|integer|1|Parent Component|1|Contents|list|1|string||class|
-#CanvasList|28|Parent Canvas|1|Name|string|inspection_lst|Class Name|st
-#ring|List|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
-#x|null|W Default|null|H Default|null|X Spec|string|75%+2|Y Spec|string
-#|7%+2|W Spec|string|25%-2|H Spec|string|7%|X Align|string|l|Y Align|st
-#ring|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs
-#|list|1|string|bg=white|Tooltip|string|Who Changed? What files Changed
-#?|Accel|null|Event Handlers|list|1|list|2|string|SELECTION_CHANGED_EVE
-#NT|string|on_inspection_lst|Class Variable|integer|1|Parent Component|
-#1|Constant Label|null|Selection|integer|1|Selection List|list|2|string
-#|File|string|User|class|CanvasLabel|27|Parent Canvas|1|Name|string|ins
-#pection_lbl|Class Name|string|Label|Import Name|string|gui|X Fix|null|
-#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|
-#string|75%+2|Y Spec|string|1|W Spec|string|25%-2|H Spec|string|7%|X Al
-#ign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|D
-#raw Border|null|Attribs|list|1|string|bg=pale blue|Tooltip|null|Accel|
-#null|Event Handlers|list|0|Class Variable|integer|1|Parent Component|1
-#|Label|string|View/Inspect|Internal Align|string|l|class|CanvasOverlay
-#Set|27|Parent Canvas|1|Name|string|files_users_overlay|Class Name|stri
-#ng|OverlaySet|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|
-#H Fix|null|W Default|null|H Default|null|X Spec|string|75%+2|Y Spec|st
-#ring|15%|W Spec|string|25%-2|H Spec|string|50%|X Align|string|l|Y Alig
-#n|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Att
-#ribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variab
-#le|integer|1|Parent Component|1|Children|list|2|class|CanvasOverlayIte
-#m|27|Parent Canvas|1|Name|string|users_overlay|Class Name|string|Overl
-#ayItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|n
-#ull|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W
-#Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t|
-#Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0
-#|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer|1|
-#Parent Component|54|Children|list|2|class|CanvasTextList|29|Parent Can
-#vas|1|Name|string|users_lst|Class Name|string|TextList|Import Name|str
-#ing|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H D
-#efault|null|X Spec|string|1|Y Spec|string|1|W Spec|string|100%-2|H Spe
-#c|string|85%-2|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
-#ton Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=white
-#|Tooltip|string|Users changed the file?|Accel|null|Event Handlers|list
-#|1|list|2|string|MOUSE_PRESS_EVENT|string|on_users_lst|Class Variable|
-#integer|1|Parent Component|58|Select One|integer|1|Select Many|null|Ch
-#ecked|list|1|null|Contents|list|1|string||class|CanvasTextButton|36|Pa
-#rent Canvas|1|Name|string|inspectuserchanges_btn|Class Name|string|Tex
-#tButton|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|
-#null|W Default|null|H Default|null|X Spec|string|2%|Y Spec|string|85%|
-#W Spec|string|96%|H Spec|string|15%-2|X Align|string|l|Y Align|string|
-#t|Is shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs
-#|list|0|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|AC
-#TION_EVENT|string|on_inspectuserchanges_btn|Class Variable|integer|1|P
-#arent Component|58|Label|string|Inspect Changes|No Keyboard|null|Img U
-#p|null|Img Down|null|Img Width|null|Img Height|null|Is Checked Flag|nu
-#ll|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button Group
-#|null|Internal Align|string|c|Parent OverlaySet|54|class|CanvasOverlay
-#Item|27|Parent Canvas|1|Name|string|files_overlay|Class Name|string|Ov
-#erlayItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fi
-#x|null|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0
-#|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string
-#|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|lis
-#t|0|Tooltip|null|Accel|null|Event Handlers|null|Class Variable|integer
-#|1|Parent Component|54|Children|list|5|class|CanvasLabel|27|Parent Can
-#vas|1|Name|string|compare_lbl|Class Name|string|Label|Import Name|stri
-#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
-#fault|null|X Spec|string|2|Y Spec|string|2|W Spec|string|50%|H Spec|st
-#ring|10%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Su
-#bclass|null|Draw Border|null|Attribs|list|1|string|bg=pale blue|Toolti
-#p|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Paren
-#t Component|71|Label|string|Compare:|Internal Align|string|l|class|Can
-#vasTextField|27|Parent Canvas|1|Name|string|curr_ver_openedfile_txt|Cl
-#ass Name|string|TextField|Import Name|string|gui|X Fix|null|Y Fix|null
-#|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2|Y
-# Spec|string|12%+2|W Spec|string|100%-10|H Spec|string|15%|X Align|str
-#ing|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bor
-#der|integer|1|Attribs|list|1|string|bg=white|Tooltip|null|Accel|null|E
-#vent Handlers|list|0|Class Variable|integer|1|Parent Component|71|Cont
-#ents|string||Filter String|string||class|CanvasLabel|27|Parent Canvas|
-#1|Name|string|with_lbl|Class Name|string|Label|Import Name|string|gui|
-#X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|n
-#ull|X Spec|string|2|Y Spec|string|35%|W Spec|string|50%|H Spec|string|
-#10%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclas
-#s|null|Draw Border|null|Attribs|list|1|string|bg=pale blue|Tooltip|nul
-#l|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent Com
-#ponent|71|Label|string|With:|Internal Align|string|l|class|CanvasList|
-#28|Parent Canvas|1|Name|string|filesversions_lst|Class Name|string|Lis
-#t|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
-# Default|null|H Default|null|X Spec|string|2|Y Spec|string|45%+2|W Spe
-#c|string|100%-10|H Spec|string|15%|X Align|string|l|Y Align|string|t|I
-#s shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|1|
-#string|bg=white|Tooltip|string|File version to compare with?|Accel|nul
-#l|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_filesvers
-#ions_lst|Class Variable|integer|1|Parent Component|71|Constant Label|n
-#ull|Selection|integer|1|Selection List|list|1|string||class|CanvasText
-#Button|36|Parent Canvas|1|Name|string|inspectfilechanges_btn|Class Nam
-#e|string|TextButton|Import Name|string|gui|X Fix|integer|1|Y Fix|integ
-#er|1|W Fix|integer|1|H Fix|integer|1|W Default|null|H Default|null|X S
-#pec|string|2%|Y Spec|string|85%|W Spec|string|96%|H Spec|string|15%-2|
-#X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|in
-#teger|1|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event
-#Handlers|list|1|list|2|string|ACTION_EVENT|string|on_inspectfilechange
-#s_btn|Class Variable|integer|1|Parent Component|71|Label|string|Inspec
-#t Changes|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Im
-#g Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckB
-#oxGroup|null|Parent Button Group|null|Internal Align|string|c|Parent O
-#verlaySet|54|Which One|71|class|CanvasBorder|28|Parent Canvas|1|Name|s
-#tring|border_1|Class Name|string|Border|Import Name|string|gui|X Fix|n
-#ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
-#pec|string|75%+2|Y Spec|string|65%|W Spec|string|25%-2|H Spec|string|3
-#5%-2|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcla
-#ss|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event
-#Handlers|list|0|Class Variable|integer|1|Parent Component|1|Internal A
-#lignment|string|l|Children|list|4|class|CanvasTextButton|36|Parent Can
-#vas|1|Name|string|ok_btn|Class Name|string|TextButton|Import Name|stri
-#ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
-#fault|null|X Spec|string|2|Y Spec|string|77%-4|W Spec|string|50%-4|H S
-#pec|string|23%|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
-#ton Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip|null|Ac
-#cel|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_ok
-#_btn|Class Variable|integer|1|Parent Component|92|Label|string|OK|No K
-#eyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null|
-#Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|P
-#arent Button Group|null|Internal Align|string|c|class|CanvasTextButton
-#|36|Parent Canvas|1|Name|string|cancel_btn|Class Name|string|TextButto
-#n|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
-# Default|null|H Default|null|X Spec|string|50%+2|Y Spec|string|77%-4|W
-# Spec|string|50%-4|H Spec|string|23%|X Align|string|l|Y Align|string|t
-#|Is shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|
-#list|0|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACT
-#ION_EVENT|string|on_cancel_btn|Class Variable|integer|1|Parent Compone
-#nt|92|Label|string|Cancel|No Keyboard|null|Img Up|null|Img Down|null|I
-#mg Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|nu
-#ll|Parent CheckBoxGroup|null|Parent Button Group|null|Internal Align|s
-#tring|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_1|Class
-# Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|
-#null|H Fix|null|W Default|null|H Default|null|X Spec|string|4|Y Spec|s
-#tring|20%|W Spec|string|100%-8|H Spec|string|20%|X Align|string|l|Y Al
-#ign|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|A
-#ttribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Vari
-#able|integer|1|Parent Component|92|Label|string|Are yo ready|Internal
-#Align|string|c|class|CanvasLabel|27|Parent Canvas|1|Name|string|label_
-#2|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|null
-#|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|4|Y
-# Spec|string|40%+2|W Spec|string|100%-8|H Spec|string|20%|X Align|stri
-#ng|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bord
-#er|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|C
-#lass Variable|integer|1|Parent Component|92|Label|string|to commit?|In
-#ternal Align|string|c|Title Obj|null|class|CanvasLabel|27|Parent Canva
-#s|1|Name|string|diffresults_lbl|Class Name|string|Label|Import Name|st
-#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
-#Default|null|X Spec|string|1%|Y Spec|string|48%|W Spec|string|25%|H Sp
-#ec|string|5%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butto
-#n Subclass|null|Draw Border|null|Attribs|list|1|string|bg=pale blue|To
-#oltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|P
-#arent Component|1|Label|string|Commit Conflicts|Internal Align|string|
-#l|class|CanvasTextButton|36|Parent Canvas|1|Name|string|open_conflicts
-#|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|Y Fix|
-#null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string
-#|25%|Y Spec|string|92%+2|W Spec|string|20%|H Spec|string|6%|X Align|st
-#ring|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Dr
-#aw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|l
-#ist|1|list|2|string|ACTION_EVENT|string|on_open_conflicts|Class Variab
-#le|integer|1|Parent Component|1|Label|string|Open Conflicts|No Keyboar
-#d|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Che
-#cked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent
-#Button Group|null|Internal Align|string|c|class|CanvasTextButton|36|Pa
-#rent Canvas|1|Name|string|clear_conflicts|Class Name|string|TextButton
-#|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
-#Default|null|H Default|null|X Spec|string|45%+2|Y Spec|string|92%+2|W
-#Spec|string|20%|H Spec|string|6%|X Align|string|l|Y Align|string|t|Is
-#shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|list
-#|0|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_
-#EVENT|string|on_clear_conflicts|Class Variable|integer|1|Parent Compon
-#ent|1|Label|string|Clear Conflicts|No Keyboard|null|Img Up|null|Img Do
-#wn|null|Img Width|null|Img Height|null|Is Checked Flag|null|Is Checkbo
-#x Flag|null|Parent CheckBoxGroup|null|Parent Button Group|null|Interna
-#l Align|string|c|Initial Focus|null|Event Handlers|list|0|
