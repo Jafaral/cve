@@ -83,6 +83,9 @@ class SyntaxETL : EditableTextList(
          old_contents_size := *contents
          #old_mw := TextWidth(cwin, contents[long_line])
          changed := moved := &null
+         self.set_tooltip("You selected line # "||
+                          &y/(self.get_line_height())
+                         )
          if integer(e) = (&lpress ) then
             handle_press(e)
          else if integer(e) = (&ldrag ) then
@@ -206,7 +209,6 @@ class SyntaxETL : EditableTextList(
          \active_fileName then
          str := changed_file_line_Table[active_projName||":"||         
             active_fileName]
-
       if \active_projName &
          \active_fileName then
       \str ? {
@@ -217,7 +219,6 @@ class SyntaxETL : EditableTextList(
                line_num := integer(tab(find(":")))
                move(1)
                userID := tab(0)
-
                line_color_table [line_num] := 
                   membersColorTable[active_projName||":"||userID]
                insert(ma_file, userID)
@@ -230,7 +231,8 @@ class SyntaxETL : EditableTextList(
    end
 
    method draw_line(xp, yp, i, rev)
-      local si, s, off, off1, off2, v, r, fh, asc, desc, line_off
+      local si, s, off, off1, off2, v, r, fh, 
+         asc, desc, line_off, k, projName, userID
 
       fh := WAttrib(self.cbwin, "fheight")
       asc := WAttrib(self.cbwin, "ascent")
@@ -243,10 +245,6 @@ class SyntaxETL : EditableTextList(
 
       set_line_color_table()
 
-      #if i = 5 then
-      #   Fg(self.cbwin, "pale greyish white")  #rectangle color
-      #else 
-
       Fg(self.cbwin, line_color_table[i])  #rectangle color
 
       yp2 :=  yp + ((asc - desc)/2) - asc
@@ -257,8 +255,24 @@ class SyntaxETL : EditableTextList(
 
       Fg(self.cbwin, "weak greyish blue")#line_num color
 
+      #check who changed this line
+      every k := key(membersColorTable) do
+         if membersColorTable[k] === line_color_table[i] then {
+            k ? {
+              projName := tab(find(":"))
+              move(1)
+              userID   := tab(0)
+              }
+            }
+
       #line_num pos
-      left_string(self.cbwin, xp - TextWidth(self.cwin, detab(i, self.tab_width + 1)) - 3 , yp, i)
+      if \userID ~== world.nsh_dialog.user_me then
+         left_string(self.cbwin, xp - TextWidth(self.cwin, 
+            detab(i, self.tab_width + 10)) - 3 , yp, i||"*")
+      else
+         left_string(self.cbwin, xp - TextWidth(self.cwin, 
+            detab(i, self.tab_width + 10)) - 3 , yp, i)
+
 
       Fg(cbwin, "black")
 
@@ -271,7 +285,6 @@ class SyntaxETL : EditableTextList(
          }
       }
 
-      #left_string(self.cbwin, xp - TextWidth(self.cwin, detab(i, self.tab_width + 1)) - 3 , yp, i)
       left_string_unicon ( self.cbwin, xp, yp, detab(s, self.tab_width + 1), i )
 
       if (v.index = \self.cursor_y) & (v.first <= \self.cursor_x <= v.last) then {
@@ -282,7 +295,7 @@ class SyntaxETL : EditableTextList(
                            CharWidth(self.cbwin, s[si]), self.line_height)
 
             if s[si] ~== "\t" then
-               left_string(cw, xp + off, yp, detab(s[si], self.tab_width + 1)) #s[si])
+               left_string(cw, xp + off, yp, detab(s[si], self.tab_width + 1))
 
             Uncouple(cw)
          } else {
@@ -326,6 +339,7 @@ class SyntaxETL : EditableTextList(
             FillRectangle(rev, xp + off1, 1 + yp - self.line_height / 2,  off2 - off1, self.line_height)
          }
       }
+
    end
 
 #
