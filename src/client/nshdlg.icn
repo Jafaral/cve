@@ -21,7 +21,8 @@ global idesession,ide, maxtime, projectCreated,
        allusers_num, groups_num, interestgroups_num, projectdlg,
        ici_pendings, ici_profile, fwrddlg, newsfeed, pendings_tbl, n_username,
        allprojlst, selectedProjFileID, project_access_time, file_access_time,
-       projActivitylst, memberActivitylst, projMembersSet, active_projName
+       projActivitylst, memberActivitylst, sessionActivitylst, projMembersSet,
+       active_projName
 
 global sdprojfilesSet,     # Set to store opened software development file
        updatedsdfilelines, # Table to store the changed file lines
@@ -1049,6 +1050,9 @@ end
          sdp_flag := integer(tab(0))
          }
 
+      session.Write("\\setIDESession "||file_name||" "||hostuser||
+         " "||view.user_me)
+
       idesession.CETL_SetFileContents(file_contents)
       idesession.CETL_SetMsgBoxContents(msg_contents, 0)
 #      oldwindow := &window
@@ -1357,6 +1361,7 @@ end
    method activity_tab_setup()
       activity_tabset.set_pos("71%+4", "1%")
       activity_tabset.set_size("29%-8", "98%")
+      activity_tabset.resize()
       view.VCSC_tab.set_pos("1%", "1%")
       view.VCSC_tab.set_size("70%-4", "98%") #"98%", "98%")
       view.VCSC_tab.resize()
@@ -1365,6 +1370,7 @@ end
    method activity_tab_teardown()
       activity_tabset.set_pos("1%", "1%")
       activity_tabset.set_size("5", "5")
+      activity_tabset.resize()
       VCSC_tab.set_pos("1%", "1%")
       VCSC_tab.set_size("98%", "98%")
       view.VCSC_tab.resize()
@@ -1693,6 +1699,9 @@ $endif
       p_menu := Menu()
 
       tree_pop.set_menu(p_menu)
+
+      tree_pop.set_attribs("bg=white")
+
       invite_to_ide_session := Menu() #TextMenuItem() #
       invite_to_ide_session.set_label("Invite to IDE Session")
 
@@ -1725,6 +1734,11 @@ $endif
       ide_take_turn.set_label("IDE: Take Turn")
       ide_take_turn.connect(self, "on_ide_take_turn", ACTION_EVENT)
       p_menu.add(ide_take_turn)
+
+      ide_activit_history := TextMenuItem()
+      ide_activit_history.set_label("Activity History")
+      ide_activit_history.connect(self, "on_ide_activit_history", ACTION_EVENT)
+      p_menu.add(ide_activit_history)
 
       view.add(tree_pop)
       tree_pop.init()
@@ -1773,6 +1787,18 @@ $endif
    method on_ide_take_turn(ev)
       on_get_lock_btn()
    end
+   #
+   # View Session's Activity History
+   #
+   method on_ide_activit_history(ev)
+      local sNode, sName
+
+      sNode := view.ide_session_tree.object_get_selections()[1]
+      sName := sNode.get_label()
+
+      session.Write("\\sessionActivity "||sName||" "||view.user_me)
+   end
+
    #
    # View User's activity summary
    #
@@ -2456,7 +2482,7 @@ projActivityTab_Setup()
       label_10.set_size("100%-4", "5%")
       label_10.set_attribs("bg=pale gray")
       label_10.set_internal_alignment("l")
-      label_10.set_label("Most Active Member:")
+      label_10.set_label("Other Info:")
       activity_border2.add(label_10)
       otherinfo2_txtlst := TextList()
       otherinfo2_txtlst.set_pos("2", "77%+2")
