@@ -30,6 +30,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
 
       pendings_tbl := []
       gui_pendings_tbl := []
+
       every pinv := !(world.user_inventory.pending_inv_table) do {
          pinv2:=copy(pinv)
          put(pendings_tbl, pinv2)
@@ -117,12 +118,6 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
             else if pendings_tbl[index][3] == "Join Project" then
                projectdlg.accept_project_join_request(myargs)
 
-#            session.Write("\\DELPending "||pendings_tbl[index][1] ||", "||
-#            pendings_tbl[index][2]) # delete a pending invitation record
-
-#            delete(world.user_inventory.pending_inv_table, index)
-#            delete(pendings_tbl, index)
-#            view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
             }
          "Ignore" : {
             flag := 0
@@ -156,8 +151,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   sigOwner:= tab(0)
                   }
                session.Write("\\tell "||sigOwner ||
-                             " is rejected your request to join group "||
-                             sigName)
+                  " is rejected your request to join group "||sigName)
                }
             else if pendings_tbl[index][3] == "Join Project" then {
                args ? {
@@ -168,34 +162,33 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   projOwner:= tab(0)
                   }
                session.Write("\\tell "||projOwner ||
-                             " is rejected your request to join project "||
-                             projName)
+                  " is rejected your request to join project "||projName)
                }
 
             }
          "Forward" : {
             if pendings_tbl[index][3] == "IDE Session" then {
                if pendings_tbl[index][7] ~== "Offline" then {
-                  fwrddlg.forwarded_pendings(myargs, pinv.uname, 0)
+                  fwrddlg.forwarded_pendings(myargs, pendings_tbl[index][2], 0)
                   fwrddlg.show_modal()
                   }
                }
             if (pendings_tbl[index][3] == "Group Message") |
                (pendings_tbl[index][3] == "Message(Email)") then {
-               showEmail(myargs)
-               showEmaildlg.sendto_lbl.set_label("Forward To:")
-               showEmaildlg.replyto_btn.set_is_shaded()
-               showEmaildlg.forwardto_btn.set_is_unshaded()
+               showEmail(myargs, pendings_tbl[index][2], 1, "forward")
+               #showEmaildlg.sendto_lbl.set_label("Forward To:")
+               #showEmaildlg.replyto_btn.set_is_shaded()
+               #showEmaildlg.forwardto_btn.set_is_unshaded()
               }
  
             }
          "Reply" : {
             if (pendings_tbl[index][3] == "Group Message") |
                (pendings_tbl[index][3] == "Message(Email)") then {
-               showEmail(myargs)
-               showEmaildlg.sendto_lbl.set_label("Reply To:")
-               showEmaildlg.forwardto_btn.set_is_shaded()
-               showEmaildlg.replyto_btn.set_is_unshaded()
+               showEmail(myargs, pendings_tbl[index][2], 1, "reply")
+               #showEmaildlg.sendto_lbl.set_label("Reply To:")
+               #showEmaildlg.forwardto_btn.set_is_shaded()
+               #showEmaildlg.replyto_btn.set_is_unshaded()
               }
  
             }
@@ -206,7 +199,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          "Open" : {
             if (pendings_tbl[index][3] == "Group Message") |
                (pendings_tbl[index][3] == "Message(Email)") then {
-               showEmail(myargs)
+               showEmail(myargs, pendings_tbl[index][2], 0)
                }
             }
          "Priorities" : {
@@ -214,66 +207,59 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          default : {
             }
          }
+
       # delete a pending invitation record
       session.Write("\\DELPending "||pendings_tbl[index][1] ||", "||
          pendings_tbl[index][2]||", "||view.user_me) 
+      every write("1        ",pendings_tbl[index][2])
+      delete(world.user_inventory.pending_inv_table, pendings_tbl[index][1])
 
-      delete(world.user_inventory.pending_inv_table, index)
+      every write("2        ",pendings_tbl[index][2])
       delete(pendings_tbl, index)
+      every write("3        ",pendings_tbl[index][2])
       pending_activity_tbl.set_contents(pendings_tbl)
       view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
       self.resize()
       self.dispose()
    end
 
-   method showEmail(args)
+   method showEmail(args, user, flag, action)
       local sav, dt, grpName
-
-      msg_txt := [""]
+      ##showEmaildlg.sendto_usrs_lst.set_selection_list([user])
+      msg_txt := []
+      if flag = 1 then {
+         put(msg_txt, "")
+         put(msg_txt, "")
+         put(msg_txt, user ||" wrote:")
+         put(msg_txt, "_______________________")
+         }
       pendings_tbl[index][6] ? {
          dt := tab(find("~Group(")) |
                tab(find("~User(")) #date and time of the message
          &pos +:= 7
          grpName := trim(tab(0), ")")
          }
-
-      session.Write("\\getEmail "||pendings_tbl[index][2]||" --> "||
-                    view.user_me||" --> "||dt)
-
-$ifdef hani
-      \myargs ? {
-         while line := tab(upto("NEWLINE")) do {
-            &pos +:= 7
-            put(msg_txt, line)
-            }
-         line := tab(0)
-         put(msg_txt, line)
-         }
-      &window  := &null
-         showEmaildlg.show_modal()
-      &window := sav
-      sav := &window
-
-      showEmaildlg.sendto_msg_box.set_contents(msg_txt)
-$endif
+      /action := "open"
+      session.Write("\\getEmail "||action||" --> "||pendings_tbl[index][2]||
+         " --> "||view.user_me||" --> "||dt)
    end
 
    method on_pending_activity_tbl(ev)
       # selected inv. index
       index := pending_activity_tbl.get_selections()[1]
 
-      if pendings_tbl[index][3] == "IDE Session" then
+      if \pendings_tbl[index][3] == "IDE Session" then
          actionsList := ["Accept", "Ignore", "Forward", "Chat", "Email", 
                          "Priorities"]
-      else if pendings_tbl[index][3] == "IDE: Take Turn" then
+      else if \pendings_tbl[index][3] == "IDE: Take Turn" then
          actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
-      else if pendings_tbl[index][3] == "Forwad IDE Session" then
+      else if \pendings_tbl[index][3] == "Forwad IDE Session" then
          actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
-      else if pendings_tbl[index][3] == ("Group Invitation" | 
+      else if \pendings_tbl[index][3] == ("Group Invitation" | 
          "Project Invitation" | "Friendship Request" | "Join Group" |
          "Join Project") then
          actionsList := ["Accept", "Ignore"]
-      else if pendings_tbl[index][3] == 
+      else if \pendings_tbl[index][3] == 
          ("Group Message" | "Message(Email)") then
          actionsList := ["Open", "Forward", "Reply"]
 
@@ -293,7 +279,7 @@ $endif
    end
 
    method on_close_btn(ev)
-      self.dispose()
+#      self.dispose()
    end
 
    method get_time(t)
