@@ -59,6 +59,10 @@ class SyntaxETL : EditableTextList(
 #      set_line_color_table()
    end
 
+   method handle_save(e)
+      ide.on_save_btn(e)
+   end
+
    method handle_event(e)
       local old_contents_size, old_mw, E
 
@@ -83,9 +87,14 @@ class SyntaxETL : EditableTextList(
          old_contents_size := *contents
          #old_mw := TextWidth(cwin, contents[long_line])
          changed := moved := &null
-         self.set_tooltip("You selected line # "||
-                          &y/(self.get_line_height())
-                         )
+         every i:= 1 to *self.contents do
+            if self.contents[i] == self.contents[cursor_y] then {
+               selected_line := i
+               #session.Write("\\getChangedLines " ||selected_line|| " " ||projName||
+               #     " " ||fileName)
+               self.set_tooltip("You selected line # "||selected_line)
+               }
+         
          if integer(e) = (&lpress ) then
             handle_press(e)
          else if integer(e) = (&ldrag ) then
@@ -116,6 +125,7 @@ class SyntaxETL : EditableTextList(
                "\^v" :  handle_paste(e)
                "\^z" :  handle_undo(e)
                "\^y" :  handle_redo(e)
+               "\^s" :  handle_save()
                # "\^s" :  handle_stringsearch()
                default : handle_default(e)    #not working
                }
