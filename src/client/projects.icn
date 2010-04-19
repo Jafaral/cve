@@ -664,7 +664,32 @@ class Projects : Dialog(
             load_projects_tree (projName, lst)
             }
    end
+$ifdef for_later
+   method all_project_members()
+      local projName, memberslst, lst, u, 
+         allprojmember_tbl := table()
 
+      while not(pos(0)) do {
+         projlst := tab(find("&&&"))
+         move(3)
+
+         projlst ? {
+            projName := trim(tab(find("("))," ", 0)
+            move(1)
+            memberslst := tab(0)[1:-1]
+            }
+         lst := []
+         memberslst ? {
+            while not(pos(0)) do {
+               u :=  tab(find(","))
+               put(lst, u)
+               move(1)
+               }
+            }
+         allprojmember_tbl[projName] := lst
+         }
+   end
+$endif
    #
    # Given a Node n, load its children with the sub-directories.
    #
@@ -694,15 +719,25 @@ class Projects : Dialog(
                   while not(pos(0)) do {
                      fileName := tab(find(","))
                      move(1)
-                     r4 := Node("label="||fileName)
-                     r4.set_bmps([editorimgs("file"),editorimgs("file"),
-                                  editorimgs("file")])
-                     new_root2.add(r4)
+                     if name === "diffresults.log" |
+                        \find("_", name) then
+                        write()
+                     else {
+                        r4 := Node("label="||fileName)
+                        r4.set_bmps([editorimgs("file"),editorimgs("file"),
+                                     editorimgs("file")])
+                        new_root2.add(r4)
+                        }
                      }
                   }
                }
             }
-         else new_root.add(r2)
+         else { 
+            if name === "diffresults.log" |
+               \find("_", name) then
+               write()
+            else new_root.add(r2)
+            }
          }
       view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
@@ -793,13 +828,15 @@ class Projects : Dialog(
 
    method seconds_to_clock(t)
       local s , m , h
-      s := t % 60
-      m := (t/60) % 60
-      h := t/3600
-      if s<10 then s:="0"||s
-      if m<10 then m:="0"||m
-
-      return  h || ":" || m || ":" || s
+      if t ~== ("-----" | "Present") then {
+         s := t % 60
+         m := (t/60) % 60
+         h := t/3600
+         if s<10 then s:="0"||s
+         if m<10 then m:="0"||m
+         return  h || ":" || m || ":" || s
+         }
+      else return 0
    end
 
    method on_proj_member_activity(ev)
