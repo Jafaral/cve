@@ -1,7 +1,7 @@
 $include "../defaults.icn"
 $include "posix.icn"
 
-global ici_groups
+global ici_groups, proj_tooltip_msg, session_tooltip_msg
 
 record SocketDriver(socket,
                     user,    # Associated user object, or &null if none
@@ -662,7 +662,9 @@ class Server(listen_UDP_sock,
                      }
                   close(f)
                   }
-               addFeed_nodes(sock, userID, feed_lbl, who_is_allowed, objName)
+               ## Check this later
+               ##addFeed_nodes(sock, userID, feed_lbl, who_is_allowed, objName)
+               ##
                }
             "removeFeed" :{
                buffer ? {
@@ -999,14 +1001,16 @@ class Server(listen_UDP_sock,
                params := Cmds.SplitArgs(buffer)
                buffer ? {
                   command := tab(find(" "))
-                  &pos +:= 1
+                  move(1)
+                  action := tab(find(" --> "))
+                  move(5)
                   msgfrom := tab(find(" --> "))
-                  &pos +:= 5
+                  move(5)
                   msgto := tab(find(" --> "))
-                  &pos +:= 5
+                  move(5)
                   dt := tab(0)# data and time
                   }
-               getMsg(sock, msgfrom, msgto, dt)
+               getMsg(sock, action, msgfrom, msgto, dt)
                }
         #############################################
         ## Start user's profile tab commands       ##
@@ -1130,7 +1134,7 @@ class Server(listen_UDP_sock,
             "memberProjectsList" : {
                params := Cmds.SplitArgs(buffer)
                memberID := trim(params[2], " ", 0)
-               userID :=  params[3]  # the user requested the profile
+               userID :=  params[3]  # the user requested the info
                allprojectslst := ""
                #get user's projects and their members
                every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
@@ -1233,6 +1237,7 @@ class Server(listen_UDP_sock,
 
                mkdir(PROJECT_GLOBALPATH||PS||projName)
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"files")
+               mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"buffer_files")
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"members_activity")
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"files_activity")
                log1 := PROJECT_GLOBALPATH||PS||projName||PS||"members_activity"||
@@ -1647,7 +1652,7 @@ class Server(listen_UDP_sock,
                allfilesstr := ""
                every u :=("."~==(".."~==("CVS"~==("cvs"~==(!open(
                   PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do {
-                 if find(fileName[1:find('.', fileName)]||"-", u) then {
+                 if find(fileName[1:find('.', fileName)]||"_", u) then {
                     allfilesstr ||:=  u || " "
                     }
                  }
@@ -1671,9 +1676,9 @@ class Server(listen_UDP_sock,
                   }
 
                if /find('.', fileName) then
-                  old_ver := fileName||"-"||userID
+                  old_ver := fileName||"_"||userID
                else
-                  old_ver := fileName[1:find('.', fileName)]||"-"||userID||
+                  old_ver := fileName[1:find('.', fileName)]||"_"||userID||
                      "."||fileName[find('.', fileName)+1:0]
 
                if \old_ver then
@@ -1755,7 +1760,7 @@ class Server(listen_UDP_sock,
                   }
 
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                  "files"||PS||compare_file||".buffer", "w") then {
+                  "buffer_files"||PS||compare_file||".buffer", "w") then {
                   fcontents ? {
                      while line := tab(find("\x1e")) do{
                         = "\x1e"
@@ -1772,7 +1777,7 @@ class Server(listen_UDP_sock,
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                   "files"||PS||"diffresults.log", "w") then {
                   system("diff"||" "||
-                     PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||
+                     PROJECT_GLOBALPATH||PS||projName||PS||"buffer_files"||PS||
                      compare_file||".buffer"||" "||
                      PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||
                      with_file || " > " ||"diffresults.log")
@@ -1914,6 +1919,56 @@ class Server(listen_UDP_sock,
                      "membersColorList", userID)
                      }
                   }
+               }
+
+            "projTooltip"  : {
+               buffer ? {
+                 command := tab(find(" "))
+                 move(1)
+                 flag := tab(find(" "))
+                 move(1)
+                 userID :=  tab(find(" "))
+                 move(1)
+                 projName := tab(find(" "))
+                 move(1)
+                 fName := tab(0)
+                 }
+write("projTooltip flag      ", image(flag))
+               if flag == 2 then
+                  proj_most_active_member(projName, fName, userID)
+               if flag == 3 then
+                  proj_file_activity(projName, fName, userID)
+
+               if \isOwner (userID, projName, "project") |
+                  \isMember(userID, projName, "project") then {
+                  sendtoOne(userID, flag||" "||projName||"$$"||getMemberColorList(projName)||
+                     "$$"||proj_tooltip_msg,"projTooltip", userID)
+                  }
+               else {
+                  if getPermission(projName, "project") === "Friends" then {
+                     projOwner := getOwner(projName, "project")
+                     if \isFriend(projOwner, userID) then {
+                        sendtoOne(userID, flag||" "||projName||"$$"||getMemberColorList(projName)||
+                           "$$"||proj_tooltip_msg,"projTooltip", userID)
+                        }
+                     }
+                  else if getPermission(projName, "project") === "Public" then {
+                     sendtoOne(userID, flag||" "||projName||"$$"||getMemberColorList(projName)||
+                        "$$"||proj_tooltip_msg,"projTooltip", userID)
+                    }
+                  }
+               }
+            "sessionTooltip"  : {
+               buffer ? {
+                 command := tab(find(" "))
+                 move(1)
+                 userID :=  tab(find(" "))
+                 move(1)
+                 sessionName := tab(0)
+                 }
+               session_file_activity(sessionName)
+               sendtoOne(userID, sessionName||"$$"||
+                  session_tooltip_msg,"sessionTooltip", userID)
                }
             "checkMemberColor" :{ # check if the user already
                                  # have a color in the project
@@ -2152,6 +2207,39 @@ class Server(listen_UDP_sock,
                         }
                      }
                   }
+               }
+
+            "getChangedLines" :{
+               line_user_str := ""
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  lineno := tab(find(" "))
+                  move(1)
+                  projName := tab(find(" "))
+                  move(1)
+                  fileName := tab(0)
+                  }
+               if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                               "files_activity"||PS||fileName||
+                               "_changedlines.log", "r") then {
+
+                  while l := read(log1) do {
+                     if l ~== "" then {
+                        l ? {
+                           l_no := tab(find(":"))
+                           move(1)
+                           userID := tab(0)
+                           }
+                        if l_no == lineno then
+                           line_user_str ||:= userID ||" ~ "
+                        }
+                     
+                     }
+                  close(log1)
+                  }
+               sendtoOne(userID, lineno||" "||
+                  line_user_str,"getUpdatedLines", userID)
                }
         #############################################
         ## Start pendings management commands
@@ -2651,7 +2739,6 @@ class Server(listen_UDP_sock,
    #
    method handle_session_creation(args)
       local command, fName, sOwner, sWatcher, f
-      write("args    ", image(args))
       args ? {
          command := tab(find(" "))
          move(1)
@@ -2672,6 +2759,8 @@ class Server(listen_UDP_sock,
          }
       if f := open(SESSION_GLOBALPATH||PS||
          fName||"_activities.log", "a") then {
+         write(f, sOwner||" --- "||&now||" --- "||"Present"||
+         " --- "||"Created"||" --- "||0)
          write(f, sWatcher||" --- "||&now||" --- "||"Present"||
          " --- "||"Joined"||" --- "||0)
          close(f)
@@ -2786,7 +2875,7 @@ class Server(listen_UDP_sock,
                         if obj_type = 2 then cetl_type := "SHLevent"
 
                         #must send {to_user(user name),table_index,event)
-                        sendtoOne(sock_to, table_index||" "||myevent,cetl_type, sock_from)
+                        sendtoOne(sock_to, table_index||" "||\myevent,cetl_type, sock_from)
                         }
                     }
                 else
@@ -2809,15 +2898,7 @@ class Server(listen_UDP_sock,
       file_access_time := &now
       if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||projName ||
          "_access.log", "a") then {
-#         write(fd, "User : "||userID)
-#         write(fd, "File : "||fileName)
-#         write(fd, "Project Access Time : "||
-#            seconds_to_clock(project_access_time))
-#         write(fd, "File Access Time    : "||
-#            seconds_to_clock(file_access_time))
-#         write(fd, "-------------------------------------------")
-         write(fd,fileName||" "||userID||" "||
-            file_access_time||" "||0)
+         write(fd,fileName||" "||userID||" "||file_access_time||" "||0)
          close(fd)
          }
 
@@ -3306,7 +3387,7 @@ class Server(listen_UDP_sock,
          }
    end
 
-   method getMsg(sock_from, msgfrom, msgto, dt)
+   method getMsg(sock_from, action, msgfrom, msgto, dt)
       local log1, mdt, mf, line, msg_contents
 
       if log1 := open(USER_GLOBALPATH||PS||msgto||PS||
@@ -3315,16 +3396,16 @@ class Server(listen_UDP_sock,
          while line := read(log1) do {
             line ? {
                mdt := tab(find(" --> ")) # message date and time
-               &pos +:= 5
+               move(5)
                mf  := tab(find(" --> "))# message from
-               &pos +:= 5
+               move(5)
                msg_contents := tab(0)   # message contents
                }
 
             if (mdt === dt) &
                (mf === msgfrom) then {
-               sendtoOne(sock_from, msg_contents, "getEmail", sock_from)
-               #sendtoOne(sock_from, msg_contents, "sendtoGroup", sock_from)
+               sendtoOne(sock_from, msgfrom ||" --> "||action ||" --> "||
+                  msg_contents, "getEmail", sock_from)
                }
             }
          close(log1)
@@ -3427,8 +3508,6 @@ class Server(listen_UDP_sock,
          close(f)
          }
       new_user.save_pending_inv()
-
-      #sendtoOne(p_recepient, p_pid , "DELPending", p_recepient)
    end
 
    method SetUID(ch)
@@ -4847,9 +4926,166 @@ end
       #return msg
    end
 
+   method session_file_activity(sessionName)
+      local lst := []
+write("session_file_activity ............."||image(sessionName))
+      if f := open(SESSION_GLOBALPATH||PS||
+         sessionName||"_activities.log", "r") then {
+         while l := read(f) do {
+            l ? {
+               sUser  := tab(find(" --- "))
+               move(5)
+               startTime := tab(find(" --- "))
+               move(5)
+               endTime   := tab(find(" --- "))
+               move(5)
+               action    := tab(find(" --- "))
+               move(5)
+               t_spent   := tab(0)
+               }
+            l := sUser||" "||seconds_to_clock(&now - startTime)
+            put(lst, l)
+            }
+         close(f)
+         }
+
+      session_tooltip_msg := "Session("||sessionName||") "
+      if *lst > 0 then {
+         every session_tooltip_msg ||:= \(!lst) || "~"
+         write("-------> ", image(session_tooltip_msg))
+         }
+   end
+   method proj_file_activity(projName, fileName, userID)
+write("proj_file_activity ........ 1")
+write("proj_file_activity ........ projName", image(projName))
+write("proj_file_activity ........ fileName", image(fileName))
+write("proj_file_activity ........ userID", image(userID))
+      proj_tooltip_msg := ""
+      cw_msg := "Currently Working : "
+      fa_msg := "Previously Changed: "
+      if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+         "members_activity"||PS||"currently_working.log",
+         "r") then {
+write("proj_file_activity ........ 2")
+         while l := read(f) do
+            if find(fileName, l) then {
+write("l    ", image(l))
+               if \fileName then {
+                  l ? {
+                     f_name := tab(find(" "))
+                     move(1)
+                     u_name := tab(find(" "))
+                     move(1)
+                     t_start := tab(0)
+                     }
+                  t_spent := seconds_to_clock(&now - t_start)
+                  l2 := u_name||" "||t_spent
+                  cw_msg ||:= l2 || " ~ "
+                  }
+               }
+         close(f)
+         }
+      if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+         "files_activity"||PS||"files_activities.log",
+         "r") then {
+write("proj_file_activity ........ 3")
+         while l := read(f) do
+            if find(fileName, l) then {
+write("l    ", image(l))
+               if \fileName then {
+                  l ? {
+                     fn := tab(find(" "))
+                     move(1)
+                     l2 := tab(0)
+                     }
+                  l2 ? {
+                      u_name := tab(find(" "))
+                      move(1)
+                      t_start := tab(find(" "))
+                      move(1)
+                      t_end := tab(find(" "))
+                      if t_end ~== "-----" then
+                         t_end := t_end
+                      move(1)
+                      f_activity := tab(0)
+                     }
+                  if t_end ~== "-----" then {
+                     t_spent := seconds_to_clock(t_end - t_start)
+                     l2 := u_name||" "|| t_spent
+                     fa_msg ||:= l2 ||" ~ "
+                     }
+                  }
+               }
+         close(f)
+         }
+      proj_tooltip_msg := cw_msg||"$$"||fa_msg
+   end
+
+   method proj_most_active_member(projName, fName, userID)
+      local user_time_tbl, fn, fd, l, uId, time_spent,
+         u, max_time_spent, min_time_spent, active_percent,
+         total_time_members_spent, ma_member := userID
+write("proj_most_active_member ........ ")
+      user_time_tbl := table(0)
+      every fn :=("."~==(".."~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH||PS||projName)))))) do {
+         if find("_time_spent.log", fn) then {
+            if fd := open(PROJECT_GLOBALPATH||PS||projName||
+               PS||fn, "r") then {
+               while l := read(fd) do {
+write("l   ", image(l))
+                  if l ~== "" then {
+                     l ? {
+                        uId := tab(find(":"))
+                        move(1)
+write("uId   ", image(uId))
+                        time_spent := tab(0)
+write("time_spent   ", image(time_spent))
+                        }
+                     user_time_tbl[uId] +:= time_spent
+                     }
+                  }
+               close(fd)
+               }
+            }
+         }
+      if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||
+         projName||"_spent_time.log", "w") then {
+         every u := key(user_time_tbl) do {
+            write(fd, u||":"||user_time_tbl[u])
+write("u  user_time_tbl[u]  ", image(u||":"||user_time_tbl[u]))
+            }
+         close(fd)
+         }
+
+      max_time_spent := 0
+      min_time_spent := 0
+      active_percent := 0
+      every u := !user_time_tbl do {
+         if u >= max_time_spent then
+            max_time_spent := u
+         if u <= min_time_spent then
+            min_time_spent := u
+         }
+      total_time_members_spent := 0
+      every u := key(user_time_tbl) do {
+write("u            ", image(u))
+         if integer(user_time_tbl[u]) === integer(max_time_spent) then
+            ma_member := u #most active member
+         total_time_members_spent +:= integer(user_time_tbl[u])
+         }
+
+      if total_time_members_spent > 0 then {
+         active_percent := real(max_time_spent)/real(total_time_members_spent)
+         active_percent := integer(active_percent * 100)
+         }
+      proj_tooltip_msg := ma_member||" "||total_time_members_spent||
+         " "||active_percent
+   end
+
    method proj_member_activity_history(userID, projName, userName)
-      local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg, fa_msgs, fc_msg, f, fn, un, l2,
-           user_time_tbl
+      local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg,
+         fa_msgs, fc_msg, f, fn, un, l2, user_time_tbl
 
       rec_obj := getUser(userID)
 
@@ -5740,7 +5976,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.49 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.50 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
