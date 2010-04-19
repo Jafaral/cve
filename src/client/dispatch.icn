@@ -13,8 +13,8 @@ link "../groups"
 
 record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
 
-global openedprojfileTable #stores the opened files associated with their projects
-
+global openedprojfileTable,  #stores the opened files associated with their projects
+       msgfrom, fwdrply_action
 class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
                 xdelta, ydelta, lookdelta)
    method add_subwin(sw)
@@ -825,6 +825,7 @@ method do_netline(buffer)
         }
      "membersColorList": {
         membersColorTable := table("")
+        tooltip_msg := ""
 
         parsed[2] ? {
            projName := tab(find(" "))
@@ -839,10 +840,74 @@ method do_netline(buffer)
                  userID := tab(find(":"))
                  move(1)
                  ucolor := tab(0)
+                 tooltip_msg ||:= userID||" : "||ucolor ||" "
                  membersColorTable[projName||":"||userID]:= ucolor
                  }
               }
            }
+
+        world.nsh_dialog.projects_tree.set_tooltip("Members: "||tooltip_msg)
+        }
+     "projTooltip": {
+        membersColorTable := table("")
+
+        parsed[2] ? {
+           flag := tab(find(" "))
+write("flag  ", image(flag))
+           move(1)
+              projName := tab(find("$$"))
+              move(2)
+              mem_color_lst := tab(find("$$"))
+              move(2)
+           if integer(flag) == 2 then {
+write("inside flag  ", image(flag))
+              most_active_info := tab(0)
+              }
+           if integer(flag) == 3 then {
+write("inside flag  ", image(flag))
+              cw_msg := tab(find("$$"))
+              move(2)
+              fa_msg := tab(0)
+              }
+          }
+        if integer(flag) == 2 then {
+           tooltip_msg := "Members: "
+           mem_color_lst ? {
+              while not(pos(0)) do {
+                 l := tab(find(","))
+                 move(1)
+                 \l ? {
+                    userID := tab(find(""))
+                    move(1)
+                    ucolor := tab(0)
+                    tooltip_msg ||:= userID||" : "||ucolor ||" "
+                    membersColorTable[projName||":"||userID]:= ucolor
+                    }
+                 }
+              }
+           most_active_info ? {
+              userID := tab(find(" "))
+              move(1)
+              time_spent := tab(find(" "))
+              move(1)
+              active_percent := tab(0)
+              tooltip_msg ||:= "Most Active: "||userID||
+                               " Spent : "||time_spent||
+                               " Active: "||active_percent
+              }
+           }
+        else if integer(flag) == 3 then {
+           tooltip_msg := "Activity: "||cw_msg||" "||fa_msg
+           }
+        world.nsh_dialog.projects_tree.set_tooltip(tooltip_msg)
+        }
+     "sessionTooltip": {
+        parsed[2] ? {
+           sessionName := tab(find("$$"))
+           move(2)
+           tooltip_msg := tab(0)
+           }
+        world.nsh_dialog.ide_session_tree.set_tooltip(tooltip_msg)
         }
      "checkMemberColor": {
         parsed[2] ? {
@@ -863,6 +928,15 @@ method do_netline(buffer)
           }
         changed_file_line_Table[projName||":"||fileName]:= updatedlines_str
         }
+     "getChangedLines": {
+         parsed[2] ? {
+            lineno := tab(find(" "))
+            move(1)
+            users_str := tab(0)
+            }
+        self.set_tooltip("Line # "||lineno||" is modified by: "||users_str)
+        }
+
      "memberActivity"  : {
         if parsed[2] === "MEMBER_ACTIVITY" then {
            memberActivitylst := [""]
@@ -929,23 +1003,27 @@ method do_netline(buffer)
         ici_pendings.ide_pendings(parsed[2])
         }
      "getEmail" : {
-      \parsed[2] ? {
-         while line := tab(find("NEWLINE")) do {
-            &pos +:= 7
-            put(msg_txt, line)
-            }
-         line := tab(0)
-         if line ~== "" then
-            put(msg_txt, line)
-         }
-      &window  := &null
-         showEmaildlg.show_modal()
-      &window := sav
-      sav := &window
-
-      showEmaildlg.sendto_msg_box.set_contents(msg_txt)
-
-#        ici_pendings.ide_pendings(parsed[2])
+        \parsed[2] ? {
+           msgfrom := tab(find(" --> "))
+           move(5)
+           fwdrply_action := tab(find(" --> "))
+           move(5)
+           msg := tab(0)
+           msg ? {
+              while line := tab(find("NEWLINE")) do {
+                 &pos +:= 7
+                 put(msg_txt, line)
+                 }
+              line := tab(0)
+              if line ~== "" then
+                 put(msg_txt, line)
+              }
+           }
+        &window  := &null
+           showEmaildlg.show_modal()
+           showEmaildlg.sendto_msg_box.set_contents(msg_txt)
+        &window := sav
+        sav := &window
         }
      #
      #
