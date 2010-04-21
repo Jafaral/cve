@@ -437,13 +437,18 @@ $endif
 
       /sigName := (ev.get_source()).label
       /userNode := \world.nsh_dialog.users_tree.object_get_selections()[1]
-      /userID := userNode.get_label()
+      if /userID  then {
+         if \userNode then {
+            /userID := userNode.get_label()
 
-      if (\userID) & (userID ~== world.userId) then
-         session.Write("\\groupInvite " || userID||" "||sigName||" "||
-                       world.nsh_dialog.user_me)
-      world.nsh_dialog.groups_tree.expand()
-      world.nsh_dialog.groups_tree.tree_structure_changed()
+            if (\userID) & (userID ~== world.userId) then
+               session.Write("\\groupInvite " || userID||" "||sigName||" "||
+               world.nsh_dialog.user_me)
+            world.nsh_dialog.groups_tree.expand()
+            world.nsh_dialog.groups_tree.tree_structure_changed()
+            }
+         else write_to_chat_win("Select a group to invite")
+         }
    end
    #
    # On invite user to join a group
@@ -476,9 +481,11 @@ $endif
    method on_add_friend()
       local userNode, userID
       userNode := \(world.nsh_dialog.users_tree.object_get_selections()[1])
-      userID := \(userNode.get_label())
-
-      session.Write("\\addFriend "||userID||" "||world.nsh_dialog.user_me)
+      if \userNode then {
+         userID := \(userNode.get_label())
+         session.Write("\\addFriend "||userID||" "||
+            world.nsh_dialog.user_me)
+         }
    end
 
    method on_text_chat()
@@ -573,6 +580,7 @@ $endif
       local fileName, userID, userNode, sdp_flag := 0, projName, fn
 
       userNode := \world.nsh_dialog.users_tree.object_get_selections()[1]
+      if \userNode then {      
       userID := userNode.get_label()
       if not find("New Session",(ev.get_source()).label) then
          fileName := (ev.get_source()).label
@@ -590,6 +598,7 @@ $endif
          fileName := fn
          sdp_flag := 1
          }
+         }
       world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, sdp_flag)
    end
    #
@@ -599,19 +608,22 @@ $endif
       local fileName, userID, userNode, sdp_flag := 0, fn, projName
 
       userNode := \world.nsh_dialog.users_tree.object_get_selections()[1]
-      userID := \userNode.get_label()
+      if \userNode then {
+         userID := \userNode.get_label()
 
-      fileName:= (ev.get_source()).label
-      if find("(PF)", fileName) then {
-         fileName ? {
-            fn := tab(find("(PF):"))
-            move(5)
-            projName := tab(0)
+         fileName:= (ev.get_source()).label
+         if find("(PF)", fileName) then {
+            fileName ? {
+               fn := tab(find("(PF):"))
+               move(5)
+               projName := tab(0)
+               }
+            fileName := fn
+            sdp_flag := 1
             }
-         fileName := fn
-         sdp_flag := 1
+         world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, sdp_flag)
          }
-      world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, sdp_flag)
+       else write_to_chat_win("Select a user to invite")
    end
    #
    # The user leaves the IDE session
@@ -644,14 +656,16 @@ $endif
       local sigNode, sigName, removedUser
 
       sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-      sigName := sigNode.get_parent_node()
-      sigName := sigName.get_label()
-      removedUser := trim(sigNode.get_label(), " ", 0)
+      if \sigNode then {
+         sigName := sigNode.get_parent_node()
+         sigName := sigName.get_label()
+         removedUser := trim(sigNode.get_label(), " ", 0)
 
-      session.Write("\\userRemove "||removedUser||" "||sigName||" "||
-                    world.nsh_dialog.user_me)
-      world.nsh_dialog.groups_tree.expand()
-      world.nsh_dialog.groups_tree.tree_structure_changed()
+         session.Write("\\userRemove "||removedUser||" "||sigName||" "||
+            world.nsh_dialog.user_me)
+         world.nsh_dialog.groups_tree.expand()
+         world.nsh_dialog.groups_tree.tree_structure_changed()
+         }
    end
    #
    # Sends a message to all group members
@@ -715,9 +729,12 @@ $endif
       local sigNode, sigName
 
       sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-      sigName := sigNode.get_label()
-      session.Write("\\groupRemove "|| sigName||" "||world.nsh_dialog.user_me)
-      world.nsh_dialog.groups_tree.tree_structure_changed()
+      if \sigNode then {
+         sigName := sigNode.get_label()
+         session.Write("\\groupRemove "|| sigName||" "||
+            world.nsh_dialog.user_me)
+         world.nsh_dialog.groups_tree.tree_structure_changed()
+         }
    end
    #
    # On join group
