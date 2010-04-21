@@ -264,9 +264,11 @@ class Server(listen_UDP_sock,
 	 #
 	 every pinv := !(new_user.pending_inv_table) do{
 	    message := "\\ADDPending " || pinv.pid || ", " || pinv.uname ||
-	    		", " || pinv.psubject || ", " || pinv.ppriority ||
-	    		", " || pinv.pdate || ", " || pinv.pcomment
-	    driver.pending_output ||:= message || "\n"
+	    	       ", " || pinv.psubject || ", " || pinv.ppriority ||
+	    	       ", " || pinv.pdate || ", " || pinv.pcomment
+            #if /find("IDE Session" | "IDE: Take Turn" | 
+            #         "Forwad IDE Session", pinv.psubject) then
+	       driver.pending_output ||:= message || "\n"
 	    }
 	 #
 	 # Tell the user about all registered users
@@ -653,13 +655,16 @@ class Server(listen_UDP_sock,
                      }
                   write(f, "User: ", userID, "     Date/Time: ", &dateline)
                   write(f, "==================================================")
-                  pcontents ? {
-                     while not (pos(0)) do {
-                        line := tab(find("$$"))
-                        move(2)
-                        write(f, line)
+                  if who_is_allowed === "ALL" then {
+                     pcontents ? {
+                        while not (pos(0)) do {
+                           line := tab(find("$$"))
+                           move(2)
+                           write(f, line)
+                           }
                         }
                      }
+                  else write(f, pcontents)
                   close(f)
                   }
                ## Check this later
@@ -2967,7 +2972,7 @@ write("projTooltip flag      ", image(flag))
          allfeedslst ||:=  feed_lbl[1:-4]|| "["
 
          if log1 := open(NEWSFEED_GLOBALPATH||PS||feed_lbl,"r") then {
-            while line := read(log1) do {
+            while \(line := read(log1)) do {
                line2 := read(log1)
                if \find("Replied >>>>", line) then {
                   if *line2 >= 30 then
@@ -5775,15 +5780,51 @@ $endif
 
 	    if IDECounter>0 then {
 	       Delete_User_From_IDE(user_to_go.name,net)
-	       #if user logged out it will be deleted from all sessions, also if it is the owner it's entry from the table has to be removed
-	    }
+	       #if user logged out it will be deleted from all sessions, 
+               #also if it is the owner it's entry from the table has to be removed
+	       }
 
 	    message := " " || user_to_go.name # delete remote copies of Xuser avatars
 	    sendtoMany( net, message, "delavatar", 1)
 
 	    if /noconfirmflag then {
-	       sendtoOne(net, "You have logged out!", "logout", net)
-	       writes(net, Tsocket_drivers[net].pending_output)
+$ifdef forlater
+      plst := []
+      indxlst := []
+write("0----------------> ", image(user_to_go.name))
+      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
+         "pending_inv.log", "r") then{
+         i := 1
+         while l := read(f) do {
+write("1----------------> ", iamge(l))
+            if find("IDE Session" | "IDE: Take Turn" | 
+               "Forwad IDE Session" , l) then put(indxlst, i)
+            put(plst, l)
+            i +:= 1
+            }
+         close(f)
+         }
+      else
+         write("can't create pending_inv.log")
+
+      i := 1
+      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
+         "pending_inv.log", "w") then{
+         every l := !plst do {
+            every k := 1 to *indxlst do {
+            if i ~== ((indxlst[k]-1) | (indxlst[k]) |
+               (indxlst[k]+1) | (indxlst[k]+2)) then {
+               write(f, l)
+write("2-----------------> ", image(l))
+               }
+               }
+            i +:= 1
+            }
+         close(f)
+         }
+$endif
+            sendtoOne(net, "You have logged out!", "logout", net)
+	    writes(net, Tsocket_drivers[net].pending_output)
 	    }
 	 }
       } # \user.to_go
@@ -5976,7 +6017,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.50 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.51 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

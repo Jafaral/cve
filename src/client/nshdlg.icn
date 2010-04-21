@@ -15,10 +15,9 @@ $include "../defaults.icn"
 
 global idesession,ide, maxtime, projectCreated,
        projectOpened, fileOpened, view, mynsh, projMenu, hostuser,
-       onlineusers_lst, showonline_checked, is_standalone, selected_user,
-       selected_group, ici_groups, ici_newsfeed, new3dTab, initpath,
-       onlineusers_num, 
-       allusers_num, groups_num, interestgroups_num,
+       onlineusers_lst, onlineusers_set, showonline_checked, is_standalone, 
+       selected_user, selected_group, ici_groups, ici_newsfeed, new3dTab, 
+       initpath, onlineusers_num, allusers_num, groups_num, interestgroups_num,
        ici_pendings, ici_profile, fwrddlg, newsfeed, pendings_tbl, n_username,
        selectedProjFileID, project_access_time, file_access_time,
        projActivitylst, memberActivitylst, sessionActivitylst, projMembersSet,
@@ -324,6 +323,7 @@ end
       groups_num := 0  # number of all available groups
       interestgroups_num := 0  # number of all SIGs
       onlineusers_lst := []
+      onlineusers_set := set()
       allprojlst := []
       avatar_status_ticker := Ticker()
    end
@@ -1098,9 +1098,9 @@ end
                              " "||file_name||" "||slave||" "||\sdp_flag) 
                session.Write("\\tell "||user || 
                              " is accepted to start the collaborative IDE")
-               #session.Write("\\addFeed "||user_me||
-               #   " is started a collaborative editing session with "||
-               #   hostuser||"."||"@@"||0||" "||"Session:"||file_name)
+               session.Write("\\addFeed "||user_me||
+                  " is started a collaborative editing session with "||
+                  hostuser||"."||"@@"||0||" "||"Session:"||file_name)
                session.Write("\\writeToWall "||user_me||
                   " is started a collaborative editing session with  "||
                   hostuser||".")
@@ -1882,7 +1882,10 @@ $endif
                node.set_bmps([editorimgs("online"),
                               editorimgs("online"),
                               editorimgs("online")])
-            put(onlineusers_lst, userid)
+            if \ustat ~== "Offline" then {
+               put(onlineusers_lst, userid)
+               insert(onlineusers_set, userid)
+               }
             r.add(node)
          }
       users_tree.expand()
