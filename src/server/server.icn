@@ -641,29 +641,15 @@ class Server(listen_UDP_sock,
                   feed_lbl := trim(pcontents[1:30], "$", 0)
                else feed_lbl := trim(pcontents, "$", 0)
 
-#               if who_is_allowed == ("Group" | "Project" |
-#                  "Session") then {
-#                  feed_lbl := userID || " " || feed_lbl
-#                  }
-
+               if who_is_allowed ~== "ALL" then
+                  feed_lbl := userID || " " || feed_lbl
 
                if \flag = 0 then {
-                  if who_is_allowed === "ALL" then {
-                     f := open(NEWSFEED_GLOBALPATH||PS||
-                        feed_lbl||"<"||who_is_allowed||">.log", "w") | {
-                        write("can not add feed")
-                        fail
-                        }
+                  f := open(NEWSFEED_GLOBALPATH||PS||
+                     feed_lbl||"<"||who_is_allowed||">.log", "w") | {
+                     write("can not add feed")
+                     fail
                      }
-                  else {
-                     f := open(NEWSFEED_GLOBALPATH||PS||
-                        userID||" "||feed_lbl||"<"||who_is_allowed||
-                        ">.log", "w") | {
-                        write("can not add feed")
-                        fail
-                        }
-                     }
-
                   write(f, "User: ", userID, "     Date/Time: ", &dateline)
                   write(f, "==================================================")
                   if who_is_allowed === "ALL" then {
@@ -675,7 +661,7 @@ class Server(listen_UDP_sock,
                            }
                         }
                      }
-                  else write(f, pcontents)
+                  else write(f, userID || " " ||pcontents)
                   close(f)
                   }
                ## Check this later
@@ -6028,7 +6014,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.52 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.53 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
