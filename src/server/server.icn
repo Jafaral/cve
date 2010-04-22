@@ -648,11 +648,22 @@ class Server(listen_UDP_sock,
 
 
                if \flag = 0 then {
-                  f := open(NEWSFEED_GLOBALPATH||PS||
-                     feed_lbl||"<"||who_is_allowed||">.log", "w") | {
-                     write("can not add feed")
-                     fail
+                  if who_is_allowed === "ALL" then {
+                     f := open(NEWSFEED_GLOBALPATH||PS||
+                        feed_lbl||"<"||who_is_allowed||">.log", "w") | {
+                        write("can not add feed")
+                        fail
+                        }
                      }
+                  else {
+                     f := open(NEWSFEED_GLOBALPATH||PS||
+                        userID||" "||feed_lbl||"<"||who_is_allowed||
+                        ">.log", "w") | {
+                        write("can not add feed")
+                        fail
+                        }
+                     }
+
                   write(f, "User: ", userID, "     Date/Time: ", &dateline)
                   write(f, "==================================================")
                   if who_is_allowed === "ALL" then {
@@ -6017,7 +6028,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.51 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.52 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
