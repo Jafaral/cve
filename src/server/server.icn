@@ -266,8 +266,6 @@ class Server(listen_UDP_sock,
 	    message := "\\ADDPending " || pinv.pid || ", " || pinv.uname ||
 	    	       ", " || pinv.psubject || ", " || pinv.ppriority ||
 	    	       ", " || pinv.pdate || ", " || pinv.pcomment
-            #if /find("IDE Session" | "IDE: Take Turn" | 
-            #         "Forwad IDE Session", pinv.psubject) then
 	       driver.pending_output ||:= message || "\n"
 	    }
 	 #
@@ -3418,25 +3416,40 @@ write("projTooltip flag      ", image(flag))
 ##
 ##
    method new_pending_invitation(sock_from, pinv, sock_to)
-      local f, data, uname
+      local f, data, uname, invitation_found := 0
 
-      data := pinv.pid || ", " ||
-      	      pinv.uname || ", " ||
-              pinv.psubject || ", " ||
-              pinv.ppriority || ", " ||
-              pinv.pdate
-      sendtoOne(sock_to, data ||", " || pinv.pcomment,"ADDPending",sock_from)
       uname := Tsocket_drivers[sock_to].user.name
       if f := open(USER_GLOBALPATH||PS||uname||PS||
-         "pending_inv.log", "a") then{
-         write(f, "INVPENDING_BEGIN")
-         write(f, data)
-         write(f, pinv.pcomment)
-         write(f, "INVPENDING_END")
+         "pending_inv.log", "r") then{
+         while l := read(f) do {
+            if find(pinv.uname||", "||pinv.psubject, l) then {
+               l := read(f)
+               if find(pinv.pcomment, l) then {
+                  invitation_found := 1
+                  }
+               }
+            }
          close(f)
          }
-      else
-         write("can't create pending_inv.log for user:", pinv.uname)
+      if invitation_found == 0 then {
+         data := pinv.pid || ", " ||
+            pinv.uname || ", " ||
+            pinv.psubject || ", " ||
+            pinv.ppriority || ", " ||
+            pinv.pdate
+         sendtoOne(sock_to, data ||", " || pinv.pcomment,"ADDPending",sock_from)
+
+         if f := open(USER_GLOBALPATH||PS||uname||PS||
+            "pending_inv.log", "a") then{
+            write(f, "INVPENDING_BEGIN")
+            write(f, data)
+            write(f, pinv.pcomment)
+            write(f, "INVPENDING_END")
+            close(f)
+            }
+         else
+            write("can't create pending_inv.log for user:", pinv.uname)
+         }
    end
 
    method fwd_pending_invitation(sock_from, mybuffer)
@@ -5785,41 +5798,7 @@ $endif
 	    sendtoMany( net, message, "delavatar", 1)
 
 	    if /noconfirmflag then {
-$ifdef forlater
-      plst := []
-      indxlst := []
-write("0----------------> ", image(user_to_go.name))
-      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
-         "pending_inv.log", "r") then{
-         i := 1
-         while l := read(f) do {
-write("1----------------> ", iamge(l))
-            if find("IDE Session" | "IDE: Take Turn" | 
-               "Forwad IDE Session" , l) then put(indxlst, i)
-            put(plst, l)
-            i +:= 1
-            }
-         close(f)
-         }
-      else
-         write("can't create pending_inv.log")
 
-      i := 1
-      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
-         "pending_inv.log", "w") then{
-         every l := !plst do {
-            every k := 1 to *indxlst do {
-            if i ~== ((indxlst[k]-1) | (indxlst[k]) |
-               (indxlst[k]+1) | (indxlst[k]+2)) then {
-               write(f, l)
-write("2-----------------> ", image(l))
-               }
-               }
-            i +:= 1
-            }
-         close(f)
-         }
-$endif
             sendtoOne(net, "You have logged out!", "logout", net)
 	    writes(net, Tsocket_drivers[net].pending_output)
 	    }
@@ -5841,7 +5820,48 @@ $endif
 
       close( net )
 
-      logHandler.logit("removeUser(): Deleted " || (if \user_to_go then user_to_go.name else image(net)))
+      llst := []
+      plst := []
+      indxlst := []
+      indxset := set()
+
+      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
+         "pending_inv.log", "r") then{
+         while l := read(f) do
+            put(llst, l)
+         close(f)
+         }
+
+      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
+         "pending_inv.log", "r") then{
+         i := 1
+         while l := read(f) do {
+            if (i % 4) == 2 then {
+               if not find("IDE Session"| "IDE: Take Turn" | 
+                  "Forwad IDE Session", l) then {
+               put(plst, llst[i-1])
+               put(plst, llst[i])
+               put(plst, llst[i+1])
+               put(plst, llst[i+2])
+
+                  put(indxlst, i)
+                  }
+               }
+            i +:= 1
+            }
+         close(f)
+         }
+      else write("can't create pending_inv.log")
+
+      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
+         "pending_inv.log", "w") then{
+         every k := 1 to *plst do 
+            write(f, plst[k])
+         close(f)
+         }
+
+      logHandler.logit("removeUser(): Deleted " || 
+         (if \user_to_go then user_to_go.name else image(net)))
       net := &null
 
       Status()
@@ -6014,7 +6034,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.53 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.54 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
