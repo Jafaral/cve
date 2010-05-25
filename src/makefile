@@ -2,13 +2,16 @@
 # CVE src makefile
 #
 
-include ../makedefs
+include ../../makedefs
 
 SRCU= utilities.u SceneGraph.u services.u fileTransfer.u logger.u \
 	commands.u portHandler.u cmdhelp.u version.u groups.u pendingsdlg.u \
-	forwarddlg.u
+	forwarddlg.u defaults.u
 
 all: $(SRCU)
+
+defaults.u: defaults.icn
+	$(UC) -c -u defaults
 
 utilities.u: utilities.icn
 	$(UC) -c -u utilities
@@ -47,4 +50,4 @@ forwarddlg.u: forwarddlg.icn
 	$(UC) -c -u forwarddlg
 
 clean:
-	$(DEL) $(SRCU) uniclass.*
+	$(DEL) $(SRCU) uniclass.* *~
