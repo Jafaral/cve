@@ -29,7 +29,8 @@ global targs,browser,
    tab_label,filedirectory,
    EditBox,fileCompiled, overwrite, url_field,
    lst, dlst, web_mode, commands_file, ide,
-   file_contents, pty, debugger, MsgBox1, dfound, dcounter
+   file_contents, pty, debugger, MsgBox1, dfound, dcounter,
+   session_menu_btn, invite_menu_btn
 
 #
 # Class IDE
@@ -207,7 +208,25 @@ class IDE (events,
    end
    
    method on_share_btn(ev)
-      ici_groups.on_invite_to_existing_ide_session(ev)
+      local fileName, userID, userNode, sdp_flag := 0, fn, projName
+
+      userID := (ev.get_source()).label
+      fileName := (view.VCSC_tab.get_which_one()).label
+
+      if \userID then {
+         if find("(PF)", fileName) then {
+            fileName ? {
+               fn := tab(find("(PF):"))
+               move(5)
+               projName := tab(0)
+               }
+            fileName := fn
+            sdp_flag := 1
+            }
+
+         world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, sdp_flag, 0)
+         }
+       else world.nsh_dialog.write_to_chat_win("Select a user to invite")
    end
    
    method on_take_turn_btn(ev)
@@ -400,7 +419,8 @@ class IDE (events,
   #
   method Toolbar(tab_item_new)
      local save_btn, saveas_btn, makeexe_btn, run_btn
-     local viewfilesmsgs_btn, viewall_btn, viewfiles_btn
+     local viewfilesmsgs_btn, viewall_btn, viewfiles_btn, avat
+     local m_sep_1
 
      htoolbar := Panel()
      htoolbar.set_pos("2", "1%")
@@ -582,35 +602,16 @@ class IDE (events,
      run_btn.set_img("18,c1,~~~~~~~~~~~~~~~~~~~3333333333333333~SS444444444444430~S+SJJJJJJJJJJJJ30~S++SJJJJJ60606030~S+*+S333333333330~S+**+S66666666630~S+***+S6666666630~S+****+S666666630~SF*G*G*FS66666630~S+G*G*G+S66666630~SF*G*GFS666666630~SFGGGFS6666666630~SFGGFS66666666630~SFGFS666666666630~SFFS3333333333330~SFS00000000000000~SS~~~~~~~~~~~~~~~~")
      htoolbar.add(run_btn)
 
-     share_btn := IconButton()
-     share_btn.set_pos("87.5%", "5%")
-     share_btn.set_size("4.5%", "90%")
-     share_btn.set_draw_border()
-     share_btn.set_tooltip("Share")
-     share_btn.connect(self, "on_share_btn", ACTION_EVENT)
-     share_btn.clear_toggles()
-     share_btn.set_img("18,c1,_
-666666;+;++6666666_
-666666;6666+666666_
-666666*5Rf+;666666_
-666666;+S*6+666666_
-666666+6;66+666666_
-666666ST:RTR666666_
-666666666666666666_
-666ff666;f666ff666_
-66eFS;6+FS+6+FS;66_
-66+SF66S;+,6+SF666_
-66,++66+66f66++,66_
-66SRRS6;ffR6SRRS66_
-6;SSSS6:SS6`SSSS66_
-65R/RR`65665R/RR;6_
-66;;`;66;666;;`;66_
-665;5;6,5;665;5;66_
-66;6,66666;6;6,666_
-6666`66`666666`666_
-")
-     share_btn.set_label("Share")
-     htoolbar.add(share_btn)
+
+     session_menu_btn := MenuButton()
+     session_menu_btn.set_pos("80.5%", "5%")
+     session_menu_btn.set_size("77", "90%")
+     invite_menu_btn := Menu()
+     invite_menu_btn.set_label("Share")
+     on_invite_session_menu_btn()
+     # session_menu_btn.connect(self, "on_add_experts_menu_items", MOUSE_PRESS_EVENT)
+     session_menu_btn.set_menu(invite_menu_btn)
+     htoolbar.add(session_menu_btn)
 
      taketurn_btn := IconButton()
      taketurn_btn.set_pos("91.5%", "5%")
@@ -647,7 +648,7 @@ class IDE (events,
      leave_session_btn.set_size("4.5%", "90%")
      leave_session_btn.set_draw_border()
      leave_session_btn.set_tooltip("Leave Session")
-     leave_session_btn.connect(self, "on_leave_session_btn", ACTION_EVENT)
+     leave_session_btn.connect(self, "on_leave_session_btn", MOUSE_PRESS_EVENT)
      leave_session_btn.clear_toggles()
      leave_session_btn.set_img("18,c1,_
 666666669ddccccQ||_
@@ -679,7 +680,84 @@ OaaaBaAOcqi9ehiiI3_
      new_btn.clear_accepts_focus()
      open_btn.clear_accepts_focus()
   end
+  #
+  #
+  #
+  method on_invite_session_menu_btn()
+     available_header_lbl := TextMenuItem()
+     available_header_lbl.set_label("~~Available~~")
+     invite_menu_btn.add(available_header_lbl)
 
+     m_sep_1 := MenuSeparator()
+     m_sep_1.set_is_shaded()
+     invite_menu_btn.add(m_sep_1)
+
+     every userID := key(world.all_registered_users) do {
+        if \(avat := world.get_avatar(userID)) then
+           ustat := avat.get_activity_status()
+        else ustat := "Offline"
+        if \ustat == ("Online" | "Away" | "Busy") then {
+        if userID ~== world.nsh_dialog.user_me then {
+           invited_user_lbl := TextMenuItem()
+           invited_user_lbl.set_label(userID)
+           invited_user_lbl.connect(self, 
+              "on_share_btn", ACTION_EVENT)
+           invite_menu_btn.add(invited_user_lbl)
+           }
+           }
+        }
+     m_sep_2 := MenuSeparator()
+     m_sep_2.set_is_shaded()
+     invite_menu_btn.add(m_sep_2)
+
+     expert_header_lbl := TextMenuItem()
+     expert_header_lbl.set_label("~~Experts~~")
+     invite_menu_btn.add(expert_header_lbl)
+
+     m_sep_3 := MenuSeparator()
+     m_sep_3.set_is_shaded()
+     invite_menu_btn.add(m_sep_3)
+  end
+  #
+  #
+  #
+  method on_add_experts_menu_items()
+     if *expertsList > 0 then {
+        every userID := !expertsList do {
+
+           if userID ~== world.nsh_dialog.user_me then {
+              expert_user_lbl := TextMenuItem()
+              expert_user_lbl.set_label(userID)
+              expert_user_lbl.connect(self, 
+                 "on_share_btn", ACTION_EVENT)
+              invite_menu_btn.add(expert_user_lbl)
+              }
+           }
+        }
+  end
+  #
+  #
+  #
+  method on_invited_user_lbl(ev)
+
+  end
+  #
+  #
+  #
+  method create_experts_list(openedFile)
+     if find(".icn", openedFile) then
+        expert_in := "Unicon"
+     else if find(".java", openedFile) then
+        expert_in := "Java"
+     else if find(".c", openedFile) then {
+        expert_in := "C"
+        if find(".cpp", openedFile) then
+           expert_in := "C++"
+        }
+     session.Write("\\getExpertsList "||world.nsh_dialog.user_me||
+        " "||expert_in)
+
+  end
   #
   #  Open File Menu Item Method
   #
@@ -698,6 +776,7 @@ OaaaBaAOcqi9ehiiI3_
            filename := WinOpenDialog(&window, "Open File ...", "", 50) | fail
         $endif
         }
+     create_experts_list(filename)
 
      if /filename | filename=="" | filename[-1]==("\\"|"/") then {
         view.write_to_chat_win("Enter File Name")
