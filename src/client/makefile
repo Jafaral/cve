@@ -18,15 +18,15 @@ UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	version.u mapimage.u penguin.u dog.u \
 	questdlg.u  questinvitationdlg.u datopen.u \
-	../groups.u ../pendingsdlg.u ../forwarddlg.u projects.u newsfeed.u \
+	../common/groups.u ../common/pendingsdlg.u ../common/forwarddlg.u projects.u newsfeed.u \
         profile.u
 
 #
 # SHARED are the .u files shared between client and server
 #
-SHARED=	../SceneGraph.u ../utilities.u ../services.u ../fileTransfer.u \
-	../logger.u ../commands.u ../portHandler.u ../cmdhelp.u ../groups.u \
-	../pendingsdlg.u ../forwarddlg.u
+SHARED=	../common/SceneGraph.u ../common/utilities.u ../common/services.u ../common/fileTransfer.u \
+	../common/logger.u ../common/commands.u ../common/portHandler.u ../common/cmdhelp.u ../common/groups.u \
+	../common/pendingsdlg.u ../common/forwarddlg.u
 
 #
 # IDE are the .u files that make up the CVE IDE
@@ -56,8 +56,8 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
 	cSceneGr.icn dispatch.icn subwin3d.icn ../SceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
-	CourseTabItem.icn questdlg.icn questinvitationdlg.icn ../groups.icn \
-	../pendingsdlg.icn ../forwarddlg.icn projects.icn newsfeed.icn profile.icn
+	CourseTabItem.icn questdlg.icn questinvitationdlg.icn ../common/groups.icn \
+	../common/pendingsdlg.icn ../common/forwarddlg.icn projects.icn newsfeed.icn profile.icn
 
 #
 # List of targets to build, starting with library directories.
@@ -70,7 +70,7 @@ $(SHARED): shared
 # Directory targets. Recursively call make in the other directories.
 #
 shared:
-	cd .. && make
+	cd ../common && make
 
 model: 
 	cd ../model && make
@@ -88,8 +88,8 @@ nsh.cmd: $(UFILES) $(MODEL) $(IDE) $(SHARED)
 	$(UC) -Z -G -o nsh.cmd  $(UFILES) $(MODEL) $(IDE) $(SHARED) ../npc/quest.u
 	$(COPY) nsh.cmd ../../bin
 
-cve: cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
-	$(UC) -G cve.u logindlg.u amaker.u ../commands.u ../logger.u ../fileTransfer.u ../portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
+cve: cve.u logindlg.u amaker.u ../common/commands.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
+	$(UC) -G cve.u logindlg.u amaker.u ../common/commands.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
 	-$(COPY) cve$(EXE) ../../bin
 
 #
@@ -155,7 +155,7 @@ questdlg.u: questdlg.icn
 	$(UC) -c -u questdlg
 
 # $include's ../defaults
-nsh-world.u: nsh-world.icn ../defaults.icn 
+nsh-world.u: nsh-world.icn ../common/defaults.icn 
 	$(UC) -c -u nsh-world
 
 nsh.u: nsh.icn
@@ -165,8 +165,8 @@ dehtml.u: dehtml.icn
 	$(UC) -c -u dehtml
 
 # client Scene Graph inherits from ../SceneGraph
-cSceneGr.u: cSceneGr.icn ../SceneGraph.u
-	IPATH=.. $(UC) -c -u cSceneGr
+cSceneGr.u: cSceneGr.icn ../common/SceneGraph.u
+	IPATH=../common $(UC) -c -u cSceneGr
 
 dog.u: dog.icn 
 	$(UC) -c -u dog
@@ -186,8 +186,8 @@ newsfeed.u: newsfeed.icn
 amaker.u: amaker.icn
 	unicon -c amaker
 
-version.u: ../version.icn
-	$(UC) -c -u ../version
+version.u: ../common/version.icn
+	$(UC) -c -u ../common/version
 
 #
 # Utility targets.
@@ -197,7 +197,7 @@ zip:
 	zip cve-client.zip $(SRC) makefile cve.icn
 
 clean:
-	$(DEL) $(UFILES) nsh.cmd uniclass.dir uniclass.pag ../../bin/nsh.cmd ../uniclass.dir ../uniclass.pag cve cve.u logindlg.u amaker.u portHandler.u Moodle.u CourseTabItem.u  ProjectMenubar.u
+	$(DEL) $(UFILES) nsh.cmd uniclass.dir uniclass.pag ../../bin/nsh.cmd ../uniclass.dir ../uniclass.pag cve cve.u logindlg.u amaker.u portHandler.u Moodle.u CourseTabItem.u  ProjectMenubar.u *~
 	cd ../model && make clean
 
 #amaker.cmd:

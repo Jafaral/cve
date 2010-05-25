@@ -12,7 +12,7 @@ UFILES= server.u group.u user.u general.u \
 	sessionmc.u sessionConn.u cved.u sSceneGr.u \
 	AgentHandler.u
 
-SHARED=	../SceneGraph.u ../utilities.u ../services.u ../fileTransfer.u ../logger.u ../commands.u ../portHandler.u ../version.u ../cmdhelp.u ../groups.u
+SHARED=	../common/SceneGraph.u ../common/utilities.u ../common/services.u ../common/fileTransfer.u ../common/logger.u ../common/commands.u ../common/portHandler.u ../common/version.u ../common/cmdhelp.u ../common/groups.u ../common/defaults.u
 
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
@@ -34,17 +34,17 @@ all: account_admin create_db cved watchdog
 $(SHARED): shared
 
 shared:
-	cd .. && make
+	cd ../common && make
 
 model: 
 	cd ../model && make
 
-account_admin: shared account_admin.icn ../defaults.icn
-	$(UC) account_admin.icn ../commands.u
+account_admin: shared account_admin.icn ../common/defaults.icn
+	$(UC) account_admin.icn ../common/commands.u
 	$(COPY) account_admin$(EXE) ../../bin
 
 watchdog: shared watchdog.icn
-	$(UC) watchdog.icn ../commands.u ../logger.u
+	$(UC) watchdog.icn ../common/commands.u ../common/logger.u
 	$(COPY) watchdog$(EXE) ../../bin
 
 create_db: create_db.icn general.u
@@ -76,10 +76,10 @@ cved.u: cved.icn
 StateHandler.u: StateHandler.icn
 	$(UC) -c -u StateHandler
 
-sSceneGr.u: sSceneGr.icn ../SceneGraph.u
+sSceneGr.u: sSceneGr.icn ../common/SceneGraph.u
 	IPATH=.. $(UC) -c -u sSceneGr
 
-../SceneGraph.u: ../SceneGraph.icn
+../SceneGraph.u: ../common/SceneGraph.icn
 	cd .. && make
 
 AgentHandler.u: AgentHandler.icn

@@ -22,6 +22,7 @@ SOBJ=unicrond.u user.u
 all: subdirs
 
 subdirs:
+	cd src/common && make
 	cd src/model && make
 	cd src/ide && make
 	cd src/npc && make
@@ -34,7 +35,7 @@ makedefs:
 zip:
 	-$(DEL) cve.zip
 	zip cve.zip  makefile configure README makedefs.in
-	zip cve.zip  src/*.icn src/makefile src/*/*.icn src/*/makefile
+	zip cve.zip  src/common/*.icn src/common/makefile src/*/*.icn src/*/makefile
 	zip -r cve.zip src/server/service
 	zip -r cve.zip dat
 	-zip cve.zip  bin/plink.exe bin/nsh$(EXE)
@@ -47,7 +48,7 @@ unibook: unidoc
 	unibook
 
 clean:
-	cd src && make clean
+	cd src/common && make clean
 	cd src/model && make clean
 	cd src/npc && make clean
 	cd src/client && make clean
