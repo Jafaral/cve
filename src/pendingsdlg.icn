@@ -27,7 +27,6 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    method init_dialog()
       local pinv2, avat, gui_pinv
       recordinfo_lbl.set_wrap_mode(25)
-
       pendings_tbl := []
       gui_pendings_tbl := []
 
@@ -46,8 +45,12 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          gui_pinv.uname := pinv2.uname
          gui_pinv.psubject := pinv2.psubject
          gui_pinv.pdate := pinv2.pdate
+         if \(avat := world.get_avatar(pinv.uname)) then {
+            pinv2.pstatus := avat.get_activity_status()
+            }
          gui_pinv.pstatus := pinv2.pstatus
-         put(gui_pendings_tbl, gui_pinv)
+         #if gui_pinv.pstatus === "Online" then
+            put(gui_pendings_tbl, gui_pinv)
 	 }
       pending_activity_tbl.set_contents(gui_pendings_tbl)
       activity_pid.set_column_width(0)
@@ -106,17 +109,68 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   session.Write("\\tell "||pendings_tbl[index][2]||" "||
                   view.user_me||" has accepted to forward the session invitation")
                   }
-               }
-            else if pendings_tbl[index][3] == "Group Invitation" then
+               } 
+            else if pendings_tbl[index][3] == "Group Invitation" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (pendings_tbl[index][6]) ? {
+                     sigType := tab(find(":"))
+                     move(1)
+                     sigName := tab(0)
+                     }
+                  sigOwner := pendings_tbl[index][2]
+                  myargs := userID||" "||sigName||" "||sigOwner
+                  }
                ici_groups.Invite_to_join_group(myargs, flag)
-            else if pendings_tbl[index][3] == "Project Invitation" then
+               }
+            else if pendings_tbl[index][3] == "Project Invitation" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (pendings_tbl[index][6]) ? {
+                     projType := tab(find(":"))
+                     move(1)
+                     projName := tab(0)
+                     }
+                  projOwner := pendings_tbl[index][2]
+                  myargs := userID||" "||projName||" "||projOwner||" "||projOwner
+                  }
+
                projectdlg.Invite_to_join_project(myargs, flag)
-            else if pendings_tbl[index][3] == "Friendship Request" then
+               }
+            else if pendings_tbl[index][3] == "Friendship Request" then {
+               if /myargs then {
+                  userID := view.user_me
+                  hostuser := pendings_tbl[index][2]
+                  myargs := userID||" "||hostuser
+                  }
                ici_groups.addFriend_invitation(myargs, flag)
-            else if pendings_tbl[index][3] == "Join Group" then
+               }
+            else if pendings_tbl[index][3] == "Join Group" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (pendings_tbl[index][6]) ? {
+                     sigType := tab(find(":"))
+                     move(1)
+                     sigName := tab(0)
+                     }
+                  sigOwner := pendings_tbl[index][2]
+                  myargs := userID||" "||sigName||" "||sigOwner
+                  }
                ici_groups.accept_group_join_request(myargs)
-            else if pendings_tbl[index][3] == "Join Project" then
+               }
+            else if pendings_tbl[index][3] == "Join Project" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (pendings_tbl[index][6]) ? {
+                     projType := tab(find(":"))
+                     move(1)
+                     projName := tab(0)
+                     }
+                  projOwner := pendings_tbl[index][2]
+                  myargs := userID||" "||projName||" "||projOwner
+                  }
                projectdlg.accept_project_join_request(myargs)
+               }
 
             }
          "Ignore" : {
@@ -136,30 +190,80 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   "the session invitation")
                   }
                }
-            else if pendings_tbl[index][3] == "Group Invitation" then
+            else if pendings_tbl[index][3] == "Group Invitation" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (pendings_tbl[index][6]) ? {
+                     sigType := tab(find(":"))
+                     move(1)
+                     sigName := tab(0)
+                     }
+                  sigOwner := pendings_tbl[index][2]
+                  myargs := userID||" "||sigName||" "||sigOwner
+                  }
                ici_groups.Invite_to_join_group(myargs, flag)
-            else if pendings_tbl[index][3] == "Project Invitation" then
+               }
+            else if pendings_tbl[index][3] == "Project Invitation" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (pendings_tbl[index][6]) ? {
+                     projType := tab(find(":"))
+                     move(1)
+                     projName := tab(0)
+                     }
+                  projOwner := pendings_tbl[index][2]
+                  myargs := userID||" "||projName||" "||projOwner||" "||projOwner
+                  }
                projectdlg.Invite_to_join_project(myargs, flag)
-            else if pendings_tbl[index][3] == "Friendship Request" then
+               }
+            else if pendings_tbl[index][3] == "Friendship Request" then {
+               if /myargs then {
+                  userID := view.user_me
+                  hostuser := pendings_tbl[index][2]
+                  myargs := userID||" "||hostuser
+                  }
                ici_groups.addFriend_invitation(myargs, flag)
+               }
             else if pendings_tbl[index][3] == "Join Group" then {
-               args ? {
-                  userID := tab(find(" "))
-                  move(1)
-                  sigName := tab(find(" "))
-                  move(1)
-                  sigOwner:= tab(0)
+               if /myargs then {
+                  userID := view.user_me
+                  (pendings_tbl[index][6]) ? {
+                     sigType := tab(find(":"))
+                     move(1)
+                     sigName := tab(0)
+                     }
+                  sigOwner := pendings_tbl[index][2]
+                  }
+               else {
+                  myargs ? {
+                     userID := tab(find(" "))
+                     move(1)
+                     sigName := tab(find(" "))
+                     move(1)
+                     sigOwner:= tab(0)
+                     }
                   }
                session.Write("\\tell "||sigOwner ||
                   " is rejected your request to join group "||sigName)
                }
             else if pendings_tbl[index][3] == "Join Project" then {
-               args ? {
-                  userID := tab(find(" "))
-                  move(1)
-                  projName := tab(find(" "))
-                  move(1)
-                  projOwner:= tab(0)
+               if /myargs then {
+                  userID := view.user_me
+                  (pendings_tbl[index][6]) ? {
+                     projType := tab(find(":"))
+                     move(1)
+                     projName := tab(0)
+                     }
+                  projOwner := pendings_tbl[index][2]
+                  }
+               else {
+                  args ? {
+                     userID := tab(find(" "))
+                     move(1)
+                     projName := tab(find(" "))
+                     move(1)
+                     projOwner:= tab(0)
+                     }
                   }
                session.Write("\\tell "||projOwner ||
                   " is rejected your request to join project "||projName)
@@ -211,12 +315,8 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
       # delete a pending invitation record
       session.Write("\\DELPending "||pendings_tbl[index][1] ||", "||
          pendings_tbl[index][2]||", "||view.user_me) 
-      every write("1        ",pendings_tbl[index][2])
       delete(world.user_inventory.pending_inv_table, pendings_tbl[index][1])
-
-      every write("2        ",pendings_tbl[index][2])
       delete(pendings_tbl, index)
-      every write("3        ",pendings_tbl[index][2])
       pending_activity_tbl.set_contents(pendings_tbl)
       view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
       self.resize()
@@ -247,35 +347,36 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    method on_pending_activity_tbl(ev)
       # selected inv. index
       index := pending_activity_tbl.get_selections()[1]
+      if \index then {
+         if \pendings_tbl[index][3] == "IDE Session" then
+            actionsList := ["Accept", "Ignore", "Forward", 
+               "Chat", "Email", "Priorities"]
+         else if \pendings_tbl[index][3] == "IDE: Take Turn" then
+            actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
+         else if \pendings_tbl[index][3] == "Forwad IDE Session" then
+            actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
+         else if \pendings_tbl[index][3] == ("Group Invitation" | 
+            "Project Invitation" | "Friendship Request" | "Join Group" |
+            "Join Project") then
+            actionsList := ["Accept", "Ignore"]
+         else if \pendings_tbl[index][3] == 
+            ("Group Message" | "Message(Email)") then
+            actionsList := ["Open", "Forward", "Reply"]
 
-      if \pendings_tbl[index][3] == "IDE Session" then
-         actionsList := ["Accept", "Ignore", "Forward", "Chat", "Email", 
-                         "Priorities"]
-      else if \pendings_tbl[index][3] == "IDE: Take Turn" then
-         actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
-      else if \pendings_tbl[index][3] == "Forwad IDE Session" then
-         actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
-      else if \pendings_tbl[index][3] == ("Group Invitation" | 
-         "Project Invitation" | "Friendship Request" | "Join Group" |
-         "Join Project") then
-         actionsList := ["Accept", "Ignore"]
-      else if \pendings_tbl[index][3] == 
-         ("Group Message" | "Message(Email)") then
-         actionsList := ["Open", "Forward", "Reply"]
-
-      actions_lst.set_selection_list(actionsList)
-      pending_activity_tbl.set_tooltip(pendings_tbl[index][1] ||"\\r"||
-         pendings_tbl[index][2] ||"\\r"||pendings_tbl[index][3] ||"\\r"||
-         pendings_tbl[index][4] ||"\\r"||pendings_tbl[index][5] ||"\\r"||
-         pendings_tbl[index][6])
-      recordinfo_lbl.set_contents(
-         ["Name: "||pendings_tbl[index][2],
-         "Subject: "||pendings_tbl[index][3],
-         "Priority: "||pendings_tbl[index][4],
-         "Age: "||pendings_tbl[index][5],
-         "Status: "||pendings_tbl[index][7],
-         "Comments: "||pendings_tbl[index][6]]
-          )
+         actions_lst.set_selection_list(actionsList)
+         pending_activity_tbl.set_tooltip(pendings_tbl[index][1] ||"\\r"||
+            pendings_tbl[index][2] ||"\\r"||pendings_tbl[index][3] ||"\\r"||
+            pendings_tbl[index][4] ||"\\r"||pendings_tbl[index][5] ||"\\r"||
+            pendings_tbl[index][6])
+         recordinfo_lbl.set_contents(
+            ["Name: "||pendings_tbl[index][2],
+            "Subject: "||pendings_tbl[index][3],
+            "Priority: "||pendings_tbl[index][4],
+            "Age: "||pendings_tbl[index][5],
+            "Status: "||pendings_tbl[index][7],
+            "Comments: "||pendings_tbl[index][6]]
+            )
+          }
    end
 
    method on_close_btn(ev)

@@ -45,7 +45,7 @@ class ICIGroups (
    method users_popup_menu()
       local tree_pop, p_menu, invite_to_ide_session,
          leave_ide_session, ide_take_turn, sep_0, sep_1, sep_2, sep_3,
-         invite_to_group, user_view_profile, add_friend,
+         invite_to_group, user_view_profile, add_friend, block_user,
          sigName, group_name, grp_name,location, grps_tree_root,
          grpSet := set(), sigNode, usrfound, invite_to_project,
          projs_tree_root, p_invited_user, projNode, projName,
@@ -116,6 +116,11 @@ class ICIGroups (
       add_friend.connect(self, "on_add_friend", ACTION_EVENT)
       p_menu.add(add_friend)
 
+      block_user := TextMenuItem()
+      block_user.set_label("Block")
+      block_user.connect(self, "on_block_user", ACTION_EVENT)
+      p_menu.add(block_user)
+
       interaction := Menu()
       interaction.set_label("Interactions")
       chat := Menu()
@@ -171,7 +176,6 @@ class ICIGroups (
          }
       p_menu.add(set_profile_permission_menu)
 
-$ifdef replaced_with_buttons
       sep_0 := MenuSeparator()
       sep_0.set_is_shaded()
       p_menu.add(sep_0)
@@ -228,7 +232,6 @@ $ifdef replaced_with_buttons
       ide_take_turn.set_label("IDE: Take Turn")
       ide_take_turn.connect(self, "on_ide_take_turn", ACTION_EVENT)
       p_menu.add(ide_take_turn)
-$endif
       world.nsh_dialog.add(tree_pop)
       tree_pop.init()
       tree_pop.resize()
@@ -236,65 +239,6 @@ $endif
       }
 
    end
-   #
-   # This popup menu allows the user to do :
-   # Invite for collaboration session, leave session,
-   # and IDE take turn
-   #
-$ifdef moved_to_nshdlg
-   method idesession_popup_menu()
-      local tree_pop, p_menu, invite_to_ide_session,
-         leave_ide_session, ide_take_turn, sep_1,
-         invite_to_group, user_view_profile, add_friend,
-         sigName, group_name, grp_name,
-         grpSet := set(), userID, ustat, view, invited_usr
-
-      tree_pop := PopupMenu()
-
-      p_menu := Menu()
-
-      tree_pop.set_menu(p_menu)
-      invite_to_ide_session := Menu()
-      invite_to_ide_session.set_label("Invite to IDE Session")
-
-      every userID := key(world.all_registered_users) do {
-         ustat := world.all_registered_users [userID]
-#         if ustat == ("online" | "away" | "busy") then {
-            if userID ~== world.nsh_dialog.user_me then {
-               invited_usr := TextMenuItem()
-               invited_usr.set_label(userID)
-               invited_user := image(invited_usr.get_label())
-               invited_usr.connect(self, "on_invite_to_existing_ide_session",
-                                   ACTION_EVENT)
-               invite_to_ide_session.add(invited_usr)
-               }
-#            }
-         }
-
-      p_menu.add(invite_to_ide_session)
-
-      leave_ide_session := TextMenuItem()
-      leave_ide_session.set_label("Leave IDE Session")
-      leave_ide_session.connect(self, "on_leave_ide_session", ACTION_EVENT)
-      p_menu.add(leave_ide_session)
-
-      ide_take_turn := TextMenuItem()
-      ide_take_turn.set_label("IDE: Take Turn")
-      ide_take_turn.connect(self, "on_ide_take_turn", ACTION_EVENT)
-      p_menu.add(ide_take_turn)
-
-      ide_activit_history := TextMenuItem()
-      ide_activit_history.set_label("Activity History")
-      ide_activit_history.connect(self, "on_ide_activit_history", ACTION_EVENT)
-      p_menu.add(ide_activit_history)
-
-      world.nsh_dialog.add(tree_pop)
-      tree_pop.init()
-      tree_pop.resize()
-      tree_pop.popup()
-   end
-$endif
-
    #
    # This popup menu allows the user to do :
    # Invite to joing group, remove user from group, send message to group,
@@ -350,9 +294,9 @@ $endif
 
       every userID := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(userID)) then {
-	    ustat := avat.get_activity_status()
+            ustat := avat.get_activity_status()
 
-#         if \ustat == ("online" | "away" | "busy") then {
+         if \ustat == ("Online" | "Away" | "Busy") then {
             if userID ~== world.nsh_dialog.user_me then {
                invited_usr := TextMenuItem()
                invited_usr.set_label(userID)
@@ -360,7 +304,7 @@ $endif
                                    ACTION_EVENT)
                invite_usr_menu.add(invited_usr)
                }
-#            }
+            }
             }
          }
 
@@ -485,8 +429,46 @@ $endif
       userNode := \(world.nsh_dialog.users_tree.object_get_selections()[1])
       if \userNode then {
          userID := \(userNode.get_label())
-         session.Write("\\addFriend "||userID||" "||
-            world.nsh_dialog.user_me)
+         session.Write("\\addFriend "||userID||" "||world.nsh_dialog.user_me)
+         }
+   end
+   #
+   # On add user to the block list
+   #
+   method on_block_user()
+      local userNode, userID
+      userNode := \(world.nsh_dialog.users_tree.object_get_selections()[1])
+      if \userNode then {
+         userID := \(userNode.get_label())
+         session.Write("\\blockUser "||userID||" "||world.nsh_dialog.user_me)
+         }
+   end
+   #
+   # On add friend invitation
+   #
+   method addFriend_invitation(args, flag)
+      local index, hostuser, newfriend, sigName
+
+      args ? {
+         newfriend := tab(find(" "))
+         move(1)
+         hostuser := tab(0)
+         }      
+
+      if flag == 1 then {
+         session.Write("\\tell "||hostuser ||" "||newfriend||
+                       " is accepted to be your friend")
+         session.Write("\\addFriendAccept "||newfriend||" "||hostuser)
+         session.Write("\\addFeed "||newfriend||
+            " and "||hostuser||" are now friends."||"@@"||0||"ALL:ALL")
+         session.Write("\\writeToWall "||newfriend||
+		    " and "||hostuser||" are now friends.")
+
+
+         }
+      else {
+         session.Write("\\tell "||hostuser ||" is rejected to join "||
+                       sigName||" group")
          }
    end
 
@@ -601,7 +583,9 @@ $endif
          sdp_flag := 1
          }
          }
-      world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, sdp_flag)
+
+      world.nsh_dialog.on_user_invitation_btn(ev, userID, 
+         fileName, sdp_flag, 1)
    end
    #
    # Invite user to join an existing collaboration session
@@ -625,7 +609,7 @@ $endif
             fileName := fn
             sdp_flag := 1
             }
-         world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, sdp_flag)
+         world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, sdp_flag, 1)
          }
        else world.nsh_dialog.write_to_chat_win("Select a user to invite")
    end
