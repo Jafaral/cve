@@ -5,7 +5,8 @@ global ici_groups, proj_tooltip_msg, session_tooltip_msg
 
 record SocketDriver(socket,
                     user,    # Associated user object, or &null if none
-                    type,    # one of "listen", "user", "admin", or "agent", or "npc"
+                    type,    # one of "listen", "user", "admin", 
+                             # "agent", or "npc"
                     pending_output, # string containing generated
                                     # output not yet sent across the
                                     # socket barrier.
@@ -118,7 +119,6 @@ class Server(listen_UDP_sock,
 
       return isP2P
    end
-
 
    method login(driver)
       local parsed, params, user_id, password
@@ -487,7 +487,7 @@ class Server(listen_UDP_sock,
          client, pinv, rec_obj, sock_to, permission, objType, profileName,
          new_member, userslst, log1, objName, objOwner, lst, removedUser,
          ustatus, Tusers, recipient, sender, msg, msgfrom, msgto, dt,
-         requested_profile_id, alluserinfo, allfriendslst, allprojectslst,
+         profile_id, alluserinfo, allfriendslst, allprojectslst,
          allgroupslst, allinterestslst, projName, profuserID, email, password,
          privacy, fout, privacy_settings, projects_privacy, groups_privacy,
          newsfeed_privacy, status_privacy, a_settings, p_settings, projOwner,
@@ -495,7 +495,16 @@ class Server(listen_UDP_sock,
          project_access_time, file_access_time, fd, fbuffer, l, removedFile,
          currentlyworkingrecords, previuoslychangedrecords, closedfileinfo,
          old_ver, allfilesstr, compare_file, with_file, diff_results_str,
-         projhost
+         projhost,
+         mpart_1, mpart_2, userID_1, userID_2, who_is_allowed, fcontents_lst,
+         feed_name, flbl, blockedUser, line2, snode, i, action, usrWall,
+         ownerColor, permissionType, fname, uId, faccess_time, time_spent, 
+         total_time_spent, user_time_tbl, max_time_spent, min_time_spent,
+         most_active_member, stime, etime, actiontype, fn, pn, log2, ma_member,
+         file_contents, experts_str, lang_name, uname, fName, lang_n, 
+         sessionName, colorfound, mc, memberColor, userName, l_no, old_userID,
+         commited_line_user_table, line_user_table, lineno, updatedlines_str,
+         clines_file, line_user_str, memberID
 
       local Tsock_user  := table() # A temporary table going from sock -> user objects
                                    # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
@@ -818,6 +827,16 @@ class Server(listen_UDP_sock,
                   sendtoOne(newfriend, newfriend||" "||userID,"addFriend", userID)
                   }
                }
+            "blockUser"      : { #add user to friends list
+               params := Cmds.SplitArgs(buffer)
+               blockedUser := params[2]
+               userID := params[3]
+               if f := open(USER_GLOBALPATH||PS||userID||PS||
+                            "blocklist.log", "a") then {
+                  write(f, blockedUser)
+                  close(f)
+                  }
+               }
             "addFriendAccept" : {
                params := Cmds.SplitArgs(buffer)
                newfriend := params[2]
@@ -958,6 +977,25 @@ class Server(listen_UDP_sock,
                      setMemberColor(objName, new_member, "red")
                      }
                   }
+write("sciAdduser .................. 1")
+               if objType === "sig" then {
+                  if objName == "cpp" then
+                     fileName := "objname.cpp"
+                  else if objName == "java" then
+                     fileName := "objname.java"
+                  else if objName == "unicon" then
+                     fileName := "objname.icn"
+write("sciAdduser .................. 2")
+                  add_expert_record(new_member, fileName)
+                  }
+               else if objType === "project" then {
+write("sciAdduser .................. 3")
+write("sciAdduser .................. ", image(fileName))
+                  fileName :=("."~==(".."~==("CVS"~==("cvs"~==(
+                     !open(PROJECT_GLOBALPATH||PS||objName||PS||"files"))))))
+                  add_expert_record(new_member, fileName)
+                  }
+
                }
             "userRemove"        : { #Remove a user
                lst := [] #  store group members
@@ -1017,15 +1055,15 @@ class Server(listen_UDP_sock,
         #############################################
             "userProfile"        : { #User Profile
                params := Cmds.SplitArgs(buffer)
-               requested_profile_id := trim(params[2], " ", 0)
+               profile_id := trim(params[2], " ", 0)
                userID :=  params[3]  # the user requested the profile
 
-               if \isAllowed(requested_profile_id, userID,
-                  getPermission(requested_profile_id, "profile"),
+               if \isAllowed(profile_id, userID,
+                  getPermission(profile_id, "profile"),
                   "profile") then {
                   #get user's general information
-                  if log1 := open(USER_GLOBALPATH||PS||requested_profile_id||
-                     PS||requested_profile_id||".reg", "r") then {
+                  if log1 := open(USER_GLOBALPATH||PS||profile_id||
+                     PS||profile_id||".reg", "r") then {
                      alluserinfo := ""
                      while u := read(log1) do {
                         alluserinfo ||:=  u || "&&"
@@ -1035,7 +1073,7 @@ class Server(listen_UDP_sock,
                   if \alluserinfo then
                      trim(alluserinfo, "&&", 0)
                   #get user's friend list
-                  if f := open(USER_GLOBALPATH||PS||requested_profile_id||PS||
+                  if f := open(USER_GLOBALPATH||PS||profile_id||PS||
                      "friends.log", "r") then {
                      allfriendslst := ""
                      while u := read(f) do
@@ -1049,8 +1087,8 @@ class Server(listen_UDP_sock,
                   #get user's SIGs and their members
                   every sigName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(GROUP_GLOBALPATH)))))) do {
-                     if \isMember(sigName, requested_profile_id, "sig") |
-                        \isOwner(requested_profile_id, sigName, "sig") |
+                     if \isMember(sigName, profile_id, "sig") |
+                        \isOwner(profile_id, sigName, "sig") |
                         (\getPermission(sigName, "sig") == "Public") then {
                         if map(sigName) ==("cpp" | "java" |
                            "unicon" | "se&uml") then {
@@ -1092,8 +1130,8 @@ class Server(listen_UDP_sock,
                   #get user's projects and their members
                   every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(PROJECT_GLOBALPATH)))))) do {
-                     if \isMember(projName, requested_profile_id, "project") |
-                        \isOwner(requested_profile_id, projName, "project") |
+                     if \isMember(projName, profile_id, "project") |
+                        \isOwner(profile_id, projName, "project") |
                         \getPermission(projName, "project") === "Public" then {
 
                         allprojectslst ||:=  projName || "("
@@ -1115,7 +1153,7 @@ class Server(listen_UDP_sock,
                      }
 
                   #get user's general information
-                  if log1 := open(USER_GLOBALPATH||PS||requested_profile_id||
+                  if log1 := open(USER_GLOBALPATH||PS||profile_id||
                      PS||"wall.log", "r") then {
                      usrWall := ""
                      while u := read(log1) do {
@@ -1125,7 +1163,7 @@ class Server(listen_UDP_sock,
                      }
                   trim(usrWall, "&&", 0)
 
-                  sendtoOne(userID, requested_profile_id||"$$"||alluserinfo ||
+                  sendtoOne(userID, profile_id||"$$"||alluserinfo ||
                             "$$"||allfriendslst||"$$"||allgroupslst||"$$"||
                             allinterestslst||"$$"||allprojectslst||"$$"||usrWall,
                             "userProfile", userID)
@@ -1739,11 +1777,20 @@ class Server(listen_UDP_sock,
                   write(f, "Last updated file: "||fileName)
                   close(f)
                   }
-               #send a message to the whole group members showing that
-               # the user committed chnages to file fileName
+               #
+               # The appropriate partner is the most active member in 
+               # this project (most_active_member : programming_language)
+               #
+               ma_member := proj_most_active_member(projName, fileName, userID)
+write("ma_member ---> ", image(ma_member))
+write("fileName  ---> ", image(fileName))
+               add_expert_record(ma_member, fileName)
 
                }
            "checkdiff"       : {
+write()
+write("got to check diff ---> ", image(buffer))
+write()
                file_contents := []
                buffer ? {
                   command := tab(find(" "))
@@ -1780,10 +1827,11 @@ class Server(listen_UDP_sock,
                      PROJECT_GLOBALPATH||PS||projName||PS||"buffer_files"||PS||
                      compare_file||".buffer"||" "||
                      PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||
-                     with_file || " > " ||"diffresults.log")
+                     with_file || " > " ||
+                     PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||
+                     "diffresults.log")
                   close(f)
                   }
-
 
                diff_results_str := ""
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
@@ -1795,6 +1843,73 @@ class Server(listen_UDP_sock,
 
                sendtoOne(userID, diff_results_str, "checkdiff", userID)
                }
+
+            "getExpertsList"    : { # Check a list of the experts in 
+                                    # a specific language (lang_name)
+               experts_str := ""
+
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  lang_name := tab(0)
+                  }
+               #
+               # This file (appropriate_partner.log) stores  
+               # the most active member in each SCI project.
+               #
+               if f := open(PROJECT_GLOBALPATH||PS||
+                  "appropriate_partner.log", "r") then {
+                  while l := read(f) do {
+                     l ? {
+                        uname := tab(find(":"))
+                        move(1)
+                        lang_n := tab(0)
+                        }
+                     if lang_n == lang_name then
+                        experts_str ||:= uname ||":"
+                     }
+                  close(f)
+                  }
+write()
+write("experts_str    ", image(experts_str))
+write()
+               #
+               # This part to get the members who belong to
+               # a group such as C++, Java, or Unicon.
+               # The group members are the experts in the 
+               # language (lang_name)
+               #
+               if lang_name === ("C++" | "C") then
+                  sigName := "cpp"
+               else if lang_name === "java" then
+                  sigName := "Java"
+               else if lang_name === "unicon" then
+                  sigName := "unicon"
+write()
+write("lang_n    ", image(lang_n))
+write()
+               if log1 := open(GROUP_GLOBALPATH||PS||sigName||
+                  PS||"members.log","r") then {
+                  while uname := read(log1) do
+                     if uname ~== "system" then
+                        experts_str ||:= uname ||":"
+                  close(log1)
+                  }
+               if log1 := open(GROUP_GLOBALPATH||PS||sigName||
+                  PS||"owner.log","r") then {
+                  while uname := read(log1) do
+                     if uname ~== "system" then
+                        experts_str ||:= uname ||":"
+                  close(log1)
+                  }
+write()
+write("experts_str    ", image(experts_str))
+write()
+               sendtoOne(userID, experts_str, "getExpertsList", userID)
+               }
+
             "projectInvite"    : { #invite user to join project
                buffer ? {
                   command := tab(find(" "))
@@ -2559,7 +2674,7 @@ write("projTooltip flag      ", image(flag))
 #Change the owner of the IDE and send changes to the all users
 #
    method CETL_Change_Owner(sock_from, args)
-      local params,user,table_index,Users,recipient,i,rec_obj
+      local params,user,table_index,Users,recipient,i,rec_obj, f
       local client := Tsocket_drivers[sock_from].user.name
 
       params := Cmds.SplitArgs(args)
@@ -2608,9 +2723,8 @@ write("projTooltip flag      ", image(flag))
            }
         if rec_obj := getUser(recipient) then {
            sock_to := Tuser_sock[rec_obj]
-           pinv := pending_invitation(SetUID(client[1]),
-           	    client,
-                   "IDE: Take Turn", 3 , &now, "IDE Session: Take turn")
+           pinv := pending_invitation(SetUID(client[1]), client, 
+              "IDE: Take Turn", 1 , &now, "IDE Session: Take turn")
            new_pending_invitation(sock_from, pinv, sock_to)
            sendtoOne(recipient, user||" "||index, "CETLLock", client)
            return
@@ -2622,7 +2736,7 @@ write("projTooltip flag      ", image(flag))
    #
    method handle_session_activity(userID, fileName, is_Owner)
       local f, lst := [], sUser, startTime, endTime,
-            sOwner, action, t_spent
+            sOwner, action, t_spent, l
 
       #
       # Code to update the fileName||"_activities.log"
@@ -2894,6 +3008,7 @@ write("projTooltip flag      ", image(flag))
    end
 
    method on_projfileOpen(projName, fileName, userID)
+      local project_access_time, file_access_time, fd, fbuffer, f, l
       project_access_time := &now
       file_access_time := &now
       if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||projName ||
@@ -3036,14 +3151,14 @@ write("projTooltip flag      ", image(flag))
          sock_to := Tuser_sock[rec_obj]
          if objType === "sig" then {
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Group Invitation", 3 , &now, "Group:"||params[3])
+               client, "Group Invitation", 1 , &now, "Group:"||params[3])
             new_pending_invitation(sock_from, pinv, sock_to)
             sendtoOne(params[2], params[2]||" "||params[3]||" "||params[4],
                       "groupInvite", params[4])
             }
          else if objType === "project" then {
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Project Invitation", 3 , &now, "Project:"||params[3])
+               client, "Project Invitation", 1 , &now, "Project:"||params[3])
             new_pending_invitation(sock_from, pinv, sock_to)
             sendtoOne(sock_to, params[2]||" "||params[3]||" "||params[4]||
                " "||params[5], "projectInvite", sock_from)
@@ -3071,7 +3186,7 @@ write("projTooltip flag      ", image(flag))
             cmd := "projectJoin"
             }
          pinv := pending_invitation(SetUID(client[1]), client, pinvType,
-                                    3 , &now, msg)
+            1 , &now, msg)
          new_pending_invitation(sock_from, pinv, sock_to)
          sendtoOne(sock_to, new_member||" "||objName||" "||
                    objOwner, cmd, sock_from)
@@ -3110,7 +3225,50 @@ write("projTooltip flag      ", image(flag))
          }
       return isfriend
    end
-
+   #
+   # Checks if the first user is in the 
+   # second's user block list
+   #
+   method isBlocked(first_user, second_user)
+      local log1, u, isblocked := &null, f
+      if f := open(USER_GLOBALPATH||PS||second_user||PS||
+         "blocklist.log", "r") then {
+         while u := trim(read(log1)) do {
+            if u == first_user then isblocked := 1
+            }
+         close(log1)
+        }
+      return isblocked
+   end
+   #
+   #
+   #
+   method friendsList(userID)
+      local log1, f, friendslst := []
+      if log1 := open(USER_GLOBALPATH||PS||userID||PS||
+                      "friends.log", "r") then {
+         while f := trim(read(log1)) do
+            put(friendslst, f)
+         close(log1)
+         }
+      return friendslst
+   end
+   #
+   #
+   #
+   method blockList(userID)
+      local log1, f, blocklst := []
+      if log1 := open(USER_GLOBALPATH||PS||userID||PS||
+                      "blocklist.log", "r") then {
+         while f := trim(read(log1)) do
+            put(blocklst, f)
+         close(log1)
+         }
+      return blocklst
+   end
+   #
+   #
+   #
    method isOwner(userID, objName, objType)
       local log1, u, isowner := &null
       if objType === "sig" then {
@@ -3131,6 +3289,49 @@ write("projTooltip flag      ", image(flag))
          }
 
       return isowner
+   end
+
+   #
+   # Check if first_user and second_user are
+   # project or group partners
+   #
+   method isPartner (first_user, second_user, objType)
+      local objDir, objName, ispartner := &null
+
+      if objType == "sig" then {
+         every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
+            !open(GROUP_GLOBALPATH)))))) do {
+            if isMember(objName, first_user, objType) &
+               isMember(objName, second_user, objType) then {
+               ispartner := 1
+               }
+            }
+         }
+      else if objType == "project" then {
+         every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
+            !open(PROJECT_GLOBALPATH)))))) do {
+            if isMember(objName, first_user, objType) &
+               isMember(objName, second_user, objType) then {
+               ispartner := 1
+               }
+            }
+         }
+
+      return isPartner
+   end
+
+   #
+   # Check if first_user and second_user have a
+   # friend of a friend relation
+   #
+   method isFriend_Of_Friend (first_user, second_user)
+      local f, isfriend_of_friend := &null
+
+      every f := !(friendsList(second_user)) do {
+         if isFriend(first_user, f) then
+            isfriend_of_friend := 1
+         }
+      return isfriend_of_friend
    end
 
    method getOwner(objName, objType)
@@ -3197,19 +3398,22 @@ write("projTooltip flag      ", image(flag))
          }
    end
    #
-   # Check if user_id is allowed to access requested_profile_id's
+   # Check if user_id is allowed to access profile_id's
    # profile, project, newsfeed
 
-   method isAllowed(requested_profile_id, user_id, permission, objType)
+   method isAllowed(profile_id, user_id, permission, objType)
       local isallowed := &null
 
       if permission === "Everyone" then
          isallowed := 1
-      if isFriend(requested_profile_id, user_id) &
+      if isFriend(profile_id, user_id) &
          permission === "Friends Only" then
          isallowed := 1
-      #else if isMember(sigName, usrname, objType) then
-      #   isallowed := 1
+      if /isBlocked(user_id, profile_id) then
+         isallowed := 1
+      if isPartner (profile_id, user_id, objType) then
+         isallowed := 1
+
       return isallowed
    end
 
@@ -3248,7 +3452,7 @@ write("projTooltip flag      ", image(flag))
    # Friends
    #
    method getPermission(objName, objType)
-      local log1, permission := "Public"
+      local log1, permission := "Public", p
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "permissions.log", "r") then {
@@ -3361,7 +3565,7 @@ write("projTooltip flag      ", image(flag))
                sock_to := Tuser_sock[rec_obj]
 
                pinv := pending_invitation(SetUID(client[1]),
-                  client, "Group Message", 3 , &now, "("||&date||" : "||&clock||
+                  client, "Group Message", 1 , &now, "("||&date||" : "||&clock||
                                                   ")~"||"Group("||sigName||")")
                new_pending_invitation(sock_from, pinv, sock_to)
                ##sendtoOne(sock_from, msg, "sendtoGroup", sock_to)
@@ -3379,7 +3583,7 @@ write("projTooltip flag      ", image(flag))
             client := Tsocket_drivers[sock_from].user.name
             sock_to := Tuser_sock[rec_obj]
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Message(Email)", 3 , &now, "("||&date||" : "||&clock||
+               client, "Message(Email)", 1 , &now, "("||&date||" : "||&clock||
                                                   ")~"||"User("||sigName||")")
             new_pending_invitation(sock_from, pinv, sock_to)
             ##sendtoOne(sock_from, msg, "sendtoGroup", sock_to)
@@ -3416,9 +3620,11 @@ write("projTooltip flag      ", image(flag))
 ##
 ##
    method new_pending_invitation(sock_from, pinv, sock_to)
-      local f, data, uname, invitation_found := 0
+      local f, data, uname, invitation_found := 0, sname, l
 
-      uname := Tsocket_drivers[sock_to].user.name
+      uname := Tsocket_drivers[sock_to].user.name #pending_to
+      sname := Tsocket_drivers[sock_from].user.name #pending_from
+
       if f := open(USER_GLOBALPATH||PS||uname||PS||
          "pending_inv.log", "r") then{
          while l := read(f) do {
@@ -3431,12 +3637,29 @@ write("projTooltip flag      ", image(flag))
             }
          close(f)
          }
+
       if invitation_found == 0 then {
+         if isFriend(uname, sname) then {
+            pinv.ppriority := 5
+            }
+         else if isPartner (uname, sname, "sig") |
+            isPartner (uname, sname, "project") then {
+            pinv.ppriority := 4
+            }
+         else if isFriend_Of_Friend (uname, sname) then {
+            pinv.ppriority := 3
+            }
          data := pinv.pid || ", " ||
             pinv.uname || ", " ||
             pinv.psubject || ", " ||
             pinv.ppriority || ", " ||
             pinv.pdate
+
+#         if find("Group", pinv.pcomment) then
+#            objType := "sig"
+#         else if find("Project", pinv.pcomment) then
+#            objType := "project"
+
          sendtoOne(sock_to, data ||", " || pinv.pcomment,"ADDPending",sock_from)
 
          if f := open(USER_GLOBALPATH||PS||uname||PS||
@@ -3471,7 +3694,7 @@ write("projTooltip flag      ", image(flag))
          sock_to := Tuser_sock[rec_obj]
 
          pinv := pending_invitation(SetUID(client[1]), client,
-                 "Forwad IDE Session", 3 , &now, "Forward To:"||fwdto_usr)
+                 "Forwad IDE Session", 1 , &now, "Forward To:"||fwdto_usr)
          new_pending_invitation(sock_from, pinv, sock_to)
 
          sendtoOne(sock_to, fwdto_usr||" "||fwd_args, "FWDPendingSuggest",
@@ -3482,7 +3705,8 @@ write("projTooltip flag      ", image(flag))
    method del_pending_invitation(sock_from, buffer)
       local recipient, rec_obj, sock_to,
          p_pid, p_uname, new_user, pinv,
-         fout, l, indx, pendings_lst := [], i
+         fout, l, indx, pendings_lst := [], i,
+         command, p_sender, p_recepient, f
 
       buffer ? {
          command := tab(find(" ")) # skip the command
@@ -3534,7 +3758,7 @@ write("projTooltip flag      ", image(flag))
    end
 
    method addFeed_nodes(sock_from, userID, feed_lbl, who_is_allowed, objName)
-      local ulst
+      local ulst, objType, rec_obj, sock_to, u
       if who_is_allowed == "Group" then {
          objType := "sig"
          ulst := getMembers(objName, objType)
@@ -3571,8 +3795,12 @@ write("projTooltip flag      ", image(flag))
 ##
    method CETL_New(sock_from, args,which_command)
       local recipient, params, client,slave,
-            sock_to,file_contents,file_name:="",temp,wpos,
-            found,i,index_counter,str_users, pinv
+         sock_to,file_contents,file_name:="",temp,wpos,
+         found,i,index_counter,str_users, pinv,
+         command, user, sdp_flag, msg_contents, hostuser, rec_obj, f
+
+write("which_command   ", image(which_command))
+write("args            ", image(args))
 
       if which_command = 1 then {
          args ? {
@@ -3645,7 +3873,7 @@ $endif
             recipient||" "||file_name||"|"||file_contents||"@@"||
             msg_contents||"$$"||hostuser||"$$"||Addcounter||" "||str_users||
             " "||\sdp_flag, "CETLOpen", sock_from)
-            pinv := pending_invitation(SetUID(client[1]), client, "IDE Session", 3 , &now,
+            pinv := pending_invitation(SetUID(client[1]), client, "IDE Session", 1 , &now,
                     "File:"||file_name)
             new_pending_invitation(sock_from, pinv, sock_to)
             }
@@ -4637,7 +4865,10 @@ end
    #
    method session_history(userID, fileName)
       local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg, fa_msgs, f, fn, l2,
-         max_time_spent, min_time_spent, user_time_tbl, most_active_member := userID
+         max_time_spent, min_time_spent, user_time_tbl, most_active_member := userID,
+         user_active_percent_tbl, sUser, startTime, endTime, action, t_spent, 
+         active_percent, u, total_time_members_spent, user_active_str, a_percent, 
+         active_t
 
       rec_obj := getUser(userID)
 
@@ -4749,8 +4980,11 @@ end
    # Return a message of all the project activity summary
    #
    method project_history(userID, projName, fileName)
-      local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg, fa_msgs, f, fn, l2,
-         max_time_spent, min_time_spent, user_time_tbl, most_active_member := userID
+      local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg, fa_msgs, f, fn, 
+         l2, max_time_spent, min_time_spent, user_time_tbl, ln, tts, active_t,
+         most_active_member := userID, fa_msg, f_name, t_start, t_end, 
+         f_activity, uId, time_spent, u, active_percent, 
+         total_time_members_spent, h1, h2, update_info_lst
 
       rec_obj := getUser(userID)
 
@@ -4942,6 +5176,7 @@ end
    end
 
    method session_file_activity(sessionName)
+      local f, l, sUser, startTime, endTime, action, t_spent
       local lst := []
 write("session_file_activity ............."||image(sessionName))
       if f := open(SESSION_GLOBALPATH||PS||
@@ -4967,24 +5202,20 @@ write("session_file_activity ............."||image(sessionName))
       session_tooltip_msg := "Session("||sessionName||") "
       if *lst > 0 then {
          every session_tooltip_msg ||:= \(!lst) || "~"
-         write("-------> ", image(session_tooltip_msg))
          }
    end
    method proj_file_activity(projName, fileName, userID)
-write("proj_file_activity ........ 1")
-write("proj_file_activity ........ projName", image(projName))
-write("proj_file_activity ........ fileName", image(fileName))
-write("proj_file_activity ........ userID", image(userID))
+      local cw_msg, fa_msg, f, l, f_name, u_name, t_start, t_spent, 
+         l2, fn, t_end, f_activity
+
       proj_tooltip_msg := ""
       cw_msg := "Currently Working : "
       fa_msg := "Previously Changed: "
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
          "members_activity"||PS||"currently_working.log",
          "r") then {
-write("proj_file_activity ........ 2")
          while l := read(f) do
             if find(fileName, l) then {
-write("l    ", image(l))
                if \fileName then {
                   l ? {
                      f_name := tab(find(" "))
@@ -5003,10 +5234,8 @@ write("l    ", image(l))
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
          "files_activity"||PS||"files_activities.log",
          "r") then {
-write("proj_file_activity ........ 3")
          while l := read(f) do
             if find(fileName, l) then {
-write("l    ", image(l))
                if \fileName then {
                   l ? {
                      fn := tab(find(" "))
@@ -5040,7 +5269,6 @@ write("l    ", image(l))
       local user_time_tbl, fn, fd, l, uId, time_spent,
          u, max_time_spent, min_time_spent, active_percent,
          total_time_members_spent, ma_member := userID
-write("proj_most_active_member ........ ")
       user_time_tbl := table(0)
       every fn :=("."~==(".."~==("CVS"~==("cvs"~==(
          !open(PROJECT_GLOBALPATH||PS||projName)))))) do {
@@ -5048,14 +5276,11 @@ write("proj_most_active_member ........ ")
             if fd := open(PROJECT_GLOBALPATH||PS||projName||
                PS||fn, "r") then {
                while l := read(fd) do {
-write("l   ", image(l))
                   if l ~== "" then {
                      l ? {
                         uId := tab(find(":"))
                         move(1)
-write("uId   ", image(uId))
                         time_spent := tab(0)
-write("time_spent   ", image(time_spent))
                         }
                      user_time_tbl[uId] +:= time_spent
                      }
@@ -5068,7 +5293,6 @@ write("time_spent   ", image(time_spent))
          projName||"_spent_time.log", "w") then {
          every u := key(user_time_tbl) do {
             write(fd, u||":"||user_time_tbl[u])
-write("u  user_time_tbl[u]  ", image(u||":"||user_time_tbl[u]))
             }
          close(fd)
          }
@@ -5084,7 +5308,6 @@ write("u  user_time_tbl[u]  ", image(u||":"||user_time_tbl[u]))
          }
       total_time_members_spent := 0
       every u := key(user_time_tbl) do {
-write("u            ", image(u))
          if integer(user_time_tbl[u]) === integer(max_time_spent) then
             ma_member := u #most active member
          total_time_members_spent +:= integer(user_time_tbl[u])
@@ -5096,11 +5319,13 @@ write("u            ", image(u))
          }
       proj_tooltip_msg := ma_member||" "||total_time_members_spent||
          " "||active_percent
+      return ma_member
    end
 
    method proj_member_activity_history(userID, projName, userName)
       local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg,
-         fa_msgs, fc_msg, f, fn, un, l2, user_time_tbl
+         fa_msgs, fc_msg, f, fn, un, l2, user_time_tbl,
+         fa_msg, file_time_tbl, uId, time_spent, fname, name_rest, u
 
       rec_obj := getUser(userID)
 
@@ -5291,6 +5516,36 @@ $endif
       sendtoOne(userID, cwfiles_msg||"&"||accessedfiles_msg||"&"||
                         addedfiles_msg, "getAccessedProjFiles",
                         userID)
+   end
+
+   method add_expert_record(expert_id, fileName)
+     local rec_found := &null, f, l, expert_in
+     if find(".icn", fileName) then
+        expert_in := "Unicon"
+     else if find(".java", fileName) then
+        expert_in := "Java"
+     else if find(".c", fileName) then {
+        expert_in := "C"
+        if find(".cpp", fileName) then
+           expert_in := "C++"
+        }
+
+     if f := open(PROJECT_GLOBALPATH||PS||
+        "appropriate_partner.log", "r") then {
+        while l := read(f) do {
+           if find(l, expert_id||":"||expert_in) then
+              rec_found := 1
+           }
+        close(f)
+        }
+
+      if rec_found === &null then {
+         if f := open(PROJECT_GLOBALPATH||PS||
+            "appropriate_partner.log", "a") then {
+            write(f, expert_id||":"||expert_in)
+            close(f)
+            }
+         }
    end
 
    method seconds_to_clock(t)
@@ -5752,7 +6007,8 @@ $endif
    #             and removes from active users list
    #
    method removeUser( net, noconfirmflag)
-      local user_to_go, this_group, message, i, position
+      local user_to_go, this_group, message, i, position,
+         llst, plst, indxlst, indxset, f, l, k
 
       local Tsock_user  := table() # A temporary table going from sock -> user objects
                                    # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
@@ -6034,7 +6290,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.54 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.55 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

@@ -21,7 +21,7 @@ global idesession,ide, maxtime, projectCreated,
        ici_pendings, ici_profile, fwrddlg, newsfeed, pendings_tbl, n_username,
        selectedProjFileID, project_access_time, file_access_time,
        projActivitylst, memberActivitylst, sessionActivitylst, projMembersSet,
-       active_projName
+       active_projName, expertsList
 
 global sdprojfilesSet,     # Set to store opened software development file
        updatedsdfilelines, # Table to store the changed file lines
@@ -780,15 +780,16 @@ end
    # 4-Check if the fg = "light yellow"; means a session is already exist
    # if theres no session between the two users, invitation will be send
    #
-   method on_user_invitation_btn(ev, user_name, file_name, sdp_flag)
-      local index, found,
-        edit_box_attribute,msg_box_attribute,attrib,attrib1,is_owner
+   method on_user_invitation_btn(ev, user_name, file_name, sdp_flag, s)
+      local index, found, edit_box_attribute,
+         msg_box_attribute, attrib, attrib1, is_owner
       hostuser := user_me
 
-     #/user_name := (\users_tree.object_get_selections()[1]).get_label() #session.usersList[index[1]]
-     #if /user_name then
-     \selected_user | fail 
-     user_name := selected_user
+    if s == 1 then {
+        \selected_user | fail 
+        /user_name := selected_user
+        }
+
      if (\user_name)&(user_name~==user_me) then { #user didn't choose himself
      if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
         view.write_to_chat_win("Please Choose a file tab")
@@ -799,7 +800,7 @@ end
         msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
         attrib1:=msg_box_attribute[1]
 
-        /file_name:=VCSC_tab.get_which_one().label
+        /file_name := VCSC_tab.get_which_one().label
         found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
         if find("light yellow",attrib) &
            find("light yellow",attrib1) then {#send events only to the yellow
@@ -1586,13 +1587,13 @@ $endif
 
    method on_users_tree(ev)
       selected_node := "user"
+      selected_user := users_tree.object_get_cursor().get_label()
+
       if ev.get_param() = -4 then {
-         selected_user := users_tree.object_get_cursor().get_label()
          session.Write("\\memberProjectsList "||selected_user||" "||
             view.user_me)
          }
       if ev.get_param() = -6 then {
-         selected_user := users_tree.object_get_cursor().get_label()
          session.Write("\\memberProjectsList "||selected_user||" "||
             view.user_me)
          ici_groups.users_popup_menu() #users_popup_menu()
@@ -1758,15 +1759,22 @@ $endif
       n_username := (\users_tree.object_get_selections()[1]).get_label()
       if find("New Session",(ev.get_source()).label) then
          uide.handle_openfile(ev)
-      on_user_invitation_btn(ev, n_username, filename)
+      if find("(PF):", filename) then
+         sdp_flag := 1
+      
+      on_user_invitation_btn(ev, n_username, filename, sdp_flag, 1)
    end
    #
    # Invite user to join an existing collaboration session
    #
    method on_invite_to_existing_ide_session(ev)
+      local sdp_flag := 0
       n_username := (\users_tree.object_get_selections()[1]).get_label()
       filename:= (ev.get_source()).label
-      on_user_invitation_btn(ev, n_username,)
+      if find("(PF):", filename) then
+         sdp_flag := 1
+      
+      on_user_invitation_btn(ev, n_username, filename, sdp_flag, 1)
    end
    #
    # Invite user to join an existing collaboration session
@@ -1774,7 +1782,11 @@ $endif
    method on_invite_user_to_existing_ide_session(ev)
       filename := (\ide_session_tree.object_get_selections()[1]).get_label()
       n_username := (ev.get_source()).label
-      on_user_invitation_btn(ev, n_username, filename)
+
+      if find("(PF):", filename) then
+         sdp_flag := 1
+      
+      on_user_invitation_btn(ev, n_username, filename, sdp_flag, 1)
    end
 
    #
@@ -1841,13 +1853,13 @@ $endif
       users_tree.set_root_node(users_lbl)
       every usrid := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(usrid)) then
-	    ustat := avat.get_activity_status()
-	 else
-	    ustat := "Offline"
-	 
-	 if usrid~==world.userId then
-	    if showonline_checked=1 & ustat =="Offline" then next
-	 add_user_node(usrid, ustat)
+            ustat := avat.get_activity_status()
+         else
+            ustat := "Offline"
+
+         if usrid~==world.userId then
+            if showonline_checked=1 & ustat =="Offline" then next
+         add_user_node(usrid, ustat)
          }
       users_tree.expand()
    end
@@ -1898,7 +1910,7 @@ $endif
         selected_node := world.nsh_dialog.ide_session_tree.object_get_cursor().get_label()
         selected_node := trim(selected_node, " ", 0)
         selected_node_depth := (world.nsh_dialog.ide_session_tree.object_get_cursor()).depth
-write("selected_node_depth       ", image(selected_node_depth))
+
         if selected_node_depth == (2) then {
            session.Write("\\sessionTooltip "||user_me||" "||\selected_node)
            }
@@ -1929,33 +1941,17 @@ write("selected_node_depth       ", image(selected_node_depth))
        selected_node := world.nsh_dialog.projects_tree.object_get_cursor().get_label()
        selected_node := trim(selected_node, " ", 0)
        selected_node_depth := (world.nsh_dialog.projects_tree.object_get_cursor()).depth
-write("selected_node_depth       ", image(selected_node_depth))
+
        if selected_node_depth == (2) then {
           session.Write("\\projTooltip "||2||" "||user_me||
              " "||\selected_node||" "||"NULL")
           }
        else if selected_node_depth == (3) then {
           selected_proj_node := "ICIProject" #selected_node.parent_node
-write("selected_proj_node       ", image(selected_proj_node))
+
           session.Write("\\projTooltip "||3||" "||user_me||
              " "||\selected_proj_node||" "||selected_node)
           }
-$ifdef movedd 
-       txt := ""
-        every u := key(membersColorTable) do {
-write("u ---> ", image(u))
-           u ? {
-              projName := tab(find(":"))
-              move(1)
-              user_id := tab(0)
-write("user_id ---> ", image(user_id))
-              txt ||:= user_id||" : "||membersColorTable[u] ||"\\n"
-              }
-
-           }
-
-        projects_tree.set_tooltip("Members: "||txt) #"Most Active Member")
-$endif
         }
   end
 
