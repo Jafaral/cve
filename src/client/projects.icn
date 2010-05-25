@@ -82,9 +82,24 @@ class Projects : Dialog(
    end
 
    method on_inspectfilechanges_btn(ev)
-      local compare_file, with_filem, fcontents := "", f
+      local compare_file, with_filem, fcontents := "", f,
+         fileNode, projNode, projName
+
       compare_file := curr_ver_openedfile_txt.get_contents()
-      with_file    := filesversions_lst.selection_list[filesversions_lst.get_selection()]
+      with_file    := filesversions_lst.selection_list[
+         filesversions_lst.get_selection()]
+
+      fileNode := \view.projects_tree.object_get_selections()[1]
+      projNode := fileNode.get_parent_node()
+      projName := trim(projNode.get_label(), " ", 0)
+
+write()
+write("compare_file   : ", image(compare_file))
+write()
+write("with_file      : ", image(with_file))
+write()
+write("with_file      : ", image(with_file))
+write()
 
       every f := !view.uide.CurrentEditBox().get_contents() do
          fcontents ||:= f || "\x1e"
@@ -456,7 +471,7 @@ class Projects : Dialog(
          move(1)
          projOwner:= tab(0)
          }
-
+      
       session.Write("\\sciAdduser "||"project"||" "||userID||" "||
          projName||" "||projOwner)
       session.Write("\\addFeed "||view.user_me||
@@ -792,10 +807,14 @@ $endif
                put(prevchangedlst, seconds_to_clock(od))
                cd := tab(find(" "))      # End Time
                move(1)
-               put(prevchangedlst, seconds_to_clock(cd))
-               # Store Time Spent
-               put(prevchangedlst, seconds_to_clock(cd - od)) 
-               act := tab(0)       # Action
+
+               if (cd ~== "-----") & 
+                  (cd ~== "Present") then {
+                  put(prevchangedlst, seconds_to_clock(cd))
+                  # Store Time Spent
+                  put(prevchangedlst, seconds_to_clock(cd - od)) 
+                  act := tab(0)       # Action
+                  }
                insert(uset, u)
                }
             put(prevchanged, l)
@@ -830,7 +849,8 @@ $endif
 
    method seconds_to_clock(t)
       local s , m , h
-      if t ~== ("-----" | "Present") then {
+      if (t ~== "-----") & 
+         (t ~== "Present") then {
          s := t % 60
          m := (t/60) % 60
          h := t/3600
