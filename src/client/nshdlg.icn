@@ -56,76 +56,22 @@ global sdprojfilesSet,     # Set to store opened software development file
        userhaveColor
 
 
-class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, avatar, view_mode, x, y, z, angle, lx, lz, lookx, looky, menu_1, lookz, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, ActivityEditBox, floormap)
+class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, menu_1, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, ActivityEditBox, floormap)
 
    method eye(i:0)
-   static oldx, oldy, oldz, oldlx, oldly, oldlz, tm
-   local t1  
-   initial { tm := [0,0]; maxtime := 0 }
-
-      if WAttrib(self.subwin.cwin,"canvas") == "hidden" then fail
-      world.set_window(self.subwin.cwin)
-      if (i < 2) & (x = \oldx) & (y = \oldy) & (z = \oldz) &
-	 (lookx = \oldlx) & (looky = \oldly) & (lookz = \oldlz) then {
-	 # write("skipping redundant call to Eye()")
-	 fail
-	 }
-      oldx := x; oldy := y; oldz := z
-      oldlx := lookx; oldly :=looky; oldlz := lookz
-      # write("eye ",oldx,",", oldy,",", oldz," ", oldlx,",", oldly,",",oldlz)
-      t1 := &time
-      Eye(oldx, oldy, oldz, oldlx, oldly, oldlz) | write("Eye() failed")
-      tm[2] +:= &time - t1
-      tm[1] +:= 1
-      maxtime <:= &time - t1
-#      if &time - t1 > 33 then
-#	 write_to_chat_win("Redraw: ", &time - t1, "ms, avg ",
-#			   tm[2]/tm[1], "(",
-#			   *WindowContents(), " items, ",*Pending()," pending")
+       world.cam.eye(i)
    end
 
-   # cycle through view_modes 2 and 3; re-add 1 as a privilege later
    method toggle_viewmode()
-   static been_here_before
-      /avatar := world.TAvatars[world.userId]
-      if \avatar then {
-	 if /been_here_before := 1 then avatar.render()
-         if view_mode = 3 then view_mode := 2
-	 else if view_mode = 2 then view_mode := 3
-         avatar.actions("move_forward", 0.01)
-         }
-      # write ("view mode is ", view_mode)
+       world.cam.toggle_viewmode()
    end
-   method reset()
-      view_mode := 3
-   end
+
    method teleport(ex,wye,zee)
-   local k, theFloorToUse, oldroom := world.curr_room
-
-      if not world.setPos(ex,wye+1.5,zee) then {
-	 write("failed to teleport")
-	 }
-      lx := 0
-      lz := -1
-      set_label()
-      write_to_chat_win("teleported to (",\ex,",",\wye,",",\zee,"), (",
-			\lookx,",",\looky,",",\lookz,")")
-      if \oldroom ~=== world.curr_room then oldroom.changeroom(world.curr_room)
-
-   # Thinking about floors and maps here
-   if * \Tfloor > 1 then {
-       if \wye < Tfloor[1].miny then write("seems to be below basement")
-       theFloorToUse := 1
-       every k := key(Tfloor) do {
-	   if zee >= Tfloor[k].miny then theFloorToUse := k
-       }
-       floormap := Tfloor[theFloorToUse].filepath
-   }
-
+       world.cam.teleport(ex,wye,zee)
    end
 
    method teleport_home()
-      angle := 0
+      world.cam.angle := 0
       teleport(AVATAR_ORIGIN_X, AVATAR_ORIGIN_Y, AVATAR_ORIGIN_Z)
    end
 
@@ -150,40 +96,6 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       rz := r.z + r.l/2
       teleport(rx,r.y,rz)
    end
-
-   #
-   # It seems like this function is not being used anymore. 
-   # original name "move()". renamed on May/27/2009 to "cam_move()"
-   # to aviod confusion with the built-in function move()
-   # Since this function is not refrenced anywhere this shouldn't be a problem
-   #
-   method move_cam(dummy, step)
-      local deltax, deltaz, lx, lz
-      # write("move ", image(dummy,",",image(step), " viewmode ", /*view*/_mode))
-      return
-#   case view_mode of {
-#      1: {   # independent
-#	 lx :=  sin(angle)
-#	 lz := -cos(angle)
-#	 deltax := step * lx
-#	 deltaz := step * lz
-
-#	 if test_new_pos( self, step ) then {  # test on camera position
-#	    #calculate new position
-#	    x +:= deltax
-#	    z +:= deltaz
-
-#	    #update look at spot
-#	    lookx := x + lx
-#	    lookz := z + lz
-#	    }
-
-#	 # no need to send to other users since this does not move the
-#	 #   avatar, and we dont want to control their camera
-#	 return
-#	 }
-#  }
-end
 
    method component_setup()
       self.setup()
@@ -232,7 +144,7 @@ end
          chat_output.ensure_row_visible(*(chat_output.get_contents()))
          chat_output.display()
 	 pending_chatoutput := []
-      }
+	 }
 
       if *\s > 0 then {
          chat_output.set_contents(put(chat_output.get_contents(), \s))
@@ -286,7 +198,7 @@ end
       openedprojfileTable := table() #store the opened file 
                                      #associated with the project
 
-      if &fail & fin := open ("dat"||PS||"last_session.ini") then{
+      if &fail & fin := open ("dat"||PS||"last_session.ini") then {
 	 if (xpos := read(fin) & ypos := read(fin) &
 	     ww := read(fin) & wh := read(fin) ) then{
 	       close(fin)
@@ -452,20 +364,20 @@ end
 	 world.cam.avat_step_move     := numeric( userarglist[2] )
 	 }
       if userarglist[1] == "avat_step_rotate" then {
-               world.avat_step_rotate       := numeric( userarglist[2] )
-               world.cam.avat_step_rotate   := numeric( userarglist[2] )
-            }
-         if userarglist[1] == "cam_step_move" then {  # set parms
-               world.cam_step_move          := numeric( userarglist[2] )
-               world.cam.cam_step_move      := numeric( userarglist[2] )
-            }
-         if userarglist[1] == "cam_step_rotate" then {
-               world.cam_step_rotate        := numeric( userarglist[2] )
-               world.cam.cam_step_rotate    := numeric( userarglist[2] )
-            }
+	 world.avat_step_rotate       := numeric( userarglist[2] )
+	 world.nsh_dialog.avat_step_rotate   := numeric( userarglist[2] )
+	 }
+      if userarglist[1] == "cam_step_move" then {  # set parms
+	 world.cam_step_move          := numeric( userarglist[2] )
+	 world.nsh_dialog.cam_step_move      := numeric( userarglist[2] )
+	 }
+      if userarglist[1] == "cam_step_rotate" then {
+	 world.cam_step_rotate        := numeric( userarglist[2] )
+	 world.nsh_dialog.cam_step_rotate    := numeric( userarglist[2] )
+	 }
 
-         reset_input_bufs()
-         return
+      reset_input_bufs()
+      return
       }
 
    if usercmd === "server" then {
@@ -636,7 +548,7 @@ end
    end
 
 #-----------------------------------------------------------------------#
-#---------------------# Begin Collabortive IDE  #-----------------------#
+#---------------------# Begin Collaborative IDE  #----------------------#
 #-----------------------------------------------------------------------#
 #----------------------       IDE      ---------------------------------#
 
@@ -1034,7 +946,7 @@ end
    #
    # CETL_New 
    # Create a new tab in the reciever client
-   # but ask user before openning the tab
+   # but ask user before opening the tab
    method CETL_New(args, flag)
       local user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
          Addcounter,found,str_users,Luser,gender,msg,msg_contents, sdp_flag,
@@ -1132,7 +1044,7 @@ end
 #      &window := oldwindow
    end
    #--------------------------------------------------------------------#
-   #---------------------# End Collabortive IDE #-----------------------#
+   #---------------------# End Collaborative IDE #----------------------#
    #--------------------------------------------------------------------#
    #----------------------      IDE      -------------------------------#
 
@@ -1143,7 +1055,7 @@ end
          projMenu.set_isShaded()
 	 restore_3DView()
          activity_tab_teardown()
-         world.nsh_dialog.avatar.actions("move_forward", 0.01)
+         world.cam.avatar.actions("move_forward", 0.01)
 	 eye(2)
 	 }
       else if (VCSC_tab.get_which_one()).label === "Map" then {
@@ -1419,11 +1331,11 @@ end
 		  move(1)
 		  status := tab(upto('\n, '))
 		  /status := "Online" 
-		  if status=="afk" then{
+		  if status=="afk" then {
 		     move(1)
 		     duration := integer(tab(many(&digits)))
 		     }
-		  if \(avat:=world.get_avatar(name)) then{
+		  if \(avat:=world.get_avatar(name)) then {
 		     if status=="afk" then
 			avat.set_afk(duration)
 		     else
@@ -1467,9 +1379,9 @@ end
       &window := oldwindow
    end
 
-################################################
-#                                              #
-################################################
+#
+#
+#
 
    method who_users()
       #if \session.IDESession then {
@@ -1788,6 +1700,7 @@ $endif
       
       on_user_invitation_btn(ev, n_username, filename, sdp_flag, 1)
    end
+
    #
    # Invite user to join an existing collaboration session
    #
@@ -1892,7 +1805,7 @@ $endif
       else {
             if \ustat == "Busy" then
                node.set_bmps([editorimgs("busy"),
-                              editorimgs("busy"),
+			      editorimgs("busy"),
                               editorimgs("busy")])
             else if \ustat == "Away" then
                node.set_bmps([editorimgs("away"),
@@ -2608,14 +2521,96 @@ initially
 #   d.show_modal()
 
    Voice := VoIP()
-   reset()
+   / (world.cam) := Camera()
+   world.cam.reset()
 #   teleport_home()
    flag :=0
    tablist:=[MODEL_NAME]
    idesession:=IDESession()
-   idesession.dialog:=self
-   ide:=IDE()
+   idesession.dialog := self
+   ide := IDE()
    mynsh := self
+end
+
+#
+# Originally, this was a class, but it didn't have much to it
+# For a terribly long time this class was merged into nshdlg.
+# Problem is, member variables x and y are reserved by GUI.
+#
+class Camera(x,y,z,lookx,looky,lookz, lx, lz, angle, avatar, view_mode)
+
+   method eye(i:0)
+   static oldx, oldy, oldz, oldlx, oldly, oldlz, tm
+   local t1  
+   initial { tm := [0,0]; maxtime := 0 }
+
+      if WAttrib(mynsh.subwin.cwin,"canvas") == "hidden" then fail
+      world.set_window(mynsh.subwin.cwin)
+      if (i < 2) & (x = \oldx) & (y = \oldy) & (z = \oldz) &
+	 (lookx = \oldlx) & (looky = \oldly) & (lookz = \oldlz) then {
+	 # write("skipping redundant call to Eye()")
+	 fail
+	 }
+      oldx := x; oldy := y; oldz := z
+      oldlx := lookx; oldly := looky; oldlz := lookz
+      t1 := &time
+
+      Eye(oldx, oldy, oldz, oldlx, oldly, oldlz) | write("Eye() failed")
+      tm[2] +:= &time - t1
+      tm[1] +:= 1
+      maxtime <:= &time - t1
+
+#      if &time - t1 > 33 then
+#	 write_to_chat_win("Redraw: ", &time - t1, "ms, avg ",
+#			   tm[2]/tm[1], "(",
+#			   *WindowContents(), " items, ",*Pending()," pending")
+   end
+
+
+   method teleport(ex,wye,zee)
+   local k, theFloorToUse, oldroom := world.curr_room
+
+      if not world.setPos(ex,wye+1.5,zee) then {
+	 write("failed to teleport")
+	 }
+      lx := 0
+      lz := -1
+      mynsh.set_label()
+      mynsh.write_to_chat_win("teleported to (",\ex,",",\wye,",",\zee,"), (",
+			\lookx,",",\looky,",",\lookz,")")
+      if \oldroom ~=== world.curr_room then oldroom.changeroom(world.curr_room)
+
+   # Thinking about floors and maps here
+   if * \Tfloor > 1 then {
+       if \wye < Tfloor[1].miny then write("seems to be below basement")
+       theFloorToUse := 1
+       every k := key(Tfloor) do {
+	   if zee >= Tfloor[k].miny then theFloorToUse := k
+       }
+       mynsh.floormap := Tfloor[theFloorToUse].filepath
+   }
+
+   end
+
+   method reset()
+      view_mode := 3
+   end
+
+   # cycle through view_modes 2 and 3; re-add 1 as a privilege later
+   method toggle_viewmode()
+   static been_here_before
+      /avatar := world.TAvatars[world.userId]
+      if \avatar then {
+	 if /been_here_before := 1 then avatar.render()
+         if view_mode = 3 then view_mode := 2
+	 else if view_mode = 2 then view_mode := 3
+         avatar.actions("move_forward", 0.01)
+         }
+      # write ("view mode is ", view_mode)
+   end
+
+initially
+    x := y := z := lookx := looky := lookz := 0
 end
 
 class makeProject : Dialog(friends_chkbox, public_chkbox, 
@@ -2826,7 +2821,7 @@ global Rooms
       # object has changed state.
       #
 
-      avat := view.avatar  
+      avat := world.cam.avatar  
 
       xx := avat.X
       y := avat.Y

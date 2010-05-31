@@ -185,15 +185,13 @@ class World(
       # default is human 
       case shape of {
 	 "dog": {
-	    avat := dog(uid, nsh_dialog.x,init_y,nsh_dialog.z,init_angle,self)
+	    avat := dog(uid, cam.x,init_y,cam.z,init_angle,self)
 	    }
 	"penguin": {
-	    avat := penguinj(uid, nsh_dialog.x, init_y, nsh_dialog.z,
-			     init_angle, self)
+	    avat := penguinj(uid, cam.x, init_y, cam.z, init_angle, self)
 	    }
         "human": {
-	    avat := avatron(uid, nsh_dialog.x, init_y, nsh_dialog.z,
-			    init_angle,self)
+	    avat := avatron(uid, cam.x, init_y, cam.z, init_angle,self)
 	    }
 	 }
 
@@ -377,7 +375,8 @@ class World(
       # additional commands from the server immediately at the time of login.
       #
       gui::dispatcher := N3Dispatcher()
-      cam := chat := nsh_dialog := NSHDialog()
+      chat := nsh_dialog := NSHDialog()
+      /cam := Camera()
 
       #
       # if we have an avatar, server, and password, go ahead
@@ -388,9 +387,9 @@ class World(
 	 }
       else {
 	 # we are not connecting, initiate standalone mode
-         nsh_dialog.x := AVATAR_ORIGIN_X
-         nsh_dialog.z := AVATAR_ORIGIN_Z
-         nsh_dialog.angle := AVATAR_ANGLE
+         cam.x := AVATAR_ORIGIN_X
+         cam.z := AVATAR_ORIGIN_Z
+         cam.angle := AVATAR_ANGLE
 	 change_world_model(DAT)
          userId := "guest"
 	 avatar_create( ["guest", 0.0, 0.0, 0.0, 4.6], 1)
@@ -444,23 +443,23 @@ class World(
 	 world.curr_room := new_room[1]
          }
 
-      if /nsh_dialog then fail
+      if /cam then fail
 
-      dx := ((\ (nsh_dialog.x) - \ (nsh_dialog.lookx)) | 7)
-      dy := ((\ (nsh_dialog.y) - \ (nsh_dialog.looky)) | 0)
-      dz := ((\ (nsh_dialog.z) - \ (nsh_dialog.lookz)) | 3)
+      dx := ((\ (cam.x) - \ (cam.lookx)) | 7)
+      dy := ((\ (cam.y) - \ (cam.looky)) | 0)
+      dz := ((\ (cam.z) - \ (cam.lookz)) | 3)
 
-      nsh_dialog.x     := init_x
-      nsh_dialog.y     := init_y
-      nsh_dialog.z     := init_z
-      nsh_dialog.lookx := init_x - dx # current look x position and so on
-      nsh_dialog.looky := init_y - dy
-      nsh_dialog.lookz := init_z - dz
+      cam.x     := init_x
+      cam.y     := init_y
+      cam.z     := init_z
+      cam.lookx := init_x - dx # current look x position and so on
+      cam.looky := init_y - dy
+      cam.lookz := init_z - dz
 
       if avat := \ (TAvatars[userId]) & cam.view_mode > 1 then {
-	 avat.X := nsh_dialog.x
-	 avat.Y := nsh_dialog.y - 1.5
-	 avat.Z := nsh_dialog.z
+	 avat.X := cam.x
+	 avat.Y := cam.y - 1.5
+	 avat.Z := cam.z
          }
       return
    end
@@ -503,10 +502,10 @@ class World(
       put(texture_path, DAT || PS || "textures" || PS)
       put(texture_path, "dat" || PS || "textures" || PS)
 
-      # Intialize the Client Scene graph here....      
+      # Initialize the Client Scene graph here....      
       Rooms := []
       initSceneGraph()
-      if \nsh_dialog.image_2 then{
+      if \nsh_dialog.image_2 then {
 	 nsh_dialog.image_2.set_filename(DAT || PS || "images" || PS ||"logo.gif")
 	 nsh_dialog.image_5.set_filename(DAT || PS || "images" || PS || "map.gif")
 	 nsh_dialog.image_5.set_scale_up()
@@ -514,8 +513,7 @@ class World(
 	 }
       nsh_dialog.teleport_home()
      
-      cltSceneGraph.determineCurrRoom(\ (nsh_dialog.x),
-				      \ (nsh_dialog.z), \ (nsh_dialog.y))
+      cltSceneGraph.determineCurrRoom(\ (cam.x), \ (cam.z), \ (cam.y))
       #EraseArea(!gui::dispatcher.subwins)
       NeedsRefresh()
 

@@ -322,7 +322,7 @@ method do_netline(buffer)
          userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
          u := userarglist
          every i := 1 to *u do {
-	    write("userarglistpossess[1]",u[i])
+	    write("userarglistpossess[",i,"]: ", u[i])
 	    }
 	 every k := 1 to *(world.Rooms) do {
 	    write("NUM ROOMS", *(world.Rooms))
@@ -1210,12 +1210,12 @@ method do_netline(buffer)
 	 please(world.nsh_dialog.subwin.cwin,TupdatedNodes,TupdatedAvatars)
 	 if chat_filter_flag =="low" then 
 	    world.write_chat("Rendering done, ", &time-t1, "ms")
-	 / (world.nsh_dialog.avatar) := \ (world.TAvatars) [\ (world.userId)]
-	 if \ (world.nsh_dialog.avatar) then {
-	    world.nsh_dialog.avatar.actions("move_forward", 0.01)
+	 / (world.cam.avatar) := \ (world.TAvatars) [\ (world.userId)]
+	 if \ (world.cam.avatar) then {
+	    world.cam.avatar.actions("move_forward", 0.01)
 	    world.nsh_dialog.set_label(world.curr_room.name)
             gui::dispatcher.cam_turn(0.000001)
-            world.nsh_dialog.eye()
+            world.cam.eye()
 	    }
 	 else world.write_chat("no avatar yet")
          }
@@ -1230,7 +1230,7 @@ end
    local moved, dor, cam, av
       moved := 0
       if xdelta ~= 0 then {
-         if av := \ (world.nsh_dialog.avatar) then {
+         if av := \ (world.cam.avatar) then {
 	    if xdelta > 0 then
                av.actions("move_forward", xdelta)
 	    else av.actions("move_backward", xdelta)
@@ -1263,7 +1263,7 @@ method cam_move(delta)
    local deltax, deltaz, cam, av, t1
 
    t1 := &time
-   cam := world.nsh_dialog
+   cam := world.cam
    deltax := delta * cam.lx
    deltaz := delta * cam.lz
 
@@ -1304,7 +1304,7 @@ end
 method cam_turn(turn)
 local av, cam
    #update camera angle
-   cam := world.nsh_dialog
+   cam := world.cam
    cam.angle +:= turn
 
    if cam.angle >= 2 * &pi then cam.angle -:= 2 * &pi
@@ -1379,7 +1379,7 @@ end
    #
    method do_cve_event()
    local ev, dor, dist, closest_door, closest_dist, L := Pending(), av, cam
-   local message, e, e1, ndlg, floor1, floor2
+   local message, e, e1, floor1, floor2
    local i, tools,ownedObj,objName,objID
    local picked_door_id, picked_door, picked_avatar, picked_object
    # if we are behind, let's try and catch up
@@ -1394,7 +1394,7 @@ end
 	    if L[1] === Key_Up then Event()
 	    xdelta +:= 0.15
             }
-	 if av := \ (world.nsh_dialog.avatar) then {
+	 if av := \ (world.cam.avatar) then {
 	    av.actions("move_forward", xdelta)
 	    }
 	 else { cam_move(xdelta) }       # Move Forward
@@ -1406,7 +1406,7 @@ end
 	   if L[1] === Key_Down then Event()
 	   xdelta -:= 0.12
            }
-        if av := \ (world.nsh_dialog.avatar) then
+        if av := \ (world.cam.avatar) then
 	   av.actions("move_backward", xdelta)
         else        cam_move(xdelta)        # Move Backward
         }
@@ -1417,7 +1417,7 @@ end
 	    if L[1] === Key_Left then Event()
 	    ydelta +:= 0.05
             }
-        if av := \ (world.nsh_dialog.avatar) then
+        if av := \ (world.cam.avatar) then
 	   av.actions("turn_left", ydelta)
 	else
            cam_turn(ydelta) # Turn Left
@@ -1429,7 +1429,7 @@ end
 	   if L[1] === Key_Right then Event()
 	   ydelta -:= 0.05
            }
-        if av := \ (world.nsh_dialog.avatar) then
+        if av := \ (world.cam.avatar) then
 	   av.actions("turn_right", ydelta)
 	else
            cam_turn(ydelta) # Turn Left
@@ -1444,21 +1444,21 @@ end
 	 floor1:=Maps["floor 1"]
 	 floor2:=Maps["floor 2"]
 	 flag:=0
-	 ndlg := world.nsh_dialog
+	 cam := world.cam
 
 	 every e1:=!Elevators do {
-	    if e1.minx <= ndlg.x < e1.maxx & e1.minz <= ndlg.z < e1.maxz then {
+	    if e1.minx <= cam.x < e1.maxx & e1.minz <= cam.z < e1.maxz then {
 	       e:=e1
 	       flag:=1
 	       }
 	    }
 
 	 if flag==1 then {
-	    if floor1.owns(ndlg.x,ndlg.y,ndlg.z) then {
+	    if floor1.owns(cam.x,cam.y,cam.z) then {
 	       world.cam.teleport_toroom(e.rooms[2])
 	       world.nsh_dialog.image_5.set_filename(floor2.Filepath)
 	       }
-	    else if floor2.owns(ndlg.x, ndlg.y, ndlg.z) then {
+	    else if floor2.owns(cam.x, cam.y, cam.z) then {
 	       world.cam.teleport_toroom(e.rooms[1])
 	       world.nsh_dialog.image_5.set_filename(floor1.Filepath)
 	       }
@@ -1497,30 +1497,30 @@ end
      "\^q":  { world.close_cve("closed from quit! command"); exit(0) }
      Key_PgDn|"\^s":    world.cam.looky +:= (lookdelta := -0.05) #Look Down
      -65494|-162:      lookdelta := 0.0 #Look Down
-     "\^u" : { (\ (world.nsh_dialog.avatar)).actions( "raise_right_arm" ,
+     "\^u" : { (\ (world.cam.avatar)).actions( "raise_right_arm" ,
 						     world.avat_step_move) }
-     "\^e" : { (\ (world.nsh_dialog.avatar)).actions( "raise_left_arm" ,
+     "\^e" : { (\ (world.cam.avatar)).actions( "raise_left_arm" ,
 						     world.avat_step_move) }
-     "\^g" : { (\ (world.nsh_dialog.avatar)).actions( "move_right" ,
+     "\^g" : { (\ (world.cam.avatar)).actions( "move_right" ,
 						     world.avat_step_move) }
-     "\^f" : { (\ (world.nsh_dialog.avatar)).actions( "move_left" ,
+     "\^f" : { (\ (world.cam.avatar)).actions( "move_left" ,
 						     world.avat_step_move) }
-     "\^b" : { (\ (world.nsh_dialog.avatar)).actions( "back_default" ,
+     "\^b" : { (\ (world.cam.avatar)).actions( "back_default" ,
 						     world.avat_step_move) }
-     "\^p" : { (\ (world.nsh_dialog.avatar)).actions( "toggle_pointer",
+     "\^p" : { (\ (world.cam.avatar)).actions( "toggle_pointer",
 						     world.avat_step_move) }
-     "\^z" : { (\ (world.nsh_dialog.avatar)).actions( "toggle_talk",
+     "\^z" : { (\ (world.cam.avatar)).actions( "toggle_talk",
 						     world.avat_step_move) }
-     "\^i" : { (\ (world.nsh_dialog.avatar)).actions( "move_pointer_up",
+     "\^i" : { (\ (world.cam.avatar)).actions( "move_pointer_up",
 						     world.avat_step_move) }
-     "\^k" : { (\ (world.nsh_dialog.avatar)).actions( "move_pointer_down",
+     "\^k" : { (\ (world.cam.avatar)).actions( "move_pointer_down",
 						     world.avat_step_move)
               write("^k pressed ....")}
-     "\^j" : { (\ (world.nsh_dialog.avatar)).actions( "move_pointer_right",
+     "\^j" : { (\ (world.cam.avatar)).actions( "move_pointer_right",
 						     world.avat_step_move) }
-     "\^l" : { (\ (world.nsh_dialog.avatar)).actions( "move_pointer_left",
+     "\^l" : { (\ (world.cam.avatar)).actions( "move_pointer_left",
 						     world.avat_step_move) }
-     "\^v" : { world.nsh_dialog.toggle_viewmode() }
+     "\^v" : { world.cam.toggle_viewmode() }
      "\^x" : {
 	 ownedObj := 0
 	 i := 1
@@ -1530,7 +1530,7 @@ end
 			       world.TAvatars[world.userId].getY(),
 			       world.TAvatars[world.userId].getZ())=1 &
 	       tools[i].possessed = 0 then {
-	       (\ (world.nsh_dialog.avatar)).actions( "possess", tools[i])
+	       (\ (world.cam.avatar)).actions( "possess", tools[i])
 	       Refresh()
 	       ownedObj := 1
 	       }
@@ -1542,10 +1542,10 @@ end
       "\^c":  {
 	 if *(world.TAvatars[world.userId].object) = 0 then
 	    world.nsh_dialog.write_to_chat_win(
-		(\ (world.nsh_dialog.avatar.a_name)) ,
+		(\ (world.cam.avatar.a_name)) ,
 		" you are not owned any objects to unpossess " )
 	 else {
-	    (\ (world.nsh_dialog.avatar)).actions( "unpossess",
+	    (\ (world.cam.avatar)).actions( "unpossess",
 		world.curr_room.tools[world.TAvatars[world.userId].currObjID])
 	    Refresh()
 	    }
@@ -1558,18 +1558,18 @@ $ifdef For_Later
      "\^n":  {
 	 if  *(world.TAvatars[world.userId].object) = 0 then {
 	    world.nsh_dialog.write_to_chat_win(
-		" SORRY ", (\ (world.nsh_dialog.avatar.a_name)),
+		" SORRY ", (\ (world.cam.avatar.a_name)),
 	        ", currently you don't possess any objects to switch")
 	    }
 	 else {
 	    if *(world.TAvatars[world.userId].object) =
 	       world.TAvatars[world.userId].currObjID then {
 		world.nsh_dialog.write_to_chat_win(
-		   (\ (world.nsh_dialog.avatar.a_name)),
+		   (\ (world.cam.avatar.a_name)),
 		   " you can't switch, you are holding the most recent object")
 	       }
 	    else {
-	       (\ (world.nsh_dialog.avatar)).actions("switchObjectUp")
+	       (\ (world.cam.avatar)).actions("switchObjectUp")
 	       Refresh()
 	       }
             }
@@ -1578,23 +1578,23 @@ $ifdef For_Later
       "\^m": {
 	 if  *(world.TAvatars[world.userId].object) = 0 then
 	    world.nsh_dialog.write_to_chat_win(
-		" SORRY " ,(\ (world.nsh_dialog.avatar.a_name)) ,
+		" SORRY " ,(\ (world.cam.avatar.a_name)) ,
 	        ", currently you don't possess any objects ")
 	 else
 	     if *(world.TAvatars[world.userId].object) > 0 &
 		  world.TAvatars[world.userId].currObjID = 1  then
 		world.nsh_dialog.write_to_chat_win(
-		 (\ (world.nsh_dialog.avatar.a_name)),
+		 (\ (world.cam.avatar.a_name)),
 		 " you can't switch up, you are holding the oldest object ")
 	     else {
-                (\ (world.nsh_dialog.avatar)).actions( "switchObjectDown")
+                (\ (world.cam.avatar)).actions( "switchObjectDown")
 		Refresh()
 	        }
          }
 $endif
       "\^r":  {
 	 world.nsh_dialog.write_to_chat_win("The list of objects",
-		(\ (world.nsh_dialog.avatar.a_name)),  "currently have")
+		(\ (world.cam.avatar.a_name)),  "currently have")
 	 objID := 1
 	 every objName :=  !(world.TAvatars[world.userId].object) do {
 	    world.nsh_dialog.write_to_chat_win(" Object "||objID||"   "||
@@ -1715,11 +1715,11 @@ $endif
 	 if any(&letters++&digits++
 	     '~!@#$%^&*()-_+=[{]}\\|:\"<>?/.,;\' \^j\^m\^h', string(ev)) then {
 	    if ev == ("\^j"|"\^m") then
-	       world.cam.chat_input.handle_return(ev)
+	       world.nsh_dialog.chat_input.handle_return(ev)
 	    else if ev == "\^h" then
-	       world.cam.chat_input.handle_delete_left(ev)
+	       world.nsh_dialog.chat_input.handle_delete_left(ev)
 	    else
-	       world.cam.chat_input.handle_default(ev)
+	       world.nsh_dialog.chat_input.handle_default(ev)
 	    }
 	 else if not (integer(ev)<0) then
 	    write(image(ev))
@@ -1742,6 +1742,7 @@ $endif
                                         #| key(whiteboards))
 
       while \r.is_open do {
+
 	 if *(L := select(connections,1)) > 0 then {
 	    every x := !L do {
 	       if member(subwins, x) then {
