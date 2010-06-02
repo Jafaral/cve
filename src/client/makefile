@@ -13,7 +13,7 @@ include ../../makedefs
 # UFILES are the .u files for the current directory (i.e. the client)
 #
 UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
-	nshdlg.u texture.u pop3Ddlg.u \
+	camera.u nshdlg.u texture.u pop3Ddlg.u \
 	cSceneGr.u dispatch.u subwin3d.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	version.u mapimage.u penguin.u dog.u \
@@ -51,7 +51,7 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Model3D.u ../model/Elevator.u ../model/Object3D.u \
 	../model/Attach.u
 
-SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn nshdlg.icn \
+SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn camera.icn nshdlg.icn \
 	texture.icn pop3Ddlg.icn \
 	cSceneGr.icn dispatch.icn subwin3d.icn ../SceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
@@ -118,9 +118,12 @@ cve.u: cve.icn
 voip.u: voip.icn
 	$(UC) -c -u voip.icn
 
+camera.u: camera.icn
+	$(UC) -c -u camera.icn
+
 # dependencies need re-examining
 nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u \
-	questdlg.u projects.u  newsfeed.u profile.u
+	questdlg.u projects.u  newsfeed.u profile.u camera.u
 	$(UC) -c -u -DNSH nshdlg
 
 ProjectMenubar.u: ProjectMenubar.icn 
