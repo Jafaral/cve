@@ -78,7 +78,6 @@ class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
    static Tsock_pendingin
    local buffer, buffer2
    initial { Tsock_pendingin := table("") }
-
       # Call ready(), append new input to pending input from previous packets.
       if not (buffer2 := Tsock_pendingin[x] || ready(x)) then {
 	 world.nsh_dialog.write_to_chat_win( "failed network traffic")
@@ -267,7 +266,6 @@ method do_netline(buffer)
 	    view.all_users()
 	    return
 	 }
-
          # should this use world.avatar_create????
          if /avat  then {
             if not stat( USER_GLOBALPATH || PS || 
@@ -303,8 +301,8 @@ method do_netline(buffer)
 		  }
 	       }
 	    avat.initialize()
-	    if /world.nsh_dialog.avatar then {
-	       world.nsh_dialog.avatar := avat
+	    if /world.cam.avatar then {
+	       world.cam.avatar := avat
 	       world.setPos(avat.X, avat. Y+1.5, avat.Z)
 	       world.cam.looky := avat.Y + 1.5
 	       avat.cam_follows()
@@ -1740,9 +1738,7 @@ $endif
 
       every put(connections, !dialogwins | !subwins | !nets | !ptys)
                                         #| key(whiteboards))
-
       while \r.is_open do {
-
 	 if *(L := select(connections,1)) > 0 then {
 	    every x := !L do {
 	       if member(subwins, x) then {
