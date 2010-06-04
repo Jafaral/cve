@@ -12,7 +12,7 @@ global displayw, displayh
 global DAT, WDAT, CONFIG, MODEL_NAME
 
 procedure main(av)
-local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
+local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin, modfilename
 
    #
    # calculate the display width, so initial windows can open in the middle
@@ -43,26 +43,32 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin
    else write("didn't see where I was to chdir to; staying put in ", cwd)
 
    DAT := "dat"
+
    if WDAT := getenv("APPDATA") || PS || "CVE" then {
       if not stat(WDAT) then if not mkdir(WDAT) then stop("uh oh...")
    } else {
       WDAT := DAT
    }
    CONFIG := WDAT||PS||"config.cve"
-   MODEL_NAME := "Science Hall"
    if fin := datopen(CONFIG) then {
       DAT := "dat"||PS|| (read(fin) ? (="model " & tab(0)))
-
-   if WDAT := getenv("APPDATA") || PS || "CVE" || PS || DAT[4:0] then {
-      if not stat(WDAT) then if not mkdir(WDAT) then stop("uh oh...")
-   } else {
-      WDAT := DAT
+      if WDAT := getenv("APPDATA") || PS || "CVE" || PS || DAT[4:0] then {
+         if not stat(WDAT) then if not mkdir(WDAT) then stop("uh oh...")
+      } 
+      else 
+         WDAT := DAT
    }
-
-      close(fin)
-      }
+   close(fin)
    else DAT := DAT || PS || "nmsu"
-
+   modfilename := DAT||PS||"model.dat"
+   if fin := datopen(modfilename) then {
+      MODEL_NAME := read(fin)
+      while not (find("default", MODEL_NAME)) do MODEL_NAME := read(fin) 
+      MODEL_NAME := read(fin)
+      MODEL_NAME := (MODEL_NAME ? (tab(find("name ")) & move(5) & tab(0)))
+   }
+   else MODEL_NAME := "Science Hall"
+   close(fin)
    # if any new-* files are left around from a previous patchrun,
    # try to rename them here.
    if d := open("new-files") then {
