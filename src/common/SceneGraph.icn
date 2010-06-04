@@ -133,7 +133,7 @@ class CVESceneGraph(
       #
       if &progname === "cved" then writes("Edges ")
 
-      fin := datopen(DAT || PS || "model.dat") |
+      fin := datopen(DAT || PS || "model.dat") | 
       stop("EdgeData():can't open " || DAT || PS || "model.dat")
 
       while s := cveBuilder.readlin(fin) do s ? {
@@ -261,9 +261,7 @@ class CVESceneGraph(
 	     usrRDirHandle := datopen(USER_LOCALPATH)) |
 	    stop("CVESceneGraph:can't open ",USER_LOCALPATH)
 	 }
-
 	 every avtName := !usrRDirHandle do { # dat/users/username
-
 	    if not (avtName == ("."|".."|"CVS")) then {
 	       usrDirName := USER_LOCALPATH||PS||avtName||PS||avtName||".state"
 	       fin := datopen(usrDirName, "r") | {
@@ -284,11 +282,15 @@ class CVESceneGraph(
 	       #
 	       if not (fin := datopen(NODERPATH||PS||TavtInfo["node"]||PS||
 				   TavtInfo["name"]||".state", "c")) then {
-		  write("can't create state file ",
-			NODERPATH||PS||TavtInfo["node"]||PS||
-			TavtInfo["name"]||".state")
+                  mkdir(NODERPATH||PS||TavtInfo["node"]) 
+                  if not (fin := datopen(NODERPATH||PS||TavtInfo["node"]||PS||
+                                         TavtInfo["name"]||".state", "c")) then {
+                      write("can't create state file ",
+		            NODERPATH||PS||TavtInfo["node"]||PS||
+			    TavtInfo["name"]||".state")
 		  fail
 	          }
+	       }
 
 	       write(fin,"name ",TavtInfo["name"])
 	       write(fin,"node ",TavtInfo["node"])
@@ -602,8 +604,11 @@ class CVESceneGraph(
                   # We enclose the nodeName in "s because they may
                   # contain spaces
                   nodePath := self.nodeRPath||PS||nodeName#||PS
-                  nodeDirHandle := datopen(nodePath) |
-                      stop("storeToDisk::can't open ", nodePath)
+                  nodeDirHandle := datopen(nodePath) | {
+                      mkdir(nodePath)
+                      nodeDirHandle := datopen(nodePath) |
+                          stop("storeToDisk::can't open ", nodePath)
+                  }
                   # Delete all the old avatar state files
                   #every avatarName := key(node.Tavatars) do {
                   every avatarName := !nodeDirHandle do {
