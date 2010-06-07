@@ -192,9 +192,11 @@ class Projects : Dialog(
 
       p_menu.add(project_main)
 
-      sep_0 := MenuSeparator()
-      sep_0.set_is_shaded()
-      p_menu.add(sep_0)
+      if selected_node_depth == 2 then {
+         sep_0 := MenuSeparator()
+         sep_0.set_is_shaded()
+         p_menu.add(sep_0)
+         }
       }
    if selected_node_depth == (2 | 3) then {
       file_main := Menu()
@@ -223,16 +225,16 @@ class Projects : Dialog(
 
       newfile := view.VCSC_tab.get_which_one().label
       if not find(newfile,"Science Hall" |
-                            "Janssen Engineering (JEB)" | "Map" |
-                            ".c"|".cpp"|".java"|".icn" | "Untitled") then {
-            file_name := TextMenuItem()
-            file_name.set_label(newfile)
-            file_name.connect(self, "on_add_opened_file_to_project",
-                                 ACTION_EVENT)
-            add_project_file.add(file_name)
-            sep_2 := MenuSeparator()
-            sep_2.set_is_shaded()
-            add_project_file.add(sep_2)
+         "Janssen Engineering (JEB)" | "Map" |
+         ".c"|".cpp"|".java"|".icn" | "Untitled") then {
+         file_name := TextMenuItem()
+         file_name.set_label(newfile)
+         file_name.connect(self, "on_add_opened_file_to_project",
+                           ACTION_EVENT)
+         add_project_file.add(file_name)
+         sep_2 := MenuSeparator()
+         sep_2.set_is_shaded()
+         add_project_file.add(sep_2)
          }
 
       add_project_file.add(new_project_name)
@@ -320,8 +322,8 @@ class Projects : Dialog(
       node.set_bmps([editorimgs("editor"),editorimgs("editor"),
                      editorimgs("editor")])
       r.add(node)
-      if flag = 0 then
-         session.Write("\\say "||" new project "|| projName ||" is added")
+      #if flag = 0 then
+      #   session.Write("\\say "||" new project "|| projName ||" is added")
       view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
@@ -1181,3 +1183,174 @@ class memberColor : Dialog(projName, memColor_txt)
    initially()
       self.Dialog.initially()
 end
+
+class makeProject : Dialog(friends_chkbox, public_chkbox, 
+      private_chkbox, projName_txt, deadline_txt, memColor_txt, permission)
+
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      permission := "Public"
+   end
+
+   method on_private_chkbox(ev)
+      permission := "Private"
+   end
+
+   method on_public_chkbox(ev)
+      permission := "Public"
+   end
+
+   method on_friends_chkbox(ev)
+      permission := "Friends"
+   end
+
+   method on_cancel_btn(ev)
+      self.dispose()
+   end
+
+   method on_make_btn(ev)
+      local projName, projOwner, ownerColor, deadline, found := 0, g
+
+      projName := projName_txt.get_contents()
+      projOwner := view.user_me
+      ownerColor := memColor_txt.selection_list[memColor_txt.get_selection()]
+      deadline := deadline_txt.get_contents()
+      every g := !allprojlst do
+         if g == projName then found := 1
+      if found = 0 then
+         session.Write("\\makeProject "||projName||" "||projOwner||" "||ownerColor||" "||deadline||" "||permission)
+      else
+         session.Write("\\say "||projName||
+                             " is already there, try another name")
+      self.dispose()
+   end
+
+   method setup()
+      local cancel_btn, check_box_group_3, main_border, make_btn, permissions, projName_lbl, title_lbl,
+            memColor_lbl, deadline_lbl, deadline_ex_lbl
+      self.set_attribs("size=294,290", "font=serif,bold,13", "label=New SD Project", "bg=light gray")
+      title_lbl := Label()
+      title_lbl.set_pos("10", "1")
+      title_lbl.set_size("200", "20")
+      title_lbl.set_internal_alignment("l")
+      title_lbl.set_label("Project Dialogs")
+      self.add(title_lbl)
+
+      memColor_lbl := Label()
+      memColor_lbl.set_pos("10", "26")
+      memColor_lbl.set_size("100", "20")
+      memColor_lbl.set_internal_alignment("l")
+      memColor_lbl.set_label("* Owner color:")
+      self.add(memColor_lbl)
+      #memColor_txt := TextField()
+      #memColor_txt.set_pos("100", "26")
+      #memColor_txt.set_size("150", "27")
+      #memColor_txt.set_draw_border()
+      #memColor_txt.set_contents("")
+      #self.add(memColor_txt)
+
+
+      memColor_txt := EditList()
+      memColor_txt.set_pos("112", "26")
+      memColor_txt.set_size("150", "27")
+      #memColor_txt.connect(self, "on_edit_fontcolor", SELECTION_CHANGED_EVENT)
+      memColor_txt.set_selection_list(["black", "red", "green", "blue", "cyan", "magenta", "yellow", "white"])
+      self.add(memColor_txt)
+
+      projName_lbl := Label()
+      projName_lbl.set_pos("10", "55")
+      projName_lbl.set_size("100", "20")
+      projName_lbl.set_internal_alignment("l")
+      projName_lbl.set_label("* Project name:")
+      self.add(projName_lbl)
+      projName_txt := TextField()
+      projName_txt.set_pos("112", "55")
+      projName_txt.set_size("100", "27")
+      projName_txt.set_draw_border()
+      projName_txt.set_contents("")
+      self.add(projName_txt)
+
+      deadline_lbl := Label()
+      deadline_lbl.set_pos("10", "84")
+      deadline_lbl.set_size("100", "20")
+      deadline_lbl.set_internal_alignment("l")
+      deadline_lbl.set_label("      Deadline:")
+      self.add(deadline_lbl)
+      deadline_txt := TextField()
+      deadline_txt.set_pos("112", "84")
+      deadline_txt.set_size("100", "27")
+      deadline_txt.set_draw_border()
+      deadline_txt.set_contents("")
+      self.add(deadline_txt)
+      deadline_ex_lbl := Label()
+      deadline_ex_lbl.set_pos("112", "113")
+      deadline_ex_lbl.set_size("100", "20")
+      deadline_ex_lbl.set_internal_alignment("l")
+      deadline_ex_lbl.set_label("Ex: (04/12/1977")
+      self.add(deadline_ex_lbl)
+
+      main_border := Border()
+      main_border.set_pos("5", "135")
+      main_border.set_size(285, 114)
+      main_border.set_internal_alignment("l")
+      permissions := Label()
+      permissions.set_pos("10", "10")
+      permissions.set_size("90", "20")
+      permissions.set_internal_alignment("l")
+      permissions.set_label("Permissions:")
+      main_border.add(permissions)
+      check_box_group_3 := CheckBoxGroup()
+      private_chkbox := CheckBox()
+      private_chkbox.set_pos("10", "33")
+      private_chkbox.set_size("250", "20")
+      private_chkbox.connect(self, "on_private_chkbox", ACTION_EVENT)
+      private_chkbox.set_toggles()
+      check_box_group_3.add(private_chkbox)
+      check_box_group_3.set_which_one(private_chkbox)
+      private_chkbox.set_label("Private (Groups Members Only)")
+      main_border.add(private_chkbox)
+      public_chkbox := CheckBox()
+      public_chkbox.set_pos("10", "58")
+      public_chkbox.set_size("250", "20")
+      public_chkbox.connect(self, "on_public_chkbox", ACTION_EVENT)
+      public_chkbox.set_toggles()
+      check_box_group_3.add(public_chkbox)
+      public_chkbox.set_label("Public (Community)")
+      main_border.add(public_chkbox)
+      friends_chkbox := CheckBox()
+      friends_chkbox.set_pos("10", "84")
+      friends_chkbox.set_size("250", "20")
+      friends_chkbox.connect(self, "on_friends_chkbox", ACTION_EVENT)
+      friends_chkbox.set_toggles()
+      check_box_group_3.add(friends_chkbox)
+      friends_chkbox.set_label("Friends")
+      main_border.add(friends_chkbox)
+      self.add(main_border)
+      make_btn := TextButton()
+      make_btn.set_pos("60", "260")
+      make_btn.set_size("65", "28")
+      make_btn.connect(self, "on_make_btn", ACTION_EVENT)
+      make_btn.clear_toggles()
+      make_btn.set_label("Make")
+      make_btn.set_internal_alignment("c")
+      self.add(make_btn)
+      cancel_btn := TextButton()
+      cancel_btn.set_pos("135", "260")
+      cancel_btn.set_size("65", "28")
+      cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
+      cancel_btn.clear_toggles()
+      cancel_btn.set_label("Cancel")
+      cancel_btn.set_internal_alignment("c")
+      self.add(cancel_btn)
+   end
+
+   initially()
+      self.Dialog.initially()
+end
+
