@@ -503,7 +503,7 @@ class Server(listen_UDP_sock,
          file_contents, experts_str, lang_name, uname, fName, lang_n, 
          sessionName, colorfound, mc, memberColor, userName, l_no, old_userID,
          commited_line_user_table, line_user_table, lineno, updatedlines_str,
-         clines_file, line_user_str, memberID
+         clines_file, line_user_str, memberID, deadline
 
       local Tsock_user  := table() # A temporary table going from sock -> user objects
                                    # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
@@ -976,7 +976,6 @@ class Server(listen_UDP_sock,
                      setMemberColor(objName, new_member, "red")
                      }
                   }
-write("sciAdduser .................. 1")
                if objType === "sig" then {
                   if objName == "cpp" then
                      fileName := "objname.cpp"
@@ -984,12 +983,9 @@ write("sciAdduser .................. 1")
                      fileName := "objname.java"
                   else if objName == "unicon" then
                      fileName := "objname.icn"
-write("sciAdduser .................. 2")
                   add_expert_record(new_member, fileName)
                   }
                else if objType === "project" then {
-write("sciAdduser .................. 3")
-write("sciAdduser .................. ", image(fileName))
                   fileName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(PROJECT_GLOBALPATH||PS||objName||PS||"files"))))))
                   add_expert_record(new_member, fileName)
@@ -1228,7 +1224,7 @@ write("sciAdduser .................. ", image(fileName))
                   }
                if fout := open(USER_GLOBALPATH||PS||userID||PS||
                   "privacy_settings.log", "w") then{
-                  write(fout, "Privacy  = "||privacy_settings)
+                  #write(fout, "Privacy  = "||privacy_settings)
                   write(fout, "Projects = "||projects_privacy)
                   write(fout, "Groups   = "||groups_privacy)
                   write(fout, "NewsFeed = "||newsfeed_privacy)
@@ -1270,7 +1266,8 @@ write("sciAdduser .................. ", image(fileName))
                projName := params[2]
                projOwner := params[3]
                ownerColor := params[4]
-               permission := params[5]
+               deadline := params[5]
+               permission := params[6]
 
                mkdir(PROJECT_GLOBALPATH||PS||projName)
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"files")
@@ -1287,8 +1284,16 @@ write("sciAdduser .................. ", image(fileName))
                     PS||"files_activities.log"
                open(log1, "w")
 
+               if log1 := open(PROJECT_GLOBALPATH||PS||projName||
+                  PS||"proj_info.log", "w") then {
+                  write(log1, "Started: "||&now)
+                  write(log1, "Deadline: "||deadline)
+                  write(log1, "Privacy: "||permission)
+                  close(log1)
+                  }
+
                setOwner(projName, projOwner, "project")
-               setPermission(projName, permission, "project")
+               #setPermission(projName, permission, "project")
                setMemberColor(projName, projOwner, ownerColor)
                sendtoMany(projOwner, projName||" "||projOwner, "makeProject", 0)
                }
@@ -1314,9 +1319,16 @@ write("sciAdduser .................. ", image(fileName))
                every u := !getprojectFiles(pname) do
                   pfiles ||:= u || "$$"
                pdate := ctime(stat(PROJECT_GLOBALPATH||PS||pname).mtime)[5:17]
+               if log1 := open(PROJECT_GLOBALPATH||PS||
+                  pname||PS||"proj_info.log", "r") then {
+                  pdate := read(log1)
+                  pdeadline := read(log1)
+                  pprivacy := read(log1)
+                  }
 
                sendtoOne(userID, pname||"&&"||powner||"&&"||pmembers||"&&"||
-                         pfiles||"&&"||pdate, "getProjectInfo", userID)
+                         pfiles||"&&"||pdate||"&&"||pdeadline||"&&"||pprivacy, 
+                         "getProjectInfo", userID)
                }
             "projfileOpen"       : {
                params := Cmds.SplitArgs(buffer)
@@ -1781,15 +1793,10 @@ write("sciAdduser .................. ", image(fileName))
                # this project (most_active_member : programming_language)
                #
                ma_member := proj_most_active_member(projName, fileName, userID)
-write("ma_member ---> ", image(ma_member))
-write("fileName  ---> ", image(fileName))
                add_expert_record(ma_member, fileName)
 
                }
            "checkdiff"       : {
-write()
-write("got to check diff ---> ", image(buffer))
-write()
                file_contents := []
                buffer ? {
                   command := tab(find(" "))
@@ -1871,9 +1878,6 @@ write()
                      }
                   close(f)
                   }
-write()
-write("experts_str    ", image(experts_str))
-write()
                #
                # This part to get the members who belong to
                # a group such as C++, Java, or Unicon.
@@ -1886,9 +1890,7 @@ write()
                   sigName := "Java"
                else if lang_name === "unicon" then
                   sigName := "unicon"
-write()
-write("lang_n    ", image(lang_n))
-write()
+
                if log1 := open(GROUP_GLOBALPATH||PS||sigName||
                   PS||"members.log","r") then {
                   while uname := read(log1) do
@@ -1903,9 +1905,6 @@ write()
                         experts_str ||:= uname ||":"
                   close(log1)
                   }
-write()
-write("experts_str    ", image(experts_str))
-write()
                sendtoOne(userID, experts_str, "getExpertsList", userID)
                }
 
@@ -2036,6 +2035,7 @@ write()
                }
 
             "projTooltip"  : {
+               lst := []
                buffer ? {
                  command := tab(find(" "))
                  move(1)
@@ -2047,7 +2047,12 @@ write()
                  move(1)
                  fName := tab(0)
                  }
-write("projTooltip flag      ", image(flag))
+               if log1 := open(PROJECT_GLOBALPATH||PS||
+                  projName||PS||"proj_info.log", "r") then {
+                  while put(lst, read(log1))
+                  pdeadline := lst[2]
+                  close(log1)
+                  }
                if flag == 2 then
                   proj_most_active_member(projName, fName, userID)
                if flag == 3 then
@@ -2055,19 +2060,22 @@ write("projTooltip flag      ", image(flag))
 
                if \isOwner (userID, projName, "project") |
                   \isMember(userID, projName, "project") then {
-                  sendtoOne(userID, flag||" "||projName||"$$"||getMemberColorList(projName)||
-                     "$$"||proj_tooltip_msg,"projTooltip", userID)
+                  sendtoOne(userID, flag||" "||projName||"$$"||pdeadline||
+                     "$$"||getMemberColorList(projName)||"$$"||
+                     proj_tooltip_msg,"projTooltip", userID)
                   }
                else {
                   if getPermission(projName, "project") === "Friends" then {
                      projOwner := getOwner(projName, "project")
                      if \isFriend(projOwner, userID) then {
-                        sendtoOne(userID, flag||" "||projName||"$$"||getMemberColorList(projName)||
+                        sendtoOne(userID, flag||" "||projName||"$$"||pdeadline||
+                           "$$"||getMemberColorList(projName)||
                            "$$"||proj_tooltip_msg,"projTooltip", userID)
                         }
                      }
                   else if getPermission(projName, "project") === "Public" then {
-                     sendtoOne(userID, flag||" "||projName||"$$"||getMemberColorList(projName)||
+                     sendtoOne(userID, flag||" "||projName||"$$"||pdeadline||
+                        "$$"||getMemberColorList(projName)||
                         "$$"||proj_tooltip_msg,"projTooltip", userID)
                     }
                   }
@@ -3405,12 +3413,12 @@ write("projTooltip flag      ", image(flag))
 
       if permission === "Everyone" then
          isallowed := 1
-      if isFriend(profile_id, user_id) &
+      else if isFriend(profile_id, user_id) &
          permission === "Friends Only" then
          isallowed := 1
-      if /isBlocked(user_id, profile_id) then
+      else if /isBlocked(user_id, profile_id) then
          isallowed := 1
-      if isPartner (profile_id, user_id, objType) then
+      else if isPartner (profile_id, user_id, objType) then
          isallowed := 1
 
       return isallowed
@@ -3422,7 +3430,7 @@ write("projTooltip flag      ", image(flag))
    #      objType = profile --> objName = userID
    #
    method setPermission(objName, permission, objType)
-      local log1
+      local log1, lst := [], l
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "permissions.log", "w") then {
@@ -3432,12 +3440,21 @@ write("projTooltip flag      ", image(flag))
          }
       else if objType === "project" then {
          if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
-                         "permissions.log", "w") then {
-            write(log1, permission)
+                         "proj_info.log", "r") then {
+            put(lst, l)
+            }
+            close(log1)
+
+         if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
+                         "proj_info.log", "w") then {
+            every l := !lst do {
+               if \find("Privacy", l) then
+                  l := "Privacy: "||permission
+               write(log1, l)
+               }
             close(log1)
             }
          }
-
       else if objType === "profile" then{
          if log1 := open(USER_GLOBALPATH||PS||objName||PS||
                          "permissions.log", "w") then {
@@ -3461,15 +3478,23 @@ write("projTooltip flag      ", image(flag))
          }
       else if objType === "project" then {
          if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
-                         "permissions.log", "r") then {
-            permission := read(log1)
+                         "proj_info.log", "r") then {
+            while l := read(log1) do {
+               if find("Privacy", l) then {
+                  l ? {
+                     p := tab(find(" "))
+                     move(1)
+                     permission := tab(0)
+                     }
+                  }
+               }
             close(log1)
             }
          }
       else if objType === "profile" then{
          if log1 := open(USER_GLOBALPATH||PS||objName||PS||
-                         "privacy_settings.log", "r") then {
-            p := read(log1)
+                         "account_settings.log", "r") then {
+            while p := read(log1)
             if find("Privacy", p) then {
                p? {
                   tab(find("= "))
@@ -3797,9 +3822,6 @@ write("projTooltip flag      ", image(flag))
          sock_to,file_contents,file_name:="",temp,wpos,
          found,i,index_counter,str_users, pinv,
          command, user, sdp_flag, msg_contents, hostuser, rec_obj, f
-
-write("which_command   ", image(which_command))
-write("args            ", image(args))
 
       if which_command = 1 then {
          args ? {
@@ -5177,7 +5199,7 @@ end
    method session_file_activity(sessionName)
       local f, l, sUser, startTime, endTime, action, t_spent
       local lst := []
-write("session_file_activity ............."||image(sessionName))
+
       if f := open(SESSION_GLOBALPATH||PS||
          sessionName||"_activities.log", "r") then {
          while l := read(f) do {
@@ -6289,7 +6311,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.57 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.58 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
