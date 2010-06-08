@@ -127,7 +127,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    end
 
    method write_to_chat_win(ss[])
-      local s := ""
+      local s := "", temp, starts, stops
       every s ||:= !ss
       /pending_chatoutput := []
       #
@@ -138,20 +138,36 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          if \ (chat_output.get_contents()) then {
 	    pending_chatoutput :=
 	       chat_output.get_contents() ||| pending_chatoutput
-	    }
+	 }
 	 chat_output.set_contents(pending_chatoutput)
 	 chat_output.set_selections([*(chat_output.get_contents())])
          chat_output.ensure_row_visible(*(chat_output.get_contents()))
          chat_output.display()
 	 pending_chatoutput := []
-	 }
-
+      }
       if *\s > 0 then {
-         chat_output.set_contents(put(chat_output.get_contents(), \s))
-         chat_output.set_selections([*(chat_output.get_contents())])
-         chat_output.ensure_row_visible(*(chat_output.get_contents()))
-	 chat_output.display()
+         if *\s < 90 then {
+            chat_output.set_contents(put(chat_output.get_contents(), \s))
+            chat_output.set_selections([*(chat_output.get_contents())])
+            chat_output.ensure_row_visible(*(chat_output.get_contents()))
+	    chat_output.display() 
          }
+         else {
+            temp := (*s / 80)
+            starts := 1
+            stops := 80
+            while temp >= 0 do {
+               chat_output.set_contents(put(chat_output.get_contents(), \s[starts:stops]))
+               chat_output.set_selections([*(chat_output.get_contents())])
+               chat_output.ensure_row_visible(*(chat_output.get_contents()))
+               chat_output.display()
+               starts +:= 80
+               stops +:= 80
+               temp -:= 1
+               if stops > *s then stops := *s
+            }   
+         }
+      }
    end
 
    method end_dialog()
@@ -309,10 +325,11 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 	 }
       default : { post_line := input_line }
       }
-   
-   chat_output.set_contents(put(chat_output.get_contents(), post_line))
-   chat_output.set_selections([*(chat_output.get_contents())])
-   chat_output.ensure_row_visible(*(chat_output.get_contents()))
+write_to_chat_win(post_line)
+ 
+#   chat_output.set_contents(put(chat_output.get_contents(), post_line))
+#   chat_output.set_selections([*(chat_output.get_contents())])
+#   chat_output.ensure_row_visible(*(chat_output.get_contents()))
 
       # local commands which affect only client can go here
 
