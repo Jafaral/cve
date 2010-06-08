@@ -22,16 +22,19 @@ class fileTransfer(commander, log, xm_ports, connection)
    #                      face picture. If it does not find it it fails.
    #
    method getAvatarFaceFilename(avatar_def, username)
-      local ftmp, line
-      
+      local ftmp, line, temp
+
       if ftmp := open(avatar_def) then {
-         while (line := read(ftmp)) & (not find(".gif", line))
-	 close(ftmp)
-         line ? { 
-	    if ="FACE PICTURE=" then 
-	       return ("dat" ||PS||"users" || PS || username || PS || tab(0))
-	    }
-         }
+         while (line := read(ftmp)) do
+            if (find(".gif", line) | find(".jpg", line)) then {
+               line ? { 
+	          if ="FACE PICTURE=" then 
+                     temp := "dat" ||PS||"users" || PS || username || PS || tab(0)
+               }
+            }
+      close(ftmp)
+      return temp
+      }
    end
 
    #
@@ -268,7 +271,7 @@ class fileTransfer(commander, log, xm_ports, connection)
    #               returns the file's size else it fails
    method fileExists(filename)
       local attribs
-      if \(attribs := stat(filename)) then
+      if \(attribs := stat(filename)) then 
          return attribs.size
    end
 
