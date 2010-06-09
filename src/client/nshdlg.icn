@@ -155,17 +155,25 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          else {
             temp := (*s / 80)
             starts := 1
-            stops := 80
+            stops := 81
             while temp >= 0 do {
-               chat_output.set_contents(put(chat_output.get_contents(), \s[starts:stops]))
-               chat_output.set_selections([*(chat_output.get_contents())])
-               chat_output.ensure_row_visible(*(chat_output.get_contents()))
-               chat_output.display()
-               starts +:= 80
+	       while (stops-starts>70) & (s[stops]~==" ") do stops -:= 1
+	       if stops-starts > 70 then
+		  chat_output.set_contents(put(chat_output.get_contents(),
+					       \s[starts:stops]))
+	       else {
+		  stops := starts+80; if stops > *s then stops := *s+1
+		  chat_output.set_contents(put(chat_output.get_contents(),
+					       \s[starts:stops]))
+	          }
+               starts := stops
                stops +:= 80
                temp -:= 1
-               if stops > *s then stops := *s
-            }   
+               if stops > *s then stops := *s+1
+	       }
+	    chat_output.set_selections([*(chat_output.get_contents())])
+	    chat_output.ensure_row_visible(*(chat_output.get_contents()))
+	    chat_output.display()
          }
       }
    end
