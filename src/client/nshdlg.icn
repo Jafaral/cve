@@ -2683,7 +2683,7 @@ global Rooms
    # main initialization procedure
    #
    procedure ui_initialize()
-      local f, line
+      local f, line, b
       ui_ini := getenv("UNICONINI") | "ui.ini"
       height := 400
       width := 600
@@ -2720,14 +2720,13 @@ global Rooms
       wiconlog := tempname("ui",,(getenv("TEMP") | "/tmp"),5)
       if not setenv("WICONLOG", wiconlog) then write("can't set WICONLOG")
       xargs := ""
+
 $ifdef _UNIX
-      every browser := (getenv("BROWSER") | "netscape" | "mozilla"|
-			"firefox" | "google-chrome" | "opera" | "open") do {
-         if stat(getpaths() || browser) then {
-            break
-            }
-         else browser := &null
-         }
+      browser := &null
+      if stat(getpaths() || (b := (getenv("BROWSER") | "netscape" | "mozilla"|
+			"firefox" | "google-chrome" | "opera" | "open"))) then {
+	 browser := b
+	 }
 $else
       (browser := "\"" || WinAssociate("HTM") || "\"" ) |
       write(
