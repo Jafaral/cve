@@ -802,7 +802,8 @@ class Server(listen_UDP_sock,
                   grphost:= tab(0)
                   }
                sigOwner := getOwner(sigName, "sig")
-               if isOwner(sigName, grphost, "sig") then
+
+               if grphost === sigOwner then
                   Invite_to_join(sock, buffer, "sig")
                else
                   sendtoOne(grphost, "you are not the group owner, only "||
@@ -876,6 +877,7 @@ class Server(listen_UDP_sock,
                sendtoMany(sigOwner, sigName||" "||sigOwner, "makesig", 0)
                }
             "setPermissions"     : {
+write("setPermissions   ", image(buffer))
                params := Cmds.SplitArgs(buffer)
                objType := params[2]
                permission := params[4]
@@ -917,16 +919,17 @@ class Server(listen_UDP_sock,
                         if \isFriend(sigOwner, new_member) then {
                            join_request(sock, new_member, sigName, sigOwner, "sig")
                            }
+                        else
+                           sendtoOne(new_member, "Only group owner friends "||
+                              "can join the group", "tell", new_member)
                         }
                      else if getPermission(sigName, "sig") === "Private" then {
-                        join_request(sock, new_member, sigName, sigOwner, "sig")
+                        sendtoOne(new_member, "You cannot join this group "||
+                             ", It is private", "tell", new_member)
                         }
                      else if getPermission(sigName, "sig") === "Public" then {
                         join_request(sock, new_member, sigName, sigOwner, "sig")
                         }
-                     else
-                        sendtoOne(new_member, "Only group owner friends "||
-                                  "can join the group", "tell", new_member)
                      }
                   }
                }
@@ -960,9 +963,10 @@ class Server(listen_UDP_sock,
                   if /isMember(objName, new_member, objType) &
                      /isOwner(new_member, objName, objType) then {
                      if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
-                                  "members.log", "a") then
+                                  "members.log", "a") then {
                         write(log1, new_member)
-                     close(log1)
+                        close(log1)
+                        }
                      }
                   sendtoMany(objOwner, buffer, "sciAdduser", 0)
                   }
@@ -970,10 +974,11 @@ class Server(listen_UDP_sock,
                   if /isMember(objName, new_member, objType) &
                      /isOwner(new_member, objName, objType) then {
                      if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
-                                  "members.log", "a") then
+                                  "members.log", "a") then {
                         write(log1, new_member)
-                     close(log1)
-                     setMemberColor(objName, new_member, "red")
+                        close(log1)
+                        }
+                     set_Member_Color(objName, new_member, "red")
                      }
                   }
                if objType === "sig" then {
@@ -983,7 +988,8 @@ class Server(listen_UDP_sock,
                      fileName := "objname.java"
                   else if objName == "unicon" then
                      fileName := "objname.icn"
-                  add_expert_record(new_member, fileName)
+                  if \fileName then
+                     add_expert_record(new_member, fileName)
                   }
                else if objType === "project" then {
                   fileName :=("."~==(".."~==("CVS"~==("cvs"~==(
@@ -1019,7 +1025,7 @@ class Server(listen_UDP_sock,
                Tusers[userID] := ustatus
                sendtoMany(userID, userID||" "||ustatus, "changeStatus", 0)
                }
-            "sendtoGroup" : {
+            "sendToGroup" : {
                params := Cmds.SplitArgs(buffer)
                msg := ""
                sigName := params[2]
@@ -1031,20 +1037,32 @@ class Server(listen_UDP_sock,
                setMsg(sock, sigName, recipient, sender, snode, msg)
                }
             "getEmail"   : {
-               params := Cmds.SplitArgs(buffer)
+               #params := Cmds.SplitArgs(buffer)
                buffer ? {
                   command := tab(find(" "))
                   move(1)
-                  action := tab(find(" --> "))
-                  move(5)
-                  msgfrom := tab(find(" --> "))
-                  move(5)
-                  msgto := tab(find(" --> "))
-                  move(5)
+                  action := tab(find(" "))
+                  move(1)
+                  objName := tab(find(" "))
+                  move(1)
+                  objType := tab(find(" "))
+                  move(1)
+                  msgfrom := tab(find(" "))
+                  move(1)
+                  msgto := tab(find(" "))
+                  move(1)
                   dt := tab(0)# data and time
                   }
-               getMsg(sock, action, msgfrom, msgto, dt)
+               getMsg(sock, action, msgfrom, msgto, dt, objName, objType)
                }
+            "avatlocation": {
+               params := Cmds.SplitArgs(buffer)
+               new_user := User(username,dynStHandler.srvSceneGraph.cveBuilder)
+               write("avatlocation ..............") #, image([params[2]))
+               write("avatlocation ..............") #, image([params[3]))
+               sendtoOne(params[3], new_user.TAvatarRoom [params[2]], "avatlocation", params[3])
+               }
+
         #############################################
         ## Start user's profile tab commands       ##
         #############################################
@@ -1284,6 +1302,12 @@ class Server(listen_UDP_sock,
                     PS||"files_activities.log"
                open(log1, "w")
 
+               log1 := PROJECT_GLOBALPATH||PS||projName||
+                    PS||"member_color.log"
+               open(log1, "w")
+               write(log1, projOwner||":"||ownerColor)
+               #close(log1)
+
                if log1 := open(PROJECT_GLOBALPATH||PS||projName||
                   PS||"proj_info.log", "w") then {
                   write(log1, "Started: "||&now)
@@ -1294,7 +1318,7 @@ class Server(listen_UDP_sock,
 
                setOwner(projName, projOwner, "project")
                #setPermission(projName, permission, "project")
-               setMemberColor(projName, projOwner, ownerColor)
+               set_Member_Color(projName, projOwner, ownerColor)
                sendtoMany(projOwner, projName||" "||projOwner, "makeProject", 0)
                }
             "projectDelete"        : { #Delete a project
@@ -1518,7 +1542,8 @@ class Server(listen_UDP_sock,
                if \isMember(projName, userID, "project") |
                   \isOwner(userID, projName, "project") |
                   \permissionType == "Public"  then {
-                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||fileName, "w") then {
+                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||"files"||
+                     PS||fileName, "w") then {
                      fcontents ? {
                         while not(pos(0)) do {
                            l := tab(upto("\x1e"))
@@ -1938,20 +1963,22 @@ class Server(listen_UDP_sock,
                      if getPermission(projName, "project") === "Friends" then {
                         if \isFriend(projOwner, new_member) then {
                            join_request(sock, new_member, projName,
-                                              projOwner, "project")
-                           sendtoOne(projOwner, new_member||" "||projName||
-                              " "||projOwner, "projectJoin", new_member)
+                              projOwner, "project")
                            }
+                        else
+                           sendtoOne(new_member, "Only project owner friends"||
+                              " can join the project", "tell", new_member)
                         }
                      else if getPermission(projName, "project") ===
                         "Private" then {
+                        sendtoOne(new_member, "You cannot join this project "||
+                             ", It is private", "tell", new_member)
                         }
                      else if getPermission(projName, "project") ===
                         "Public" then {
+                        join_request(sock, new_member, projName,
+                           projOwner, "project")
                         }
-                     else
-                        sendtoOne(new_member, "Only project owner friends "||
-                                  "can join the project", "tell", new_member)
                      }
                   }
               }
@@ -2049,8 +2076,10 @@ class Server(listen_UDP_sock,
                  }
                if log1 := open(PROJECT_GLOBALPATH||PS||
                   projName||PS||"proj_info.log", "r") then {
-                  while put(lst, read(log1))
-                  pdeadline := lst[2]
+                  while l := read(log1) do {
+                     if find("Deadline", l) then
+                        pdeadline := l
+                     }
                   close(log1)
                   }
                if flag == 2 then
@@ -2117,7 +2146,7 @@ class Server(listen_UDP_sock,
                  move(1)
                  memberColor := tab(0)
                  }
-              setMemberColor(projName, userID, memberColor)
+              set_Member_Color(projName, userID, memberColor)
               }
            "memberActivity"  : {
               buffer ? {
@@ -3056,27 +3085,33 @@ class Server(listen_UDP_sock,
    method get_all_projects()
       local fname, lst := [], r, f := "", allprojectslst, projName, d
       allprojectslst := ""
-      every projName :=("."~==(".."~==("CVS"~==("cvs"~==(!open(PROJECT_GLOBALPATH)))))) do {
-         allprojectslst ||:=  projName || "("
-         every fname :=("."~==(".."~==("CVS"~==("cvs"~==(
-            !open(PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do{
-            r := stat(PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||fname)
-            if r.mode[1] === "d" then {
-               f ||:= fname||"[dir]["
-               every d :=("."~==(".."~==("CVS"~==("cvs"~==(
-                  !open(PROJECT_GLOBALPATH||PS||projName||PS||
-                  "files"||PS||fname)))))) do{
-                  f ||:= d || ","
+      every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH)))))) do {
+
+         if projName ~== "appropriate_partner.log" then 
+            {
+            allprojectslst ||:=  projName || "("
+            every fname :=("."~==(".."~==("CVS"~==("cvs"~==(
+               !open(PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do{
+               r := stat(PROJECT_GLOBALPATH||PS||projName||PS||"files"||
+                  PS||fname)
+               if r.mode[1] === "d" then {
+                  f ||:= fname||"[dir]["
+                  every d :=("."~==(".."~==("CVS"~==("cvs"~==(
+                     !open(PROJECT_GLOBALPATH||PS||projName||PS||
+                     "files"||PS||fname)))))) do{
+                     f ||:= d || ","
+                     }
+                  trim(f, ",", -1)
+                  f ||:= "]:"
+                  fname := f
+                  allprojectslst ||:=  fname
                   }
-               trim(f, ",", -1)
-               f ||:= "]:"
-               fname := f
-               allprojectslst ||:=  fname
+               else allprojectslst ||:=  fname ||":"
                }
-            else allprojectslst ||:=  fname ||":"
+            trim(allprojectslst, ":", 0)
+            allprojectslst ||:=  ")&&&"
             }
-         trim(allprojectslst, ":", 0)
-         allprojectslst ||:=  ")&&&"
          }
       return allprojectslst
    end
@@ -3156,6 +3191,7 @@ class Server(listen_UDP_sock,
       if rec_obj := getUser(recipient) then {
          client := Tsocket_drivers[sock_from].user.name
          sock_to := Tuser_sock[rec_obj]
+
          if objType === "sig" then {
             pinv := pending_invitation(SetUID(client[1]),
                client, "Group Invitation", 1 , &now, "Group:"||params[3])
@@ -3177,7 +3213,7 @@ class Server(listen_UDP_sock,
    #
    method join_request(sock_from, new_member, objName, objOwner, objType)
       local rec_obj, client, sock_to, pinvType, msg, cmd, pinv
-      if rec_obj := getUser(objOwner) then {
+      if rec_obj := (getUser(new_member)) then {
          client := Tsocket_drivers[sock_from].user.name
          sock_to := Tuser_sock[rec_obj]
          if objType === "sig" then {
@@ -3185,18 +3221,29 @@ class Server(listen_UDP_sock,
             msg := new_member ||" is interested in joining group "||
                    objName|| ". Do yo accept?"
             cmd := "groupJoin"
+            if objName === ("cpp"|"java"|"unicon"|"se&uml") then {
+               sendtoOne(sock_to, 0||" "||new_member||" "||objName||" "||
+                  objOwner, cmd, sock_from)
+               }
+            else {
+               pinv := pending_invitation(SetUID(client[1]), client, pinvType,
+                  1 , &now, msg)
+               new_pending_invitation(sock_from, pinv, sock_to)
+               sendtoOne(sock_to, 1||" "||new_member||" "||objName||" "||
+                  objOwner, cmd, sock_from)
+               }
             }
          else if objType === "project" then {
             pinvType := "Join Project"
             msg := new_member ||" is interested in joining project "||
                    objName|| ". Do yo accept?"
             cmd := "projectJoin"
+            pinv := pending_invitation(SetUID(client[1]), client, pinvType,
+               1 , &now, msg)
+            new_pending_invitation(sock_from, pinv, sock_to)
+            sendtoOne(sock_to, new_member||" "||objName||" "||
+               objOwner, cmd, sock_from)
             }
-         pinv := pending_invitation(SetUID(client[1]), client, pinvType,
-            1 , &now, msg)
-         new_pending_invitation(sock_from, pinv, sock_to)
-         sendtoOne(sock_to, new_member||" "||objName||" "||
-                   objOwner, cmd, sock_from)
          }
    end
 
@@ -3367,11 +3414,31 @@ class Server(listen_UDP_sock,
       return owner
    end
 
-   method setMemberColor(objName, userID, member_color)
-      local log1
+   method set_Member_Color(objName, userID, member_color)
+      local log1, lst := [], lst2 := [], findr := &null
       if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
-                      "member_color.log", "a") then {
-         write(log1, userID||":"||member_color)
+                      "member_color.log", "r") then {
+         while l := read(log1) do {
+             put(lst, l)
+             }
+         if *lst >= 1 then
+         every l := !lst do {
+            if find(userID, l) then {
+               l := userID||":"||member_color
+               findr := 1
+               }
+            put(lst2, l)
+            }
+         if findr === &null then
+            put(lst2, userID||":"||member_color)
+         close(log1)
+         }
+
+      if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
+                      "member_color.log", "w") then {
+         every l := !lst2 do {
+            write(log1, l) 
+            }
          close(log1)
          }
    end
@@ -3432,6 +3499,7 @@ class Server(listen_UDP_sock,
    method setPermission(objName, permission, objType)
       local log1, lst := [], l
       if objType === "sig" then {
+write("setPermissions  ", image(objType))
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "permissions.log", "w") then {
             write(log1, permission)
@@ -3574,9 +3642,8 @@ class Server(listen_UDP_sock,
 
    method setMsg(sock_from, sigName, recipient, sender, snode, msg)
       local log1, u, rec_obj, client, sock_to, pinv
-
-      if (snode === "group") &
-         (recipient === "All") then {
+      if (snode === "group") then {
+      if (recipient === "All") then {
          if log1 := open(GROUP_GLOBALPATH||PS||sigName||PS||"msgs"||
                       PS||"msgs.log", "a") then {
             write(log1, "("||&date||" : "||&clock||") --> "||sender||
@@ -3592,9 +3659,30 @@ class Server(listen_UDP_sock,
                   client, "Group Message", 1 , &now, "("||&date||" : "||&clock||
                                                   ")~"||"Group("||sigName||")")
                new_pending_invitation(sock_from, pinv, sock_to)
-               ##sendtoOne(sock_from, msg, "sendtoGroup", sock_to)
+               ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
                }
             }
+         }
+         else {
+            if log1 := open(USER_GLOBALPATH||PS||recipient||PS||
+               "msgs.log", "a") then {
+               write(log1, "("||&date||" : "||&clock||") --> "||sender||
+                  " --> "||msg)
+               close(log1)
+               }
+            if rec_obj := getUser(recipient) then {
+               client := Tsocket_drivers[sock_from].user.name
+               sock_to := Tuser_sock[rec_obj]
+
+               pinv := pending_invitation(SetUID(client[1]),
+                  client, "Message(Email)", 1 , &now, "("||&date||" : "||&clock||
+                                                  ")~"||"User("||recipient||")")
+               new_pending_invitation(sock_from, pinv, sock_to)
+               ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
+               }
+            }
+
+#            }
          }
       else if (snode === "user") then{
          if log1 := open(USER_GLOBALPATH||PS||recipient||PS||
@@ -3610,18 +3698,24 @@ class Server(listen_UDP_sock,
                client, "Message(Email)", 1 , &now, "("||&date||" : "||&clock||
                                                   ")~"||"User("||sigName||")")
             new_pending_invitation(sock_from, pinv, sock_to)
-            ##sendtoOne(sock_from, msg, "sendtoGroup", sock_to)
+            ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
             }
          }
    end
 
-   method getMsg(sock_from, action, msgfrom, msgto, dt)
-      local log1, mdt, mf, line, msg_contents
+   method getMsg(sock_from, action, msgfrom, msgto, dt, objName, objType)
+      local log1, mdt, mf, line, msg_contents, fpath
 
-      if log1 := open(USER_GLOBALPATH||PS||msgto||PS||
-                      "msgs.log", "r") then {
+      if objType === "sig" then
+         fpath := GROUP_GLOBALPATH||PS||objName||PS||
+                  "msgs"||PS||"msgs.log"
+      else
+         fpath := USER_GLOBALPATH||PS||objName||PS||
+                  "msgs"||PS||"msgs.log"
 
+      if log1 := open(fpath, "r") then {
          while line := read(log1) do {
+
             line ? {
                mdt := tab(find(" --> ")) # message date and time
                move(5)
@@ -5541,6 +5635,7 @@ $endif
 
    method add_expert_record(expert_id, fileName)
      local rec_found := &null, f, l, expert_in
+
      if find(".icn", fileName) then
         expert_in := "Unicon"
      else if find(".java", fileName) then
@@ -5559,12 +5654,13 @@ $endif
            }
         close(f)
         }
-
-      if rec_found === &null then {
-         if f := open(PROJECT_GLOBALPATH||PS||
-            "appropriate_partner.log", "a") then {
-            write(f, expert_id||":"||expert_in)
-            close(f)
+      if \expert_in then {
+         if rec_found === &null then {
+            if f := open(PROJECT_GLOBALPATH||PS||
+               "appropriate_partner.log", "a") then {
+               write(f, expert_id||":"||expert_in)
+               close(f)
+               }
             }
          }
    end
@@ -6311,7 +6407,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.58 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.59 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
