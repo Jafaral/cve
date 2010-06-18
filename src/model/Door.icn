@@ -87,34 +87,32 @@ class Door:Opening(x, y, z, thickness,
       openness >:= 1
       #sets the openness value depending on the directions east,west,north or south
       if dirnum = 3 then {
-      if \rotator then {
-         rotator.angle := 90.0 * openness  
-         if /hinge_left then rotator.angle *:= -1.0
+         if \rotator then {
+            rotator.angle := 90.0 * openness
+            if /hinge_left then rotator.angle *:= -1.0
          }
-         }
-         
+      }
+
       if dirnum = 2 then {
-      if \rotator then {
-         rotator.angle := 90.0 * openness
-         if /hinge_left then rotator.angle := 270.0 + 90.0 * openness 
-           
+         if \rotator then {
+            rotator.angle := 90.0 * openness
+            if /hinge_left then rotator.angle := 270.0 + 90.0 * openness
          }
-         }   
-      
-      if dirnum = 1 then  {  
-      if \rotator then {
-         rotator.angle := 90.0 * openness
-         if /hinge_left then rotator.angle *:= -1.0 
+      }
+
+      if dirnum = 1 then {
+         if \rotator then {
+            rotator.angle := 90.0 * openness
+            if /hinge_left then rotator.angle *:= -1.0
          }
+      }
+
+      if dirnum = 4 then {
+         if \rotator then {
+            rotator.angle := 90.0 * openness
+            if /hinge_left then rotator.angle := 270.0 + 90.0 * openness
          }
-      
-      if dirnum = 4 then  {  
-      if \rotator then {
-         rotator.angle := 90.0 * openness
-         if /hinge_left then rotator.angle := 270.0 + 90.0 * openness 
-         }
-         }
-      
+      }
    end   
    
    method deRender()
@@ -137,7 +135,6 @@ class Door:Opening(x, y, z, thickness,
       # If the door is already rendered then don't render it again.
       renderedCounter +:= 1
       if renderedCounter ~= 1 then return
-
       if \dle then { dle.skip := 0; return }
 
       dle := WSection(&window, "door" || id)
@@ -163,7 +160,7 @@ class Door:Opening(x, y, z, thickness,
       # rooms and if z value of one room is greater and if its the corridor
       # then the its south or else it is north in the same way  
       # depending on X value it decides the east to west
-    
+
       if plane = 3 then {  #  zplane - code renders ok
 
          if rooms[1].minz < rooms[2].minz then
@@ -187,15 +184,15 @@ class Door:Opening(x, y, z, thickness,
          else
             dirnum := 1
          }
+
       if dirnum = 3 then    
 	 render_zn()
       else if dirnum = 2 then
-	 render_zs()         
+	 render_zs()
       else if dirnum = 1 then
-	 render_xw() 
-      else if dirnum = 4 then { 
+	 render_xw()
+      else if dirnum = 4 then
 	 render_xe()
-         }
       else
 	 stop(" door rendering fails " )
 
@@ -210,21 +207,19 @@ class Door:Opening(x, y, z, thickness,
 
    method  render_zn()  ## Door
    local turnon
-
       PushMatrix()
       Translate(x,y,z)
       if /hinge_left then Translate(width,0,0)
          if \openness then {
             if \hinge_left then
-                rotator := Rotate(90.0 * openness, 0,1, 0)
+               rotator := Rotate(0.0 * openness, 0, 1, 0)
             else
-                rotator := Rotate(-90.0 * openness, 0, 1, 0)
-            }
-        if \hinge_left then {
+               rotator := Rotate(180.0 * openness, 0, 1, 0)
+         }
+         if \hinge_left then {
             PushMatrix()
             Translate( -width/2.0,  -height/2.0,  -thickness/2.0)
             Translate( width , height/2.0 , thickness/2.0 )
-
             FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
 			width/2.0, -height/2.0,   -thickness/2.0,
 			width/2.0, height/2.0, -thickness/2.0,
@@ -256,7 +251,6 @@ class Door:Opening(x, y, z, thickness,
 			width/2.0, -height/2.0,   -thickness/2.0,
 			width/2.0, height/2.0, -thickness/2.0,
 			-width/2.0, height/2.0, -thickness/2.0) 
-            
             PopMatrix()
 	    if WAttrib("texmode") == "on" then {
 		WAttrib("texmode=off" )# this is not very general  ###
@@ -273,88 +267,88 @@ class Door:Opening(x, y, z, thickness,
    end 
 
 # this is code for rendering if direction is south
-  method  render_zs()  ## Door
-   local turnon
-
+   method  render_zs()  ## Door
+      local turnon
       PushMatrix()
       Translate(x,y,z)
       if /hinge_left then Translate(width,0,0)
-         if \openness then {
-            if /inwards then {
-                       Translate(0,height/2.0,0)
-      		       Rotate(90.0,0,1,0)
-                       Translate(0,-height/2.0,0)
-                              }
-            if \hinge_left then
-                rotator := Rotate(90.0 * openness, 0,1, 0)
-            else
-                rotator := Rotate(-90.0 * openness, 0, 1, 0)
-            }
-        if \hinge_left then {
-            PushMatrix()
-            Translate( -width/2.0,  -height/2.0,  -thickness/2.0)
-            Translate( width , height/2.0 , thickness/2.0 )
-            
-            FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
-			width/2.0, -height/2.0,   thickness/2.0,
-			width/2.0, height/2.0, thickness/2.0,
-			-width/2.0, height/2.0, thickness/2.0)
-            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
-			width/2.0, -height/2.0,   -thickness/2.0,
-			width/2.0, height/2.0, -thickness/2.0,
-			-width/2.0, height/2.0, -thickness/2.0)
-            PopMatrix()
-	    if WAttrib("texmode") == "on" then {
-		WAttrib("texmode=off" )# this is not very general  ###
-		turnon := 1
-		Fg("brown")
-	    } else turnon := &null
-            DrawSphere(width*0.92, height/2.0, 0.04, 0.04)
-            DrawSphere(width*0.92, height/2.0, -0.04-thickness,0.04)
-	    if \turnon then
-	       WAttrib("texmode=on")
-            }
-        else { # normal door = hinge right
-            PushMatrix()
-            Translate( -width/2.0,  height/2.0,  -thickness/2.0)
-           
-            FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
-			width/2.0, -height/2.0,   thickness/2.0,
-			width/2.0, height/2.0, thickness/2.0,
-			-width/2.0, height/2.0, thickness/2.0)
-            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
-			width/2.0, -height/2.0,   -thickness/2.0,
-			width/2.0, height/2.0, -thickness/2.0,
-			-width/2.0, height/2.0, -thickness/2.0)
-          
-            PopMatrix()
-	    if WAttrib("texmode") == "on" then {
-		WAttrib("texmode=off" )# this is not very general  ###
-		turnon := 1
-		Fg("brown")
-	    } else turnon := &null
-            DrawSphere(-width*0.92, height/2.0, 0.04, 0.04)
-            DrawSphere(-width*0.92, height/2.0,-0.04-thickness,0.04)
-	    if \turnon then
-	       WAttrib("texmode=on")
-            }
+      if \openness then {
+         if /inwards then {
+            Translate(0,height/2.0,0)
+      	    Rotate(90.0,0,1,0)
+            Translate(0,-height/2.0,0)
+         }
+         if \hinge_left then
+            rotator := Rotate(180.0 * openness, 0,1, 0)
+         else
+            rotator := Rotate(0.0 * openness, 0, 1, 0)
+      }
+      if \hinge_left then {
+         PushMatrix()
+         Translate( -width/2.0,  -height/2.0,  -thickness/2.0)
+         Translate( width , height/2.0 , thickness/2.0 )
+         FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
+	             width/2.0, -height/2.0,   thickness/2.0,
+		     width/2.0, height/2.0, thickness/2.0,
+		     -width/2.0, height/2.0, thickness/2.0)
+         FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
+		     width/2.0, -height/2.0,   -thickness/2.0,
+		     width/2.0, height/2.0, -thickness/2.0,
+		     -width/2.0, height/2.0, -thickness/2.0)
+         PopMatrix()
+	 if WAttrib("texmode") == "on" then {
+	     WAttrib("texmode=off" )# this is not very general  ###
+	     turnon := 1
+	     Fg("brown")
+	 } 
+         else 
+            turnon := &null
+         DrawSphere(width*0.92, height/2.0, 0.04, 0.04)
+         DrawSphere(width*0.92, height/2.0, -0.04-thickness,0.04)
+	 if \turnon then
+	    WAttrib("texmode=on")
+      }
+      else { # normal door = hinge right
+         PushMatrix()
+         Translate( -width/2.0,  height/2.0,  -thickness/2.0)
+         FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
+		     width/2.0, -height/2.0,   thickness/2.0,
+		     width/2.0, height/2.0, thickness/2.0,
+		     -width/2.0, height/2.0, thickness/2.0)
+         FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
+		     width/2.0, -height/2.0,   -thickness/2.0,
+		     width/2.0, height/2.0, -thickness/2.0,
+		     -width/2.0, height/2.0, -thickness/2.0)
+         PopMatrix()
+	 if WAttrib("texmode") == "on" then {
+	    WAttrib("texmode=off" )# this is not very general  ###
+	    turnon := 1
+	    Fg("brown")
+	 } 
+         else 
+            turnon := &null
+         DrawSphere(-width*0.92, height/2.0, 0.04, 0.04)
+         DrawSphere(-width*0.92, height/2.0,-0.04-thickness,0.04)
+	 if \turnon then
+	    WAttrib("texmode=on")
+      }
       PopMatrix()
    end 
 
 #this is code for renderin if direction is west
 
    method render_xw()  ## Door
-   local turnon
-     PushMatrix()
-     Translate(x,y,z)
-     #  if /hinge_left then Translate(0.0, 0.0, width )
-     if \openness then {
+      local turnon
+      PushMatrix()
+      Translate(x,y,z)
+      #if /hinge_left then Translate(0.0, 0.0, width )
+      if \openness then {
          if \hinge_left then
-            rotator := Rotate(-90.0 * openness, 0,1, 0)
-         else
             rotator := Rotate( 90.0 * openness, 0, 1, 0)
+         else
+            rotator := Rotate(-90.0 * openness, 0, 1, 0)
          }
-     if \hinge_left then {
+      if \hinge_left then {
          PushMatrix()
          Translate( -thickness/2.0,  -height/2.0, -width/2.0)
          Translate(  thickness/2.0 ,    height/2.0 , width   )
@@ -368,8 +362,8 @@ class Door:Opening(x, y, z, thickness,
 		     -thickness/2.0, height/2.0, -width/2.0)
          PopMatrix()
 	 render_knob()
-         }
-     else {
+      }
+      else {
          PushMatrix()
          Translate( -thickness/2.0,  height/2.0, -width/2.0)
          Translate( 0 , 0 , width )
@@ -383,8 +377,8 @@ class Door:Opening(x, y, z, thickness,
 		     -thickness/2.0, height/2.0, -width/2.0) 
          PopMatrix()
 	 render_knob()
-         }
-     PopMatrix()
+      }
+      PopMatrix()
    end
          # 1,0,1,1,0,1,0,0
 
@@ -488,15 +482,15 @@ class Door:Opening(x, y, z, thickness,
          }
       else if dirnum = 3 then {
          if /hinge_left  then
-            open_angle := -90.00
+            open_angle := 0.00
          else
-            open_angle := 90.00
+            open_angle := 180.00
          }
       else if dirnum = 2 then {
          if /hinge_left  then
-            open_angle := 90.00
+            open_angle := 180.00
          else
-            open_angle := -90.00
+            open_angle := 0.00
          }  
    end
 
