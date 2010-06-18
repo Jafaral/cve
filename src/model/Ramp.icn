@@ -137,16 +137,44 @@ end
 # Varma completely failed here
 #
 method disallows(x,y,z)
-local xpercent
+local tPercent, nHeight, xTotal, yTotal, zTotal
+if (minx > 0 & maxx < 0) | (minx < 0 & maxx > 0) then 
+   xTotal := abs(minx) + abs(maxx)
+else
+   xTotal := maxx - minx
+if (minz > 0 & maxz < 0) | (minz < 0 & maxz > 0) then 
+   zTotal := abs(minz) + abs(maxz)
+else 
+   yTotal := maxy - miny
+if (miny > 0 & maxy < 0) | (miny < 0 & maxy > 0) then 
+   yTotal := abs(miny) + abs(maxy)
+else
+   zTotal := maxz - minz
    if ((minx<=x<=maxx) & (minz<=z<=maxz)  & (miny<=y<=maxy)) then {
       case type of {
+         1: {
+               tPercent := (z - minz)/zTotal
+               nHeight := miny + (tPercent * (maxy - miny))
+               return [4, width, nHeight]
+            }
+         2: {
+               tPercent := (x - minx)/xTotal
+               nHeight := miny + (tPercent * (maxy - miny))
+               return [4, width, nHeight]
+            }
+         3: {
+               tPercent := ((((x - minx)/xTotal) + ((z - minz)/zTotal)) / 2)
+               nHeight := miny + (tPercent * (maxy, - miny))
+               return [4, width, nHeight]
+            }
 	 4: {
 	      # suppose height is positive, that means: rising eastward
 	      # this kind of slope calculation is more correct for ramps.
 	      # for stairs we should calculate y changes in discrete steps.
-	      xpercent := real(x-minx) / real(maxx-minx)
-	      return [type, width, self.y + height * xpercent]
-	  }
+	       tPercent := (x - minx)/xTotal
+               nHeight := miny + (tPercent * (maxy - miny))
+	       return [4, width, nHeight]
+	    }
 	  default: {
 	      return [type, width, height]
 	  }
@@ -190,7 +218,13 @@ initially(coords,col,typ,w,h,l, ns, tex)
       /minz := z - width - 1
       /maxz := z + 0.1
       }  
-  /miny := y
-  /maxy := y + height
+   if minx > maxx then
+      minx :=: maxx
+   if minz > maxz then
+      minz :=: maxz
+   /miny := y
+   /maxy := y + height
+   if miny > maxy then
+      miny :=: maxy
   /render_set := set()
 end
