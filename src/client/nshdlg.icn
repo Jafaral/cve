@@ -1876,7 +1876,9 @@ $endif
   end
 
   method on_projects_tree(ev)
-     local projName, txt, user_id, selected_node_depth, selected_proj_node
+     local projName, txt, user_id, selected_node_depth, selected_proj_node,
+        sNode, sName
+
      selectedProjFileID := 1
      if ev.get_param() = -6 then
         projectdlg.project_popup_menu()
@@ -1898,7 +1900,13 @@ $endif
              " "||\selected_node||" "||"NULL")
           }
        else if selected_node_depth == (3) then {
-          selected_proj_node := "ICIProject" #selected_node.parent_node
+          sNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+          if \sNode then {
+             sName := sNode.get_parent_node()
+             sName := sName.get_label()
+             }
+
+          selected_proj_node := sName
 
           session.Write("\\projTooltip "||3||" "||user_me||
              " "||\selected_proj_node||" "||selected_node)
@@ -1907,7 +1915,17 @@ $endif
   end
 
   method on_pendings_btn(ev)
-     ici_pendings.show_modal()
+     local btn_lbl, str1, str2
+     btn_lbl := (ev.get_source()).label
+     btn_lbl ? {
+        str1 := tab(find("("))
+        move(1)
+        str2 := integer(tab(find(")")))
+        move(1)
+        } 
+
+     if str2 > 0 then
+        ici_pendings.show_modal()
   end
 
   method on_newsfeed_tree(ev)
