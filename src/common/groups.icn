@@ -69,8 +69,9 @@ class ICIGroups (
       selected_node_depth := (world.nsh_dialog.users_tree.object_get_cursor()).depth
 
    if selected_node_depth == (2) then {
+      session.Write("\\avatlocation " || selected_node||" "||world.nsh_dialog.user_me)
       location := TextMenuItem()
-      location.set_label("Location: ")
+      location.set_label("Location: "||image(world.curr_room.name)) #world.TAvatRoom[selected_node]
       p_menu.add(location)
 
       invite_to_group := Menu()
@@ -382,7 +383,6 @@ class ICIGroups (
    method on_invite_to_group_1(ev, sigName, userID, flag)
       local r, sigNode, userNode
       /flag := 0
-
       /sigName := (ev.get_source()).label
       /userNode := \world.nsh_dialog.users_tree.object_get_selections()[1]
       if /userID  then {
@@ -404,16 +404,15 @@ class ICIGroups (
    method on_invite_to_group_2(ev, sigName, userID, flag)
       local r, sigNode, userNode
       /flag := 0
-
       /userID := (ev.get_source()).label
       /sigNode := \world.nsh_dialog.groups_tree.object_get_selections()[1]
-      if /sigNode then {
+      #if /sigNode then {
          /sigName := sigNode.get_label()
 
          if (\userID) & (userID ~== world.userId) then
             session.Write("\\groupInvite " || userID||" "||
             sigName||" "||world.nsh_dialog.user_me)
-         }
+      #   }
       world.nsh_dialog.groups_tree.expand()
    end
    #
@@ -862,6 +861,7 @@ class ICIGroups (
       sigName := \sigNode.get_label()
       permissionType := (ev.get_source()).label
 
+write("p-type ", image(permissionType))
       session.Write("\\setPermissions " ||"sig"||" "||sigName||" "||
                     permissionType||" "||world.nsh_dialog.user_me)
    end
@@ -933,14 +933,13 @@ class SendToGroup : Dialog(
          }
 
       every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
-      session.Write("\\sendtoGroup "||sName||" "||
+      session.Write("\\sendToGroup "||sName||" "||
                     grpusrsList[sendto_usrs_lst.get_selection()]||
                     " "||world.nsh_dialog.user_me||" "||selected_node||" "||msg)
       dispose()
    end
 
-   method on_replyto_btn()
-
+   method on_replyto_btn(ev)
    end
 
    method create_users_tree(userID)
@@ -955,7 +954,7 @@ class SendToGroup : Dialog(
    end
 
    method setup()
-      self.set_attribs("size=441,180")
+      self.set_attribs("size=441,180", "label=Send To:")
       sendto_usrs_lst := EditList()
       sendto_usrs_lst.set_pos("73", "8")
       sendto_usrs_lst.set_size("158", "25")
@@ -1051,7 +1050,7 @@ class ReadEmail : Dialog(
       local msg := "", sName
       every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
       sName := grpusrsList[sendto_usrs_lst.get_selection()]
-      session.Write("\\sendtoGroup "||sName||" "||
+      session.Write("\\sendToGroup "||sName||" "||
                     grpusrsList[sendto_usrs_lst.get_selection()]||
                     " "||world.nsh_dialog.user_me||" "||"user"||" "||msg)
       dispose()
@@ -1061,14 +1060,14 @@ class ReadEmail : Dialog(
       local msg := "", sName
       every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
       sName := grpusrsList[sendto_usrs_lst.get_selection()]
-      session.Write("\\sendtoGroup "||sName||" "||
+      session.Write("\\sendToGroup "||sName||" "||
                     grpusrsList[sendto_usrs_lst.get_selection()]||
                     " "||world.nsh_dialog.user_me||" "||"user"||" "||msg)
       dispose()
    end
 
    method setup()
-      self.set_attribs("size=441,180")
+      self.set_attribs("size=441,180", "label=Read Email")
       sendto_usrs_lst := EditList()
       sendto_usrs_lst.set_pos("103", "8")
       sendto_usrs_lst.set_size("158", "25")

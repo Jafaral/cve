@@ -278,23 +278,47 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   fwrddlg.show_modal()
                   }
                }
-            if (pendings_tbl[index][3] == "Group Message") |
-               (pendings_tbl[index][3] == "Message(Email)") then {
-               showEmail(myargs, pendings_tbl[index][2], 1, "forward")
+
+            if (pendings_tbl[index][3] == "Group Message") then {
+               pendings_tbl[index][6] ? {
+                  str := tab(find("~Group("))
+                  move(7)
+                  sigName := tab(find(")"))
+                  }
+               showEmail(myargs, pendings_tbl[index][2], 1, "forward", sigName, "sig")
+               }
+            if (pendings_tbl[index][3] == "Message(Email)") then {
+               pendings_tbl[index][6] ? {
+                  str := tab(find("~User("))
+                  move(7)
+                  usrName := tab(find(")"))
+                  }
+               showEmail(myargs, pendings_tbl[index][2], 1, "forward", usrName, "user")
+               }
                #showEmaildlg.sendto_lbl.set_label("Forward To:")
                #showEmaildlg.replyto_btn.set_is_shaded()
                #showEmaildlg.forwardto_btn.set_is_unshaded()
-              }
- 
             }
          "Reply" : {
-            if (pendings_tbl[index][3] == "Group Message") |
-               (pendings_tbl[index][3] == "Message(Email)") then {
-               showEmail(myargs, pendings_tbl[index][2], 1, "reply")
+            if (pendings_tbl[index][3] == "Group Message") then {
+               pendings_tbl[index][6] ? {
+                  str := tab(find("~Group("))
+                  move(7)
+                  sigName := tab(find(")"))
+                  }
+               showEmail(myargs, pendings_tbl[index][2], 1, "reply", sigName, "sig")
+               }
+            if (pendings_tbl[index][3] == "Message(Email)") then {
+               pendings_tbl[index][6] ? {
+                  str := tab(find("~User("))
+                  move(7)
+                  usrName := tab(find(")"))
+                  }
+               showEmail(myargs, pendings_tbl[index][2], 1, "reply", usrName, "user")
+               }
                #showEmaildlg.sendto_lbl.set_label("Reply To:")
                #showEmaildlg.forwardto_btn.set_is_shaded()
                #showEmaildlg.replyto_btn.set_is_unshaded()
-              }
  
             }
          "Chat" : {
@@ -302,9 +326,21 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          "Email" : {
             }
          "Open" : {
-            if (pendings_tbl[index][3] == "Group Message") |
-               (pendings_tbl[index][3] == "Message(Email)") then {
-               showEmail(myargs, pendings_tbl[index][2], 0)
+            if (pendings_tbl[index][3] == "Group Message") then {
+               pendings_tbl[index][6] ? {
+                  str := tab(find("~Group("))
+                  move(7)
+                  sigName := tab(find(")"))
+                  }
+               showEmail(myargs, pendings_tbl[index][2], 0, "open", sigName, "sig")
+               }
+            if (pendings_tbl[index][3] == "Message(Email)") then {
+               pendings_tbl[index][6] ? {
+                  str := tab(find("~User("))
+                  move(7)
+                  usrName := tab(find(")"))
+                  }
+               showEmail(myargs, pendings_tbl[index][2], 0, "open", usrName, "user")
                }
             }
          "Priorities" : {
@@ -324,7 +360,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
       self.dispose()
    end
 
-   method showEmail(args, user, flag, action)
+   method showEmail(args, user, flag, action, objName, objType)
       local sav, dt, grpName
       ##showEmaildlg.sendto_usrs_lst.set_selection_list([user])
       msg_txt := []
@@ -340,9 +376,10 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          &pos +:= 7
          grpName := trim(tab(0), ")")
          }
+
       /action := "open"
-      session.Write("\\getEmail "||action||" --> "||pendings_tbl[index][2]||
-         " --> "||view.user_me||" --> "||dt)
+      session.Write("\\getEmail "||action||" "||objName||" "||objType||" "||
+         pendings_tbl[index][2]||" "||view.user_me||" "||dt)
    end
 
    method on_pending_activity_tbl(ev)
@@ -411,7 +448,8 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    end
 
    method setup()
-      self.set_attribs("size=475,208", "bg=light gray", "fg=very dark blue", "font=serif, 13")
+      self.set_attribs("size=475,208", "bg=light gray", "fg=very dark blue", "font=serif, 13",
+         "label=Pending Invitations")
       self.connect(self, "on_clos_btn", CLOSE_BUTTON_EVENT)
       pending_activity_tbl := Table()
       pending_activity_tbl.set_pos("1", "1")
