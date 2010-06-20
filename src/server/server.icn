@@ -1057,10 +1057,9 @@ write("setPermissions   ", image(buffer))
                }
             "avatlocation": {
                params := Cmds.SplitArgs(buffer)
-               new_user := User(username,dynStHandler.srvSceneGraph.cveBuilder)
-               write("avatlocation ..............") #, image([params[2]))
-               write("avatlocation ..............") #, image([params[3]))
-               sendtoOne(params[3], new_user.TAvatarRoom [params[2]], "avatlocation", params[3])
+               new_user := User(params[2],dynStHandler.srvSceneGraph.cveBuilder)
+               new_user.updateAvatarTable()
+               sendtoOne(params[3], new_user.TAvatarRoom[params[2]], "avatlocation", params[3])
                }
 
         #############################################
@@ -3499,7 +3498,6 @@ write("setPermissions   ", image(buffer))
    method setPermission(objName, permission, objType)
       local log1, lst := [], l
       if objType === "sig" then {
-write("setPermissions  ", image(objType))
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "permissions.log", "w") then {
             write(log1, permission)
@@ -6407,7 +6405,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.59 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.60 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
