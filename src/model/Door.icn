@@ -88,29 +88,29 @@ class Door:Opening(x, y, z, thickness,
       #sets the openness value depending on the directions east,west,north or south
       if dirnum = 3 then {
          if \rotator then {
-            rotator.angle := 90.0 * openness
-            if /hinge_left then rotator.angle *:= -1.0
+            rotator.angle := -90.0 * openness
+            if \hinge_left then rotator.angle := 180 + (90.0 * openness)
          }
       }
 
       if dirnum = 2 then {
          if \rotator then {
             rotator.angle := 90.0 * openness
-            if /hinge_left then rotator.angle := 270.0 + 90.0 * openness
+            if \hinge_left then rotator.angle := 180 +(-90.0 * openness)
          }
       }
 
       if dirnum = 1 then {
          if \rotator then {
-            rotator.angle := 90.0 * openness
-            if /hinge_left then rotator.angle *:= -1.0
+            rotator.angle := -90.0 * openness
+            if \hinge_left then rotator.angle := 180.0 + (90.0 * openness)
          }
       }
 
       if dirnum = 4 then {
          if \rotator then {
             rotator.angle := 90.0 * openness
-            if /hinge_left then rotator.angle := 270.0 + 90.0 * openness
+            if \hinge_left then rotator.angle := 180 + (-90.0 * openness)
          }
       }
    end   
@@ -139,7 +139,6 @@ class Door:Opening(x, y, z, thickness,
 
       dle := WSection(&window, "door" || id)
 
-      set_open_angle()
       if self.opMode == ("c"|"C") then {
 	 if world.current_texture ~=== texturec then {
 	    world.current_texture := texturec
@@ -184,7 +183,7 @@ class Door:Opening(x, y, z, thickness,
          else
             dirnum := 1
          }
-
+      set_open_angle()
       if dirnum = 3 then    
 	 render_zn()
       else if dirnum = 2 then
@@ -206,64 +205,64 @@ class Door:Opening(x, y, z, thickness,
 # this is code for rendering  if its north
 
    method  render_zn()  ## Door
-   local turnon
+      local turnon
       PushMatrix()
       Translate(x,y,z)
       if /hinge_left then Translate(width,0,0)
-         if \openness then {
-            if \hinge_left then
-               rotator := Rotate(0.0 * openness, 0, 1, 0)
-            else
-               rotator := Rotate(180.0 * openness, 0, 1, 0)
-         }
-         if \hinge_left then {
-            PushMatrix()
-            Translate( -width/2.0,  -height/2.0,  -thickness/2.0)
-            Translate( width , height/2.0 , thickness/2.0 )
-            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
-			width/2.0, -height/2.0,   -thickness/2.0,
-			width/2.0, height/2.0, -thickness/2.0,
-			-width/2.0, height/2.0,-thickness/2.0)
-            FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
-			width/2.0, -height/2.0,   thickness/2.0,
-			width/2.0, height/2.0, thickness/2.0,
-			-width/2.0, height/2.0, thickness/2.0)
-            PopMatrix()
-	    if WAttrib("texmode") == "on" then {
-		WAttrib("texmode=off" )# this is not very general  ###
-		turnon := 1
-		Fg("brown")
-	    } else turnon := &null
-            DrawSphere(width*0.92, height/2.0, 0.08, 0.04)
-            DrawSphere(width*0.92, height/2.0, -0.08-thickness,0.04)
-	    if \turnon then
-	       WAttrib("texmode=on")
-           }
-        else { # normal door = hinge right
-            PushMatrix()
-            Translate( -width/2.0,  height/2.0,  -thickness/2.0)
-            
-            FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
-			width/2.0, -height/2.0,   thickness/2.0,
-			width/2.0, height/2.0, thickness/2.0,
-			-width/2.0, height/2.0, thickness/2.0)
-            FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
-			width/2.0, -height/2.0,   -thickness/2.0,
-			width/2.0, height/2.0, -thickness/2.0,
-			-width/2.0, height/2.0, -thickness/2.0) 
-            PopMatrix()
-	    if WAttrib("texmode") == "on" then {
-		WAttrib("texmode=off" )# this is not very general  ###
-		turnon := 1
-		Fg("brown")
-	    } else turnon := &null
+      if \openness then {
+         if \hinge_left then
+            rotator := Rotate(180 + (90.0 * openness), 0, 1, 0)
+         else
+            rotator := Rotate(-90.0 * openness, 0, 1, 0)
+      }
+      if \hinge_left then {
+         PushMatrix()
+         Translate( -width/2.0,  -height/2.0,  -thickness/2.0)
+         Translate( width , height/2.0 , thickness/2.0 )
+         FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
+		     width/2.0, -height/2.0,   -thickness/2.0,
+		     width/2.0, height/2.0, -thickness/2.0,
+		     -width/2.0, height/2.0,-thickness/2.0)
+         FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
+		     width/2.0, -height/2.0,   thickness/2.0,
+		     width/2.0, height/2.0, thickness/2.0,
+		     -width/2.0, height/2.0, thickness/2.0)
+         PopMatrix()
+	 if WAttrib("texmode") == "on" then {
+	    WAttrib("texmode=off" )# this is not very general  ###
+	    turnon := 1
+	    Fg("brown")
+	 } 
+         else turnon := &null
+         DrawSphere(width*0.92, height/2.0, 0.08, 0.04)
+         DrawSphere(width*0.92, height/2.0, -0.08-thickness,0.04)
+	 if \turnon then
+	    WAttrib("texmode=on")
+      }
+      else { # normal door = hinge right
+         PushMatrix()
+         Translate( -width/2.0,  height/2.0,  -thickness/2.0)
+         FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
+		     width/2.0, -height/2.0,   thickness/2.0,
+		     width/2.0, height/2.0, thickness/2.0,
+		     -width/2.0, height/2.0, thickness/2.0)
+         FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
+		     width/2.0, -height/2.0,   -thickness/2.0,
+		     width/2.0, height/2.0, -thickness/2.0,
+		     -width/2.0, height/2.0, -thickness/2.0) 
+         PopMatrix()
+	 if WAttrib("texmode") == "on" then {
+	    WAttrib("texmode=off" )# this is not very general  ###
+	    turnon := 1
+	    Fg("brown")
+	 } 
+         else turnon := &null
             DrawSphere(-width*0.92, height/2.0, 0.04, 0.04)
             DrawSphere(-width*0.92, height/2.0,-0.04-thickness,0.04)
 	    if \turnon then
 	       WAttrib("texmode=on")
-            }
-        PopMatrix()
-
+      }
+      PopMatrix()
    end 
 
 # this is code for rendering if direction is south
@@ -279,9 +278,9 @@ class Door:Opening(x, y, z, thickness,
             Translate(0,-height/2.0,0)
          }
          if \hinge_left then
-            rotator := Rotate(180.0 * openness, 0,1, 0)
+            rotator := Rotate(180 + (-90.0 * openness), 0,1, 0)
          else
-            rotator := Rotate(0.0 * openness, 0, 1, 0)
+            rotator := Rotate(90.0 * openness, 0, 1, 0)
       }
       if \hinge_left then {
          PushMatrix()
@@ -344,7 +343,7 @@ class Door:Opening(x, y, z, thickness,
       #if /hinge_left then Translate(0.0, 0.0, width )
       if \openness then {
          if \hinge_left then
-            rotator := Rotate( 90.0 * openness, 0, 1, 0)
+            rotator := Rotate(180 + (90.0 * openness), 0, 1, 0)
          else
             rotator := Rotate(-90.0 * openness, 0, 1, 0)
          }
@@ -396,7 +395,7 @@ class Door:Opening(x, y, z, thickness,
                        Translate(0,-height/2.0,0)
         	             }
          if /hinge_left then
-            rotator := Rotate(-90.0 * openness, 0,1, 0)
+            rotator := Rotate(180.0 + (-90.0 * openness), 0,1, 0)
          else
             rotator := Rotate(90.0 * openness, 0, 1, 0)
      	 }
@@ -470,27 +469,27 @@ class Door:Opening(x, y, z, thickness,
    method set_open_angle() 
       if dirnum = 1 then {
          if /hinge_left  then
-            open_angle :=  90.00
+            open_angle :=  0.00
          else
-            open_angle := -90.00
+            open_angle := 0.00
          }
       else if dirnum = 4    then {
          if /hinge_left  then
-            open_angle :=  -90.00
+            open_angle :=  180.00
          else
-            open_angle := 90.00
+            open_angle := 180.00
          }
       else if dirnum = 3 then {
          if /hinge_left  then
-            open_angle := 0.00
+            open_angle := -90.0
          else
-            open_angle := 180.00
+            open_angle := -90.0
          }
       else if dirnum = 2 then {
          if /hinge_left  then
-            open_angle := 180.00
+            open_angle := 90.00
          else
-            open_angle := 0.00
+            open_angle := 90.00
          }  
    end
 
