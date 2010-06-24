@@ -1338,37 +1338,38 @@ local av, cam
 end
 
    method moveDoor(door)
-
-      if \door then {
-	 #write("Moving Edge",door.id," ",door.openness," ",
-	 #	door.delt," ",door.direction)
-      if 1.0 > door.delt > 0.0 then {
-	 #
-	 # If the openness is 0.03 this will not close the door but
-	 # just make its value 1.0
-	 #
-	 door.delt := 0.0
+      if \door then 
+      {
+         if 1.0 > door.delt > 0.0 then 
+         {
+	    #
+	    # If the openness is 0.03 this will not close the door but
+	    # just make its value 1.0
+	    #
+	    door.delt := 0.0
 	 }
-      if \(door.delt) = 0 then {
-	 if door.direction <=0 then {
-	    world.nsh_dialog.write_to_chat_win("Door ", door.id, " is opening")
-	    if find_Audio() then {
-	       PlayAudio(SOUNDPATH ||PS||"opendoor.ogg")
-	       }
-	    door.start_opening()
+         if \(door.delt) = 0 then 
+         {
+	    if door.openness <1 then 
+            {
+	       world.nsh_dialog.write_to_chat_win("Door ", door.id, " is opening")
+	       if find_Audio() then 
+	          PlayAudio(SOUNDPATH ||PS||"opendoor.ogg")
+	       door.start_opening()
 	    }
-	 else {
-	    world.nsh_dialog.write_to_chat_win("Door ", door.id, " is closing")
-	    if find_Audio() then {
-	       PlayAudio(SOUNDPATH ||PS||"doorsqueak.ogg")
-	       }
-	    door.start_opening()
+	    else 
+            {
+	       world.nsh_dialog.write_to_chat_win("Door ", door.id, " is closing")
+	       if find_Audio() then 
+	          PlayAudio(SOUNDPATH ||PS||"doorsqueak.ogg")
+	       door.start_closing()
 	    }
-	 }
-      else {
-	 door.done_opening()
-	 }
-      door.delta()
+         }
+         else 
+         {
+	    door.done_opening()
+         }
+         door.delta()
       }
    end
 
