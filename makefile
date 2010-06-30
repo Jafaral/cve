@@ -32,10 +32,11 @@ subdirs:
 makedefs:
 	./configure
 
+# source distribution zip
 zip:
 	-$(DEL) cve.zip
 	zip cve.zip  makefile configure README makedefs.in
-	zip cve.zip  src/common/*.icn src/common/makefile src/*/*.icn src/*/makefile
+	zip -r cve.zip src/*/*.icn src/*/makefile
 	zip -r cve.zip src/server/service
 	zip -r cve.zip dat
 	-zip cve.zip  bin/plink.exe bin/nsh$(EXE)
@@ -46,6 +47,60 @@ unidoc:
 
 unibook: unidoc
 	unibook
+
+# binary distribution zip; keep in sync w/ cve.iss for Windows
+binzip:
+	-$(DEL) cve-bin.zip
+	zip -r cve-bin bin/[abd-z]* cve bin/nsh.cmd iconx
+	zip -r cve-bin dat/*.*
+	zip -r cve-bin dat/3dmodels/*.*
+	zip -r cve-bin dat/help/*.*
+	zip -r cve-bin dat/users/tux/*.*
+	zip -r cve-bin dat/users/tux/quests/*.*
+	zip -r cve-bin dat/users/dog/*.*
+	zip -r cve-bin dat/users/dog/quests/*.*
+	zip -r cve-bin dat/users/sid/*.*
+	zip -r cve-bin dat/users/sid/quests/*.*
+	zip -r cve-bin dat/users/tausha/*.*
+	zip -r cve-bin dat/users/guest/*.*
+	zip -r cve-bin dat/users/cjeffery/*.*
+	zip -r cve-bin dat/images/*.*
+	zip -r cve-bin dat/images/letters/*.*
+	zip -r cve-bin dat/textures/*.*
+	zip -r cve-bin dat/nmsu/*.*
+	zip -r cve-bin dat/nmsu/agents/echo/*.*
+	zip -r cve-bin dat/nmsu/agents/gc/*.*
+	zip -r cve-bin dat/nmsu/agents/secretary/*.*
+	zip -r cve-bin dat/nmsu/edges/*.dat
+	zip -r cve-bin dat/nmsu/images/*.*
+	zip -r cve-bin dat/nmsu/nodes/*.dat
+	zip -r cve-bin dat/nmsu/sounds/*.*
+	zip -r cve-bin dat/nmsu/texsmall/*.*
+	zip -r cve-bin dat/nmsu/textures/*.*
+	zip -r cve-bin dat/nmsu/whiteboards/*.*
+	zip -r cve-bin dat/uidaho/*.*
+	zip -r cve-bin dat/uidaho/images/*.*
+	zip -r cve-bin dat/uidaho/room/basement/*.*
+	zip -r cve-bin dat/uidaho/room/corridor1/*.*
+	zip -r cve-bin dat/uidaho/room/corridor2/*.*
+	zip -r cve-bin dat/uidaho/room/corridor3/*.*
+	zip -r cve-bin dat/uidaho/room/csac/*.*
+	zip -r cve-bin dat/uidaho/room/elevator/*.*
+	zip -r cve-bin dat/uidaho/room/ground/*.*
+	zip -r cve-bin dat/uidaho/room/jeb013/*.*
+	zip -r cve-bin dat/uidaho/room/jeb025/*.*
+	zip -r cve-bin dat/uidaho/room/jeb104/*.*
+	zip -r cve-bin dat/uidaho/room/jeb221/*.*
+	zip -r cve-bin dat/uidaho/room/jeb222/*.*
+	zip -r cve-bin dat/uidaho/room/jeb230/*.*
+	zip -r cve-bin dat/uidaho/room/jeb236/*.*
+	zip -r cve-bin dat/uidaho/room/jeb237/*.*
+	zip -r cve-bin dat/uidaho/room/jeb328/*.*
+	zip -r cve-bin dat/uidaho/room/jeb331/*.*
+	zip -r cve-bin dat/uidaho/room/jebstair/*.*
+	zip -r cve-bin dat/uidaho/room/jebstair/*.*
+	zip -r cve-bin dat/uidaho/textures/*.*
+	zip -r cve-bin dat/uidaho/users/guest/*.*
 
 clean:
 	cd src/common && make clean
