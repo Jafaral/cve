@@ -276,7 +276,7 @@ class Server(listen_UDP_sock,
          #
          # Tell the user about all newsfeeds
          #
-	 if \(message := get_all_newsfeeds()) then{
+	 if \(message := get_all_newsfeeds(user_id)) then{
 	    message:= "NEWSFEED " || message
 	    sendtoMany(driver.user.name, message,
 	    "inform", 1)
@@ -503,7 +503,9 @@ class Server(listen_UDP_sock,
          file_contents, experts_str, lang_name, uname, fName, lang_n, 
          sessionName, colorfound, mc, memberColor, userName, l_no, old_userID,
          commited_line_user_table, line_user_table, lineno, updatedlines_str,
-         clines_file, line_user_str, memberID, deadline
+         clines_file, line_user_str, memberID, deadline,
+         ppriority, new_user, userRequested, pdeadline, pprivacy,
+         f_lbl, c
 
       local Tsock_user  := table() # A temporary table going from sock -> user objects
                                    # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
@@ -634,6 +636,8 @@ class Server(listen_UDP_sock,
                   move(1)
                   userID := tab(find(" "))
                   move(1)
+                  ppriority := tab(find(" "))
+                  move(1)
                   pcontents := tab(find("@@"))
                   move(2)
                   flag := tab(find(" "))
@@ -646,13 +650,13 @@ class Server(listen_UDP_sock,
                if *pcontents >= 30 then
                   feed_lbl := trim(pcontents[1:30], "$", 0)
                else feed_lbl := trim(pcontents, "$", 0)
-
-               if who_is_allowed ~== "ALL" then
-                  feed_lbl := userID || " " || feed_lbl
+               
+               #if who_is_allowed ~== "ALL" then
+               #   feed_lbl := userID || " " || feed_lbl
 
                if \flag = 0 then {
                   f := open(NEWSFEED_GLOBALPATH||PS||
-                     feed_lbl||"<"||who_is_allowed||">.log", "w") | {
+                     userID||" "||ppriority||" "||feed_lbl||"["||who_is_allowed||"].log", "w") | {
                      write("can not add feed")
                      fail
                      }
@@ -670,8 +674,9 @@ class Server(listen_UDP_sock,
                   else write(f, userID || " " ||pcontents)
                   close(f)
                   }
+
                ## Check this later
-               ##addFeed_nodes(sock, userID, feed_lbl, who_is_allowed, objName)
+               addFeed_nodes(sock, userID, feed_lbl, ppriority, who_is_allowed, objName)
                ##
                }
             "removeFeed" :{
@@ -690,7 +695,16 @@ class Server(listen_UDP_sock,
                fcontents_lst := []
                feed_name := ""
                every feed_name := !open(NEWSFEED_GLOBALPATH||PS) do {
-                  if \find(feed_lbl, feed_name) then feed_lbl := feed_name
+                  if \find(feed_lbl, feed_name) then {
+                     feed_name ? {
+                        userID := tab(find(" "))
+                        move(1)
+                        ppriority := tab(find(" "))
+                        move(1)
+                        f_lbl := tab(0)
+                        }
+                     feed_lbl := feed_name
+                     }
                   }
 
                if f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "r") then {
@@ -701,10 +715,17 @@ class Server(listen_UDP_sock,
                      fowner := tab(find(" "))
                      }
                   }
+               f_lbl := ""
+               every c := 0 to *feed_lbl do {
+                  if feed_lbl[c] === (" " | "[" | "]") then
+                     f_lbl ||:= "\\"||feed_lbl[c]
+                  else f_lbl ||:= feed_lbl[c]
+                  }
+               feed_lbl := f_lbl
 
                if fowner == userID then {
                   if flag = 1 then { #Remove the feed
-                     system("rm "||NEWSFEED_GLOBALPATH||PS||feed_lbl)
+                     system("rm "||NEWSFEED_GLOBALPATH||PS||f_lbl)
                      sendtoMany(userID, feed_lbl ||"@@"||reply_lbl||"@@"||
                                         flag, "removeFeed", 1)
                      }
@@ -758,6 +779,8 @@ class Server(listen_UDP_sock,
                   move(1)
                   userID := tab(find(" "))
                   move(1)
+#                  ppriority := tab(find(" "))
+#                  move(1)
                   feed_lbl := tab(find("@@"))
                   move(2)
                   rcontents := tab(0)
@@ -785,8 +808,8 @@ class Server(listen_UDP_sock,
                   reply_lbl := trim(rcontents[1:30], "$", 0)
                else reply_lbl := trim(rcontents, "$", 0)
 
-               sendtoMany(userID, userID||" "||feed_lbl[1:-4]||"@@"||reply_lbl,
-                                  "replytoFeed", 1)
+               sendtoMany(userID, userID||" "||feed_lbl[1:-4]||
+                  "@@"||reply_lbl, "replytoFeed", 1)
                }
         #############################################
         ## Start Groups commands
@@ -849,7 +872,7 @@ class Server(listen_UDP_sock,
                   }
                if f := open(USER_GLOBALPATH||PS||newfriend||PS||
                             "friends.log", "a") then {
-                  write(f, hostuser)
+                  write(f, userID)
                   close(f)
                   }
 
@@ -877,7 +900,6 @@ class Server(listen_UDP_sock,
                sendtoMany(sigOwner, sigName||" "||sigOwner, "makesig", 0)
                }
             "setPermissions"     : {
-write("setPermissions   ", image(buffer))
                params := Cmds.SplitArgs(buffer)
                objType := params[2]
                permission := params[4]
@@ -960,6 +982,17 @@ write("setPermissions   ", image(buffer))
                objName := \params[4]
                objOwner := \params[5]
                if objType === "sig" then {
+                  #adds expert record
+                  if objName == "cpp" then
+                     fileName := "objname.cpp"
+                  else if objName == "java" then
+                     fileName := "objname.java"
+                  else if objName == "unicon" then
+                     fileName := "objname.icn"
+                  if \fileName then
+                     add_expert_record(new_member, fileName)
+
+                  #adds the new member to the users' list
                   if /isMember(objName, new_member, objType) &
                      /isOwner(new_member, objName, objType) then {
                      if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
@@ -971,6 +1004,13 @@ write("setPermissions   ", image(buffer))
                   sendtoMany(objOwner, buffer, "sciAdduser", 0)
                   }
                else if objType === "project" then {
+                  #adds expert record
+                  fileName :=("."~==(".."~==("CVS"~==("cvs"~==(
+                     !open(PROJECT_GLOBALPATH||PS||objName||PS||"files"))))))
+                  if \fileName then
+                     add_expert_record(new_member, fileName)
+
+                  #adds the new member to the users' list
                   if /isMember(objName, new_member, objType) &
                      /isOwner(new_member, objName, objType) then {
                      if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
@@ -981,22 +1021,6 @@ write("setPermissions   ", image(buffer))
                      set_Member_Color(objName, new_member, "red")
                      }
                   }
-               if objType === "sig" then {
-                  if objName == "cpp" then
-                     fileName := "objname.cpp"
-                  else if objName == "java" then
-                     fileName := "objname.java"
-                  else if objName == "unicon" then
-                     fileName := "objname.icn"
-                  if \fileName then
-                     add_expert_record(new_member, fileName)
-                  }
-               else if objType === "project" then {
-                  fileName :=("."~==(".."~==("CVS"~==("cvs"~==(
-                     !open(PROJECT_GLOBALPATH||PS||objName||PS||"files"))))))
-                  add_expert_record(new_member, fileName)
-                  }
-
                }
             "userRemove"        : { #Remove a user
                lst := [] #  store group members
@@ -1065,6 +1089,12 @@ write("setPermissions   ", image(buffer))
         #############################################
         ## Start user's profile tab commands       ##
         #############################################
+            "userAvailability"   : {
+               params := Cmds.SplitArgs(buffer)
+               userID := trim(params[2], " ", 0)
+               userRequested :=  params[3]  # the user requested the info
+               getUserAvailability(userID, userRequested)
+               }
             "userProfile"        : { #User Profile
                params := Cmds.SplitArgs(buffer)
                profile_id := trim(params[2], " ", 0)
@@ -1145,7 +1175,7 @@ write("setPermissions   ", image(buffer))
                      if \isMember(projName, profile_id, "project") |
                         \isOwner(profile_id, projName, "project") |
                         \getPermission(projName, "project") === "Public" then {
-
+                        #if projName ~== "appropriate_partner.log" then
                         allprojectslst ||:=  projName || "("
                         if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
                                         "members.log","r") then {
@@ -1348,10 +1378,11 @@ write("setPermissions   ", image(buffer))
                   pdeadline := read(log1)
                   pprivacy := read(log1)
                   }
-
-               sendtoOne(userID, pname||"&&"||powner||"&&"||pmembers||"&&"||
+               if pname ~== "appropriate_partner.log" then {
+                  sendtoOne(userID, pname||"&&"||powner||"&&"||pmembers||"&&"||
                          pfiles||"&&"||pdate||"&&"||pdeadline||"&&"||pprivacy, 
                          "getProjectInfo", userID)
+                  }
                }
             "projfileOpen"       : {
                params := Cmds.SplitArgs(buffer)
@@ -1387,7 +1418,7 @@ write("setPermissions   ", image(buffer))
                   "r") then {
                    while l := read(f) do {
                       if find(fileName || " " || userID, l) then
-                         closedfileinfo := l
+                         closedfileinfo := l #(fileName||" "||userID||" "||access_time)
                       else put(lst, l)
                       }
                   close(f)
@@ -1578,7 +1609,7 @@ write("setPermissions   ", image(buffer))
                            }
                         fileName := fn
                         }
-                     write(f, fileName||" "||userID||" "||&now||" "||"-----"||
+                     write(f, fileName||" "||userID||" "||&now||" "||&now||
                               " "||"Added")
                      close(f)
                      }
@@ -1667,11 +1698,6 @@ write("setPermissions   ", image(buffer))
                      }
                      close(f)
                   }
-#               if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-#                  "members_activity"||PS||"currently_working.log", "w") then {
-#                  every write(f, !lst)
-#                  close(f)
-#                  }
 
                # store the previously changed files records in a list
                # (file name, project name, date and time opened, date and time closed)
@@ -1910,9 +1936,9 @@ write("setPermissions   ", image(buffer))
                #
                if lang_name === ("C++" | "C") then
                   sigName := "cpp"
-               else if lang_name === "java" then
+               else if lang_name === "java" | "Java" then
                   sigName := "Java"
-               else if lang_name === "unicon" then
+               else if lang_name === "unicon" | "Unicon" then
                   sigName := "unicon"
 
                if log1 := open(GROUP_GLOBALPATH||PS||sigName||
@@ -1948,8 +1974,8 @@ write("setPermissions   ", image(buffer))
                if projhost === projOwner then
                   Invite_to_join(sock, buffer, "project")
                else
-                  sendtoOne(grphost, "you are not the project owner, only "||
-                            projOwner ||" can invite users to the group", "tell", grphost)
+                  sendtoOne(projhost, "you are not the project owner, only "||
+                            projOwner ||" can invite users to the group", "tell", projhost)
                }
             "projectJoin"   : {
                params := Cmds.SplitArgs(buffer)
@@ -3115,12 +3141,23 @@ write("setPermissions   ", image(buffer))
       return allprojectslst
    end
 
-   method get_all_newsfeeds()
-      local allfeedslst, log1, feed_lbl, reply_lbl, line, line2
+   method get_all_newsfeeds(user2)
+      local allfeedslst, log1, feed_lbl, reply_lbl, line, line2,
+         user1, ppriority, flbl, fpriority
       allfeedslst := ""
       every feed_lbl :=("."~==(".."~==("CVS"~==("cvs"~==(
                     !open(NEWSFEED_GLOBALPATH)))))) do {
-         allfeedslst ||:=  feed_lbl[1:-4]|| "["
+         feed_lbl ? {
+            user1 := tab(find(" "))
+            move(1)
+            ppriority := tab(find(" "))
+            move(1)
+            flbl := tab(0)
+            }
+
+         fpriority := get_feed_priority(user1, user2)  
+         feed_lbl := user1||" "||fpriority||" "||flbl[1:-4]
+         allfeedslst ||:=  feed_lbl|| "{"
 
          if log1 := open(NEWSFEED_GLOBALPATH||PS||feed_lbl,"r") then {
             while \(line := read(log1)) do {
@@ -3136,11 +3173,26 @@ write("setPermissions   ", image(buffer))
             }
 
          trim(allfeedslst, "@", 0)
-         allfeedslst ||:=  "] "
+         allfeedslst ||:=  "} "
          }
       trim(allfeedslst, " ", 0)
-
       if allfeedslst~=="" then return allfeedslst
+   end
+
+   method get_feed_priority(user1, user2)
+      local ppriority := "low"
+
+      if \isFriend(user1, user2) then
+         ppriority := "high"
+#      else if \isPartner (user1, user2, "sig") then
+#         ppriority := "high"
+      else if \isPartner (user1, user2, "project") then
+         ppriority := "high"
+      else if \isFriend_Of_Friend (user1, user2) then
+         ppriority := "medium"
+      else ppriority := "low"
+
+     return ppriority
    end
 
    method get_all_groups_and_members()
@@ -3193,14 +3245,14 @@ write("setPermissions   ", image(buffer))
 
          if objType === "sig" then {
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Group Invitation", 1 , &now, "Group:"||params[3])
+               client, "Group Invitation", 1 , &now, client||" invited you to join~group:"||params[3])
             new_pending_invitation(sock_from, pinv, sock_to)
             sendtoOne(params[2], params[2]||" "||params[3]||" "||params[4],
                       "groupInvite", params[4])
             }
          else if objType === "project" then {
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Project Invitation", 1 , &now, "Project:"||params[3])
+               client, "Project Invitation", 1 , &now, client||" invited you to join~project:"||params[3])
             new_pending_invitation(sock_from, pinv, sock_to)
             sendtoOne(sock_to, params[2]||" "||params[3]||" "||params[4]||
                " "||params[5], "projectInvite", sock_from)
@@ -3210,38 +3262,39 @@ write("setPermissions   ", image(buffer))
    #
    # Request to join group/project
    #
+   #############join_request(sock, new_member, projName, projOwner, "project")
    method join_request(sock_from, new_member, objName, objOwner, objType)
       local rec_obj, client, sock_to, pinvType, msg, cmd, pinv
-      if rec_obj := (getUser(new_member)) then {
+      if rec_obj := (getUser(objOwner)) then {
          client := Tsocket_drivers[sock_from].user.name
          sock_to := Tuser_sock[rec_obj]
          if objType === "sig" then {
             pinvType := "Join Group"
-            msg := new_member ||" is interested in joining group "||
-                   objName|| ". Do yo accept?"
+            msg := new_member ||" is interested in joining~group:"||
+                   objName
             cmd := "groupJoin"
             if objName === ("cpp"|"java"|"unicon"|"se&uml") then {
-               sendtoOne(sock_to, 0||" "||new_member||" "||objName||" "||
-                  objOwner, cmd, sock_from)
+               sendtoOne(new_member, 0||" "||new_member||" "||objName||" "||
+                  objOwner, cmd, objOwner)
                }
             else {
                pinv := pending_invitation(SetUID(client[1]), client, pinvType,
                   1 , &now, msg)
                new_pending_invitation(sock_from, pinv, sock_to)
-               sendtoOne(sock_to, 1||" "||new_member||" "||objName||" "||
-                  objOwner, cmd, sock_from)
+               sendtoOne(objOwner, 1||" "||new_member||" "||objName||" "||
+                  objOwner, cmd, new_member)
                }
             }
          else if objType === "project" then {
             pinvType := "Join Project"
-            msg := new_member ||" is interested in joining project "||
-                   objName|| ". Do yo accept?"
+            msg := new_member ||" is interested in joining~project:"||
+                   objName
             cmd := "projectJoin"
             pinv := pending_invitation(SetUID(client[1]), client, pinvType,
                1 , &now, msg)
             new_pending_invitation(sock_from, pinv, sock_to)
-            sendtoOne(sock_to, new_member||" "||objName||" "||
-               objOwner, cmd, sock_from)
+            sendtoOne(new_member, new_member||" "||objName||" "||
+               objOwner, cmd, objOwner)
             }
          }
    end
@@ -3340,7 +3393,6 @@ write("setPermissions   ", image(buffer))
             close(log1)
             }
          }
-
       return isowner
    end
 
@@ -3350,12 +3402,11 @@ write("setPermissions   ", image(buffer))
    #
    method isPartner (first_user, second_user, objType)
       local objDir, objName, ispartner := &null
-
       if objType == "sig" then {
          every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
             !open(GROUP_GLOBALPATH)))))) do {
-            if isMember(objName, first_user, objType) &
-               isMember(objName, second_user, objType) then {
+            if \isMember(objName, first_user, objType) &
+               \isMember(objName, second_user, objType) then {
                ispartner := 1
                }
             }
@@ -3363,14 +3414,13 @@ write("setPermissions   ", image(buffer))
       else if objType == "project" then {
          every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
             !open(PROJECT_GLOBALPATH)))))) do {
-            if isMember(objName, first_user, objType) &
-               isMember(objName, second_user, objType) then {
+            if \isMember(objName, first_user, objType) &
+               \isMember(objName, second_user, objType) then {
                ispartner := 1
                }
             }
          }
-
-      return isPartner
+      return ispartner
    end
 
    #
@@ -3379,7 +3429,6 @@ write("setPermissions   ", image(buffer))
    #
    method isFriend_Of_Friend (first_user, second_user)
       local f, isfriend_of_friend := &null
-
       every f := !(friendsList(second_user)) do {
          if isFriend(first_user, f) then
             isfriend_of_friend := 1
@@ -3414,7 +3463,7 @@ write("setPermissions   ", image(buffer))
    end
 
    method set_Member_Color(objName, userID, member_color)
-      local log1, lst := [], lst2 := [], findr := &null
+      local log1, lst := [], lst2 := [], l, findr := &null
       if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
                       "member_color.log", "r") then {
          while l := read(log1) do {
@@ -3534,7 +3583,7 @@ write("setPermissions   ", image(buffer))
    # Friends
    #
    method getPermission(objName, objType)
-      local log1, permission := "Public", p
+      local l, log1, permission := "Public", p
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "permissions.log", "r") then {
@@ -3596,6 +3645,106 @@ write("setPermissions   ", image(buffer))
          }
       return lst
    end
+
+   method getUserAvailability(userID, userRequested)
+      local log1, l, u, aday, ahour_start, ahour_end, lrem,
+         trem, start_t, end_t, tperiod,amin_start, asec_start,
+         amin_end, asec_end,str, str2,
+         Tdays := table(0),      # Table to store time spent
+                                 # (key is "day:shour:ehour")
+         Tdh_counter := table(0),# Table to count avilability 
+                                 # (key is "day:hour")
+         Tdh_period  := table(0), # Table to store avilability 
+                                 # (key is "day:hour")
+         Tday_count := table(0),
+         Tday_period := table("")
+
+      if log1 := open(USER_GLOBALPATH||PS||userID||
+         PS||"availability.log", "r") then {
+          while l := read(log1) do {
+             if find("Logged In", l) then {
+                # parse the Logged In line
+                l ? {
+                   aday := tab(find(" "))
+                   move(1)
+                   start_t := tab(find(" "))
+                   move(1)
+                   lrem := tab(0)
+                   }
+                start_t ? {
+                   ahour_start := integer(tab(find(":")))
+                   move(1)
+                   amin_start  := integer(tab(find(":")))
+                   move(1)
+                   asec_start  := integer(tab(0))
+                   }
+
+                # parse the Logged Out line
+                l := read(log1)
+                l ? {
+                   aday := tab(find(" "))
+                   move(1)
+                   end_t := tab(find(" "))
+                   move(1)
+                   lrem := tab(0)
+                   }
+                end_t ? {
+                   ahour_end := integer(tab(find(":")))
+                   move(1)
+                   amin_end  := integer(tab(find(":")))
+                   move(1)
+                   asec_end  := integer(tab(0))
+                   }
+                
+                tperiod := ((ahour_end - ahour_start) * 3600) +
+                           ((amin_end - amin_start) * 60) +
+                           (asec_end - asec_start)
+                if (ahour_start < ahour_end) then {
+                   if (60 - amin_start > amin_end) then #& ((amin_start > 5) & (amin_end < 5))
+                      Tdh_counter [aday||":"||ahour_start] +:= 1
+                   else Tdh_counter [aday||":"||ahour_end] +:= 1
+                   }
+                Tdh_period [aday||":"||ahour_end] +:= tperiod
+                Tdays [aday||":"||ahour_start||":"||ahour_end] +:= tperiod
+                }
+             }
+         close(log1)
+         }
+      str := ""
+      every u := key(Tdays) do {
+         str ||:= u||":"||Tdays[u]||"~"
+         }
+
+      str2 := ""
+      every u := key(Tdh_counter) do {
+         str2 ||:= u||":"||Tdh_counter[u]||"~"
+         }
+
+      sendtoOne(userRequested, str||"@"||str2, "userAvailability", 
+         userRequested)
+$ifdef later
+      every u := key(Tdh_counter) do {
+         u ? {
+            dname := tab(find(":"))
+            move(1)
+            hr    := tab(0)
+            }
+         Tday_count [dname] := hr||":"||Tdh_counter[u]
+         }
+      every u := key(Tdays) do {
+         }
+      every u := key(Tdh_period) do {
+         u ? {
+            dname := tab(find(":"))
+            move(1)
+            hr    := tab(0)
+            }
+         Tday_period [dname] ||:= (hr||":"||Tdh_period[u]/60||":"||
+            Tdh_counter [dname||":"||hr])||" ~~ "
+         }
+$endif
+   end
+
    #
    # Here objType is either
    #      objType = "sig"
@@ -3873,38 +4022,44 @@ write("setPermissions   ", image(buffer))
                    (?224 + 31)) || ch
    end
 
-   method addFeed_nodes(sock_from, userID, feed_lbl, who_is_allowed, objName)
-      local ulst, objType, rec_obj, sock_to, u
+   method addFeed_nodes(sock_from, userID, feed_lbl, ppriority, who_is_allowed, objName)
+      local ulst, objType, rec_obj, sock_to, u, x
       if who_is_allowed == "Group" then {
-         objType := "sig"
-         ulst := getMembers(objName, objType)
+         ulst := getMembers(objName, "sig")
+         ppriority := "high"
          put(ulst, userID)
          every u := !ulst do {
             if rec_obj := getUser(u) then {
                sock_to := Tuser_sock[rec_obj]
-               sendtoOne(sock_to, userID||" "||feed_lbl||"<"||
-                  who_is_allowed||">", "addFeed", sock_to)
+               sendtoOne(sock_to, userID||" "||ppriority||" "||feed_lbl||"["||
+                  who_is_allowed||"]", "addFeed", sock_to)
                }
             }
          }
       else if who_is_allowed == "Project" then {
-         objType := "Project"
-         ulst := getMembers(objName, objType)
+         ulst := getMembers(objName, "Project")
+         ppriority := "high"
          put(ulst, userID)
          every u := !ulst do {
             if rec_obj := getUser(u) then {
                sock_to := Tuser_sock[rec_obj]
-               sendtoOne(sock_to, userID||" "||feed_lbl||"<"||
-                  who_is_allowed||">", "addFeed", sock_from)
+               sendtoOne(sock_to, userID||" "||ppriority||" "||feed_lbl||"["||
+                  who_is_allowed||"]", "addFeed", sock_from)
                }
             }
          }
       else if who_is_allowed == ("Session"|"ALL") then {
-         sendtoMany(userID, userID||" "||feed_lbl||"<"||
-            who_is_allowed||">", "addFeed", 1)
+         every x := !Tuser_sock do {
+            if \(Tsocket_drivers[x]).user.name=="system" |
+               \(Tsocket_drivers[x]).user.name==userID then next
+            u := \(Tsocket_drivers[x]).user.name
+
+            ppriority := get_feed_priority(userID, u)
+            sendtoOne(x, userID||" "||ppriority||" "||feed_lbl||"["||
+            who_is_allowed||"]", "addFeed", sock_from)
+            }
          }
    end
-
 
 ##
 ##   method CETL_New
@@ -5976,7 +6131,7 @@ $endif
       # if we managed to get here we can send the message
       message := trim(message, ' ', 0)
       #write()
-#      write("message is : ",message)
+      #write("message is : ",message)
       #write()
       (\to_driver).pending_output ||:= message || "\n"
    end
@@ -6405,7 +6560,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.60 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.61 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -6414,12 +6569,12 @@ $endif
 
       return welcome
    end
-
-method getAgent(agent)
-   return agents.member(agent)
-end
-
-
+   #
+   # getAgent()
+   #
+   method getAgent(agent)
+      return agents.member(agent)
+   end
    #
    # getIP(): returns the known IP for the user "uid", sock
    #
