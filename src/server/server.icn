@@ -1122,7 +1122,10 @@ class Server(listen_UDP_sock,
                         allfriendslst ||:=  u || " "
                      close(f)
                      }
-                  trim(allfriendslst, " ", 0)
+                 if /allfriendslst then
+                    allfriendslst := ""
+                  else trim(allfriendslst, " ", 0)
+
                   allprojectslst := ""
                   allgroupslst   := ""
                   allinterestslst := ""
@@ -1206,7 +1209,7 @@ class Server(listen_UDP_sock,
                   trim(usrWall, "&&", 0)
 
                   sendtoOne(userID, profile_id||"$$"||alluserinfo ||
-                            "$$"||allfriendslst||"$$"||allgroupslst||"$$"||
+                            "$$"||(allfriendslst | "")||"$$"||allgroupslst||"$$"||
                             allinterestslst||"$$"||allprojectslst||"$$"||usrWall,
                             "userProfile", userID)
                   }
@@ -1631,6 +1634,10 @@ class Server(listen_UDP_sock,
 
                   sendtoMany(userID, projName||" "||fileName, "projfileAdd",
                              userID)
+                  }
+               else {
+                  sendtoOne(userID, "You don't have permission to add "||
+                              "files to the project", "tell", userID)
                   }
                }
             "projfileDelete"        : { #Remove a project file
@@ -6560,7 +6567,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.61 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.62 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
