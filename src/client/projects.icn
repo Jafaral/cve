@@ -20,7 +20,6 @@ global active_projName, active_fileName
 class Projects : Dialog(
    ctbl, ptbl, fileName, projName, usrlst, #variables passed
    fileslst, fcontents,                    #when object created
-                                                                
    curr_start_date, curr_file, curr_time_spent, curr_user, curr_working,
    curr_working_tbl, diff_results_etl, files_tabset, prev_changed,
    prev_changed_tbl, prev_end_date, prev_close_time, prev_file,
@@ -455,6 +454,7 @@ class Projects : Dialog(
    # Sends the server once the owner accepted the user request to join
    # a prject and add the user
    #
+
    method accept_project_join_request(args)
       local userID, projName, projOwner
 
@@ -465,7 +465,7 @@ class Projects : Dialog(
          move(1)
          projOwner:= tab(0)
          }
-      
+
       session.Write("\\sciAdduser "||"project"||" "||userID||" "||
          projName||" "||projOwner)
       session.Write("\\addFeed "||view.user_me||
@@ -585,9 +585,17 @@ class Projects : Dialog(
          fileName := (\view.projects_tree.object_get_selections()[1]).get_label()
          node := (\view.projects_tree.object_get_selections()[1])
          projName := (node.get_parent_node()).get_label()
+
+         if view.uide.CurrentTabItem().label === 
+            (fileName||"(PF)"||":"||projName) then {
+            view.uide.handle_closefile()
+            session.Write("\\projfileClose "||projName||" "||fileName||
+               " "||view.user_me)
+            view.VCSC_tab.resize()
+            }
+         else view.write_to_chat_win("No selection have been made, select file tab ... " )
+         
          }
-      session.Write("\\projfileClose "||projName||" "||fileName||
-                    " "||view.user_me)
    end
 
    method on_commit_project_file(ev)

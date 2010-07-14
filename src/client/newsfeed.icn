@@ -9,7 +9,9 @@
 import gui
 $include "guih.icn"
 
-class ICINewsFeed (add_reply, del_reply, add_post,
+global dlg_type
+
+class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
    del_post, tree_pop, view_post, sep_1, p_menu, newsfeed_lbl, 
    xpos, ypos
    )
@@ -47,7 +49,7 @@ class ICINewsFeed (add_reply, del_reply, add_post,
      del_reply.connect(self, "on_delete_reply", ACTION_EVENT)
      p_menu.add(del_reply)
 
-     view.add(tree_pop)
+     world.nsh_dialog.add(tree_pop)
      tree_pop.init()
      tree_pop.resize()
      tree_pop.popup()
@@ -55,7 +57,7 @@ class ICINewsFeed (add_reply, del_reply, add_post,
   #
   #
   #
-  method create_post(post_contents, repliesnum, flag)
+  method create_post(post_contents, repliesnum, flag, ppriority)
      local r, pcontents := "", feed_lbl, cdir, f
 
      if string(post_contents) then
@@ -66,42 +68,47 @@ class ICINewsFeed (add_reply, del_reply, add_post,
         feed_lbl := trim(pcontents[1:30], "$", 0)
      else feed_lbl := trim(pcontents, "$", 0)
 
-     r := view.newsfeed_tree.get_root_node()
+     r := world.nsh_dialog.newsfeed_tree.get_root_node()
      if /repliesnum then {
-        node:=Node("label="||feed_lbl||"<ALL>")
-        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),
-           editorimgs("newsfeed")])
+        node:=Node("label="||feed_lbl||"[ALL]")
+        node.set_bmps([editorimgs("newsfeed_"||ppriority),
+           editorimgs("newsfeed_"||ppriority), 
+           editorimgs("newsfeed_"||ppriority)])
         }
      else {
-        node:=Node("label="||feed_lbl||"<ALL>")
-        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),
-           editorimgs("newsfeed")])
+        node:=Node("label="||feed_lbl||"[ALL]")
+        node.set_bmps([editorimgs("newsfeed_"||ppriority),
+           editorimgs("newsfeed_"||ppriority),
+           editorimgs("newsfeed_"||ppriority)])
         }
      r.add(node)
 
-     view.newsfeed_tree.expand()
-     view.newsfeed_tree.tree_structure_changed()
-     session.Write("\\addFeed "||view.user_me||" "||pcontents||"@@"||
-        flag||" "||"ALL:ALL")
+     world.nsh_dialog.newsfeed_tree.expand()
+     world.nsh_dialog.newsfeed_tree.tree_structure_changed()
+     session.Write("\\addFeed "||world.nsh_dialog.user_me||" "||ppriority||" "||
+        pcontents||"@@"||flag||" "||"ALL:ALL")
   end
   #
   #
   #
-  method mycreate_post(feed_lbl, repliesnum, flag)
+  method mycreate_post(feed_lbl, repliesnum, flag, ppriority)
      local r, pcontents := "", p, cdir, f
-
-     r := view.newsfeed_tree.get_root_node()
+     r := world.nsh_dialog.newsfeed_tree.get_root_node()
      if /repliesnum then {
         node:=Node("label="||feed_lbl)
-        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+        node.set_bmps([editorimgs("newsfeed_"||ppriority),
+           editorimgs("newsfeed_"||ppriority),
+           editorimgs("newsfeed_"||ppriority)])
         }
      else {
         node:=Node("label="||feed_lbl)
-        node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
+        node.set_bmps([editorimgs("newsfeed_"||ppriority),
+           editorimgs("newsfeed_"||ppriority),
+           editorimgs("newsfeed_"||ppriority)])
         }
      r.add(node)
-     view.newsfeed_tree.expand()
-     view.newsfeed_tree.tree_structure_changed()
+     world.nsh_dialog.newsfeed_tree.expand()
+     world.nsh_dialog.newsfeed_tree.tree_structure_changed()
   end
   #
   #
@@ -110,30 +117,15 @@ class ICINewsFeed (add_reply, del_reply, add_post,
      local r, oldwindow, postnode, rcontents := "", f,
         reply_lbl
      /flag := 0
-
-     r:=view.newsfeed_tree.get_root_node()
-
-     postnode := \view.newsfeed_tree.object_get_selections()[1]
-     /post_lbl := \postnode.get_label()
+     dlg_type := "reply"
 
      if flag = 0 then {
         /reply_contents := ""
-        &window := view.win
-           if postDialog("Enter Reply: ",,reply_contents,80)=="Okay" then {
-              view.resize()
-	      reply_contents := dialog_value[1]
-              }
+
+        &window := world.nsh_dialog.win
+           post_dlg.show_modal()
         &window := oldwindow
         }
-
-     every rcontents ||:= !reply_contents || "$$"
-
-     if *rcontents >= 30 then
-        reply_lbl := trim(rcontents[1:30], "$", 0)
-     else reply_lbl := trim(rcontents, "$", 0)
-
-     add_reply_node(post_lbl, reply_lbl)
-     session.Write("\\replytoFeed "||view.user_me||" "||post_lbl||"@@"||rcontents)
   end
   #
   # Add the new reply to the newsfeed tree
@@ -141,14 +133,13 @@ class ICINewsFeed (add_reply, del_reply, add_post,
   method add_reply_node(post_lbl, reply_lbl)
      local node,child,r, rcontents := "", rcontents_lbl
 
-     r := view.newsfeed_tree.get_root_node()
-     node := view.Search_Tree(post_lbl,r)
+     r := world.nsh_dialog.newsfeed_tree.get_root_node()
+     node := world.nsh_dialog.Search_Tree(post_lbl,r)
      child := Node("label="||\reply_lbl)
-     node.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),editorimgs("newsfeed")])
      if /node then node := r
      node.add(child)
-     view.newsfeed_tree.expand()
-     view.newsfeed_tree.tree_structure_changed()
+     world.nsh_dialog.newsfeed_tree.expand()
+     world.nsh_dialog.newsfeed_tree.tree_structure_changed()
   end
   #
   # Delete the node from the NewsFeed tree
@@ -156,32 +147,30 @@ class ICINewsFeed (add_reply, del_reply, add_post,
   method del_node(feed_lbl, reply_lbl, flag)
      local node, child, r, r2
 
-     r:= view.newsfeed_tree.get_root_node()
+     r:= world.nsh_dialog.newsfeed_tree.get_root_node()
      if flag = 1 then { #Remove the post from the tree
-        node:=view.Search_Tree(feed_lbl, r)
+        node:=world.nsh_dialog.Search_Tree(feed_lbl, r)
         r.delete_node(node)
         }
      else { #Remove the reply from the post node
-        node := view.Search_Tree(feed_lbl, r)
-        r2 := view.Search_Tree(reply_lbl, node)
+        node := world.nsh_dialog.Search_Tree(feed_lbl, r)
+        r2 := world.nsh_dialog.Search_Tree(reply_lbl, node)
         node.delete_node(r2)
         }
-     view.newsfeed_tree.expand()
-     view.newsfeed_tree.tree_structure_changed()
+     world.nsh_dialog.newsfeed_tree.expand()
+     world.nsh_dialog.newsfeed_tree.tree_structure_changed()
   end
   #
   #
   #
   method on_add_post(ev)
-     local oldwindow, post_contents
-     /post_contents := ""
+     local oldwindow
+     
+     dlg_type := "post"
+
      oldwindow := &window
-     &window := view.win
-        if postDialog("Post Contents: ",,post_contents,80)=="Okay" then {
-           view.resize()
-	   post_contents := dialog_value[1]
-	   create_post(post_contents, ,0)
-           }
+     &window := world.nsh_dialog.win
+        post_dlg.show_modal()
      &window := oldwindow
   end
   #
@@ -190,13 +179,13 @@ class ICINewsFeed (add_reply, del_reply, add_post,
   method on_delete_post(ev)
      local feednode, feed_lbl, reply_lbl, flag := 1
 
-     feednode := view.newsfeed_tree.object_get_selections()[1]
+     feednode := world.nsh_dialog.newsfeed_tree.object_get_selections()[1]
      feed_lbl := feednode.get_label()
      reply_lbl := ""
 
      del_node(feed_lbl, reply_lbl, flag)
      session.Write("\\removeFeed "||feed_lbl||"@@"||
-                   reply_lbl||"@@"||flag||" "||view.user_me)
+                   reply_lbl||"@@"||flag||" "||world.nsh_dialog.user_me)
   end
   #
   #
@@ -233,11 +222,11 @@ class ICINewsFeed (add_reply, del_reply, add_post,
      EditBox.set_contents(fcontents_lst)
      EditBox.set_wrap_mode(90)
      feed_tab_item.add(EditBox) 
-     view.VCSC_tab.add(feed_tab_item)
+     world.nsh_dialog.VCSC_tab.add(feed_tab_item)
      feed_tab_item.init()
 
-     view.resize()
-     view.is_subwin_hidden()
+     world.nsh_dialog.resize()
+     world.nsh_dialog.is_subwin_hidden()
   end
   #
   #
@@ -245,9 +234,9 @@ class ICINewsFeed (add_reply, del_reply, add_post,
   method on_view_post(ev)
      local feednode, feed_lbl
 
-     feednode := view.newsfeed_tree.object_get_selections()[1]
+     feednode := world.nsh_dialog.newsfeed_tree.object_get_selections()[1]
      feed_lbl := feednode.get_label()
-     session.Write("\\viewFeed "||view.user_me||" "||feed_lbl)
+     session.Write("\\viewFeed "||world.nsh_dialog.user_me||" "||feed_lbl)
   end
   #
   #
@@ -255,88 +244,88 @@ class ICINewsFeed (add_reply, del_reply, add_post,
   method on_delete_reply(ev)
      local replynode, feednode, feed_lbl, reply_lbl, flag := 0
 
-     replynode := view.newsfeed_tree.object_get_selections()[1]
+     replynode := world.nsh_dialog.newsfeed_tree.object_get_selections()[1]
      feednode  := replynode.get_parent_node()
      feed_lbl  := feednode.get_label()
      reply_lbl := replynode.get_label()
 
      del_node(feed_lbl, reply_lbl, flag)
      session.Write("\\removeFeed "||feed_lbl||"@@"||
-                   reply_lbl||"@@"||flag||" "||view.user_me)
+                   reply_lbl||"@@"||flag||" "||world.nsh_dialog.user_me)
   end
   #
   #
   #
   method on_login_newsfeed_creation()
-      local feedName, log1, reply_lbl, feed_lbl, feeds_lbl, allfeedslst
+      local feedName, log1, reply_lbl, feed_lbl, feeds_lbl, allfeedslst,
+         fName, fpriority, userID
       allfeedslst := []
-      view.newsfeed_tree.set_root_node(&null)
+      world.nsh_dialog.newsfeed_tree.set_root_node(&null)
       feeds_lbl := Node("label=NewsFeed")
-      view.newsfeed_tree.set_root_node(feeds_lbl)
+      world.nsh_dialog.newsfeed_tree.set_root_node(feeds_lbl)
       tab(many(' '))
       while not (pos(0)) do {
-	 feedName := tab(upto('['))
+	 feedName := tab(upto('{'))
          move(1)
+         feedName ? {
+            userID := tab(find(" "))
+            move(1)
+            fpriority := tab(find(" "))
+            move(1)
+            fName := tab(0)
+            }
+         
+         feedName := fName
          if \feedName ~== "" then {
             put(allfeedslst, feedName)
-            create_newsfeed(feedName, ,1)
+            create_newsfeed(feedName, ,1, fpriority)
             }
-         while not pos(0) & not(="]") do{
+         while not pos(0) & not(="}") do{
             tab(many(' '))
             reply_lbl := tab(find("@@"))
 	    move(2)
 	    if \reply_lbl then
-               on_add_reply_to_feed(feedName, reply_lbl)
+               on_add_reply_to_feed(feedName, reply_lbl, "low")
 	    }
-	 view.newsfeed_tree.expand()
-	 view.newsfeed_tree.tree_structure_changed()
+	 world.nsh_dialog.newsfeed_tree.expand()
+	 world.nsh_dialog.newsfeed_tree.tree_structure_changed()
          move(1)
          tab(many(' '))
 	 }
   end
 
-  method create_newsfeed(feedName, feedOwner, flag)
+  method create_newsfeed(feedName, feedOwner, flag, ppriority)
      local r, feedNode
-     r := view.newsfeed_tree.get_root_node()
+     r := world.nsh_dialog.newsfeed_tree.get_root_node()
      feedNode:=Node("label="||feedName)
-     feedNode.set_bmps([editorimgs("newsfeed"),editorimgs("newsfeed"),
-                     editorimgs("newsfeed")])
+     feedNode.set_bmps([editorimgs("newsfeed_"||ppriority),editorimgs("newsfeed_"||ppriority),
+                     editorimgs("newsfeed_"||ppriority)])
      r.add(feedNode)
      if flag = 0 then
         session.Write("\\say "||" new feed "|| feedName ||" is added")
-     view.newsfeed_tree.expand()
-     view.newsfeed_tree.tree_structure_changed()
+     world.nsh_dialog.newsfeed_tree.expand()
+     world.nsh_dialog.newsfeed_tree.tree_structure_changed()
   end
    #
    # On add user to a group
    #
-   method on_add_reply_to_feed(feedName, reply_lbl)
+   method on_add_reply_to_feed(feedName, reply_lbl, ppriority)
       local feedNode
       if /feedName then {
-         feedNode := \view.newsfeed_tree.object_get_selections()[1]
+         feedNode := \world.nsh_dialog.newsfeed_tree.object_get_selections()[1]
          feedName := \feedNode.get_label()
          }
       add_reply_node(feedName, reply_lbl)
    end
 
    initially
-
+      post_dlg := postDialog()
 end
 
-################################
-
-global dialog_value, dialog_button
-
-$define ButtonWidth	 50	# minimum button width
-$define ButtonHeight	 30	# button height
-$define FieldWidth	 10	# default field width
-$define OpenWidth	 50	# default field width for Open/SaveDialog
-
-$define XOff		  0	# offset for text vidgets
-$define XOffButton	 85	# initial x offset for buttons
-$define XOffIncr	 15	# space between buttons
-
-class vdialog : Dialog(captions, labels, buttons, textfields, myanswer)
+class postDialog : Dialog(
+    contents_lbl, post_etl, border_1, border_2, cancel_btn, 
+    ok_btn, priority_lbl, priority_lst, priorityList
+    )
    method component_setup()
       self.setup()
    end
@@ -345,118 +334,115 @@ class vdialog : Dialog(captions, labels, buttons, textfields, myanswer)
    end
 
    method init_dialog()
+      priorityList := ["low", "medium", "high"]
+      post_etl.set_contents([""])
+      if dlg_type === "post" then
+         contents_lbl.set_label("Post Contents:")
+      else {
+         contents_lbl.set_label("Reply Contents:")
+         priority_lst.set_is_shaded()
+         }
+   end
+   
+   method on_priority_lst(ev)
+      local post_priority
+
+      post_priority := priorityList[priority_lst.get_selection()]
    end
 
-   method setup()
-   local nlines := *captions + *labels + 2
-   local label_2, text_button_1, text_field_1, i, cap
-
-      self.set_attribs("size=300," || (50 * nlines)-20)
-
-      every i := 1 to *captions do {
-	 cap := Label()
-	 cap.set_pos("10", "10")
-	 cap.set_internal_alignment("l")
-	 cap.set_label(captions[i])
-	 self.add(cap)
-	 }
-      every i := 1 to *labels do {
-	 text_field_1 := EditableTextList() #TextField()
-	 text_field_1.set_pos(10, 30)
-	 text_field_1.set_size(280, (50 * nlines) - 80)
-	 text_field_1.set_draw_border()
-	 text_field_1.set_wrap_mode(40)
-	 text_field_1.set_contents("")
-	 self.add(text_field_1)
-	 put(textfields, text_field_1)
-	 }
-      every i := 1 to *buttons do {
-	 text_button_1 := TextButton()
-	 text_button_1.set_pos( integer(i * 100 / (*buttons+1)) || "%-20",
-			       integer((*captions + *labels + 1)*100/nlines) ||
-			       "%+20")
-	 text_button_1.connect(self, "on_button", ACTION_EVENT)
-	 text_button_1.clear_toggles()
-	 text_button_1.set_label(buttons[i])
-	 text_button_1.set_internal_alignment("c")
-	 self.add(text_button_1)
-	 }
-   end
-
-   method on_button(ev)
-      myanswer := ev[1].label
+   method on_cancel_btn(ev)
       dispose()
    end
 
-initially(caps, labs, btns)
-   captions := caps
-   labels := labs
-   buttons := btns
-   textfields := []
-   self.Dialog.initially()
-end
+   method on_ok_btn(ev)
+      local post_contents, post_priority, rcontents,
+         r, postnode, post_lbl, reply_contents, reply_lbl
 
+      post_priority := priorityList[priority_lst.get_selection()]
+      /post_priority := "low"
+      if dlg_type === "post" then {
+         /post_contents := ""
+         post_contents := post_etl.get_contents()
 
-procedure postDialog ( # post dialog
-   win, captions, labels, defaults, widths, buttons, index,
-   temp_win, default_width, default_button, maxl, id, label_width, maxb, 
-   lead, pad, cwidth, dialog, maxw, y
-   )
+         ici_newsfeed.create_post(post_contents, ,0, post_priority)
+         #post_etl.set_contents([""])
+         }
+      else if dlg_type === "reply" then {
+         r:=world.nsh_dialog.newsfeed_tree.get_root_node()
+         postnode := \world.nsh_dialog.newsfeed_tree.object_get_selections()[1]
+         /post_lbl := \postnode.get_label()
 
-   if type(win) ~== "window" then {
-      win :=: captions :=: labels :=: defaults :=: widths :=: buttons :=:
-         index
-      win := &window
-      /win := temp_win := WOpen("canvas=hidden", "bg=gray")
-      }
+         /rcontents := "" 
+         reply_contents := post_etl.get_contents()
 
-   /captions := []
-   /labels := []
-   /defaults := []
-   /widths := []
-   /buttons := ["Okay", "Cancel"]
-   /index := 1
+         every rcontents ||:= !reply_contents || "$$"
 
-   if type(captions) ~== "list" then captions := [captions]
-   if type(labels) ~== "list" then labels := ([\labels] | [])
-   if type(defaults) ~== "list" then defaults := ([\defaults] | [])
-   if type(widths) ~== "list" then widths := ([\widths] | [default_width])
-   if type(buttons) ~== "list" then buttons := [buttons]
+         if *rcontents >= 30 then
+            reply_lbl := trim(rcontents[1:30], "$", 0)
+         else reply_lbl := trim(rcontents, "$", 0)
 
-   default_button := buttons[index] 		# null if out of bounds
-   default_width := widths[-1] | FieldWidth
+         ici_newsfeed.add_reply_node(post_lbl, reply_lbl)
+         session.Write("\\replytoFeed "||world.nsh_dialog.user_me||" "||
+            post_lbl||"@@"||rcontents)
+         post_etl.set_contents([""])
+         }
+      self.dispose()
+   end
 
-   maxl := 0
-   every maxl <:= *(labels | defaults | widths)
-   until *labels = maxl do put(labels, labels[-1] | "")
-   until *defaults = maxl do put(defaults, defaults[-1] | "")
-   until *widths = maxl do put(widths, widths[-1] | 10) 
+   method setup()
+      self.set_attribs("size=293,199")
+      border_1 := Border()
+      border_1.set_pos("80%-5", "1")
+      border_1.set_size("20%+5", "80%")
+      border_1.set_internal_alignment("l")
+      priority_lbl := Label()
+      priority_lbl.set_pos("4", "4")
+      priority_lbl.set_size("85%", "10%")
+      priority_lbl.set_internal_alignment("l")
+      priority_lbl.set_label("Priority")
+      border_1.add(priority_lbl)
+      priority_lst := List()
+      priority_lst.set_pos("4", "10%+5")
+      priority_lst.set_size("85%", "15%")
+      priority_lst.connect(self, "on_priority_lst", SELECTION_CHANGED_EVENT)
+      priority_lst.set_selection_list(["low", "medium", "high"])
+      border_1.add(priority_lst)
+      self.add(border_1)
+      border_2 := Border()
+      border_2.set_pos("1", "1")
+      border_2.set_size("80%-6", "80%")
+      border_2.set_internal_alignment("l")
+      post_etl := EditableTextList()
+      post_etl.set_pos("4", "10%+4")
+      post_etl.set_size("100%-8", "90%-8")
+      post_etl.set_draw_border()
+      post_etl.set_contents([""])
+      border_2.add(post_etl)
+      contents_lbl := Label()
+      contents_lbl.set_pos("4", "4")
+      contents_lbl.set_size("50%", "10%")
+      contents_lbl.set_internal_alignment("l")
+      contents_lbl.set_label("Post Contents:")
+      border_2.add(contents_lbl)
+      self.add(border_2)
+      cancel_btn := TextButton()
+      cancel_btn.set_pos("55%", "85%")
+      cancel_btn.set_size("15%", "10%")
+      cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
+      cancel_btn.clear_toggles()
+      cancel_btn.set_label("Cancel")
+      cancel_btn.set_internal_alignment("c")
+      self.add(cancel_btn)
+      ok_btn := TextButton()
+      ok_btn.set_pos("35%", "85%")
+      ok_btn.set_size("15%", "10%")
+      ok_btn.connect(self, "on_ok_btn", ACTION_EVENT)
+      ok_btn.clear_toggles()
+      ok_btn.set_label("OK")
+      ok_btn.set_internal_alignment("c")
+      self.add(ok_btn)
+   end
 
-   id := 0
-
-   label_width := 0
-   every label_width <:= TextWidth(win, !labels)
-   if label_width > 0 then label_width +:= 15
-
-   maxb := 0
-   every maxb <:= TextWidth(win, !buttons)
-   maxb +:= 10
-   maxb <:= ButtonWidth
-
-   lead := WAttrib(win, "leading")
-   pad := 2 * lead
-   cwidth := WAttrib(win, "fwidth")
-
-   dialog := vdialog(captions, labels, buttons)
-
-   maxw := 0
-   every maxw <:= TextWidth(win, !captions)
-
-   y := -lead
-
-   dialog.show_modal()
-   dialog_button := dialog.myanswer
-   dialog_value := []
-   every put(dialog_value, (!(dialog.textfields)).get_contents())
-   return dialog_button
+   initially
+      self.Dialog.initially()
 end
