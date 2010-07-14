@@ -72,7 +72,7 @@ class ICIGroups (
    if selected_node_depth == (2) then {
       session.Write("\\avatlocation " || selected_node||" "||world.nsh_dialog.user_me)
       location := TextMenuItem()
-      location.set_label("Location: "||image(world.curr_room.name)) #world.TAvatRoom[selected_node]
+      location.set_label("Location: "||world.curr_room.name) #world.TAvatRoom[selected_node]
       p_menu.add(location)
 
       invite_to_group := Menu()
@@ -420,8 +420,18 @@ class ICIGroups (
    # On invite user to join a project
    #
    method on_invite_to_project(ev)
+      local userNode, projName, userID
 
-      projectdlg.on_invite_to_project(ev)
+      /userNode := \world.nsh_dialog.users_tree.object_get_selections()[1]
+
+      if \userNode then {
+         /projName := (ev.get_source()).label
+         userID := userNode.get_label()
+
+         if (\userID) & (userID ~== world.userId) then
+            session.Write("\\projectInvite " || userID||" "||
+               projName||" "||world.nsh_dialog.user_me)
+         }
    end
    #
    # On add friend menu item
@@ -500,7 +510,7 @@ class ICIGroups (
 
    end
    #
-   # On User's profile view
+   # On user's profile view
    #
    method on_view_profile(ev, userID)
       local userNode
@@ -511,10 +521,11 @@ class ICIGroups (
          else userID := world.nsh_dialog.user_me
          }
       openedprofile := userID
+      session.Write("\\userAvailability "||userID||" "||world.nsh_dialog.user_me)
       session.Write("\\userProfile "||userID||" "||world.nsh_dialog.user_me)
    end
    #
-   # On User's profile view
+   # On group's member profile view
    #
    method on_view_group_member_profile(ev, userID)
       local userNode
@@ -528,7 +539,7 @@ class ICIGroups (
       session.Write("\\userProfile "||userID||" "||world.nsh_dialog.user_me)
    end
    #
-   # View User's activity summary
+   # View user's activity summary
    #
    method on_view_activity(ev)
       session.Write("\\history " ||
@@ -862,7 +873,6 @@ class ICIGroups (
       sigName := \sigNode.get_label()
       permissionType := (ev.get_source()).label
 
-write("p-type ", image(permissionType))
       session.Write("\\setPermissions " ||"sig"||" "||sigName||" "||
                     permissionType||" "||world.nsh_dialog.user_me)
    end

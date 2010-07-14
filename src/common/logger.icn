@@ -50,7 +50,7 @@ $endif
    # timestamp: chronological representation of time
    #
    method timestamp()
-      return "("|| &date || " " || &clock ||") "
+      return  "("|| &date || " " || &clock ||") "
    end
 
    #
@@ -107,14 +107,33 @@ $endif
    
    method logUserActivity(uid, message)
       local fd, logMsg
-      logMsg := timestamp() || message
-      fd := datopen("dat"||PS||"users" || PS ||uid|| PS || uid ||".log", "wa")
+      local fd2, logMsg2, aday
+      logMsg  := timestamp() || message
+
+      logMsg2 := &dateline
+      logMsg2 ? {
+        aday := tab(find(",")) #activity day
+        move(1)
+        }
+      logMsg2 := aday||" "||&clock||" "||message
+   
+      fd := datopen("dat"||PS||"users" || PS ||uid|| PS || 
+         uid ||".log", "wa")
       message ? { 
 	 if ="Logged In" then write(fd)	
 	 }
-      
+
       write(fd, logMsg)
       close(fd)
+
+      fd2 := datopen("dat"||PS||"users" || PS ||uid|| PS || 
+         "availability.log", "wa")
+      message ? { 
+	 if ="Logged In" then write(fd2)	
+	 }
+     
+      write(fd2, logMsg2)
+      close(fd2)
    end
    
    method logUserActivitySummary(uid, message)

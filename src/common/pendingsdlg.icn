@@ -9,13 +9,16 @@
 import gui
 $include "guih.icn"
 
-global pendings_tbl, gui_pendings_tbl, myargs, p_args, msg_txt, showEmaildlg
-
+global pendings_tbl, gui_pendings_tbl, myargs, p_args, msg_txt, showEmaildlg, 
+   myaction, n_myaction
+global p_id, p_name, p_subject, p_date, p_status,  # variables passed 
+   p_comment, n_actionsList, btn_lbl               # from the notification
+                                                   # dialog
 record gui_pending_invitation(pid, uname, psubject, pdate, pstatus)
 
 class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments, 
    activity_priority, activity_subject, usr_name, actions_lst, 
-   pending_activity_tbl, usr_status, actionsList, index, activity_pid, pinv, recordinfo_lbl)
+   pending_activity_tbl, usr_status, actionsList, index, activity_pid, pinv, recordinfo_lbl, cancel_btn, ok_btn)
    method component_setup()
       self.setup()
    end
@@ -23,7 +26,6 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    method end_dialog()
    end
 
-   # (pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
    method init_dialog()
       local pinv2, avat, gui_pinv
       recordinfo_lbl.set_wrap_mode(25)
@@ -49,11 +51,12 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
             pinv2.pstatus := avat.get_activity_status()
             }
          gui_pinv.pstatus := pinv2.pstatus
-         #if gui_pinv.pstatus === "Online" then
-            put(gui_pendings_tbl, gui_pinv)
-	 }
+         put(gui_pendings_tbl, gui_pinv)
+         }
+
       pending_activity_tbl.set_contents(gui_pendings_tbl)
       activity_pid.set_column_width(0)
+
       showEmaildlg := ReadEmail()
       #activity_pid.set_is_shaded()
    end
@@ -63,13 +66,16 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    end
 
    method on_actions_lst(ev)
+      if \actionsList then
+         myaction := \actionsList[actions_lst.get_selection()]
+   end
+
+   method on_actions(myaction, indx)
       local line, user, index_counter, slave, msg_contents, Addcounter, 
          str_users, userID, sigName, sigOwner, projName, projOwner, sdp_flag,
-         sigType, projType
-
-      #actionsList := ["Accept", "Ignore", "Forward", "Chat", "Email", 
-      #                "Open", "Priorities", "Reply"]
-      case \actionsList[actions_lst.get_selection()] of {
+         sigType, projType, str, usrName#, pending_inv_table
+     /index := indx
+     case \myaction of {
          "Accept" : {
             flag := 1
             if pendings_tbl[index][3] == "IDE Session" then {
@@ -80,7 +86,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                if pendings_tbl[index][7] ~== "Offline" then
                   world.nsh_dialog.Received_IDE_Lock_Request(myargs, flag)
                }
-            else if pendings_tbl[index][3] == "Forwad IDE Session" then {
+            else if pendings_tbl[index][3] == "Forward IDE Session" then {
                if pendings_tbl[index][7] ~== "Offline" then {
                   myargs ? {
                      user := tab(find(" "))
@@ -96,7 +102,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                      msg_contents := tab(find("$$"))
                      move(2)
                      hostuser:=  tab(find("$$"))
-                     move(1)
+                     move(2)
                      Addcounter:= integer(tab(find(" ")))
                      move(1)
                      str_users:= tab(find(" "))
@@ -110,7 +116,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   session.Write("\\tell "||pendings_tbl[index][2]||" "||
                   view.user_me||" has accepted to forward the session invitation")
                   }
-               } 
+               }
             else if pendings_tbl[index][3] == "Group Invitation" then {
                if /myargs then {
                   userID := view.user_me
@@ -184,7 +190,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                if pendings_tbl[index][7] ~== "Offline" then
                   world.nsh_dialog.Received_IDE_Lock_Request(myargs, flag)
                }
-            else if pendings_tbl[index][3] == "Forwad IDE Session" then {
+            else if pendings_tbl[index][3] == "Forward IDE Session" then {
                if pendings_tbl[index][7] ~== "Offline" then {
                   session.Write("\\tell "||pendings_tbl[index][2]||" "||
                   view.user_me||" has rejected to forward "|| 
@@ -290,7 +296,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
             if (pendings_tbl[index][3] == "Message(Email)") then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~User("))
-                  move(7)
+                  move(6)
                   usrName := tab(find(")"))
                   }
                showEmail(myargs, pendings_tbl[index][2], 1, "forward", usrName, "user")
@@ -311,7 +317,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
             if (pendings_tbl[index][3] == "Message(Email)") then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~User("))
-                  move(7)
+                  move(6)
                   usrName := tab(find(")"))
                   }
                showEmail(myargs, pendings_tbl[index][2], 1, "reply", usrName, "user")
@@ -337,7 +343,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
             if (pendings_tbl[index][3] == "Message(Email)") then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~User("))
-                  move(7)
+                  move(6)
                   usrName := tab(find(")"))
                   }
                showEmail(myargs, pendings_tbl[index][2], 0, "open", usrName, "user")
@@ -356,6 +362,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
       delete(pendings_tbl, index)
       pending_activity_tbl.set_contents(pendings_tbl)
       view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
+
       self.resize()
       self.dispose()
    end
@@ -370,11 +377,20 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          put(msg_txt, user ||" wrote:")
          put(msg_txt, "_______________________")
          }
-      pendings_tbl[index][6] ? {
-         dt := tab(find("~Group(")) |
-               tab(find("~User(")) #date and time of the message
-         &pos +:= 7
-         grpName := trim(tab(0), ")")
+      
+      if find("~Group(", pendings_tbl[index][6]) then {
+         pendings_tbl[index][6] ? {
+            dt := tab(find("~Group(")) #date and time of the message
+            move(7)
+            grpName := trim(tab(0), ")")
+            }
+         }
+      else if find("~User(", pendings_tbl[index][6]) then{
+         pendings_tbl[index][6] ? {
+            dt := tab(find("~User(")) #date and time of the message
+            move(6)
+            grpName := trim(tab(0), ")")
+            }
          }
 
       /action := "open"
@@ -391,7 +407,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                "Chat", "Email", "Priorities"]
          else if \pendings_tbl[index][3] == "IDE: Take Turn" then
             actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
-         else if \pendings_tbl[index][3] == "Forwad IDE Session" then
+         else if \pendings_tbl[index][3] == "Forward IDE Session" then
             actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
          else if \pendings_tbl[index][3] == ("Group Invitation" | 
             "Project Invitation" | "Friendship Request" | "Join Group" |
@@ -447,10 +463,16 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
       self.dispose()
    end
 
+   method on_cancel_btn(ev)
+      self.dispose()
+   end
+
+   method on_ok_btn(ev)
+      on_actions(myaction)
+   end
+
    method setup()
-      self.set_attribs("size=475,208", "bg=light gray", "fg=very dark blue", "font=serif, 13",
-         "label=Pending Invitations")
-      self.connect(self, "on_clos_btn", CLOSE_BUTTON_EVENT)
+      self.set_attribs("size=475,208", "bg=light gray", "fg=very dark blue", "font=serif, 13")
       pending_activity_tbl := Table()
       pending_activity_tbl.set_pos("1", "1")
       pending_activity_tbl.set_size("100%-155", "100%-2")
@@ -500,9 +522,453 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
       self.add(actions_lst)
       recordinfo_lbl := EditableTextList()
       recordinfo_lbl.set_pos("100%-152", "54")
-      recordinfo_lbl.set_size("152", "100%-60")
+      recordinfo_lbl.set_size("152", "90%-60")
       recordinfo_lbl.set_contents([""])
       self.add(recordinfo_lbl)
+      ok_btn := TextButton()
+      ok_btn.set_pos("75%-5", "90%")
+      ok_btn.set_size("10%", "10%")
+      ok_btn.connect(self, "on_ok_btn", ACTION_EVENT)
+      ok_btn.clear_toggles()
+      ok_btn.set_label("OK")
+      ok_btn.set_internal_alignment("c")
+      self.add(ok_btn)
+      cancel_btn := TextButton()
+      cancel_btn.set_pos("85%+5", "90%")
+      cancel_btn.set_size("10%", "10%")
+      cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
+      cancel_btn.clear_toggles()
+      cancel_btn.set_label("Cancel")
+      cancel_btn.set_internal_alignment("c")
+      self.add(cancel_btn)
+      self.connect(self, "on_close_btn", CLOSE_BUTTON_EVENT)
+   end
+
+   initially
+      self.Dialog.initially()
+end
+
+class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_btn, n_recordinfo_lbl, ptable, index)
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      n_recordinfo_lbl.set_contents([p_comment|| ". Do yo accept?"])
+      n_actions_lst.set_selection_list(n_actionsList)
+   end
+
+   method on_n_actions_lst(ev)
+      n_myaction := \n_actionsList[n_actions_lst.get_selection()]
+   end
+
+   method ide_pendings(p_args)
+      myargs := p_args
+   end
+
+   method on_n_cancel_btn(ev)
+      dispose()
+   end
+
+   method on_n_ok_btn(ev)
+      on_notify_actions(n_myaction, p_name, p_subject, p_status, p_id, btn_lbl)
+   end
+
+   method on_close_btn(ev)
+      dispose()
+   end
+
+   method notify_init(id, p_n, p_s, p_d, p_st, p_c, p_lbl)
+      p_id := id
+      p_name := p_n
+      p_subject := p_s
+      p_date := p_d
+      p_status := p_st
+      p_comment := p_c
+      btn_lbl := p_lbl
+      if \p_subject == "IDE Session" then
+          n_actionsList := ["Accept", "Ignore", "Forward", 
+               "Chat", "Email", "Priorities"]
+      else if \p_subject == "IDE: Take Turn" then
+         n_actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
+      else if \p_subject == "Forward IDE Session" then
+         n_actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
+      else if \p_subject == ("Group Invitation" | 
+         "Project Invitation" | "Friendship Request" | "Join Group" |
+         "Join Project") then
+         n_actionsList := ["Accept", "Ignore"]
+      else if \p_subject == ("Group Message" | "Message(Email)") then
+         n_actionsList := ["Open", "Forward", "Reply"]
+   end
+
+   method on_notify_actions(n_myaction, p_name, p_subject, p_status, p_id, btn_lbl)
+      local line, user, index_counter, slave, msg_contents, Addcounter, 
+         str_users, userID, sigName, sigOwner, projName, projOwner, sdp_flag,
+         sigType, projType, str, usrName, indx, txt, showEmail,m 
+
+     /index := indx
+     case \n_myaction of {
+         "Accept" : {
+            flag := 1
+            if p_subject == "IDE Session" then {
+               if p_status ~== "Offline" then
+                  world.nsh_dialog.CETL_New(myargs, flag)
+               }
+            else if p_subject == "IDE: Take Turn" then {
+               if p_status ~== "Offline" then
+                  world.nsh_dialog.Received_IDE_Lock_Request(myargs, flag)
+               }
+            else if p_subject == "Forward IDE Session" then {
+               if p_status ~== "Offline" then {
+                  myargs ? {
+                     user := tab(find(" "))
+                     move(1)
+                     index_counter := integer(tab(find(" ")))
+                     move(1)
+                     slave := tab(find(" "))
+                     move(1)
+                     file_name := tab(find("|"))
+                     move(1)
+                     file_contents := tab(find("@@"))
+                     move(2)
+                     msg_contents := tab(find("$$"))
+                     move(2)
+                     hostuser:=  tab(find("$$"))
+                     move(2)
+                     Addcounter:= integer(tab(find(" ")))
+                     move(1)
+                     str_users:= tab(find(" "))
+                     move(1)
+                     sdp_flag := integer(tab(0))
+                     }
+                  session.Write("\\CETLOpen " ||slave||" "||file_name||"|"||
+                                file_contents||"@@"||msg_contents||"$$"||
+                                hostuser||" "|| sdp_flag)
+
+                  session.Write("\\tell "||p_name||" "||
+                  view.user_me||" has accepted to forward the session invitation")
+                  }
+               }
+            else if p_subject == "Group Invitation" then {
+               if /myargs then {
+                  (p_comment) ? {
+                     userID := tab(find(" "))
+                     move(1)
+                     txt := tab(find("~"))
+                     move(1)
+                     sigType := tab(find(":"))
+                     move(1)
+                     sigName := tab(0)
+                     }
+                  sigOwner := p_name
+                  myargs := userID||" "||sigName||" "||sigOwner
+                  }
+               ici_groups.Invite_to_join_group(myargs, flag)
+               }
+            else if p_subject == "Project Invitation" then {
+               if /myargs then {
+                  (p_comment) ? {
+                     userID := tab(find(" "))
+                     move(1)
+                     txt := tab(find("~"))
+                     move(1)
+                     projType := tab(find(":"))
+                     move(1)
+                     projName := tab(0)
+                     }
+                  projOwner := p_name
+                  myargs := userID||" "||projName||" "||projOwner||" "||projOwner
+                  }
+
+               projectdlg.Invite_to_join_project(myargs, flag)
+               }
+            else if p_subject == "Friendship Request" then {
+               if /myargs then {
+                  userID := view.user_me
+                  hostuser := p_name
+                  myargs := userID||" "||hostuser
+                  }
+               ici_groups.addFriend_invitation(myargs, flag)
+               }
+            else if p_subject == "Join Group" then {
+               if /myargs then {
+                  #userID := view.user_me
+                  (p_comment) ? {
+                     userID := tab(find(" "))
+                     move(1)
+                     txt := tab(find("~"))
+                     move(1)
+                     sigType := tab(find(":"))
+                     move(1)
+                     sigName := tab(0)
+                     }
+                  sigOwner := p_name
+                  myargs := userID||" "||sigName||" "||sigOwner
+                  }
+               ici_groups.accept_group_join_request(myargs)
+               }
+            else if p_subject == "Join Project" then {
+               if /myargs then {
+                  #userID := view.user_me
+                  (p_comment) ? {
+                     userID := tab(find(" "))
+                     move(1)
+                     txt := tab(find("~"))
+                     move(1)
+                     projType := tab(find(":"))
+                     move(1)
+                     projName := tab(0)
+                     }
+                  projOwner := p_name
+                  myargs := userID||" "||projName||" "||projOwner
+                  }
+               projectdlg.accept_project_join_request(myargs)
+               }
+
+            }
+         "Ignore" : {
+            flag := 0
+            if p_subject == "IDE Session" then {
+               if p_status ~== "Offline" then
+                  world.nsh_dialog.CETL_New(myargs, flag)
+               }
+            else if p_subject == "IDE: Take Turn" then {
+               if p_status ~== "Offline" then
+                  world.nsh_dialog.Received_IDE_Lock_Request(myargs, flag)
+               }
+            else if p_subject == "Forward IDE Session" then {
+               if p_status ~== "Offline" then {
+                  session.Write("\\tell "||p_name||" "||
+                  view.user_me||" has rejected to forward "|| 
+                  "the session invitation")
+                  }
+               }
+            else if p_subject == "Group Invitation" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (p_comment) ? {
+                     sigType := tab(find(":"))
+                     move(1)
+                     sigName := tab(0)
+                     }
+                  sigOwner := p_name
+                  myargs := userID||" "||sigName||" "||sigOwner
+                  }
+               ici_groups.Invite_to_join_group(myargs, flag)
+               }
+            else if p_subject == "Project Invitation" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (p_comment) ? {
+                     projType := tab(find(":"))
+                     move(1)
+                     projName := tab(0)
+                     }
+                  projOwner := p_name
+                  myargs := userID||" "||projName||" "||projOwner||" "||projOwner
+                  }
+               projectdlg.Invite_to_join_project(myargs, flag)
+               }
+            else if p_subject == "Friendship Request" then {
+               if /myargs then {
+                  userID := view.user_me
+                  hostuser := p_name
+                  myargs := userID||" "||hostuser
+                  }
+               ici_groups.addFriend_invitation(myargs, flag)
+               }
+            else if p_subject == "Join Group" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (p_comment) ? {
+                     sigType := tab(find(":"))
+                     move(1)
+                     sigName := tab(0)
+                     }
+                  sigOwner := p_name
+                  }
+               else {
+                  myargs ? {
+                     userID := tab(find(" "))
+                     move(1)
+                     sigName := tab(find(" "))
+                     move(1)
+                     sigOwner:= tab(0)
+                     }
+                  }
+               session.Write("\\tell "||sigOwner ||
+                  " is rejected your request to join group "||sigName)
+               }
+            else if p_subject == "Join Project" then {
+               if /myargs then {
+                  userID := view.user_me
+                  (p_comment) ? {
+                     projType := tab(find(":"))
+                     move(1)
+                     projName := tab(0)
+                     }
+                  projOwner := p_name
+                  }
+               else {
+                  args ? {
+                     userID := tab(find(" "))
+                     move(1)
+                     projName := tab(find(" "))
+                     move(1)
+                     projOwner:= tab(0)
+                     }
+                  }
+               session.Write("\\tell "||projOwner ||
+                  " is rejected your request to join project "||projName)
+               }
+
+            }
+         "Forward" : {
+            if p_subject == "IDE Session" then {
+               if p_status ~== "Offline" then {
+                  fwrddlg.forwarded_pendings(myargs, p_name, 0)
+                  fwrddlg.show_modal()
+                  }
+               }
+
+            if (p_subject == "Group Message") then {
+               p_comment ? {
+                  str := tab(find("~Group("))
+                  move(7)
+                  sigName := tab(find(")"))
+                  }
+               showEmail(myargs, p_name, 1, "forward", sigName, "sig")
+               }
+            if (p_subject == "Message(Email)") then {
+               p_comment ? {
+                  str := tab(find("~User("))
+                  move(6)
+                  usrName := tab(find(")"))
+                  }
+               showEmail(myargs, p_name, 1, "forward", usrName, "user")
+               }
+               #showEmaildlg.sendto_lbl.set_label("Forward To:")
+               #showEmaildlg.replyto_btn.set_is_shaded()
+               #showEmaildlg.forwardto_btn.set_is_unshaded()
+            }
+         "Reply" : {
+            if (p_subject == "Group Message") then {
+               p_comment ? {
+                  str := tab(find("~Group("))
+                  move(7)
+                  sigName := tab(find(")"))
+                  }
+               showEmail(myargs, p_name, 1, "reply", sigName, "sig")
+               }
+            if (p_subject == "Message(Email)") then {
+               p_comment ? {
+                  str := tab(find("~User("))
+                  move(6)
+                  usrName := tab(find(")"))
+                  }
+               showEmail(myargs, p_name, 1, "reply", usrName, "user")
+               }
+               #showEmaildlg.sendto_lbl.set_label("Reply To:")
+               #showEmaildlg.forwardto_btn.set_is_shaded()
+               #showEmaildlg.replyto_btn.set_is_unshaded()
+ 
+            }
+         "Chat" : {
+            }
+         "Email" : {
+            }
+         "Open" : {
+            if (p_subject == "Group Message") then {
+               p_comment ? {
+                  str := tab(find("~Group("))
+                  move(7)
+                  sigName := tab(find(")"))
+                  }
+               showEmail(myargs, p_name, 0, "open", sigName, "sig")
+               }
+            if (p_subject == "Message(Email)") then {
+               p_comment ? {
+                  str := tab(find("~User("))
+                  move(6)
+                  usrName := tab(find(")"))
+                  }
+               showEmail(myargs, p_name, 0, "open", usrName, "user")
+               }
+            }
+         "Priorities" : {
+            }
+         default : {
+            }
+         }
+
+      # delete a pending invitation record
+      session.Write("\\DELPending "||p_id ||", "||
+         p_name||", "||view.user_me) 
+      delete(world.user_inventory.pending_inv_table, p_id)
+      #delete(pendings_tbl, index)
+      view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
+
+      every m := ! (view.notifications_menu_icn.children) do {
+	if m.label==btn_lbl then {
+	   view.notifications_menu_icn.remove(m)
+	   break
+	   }
+        }
+
+      view.notifications_menu_icn.set_label(""||*pendings_tbl)
+      view.notifications_menu_icn.resize()
+      view.notifications_menu_icn.display()
+
+      self.resize()
+      self.dispose()
+   end
+
+   method setup()
+      self.set_attribs("size=160,150", "font=serif, 12, bold")
+      self.set_min_size(160, 150)
+      n_recordinfo_lbl := EditableTextList()
+      n_recordinfo_lbl.set_pos("1", "0")
+      n_recordinfo_lbl.set_size("100%-2", "60%")
+      n_recordinfo_lbl.set_wrap_mode(25)
+      n_recordinfo_lbl.set_draw_border()
+      n_recordinfo_lbl.set_contents([""])
+      self.add(n_recordinfo_lbl)
+
+      n_action_lbl := Label()
+      n_action_lbl.set_pos("1", "60%")
+      n_action_lbl.set_size("35%-2", "15%")
+      n_action_lbl.set_draw_border()
+      n_action_lbl.set_internal_alignment("l")
+      n_action_lbl.set_label("Action")
+      self.add(n_action_lbl)
+      n_actions_lst := List()
+      n_actions_lst.set_pos("35%", "60%")
+      n_actions_lst.set_size("65%", "15%")
+      n_actions_lst.set_attribs("bg=white")
+      n_actions_lst.connect(self, "on_n_actions_lst", SELECTION_CHANGED_EVENT)
+      n_actions_lst.set_selection_list([""])
+      self.add(n_actions_lst)
+
+      n_ok_btn := TextButton()
+      n_ok_btn.set_pos("20%", "84%")
+      n_ok_btn.set_size("30%", "15%")
+      n_ok_btn.connect(self, "on_n_ok_btn", ACTION_EVENT)
+      n_ok_btn.clear_toggles()
+      n_ok_btn.set_label("Ok")
+      n_ok_btn.set_internal_alignment("c")
+      self.add(n_ok_btn)
+      n_cancel_btn := TextButton()
+      n_cancel_btn.set_pos("50%", "84%")
+      n_cancel_btn.set_size("30%", "15%")
+      n_cancel_btn.connect(self, "on_n_cancel_btn", ACTION_EVENT)
+      n_cancel_btn.clear_toggles()
+      n_cancel_btn.set_label("Cancel")
+      n_cancel_btn.set_internal_alignment("c")
+      self.add(n_cancel_btn)
+
       self.connect(self, "on_close_btn", CLOSE_BUTTON_EVENT)
    end
 
@@ -519,7 +985,7 @@ end
 ### Ivib-v2 layout ##
 #class|Canvas|17|Name Table|table|integer|0|6|string|editable_text_list
 #|integer|1|string|label|integer|2|string|list|integer|1|string|table|i
-#nteger|1|string|table_column|integer|9|string|text_button|integer|3|Su
+#nteger|1|string|table_column|integer|9|string|text_button|integer|5|Su
 #perClass Name|string|Dialog|Import Name|string|gui|Button Groups|class
 #|ButtonGroupSet|2|Parent Canvas|1|Boxes|list|0|Checkbox Groups|class|C
 #heckBoxGroupSet|2|Parent Canvas|1|Boxes|list|0|Gen Indent|integer|3|Ge
@@ -527,7 +993,7 @@ end
 #|1|Gen Initially|integer|1|Dialog Struct|class|CDialog|4|Min Width|nul
 #l|Min Height|null|Ticker Rate|null|Attribs|list|3|string|bg=light gray
 #|string|fg=very dark blue|string|font=serif, 13|Name|string|PendingsDl
-#g|Width|integer|475|Height|integer|208|Items|list|4|class|CanvasTable|
+#g|Width|integer|475|Height|integer|208|Items|list|6|class|CanvasTable|
 #28|Parent Canvas|1|Name|string|pending_activity_tbl|Class Name|string|
 #Table|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|nu
 #ll|W Default|null|H Default|null|X Spec|string|1|Y Spec|string|1|W Spe
@@ -569,8 +1035,29 @@ end
 #o_lbl|Class Name|string|EditableTextList|Import Name|string|gui|X Fix|
 #null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X 
 #Spec|string|100%-152|Y Spec|string|54|W Spec|string|152|H Spec|string|
-#100%-60|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Sub
-#class|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Eve
-#nt Handlers|list|0|Class Variable|integer|1|Parent Component|1|Content
-#s|list|1|string||Initial Focus|null|Event Handlers|list|1|list|2|strin
-#g|CLOSE_BUTTON_EVENT|string|on_close_btn|
+#90%-60|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subc
+#lass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Even
+#t Handlers|list|0|Class Variable|integer|1|Parent Component|1|Contents
+#|list|1|string||class|CanvasTextButton|36|Parent Canvas|1|Name|string|
+#ok_btn|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|
+#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|
+#string|75%-5|Y Spec|string|90%|W Spec|string|10%|H Spec|string|10%|X A
+#lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integ
+#er|1|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Han
+#dlers|list|1|list|2|string|ACTION_EVENT|string|on_ok_btn|Class Variabl
+#e|integer|1|Parent Component|1|Label|string|OK|No Keyboard|null|Img Up
+#|null|Img Down|null|Img Width|null|Img Height|null|Is Checked Flag|nul
+#l|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button Group|
+#null|Internal Align|string|c|class|CanvasTextButton|36|Parent Canvas|1
+#|Name|string|cancel_btn|Class Name|string|TextButton|Import Name|strin
+#g|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Def
+#ault|null|X Spec|string|85%+5|Y Spec|string|90%|W Spec|string|10%|H Sp
+#ec|string|10%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
+#on Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip|null|Acc
+#el|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_can
+#cel_btn|Class Variable|integer|1|Parent Component|1|Label|string|Cance
+#l|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height
+#|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|
+#null|Parent Button Group|null|Internal Align|string|c|Initial Focus|nu
+#ll|Event Handlers|list|1|list|2|string|CLOSE_BUTTON_EVENT|string|on_cl
+#ose_btn|
