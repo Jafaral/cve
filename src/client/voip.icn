@@ -15,7 +15,7 @@ procedure PlayAudio(x)
    return (\PlayAudio)(x)
 end
 
-class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
+class VoIP(voice_toolbar, VoiceDisabled_btn,
 	   VoiceLocal_btn, VoicePhone_btn, Voice_End_btn, Voice_Talk_btn,
 	   Voice_users_list, Voice_TalkRequest, VoicePhone_overlay_item,
 	   VoiceLocal_overlay_item,
@@ -36,7 +36,7 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
 	 }
       else {
 	 view.write_to_chat_win("VM has no Voice")
-	 check_box_group_1.set_which_one(VoiceDisabled_btn)
+	 voipdlg.check_box_group_1.set_which_one(voipdlg.VoiceDisabled_btn)
 	 }
       #avatar.actions( "set_talk_off", world.avat_step_move)
       view.resize()
@@ -53,7 +53,7 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
 	 }
       else {
 	 view.write_to_chat_win("VM has no Voice")
-	 check_box_group_1.set_which_one(VoiceDisabled_btn)
+	 voipdlg.check_box_group_1.set_which_one(voipdlg.VoiceDisabled_btn)
 	 }
       view.resize()
    end
@@ -69,7 +69,7 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
 	 }
       else {
 	 view.write_to_chat_win("VM has no Voice")
-	 check_box_group_1.set_which_one(VoiceDisabled_btn)
+	 voipdlg.check_box_group_1.set_which_one(voipdlg.VoiceDisabled_btn)
 	 }
       view.resize()
    end
@@ -80,7 +80,7 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
       EnableCellPhone()
       #index := Voice_users_list.get_selection()
       #name := session.WhoIsUpList[index]
-      name := Voice_users_list.get_contents()
+      name := voipdlg.Voice_users_list.get_contents()
       if \name then {
 	 if name ~=="" then { 
 	    if name ~=== session.uid then {
@@ -107,7 +107,7 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
    method on_Voice_End_btn(ev)
       local index, name 
       if \session.VoiceSession then {
-	 index := Voice_users_list.get_selection()
+	 index := voipdlg.Voice_users_list.get_selection()
 	 name := session.WhoIsUpList[index]
 	 if \name then {
 	    session.Write("\\vend " || name )
@@ -137,7 +137,7 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
    method EnableCellPhone()
       if session.VoiceState ~=== "Private" then {
 	 session.VoiceState := "Private"
-	 check_box_group_1.set_which_one(VoicePhone_btn)
+	 voipdlg.check_box_group_1.set_which_one(voipdlg.VoicePhone_btn)
 	 if \session.VoiceSession then {
 	    close(session.VoiceSession) # close the other voice session
 	    session.VoiceSession := &null
@@ -320,7 +320,7 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
       if user ~=== session.uid then {
 	 every index := 1 to *session.WhoIsUpList do
 	    if find(user, session.WhoIsUpList[index]) then {
-	       Voice_users_list.set_selection(index)
+	       voipdlg.Voice_users_list.set_selection(index)
 	       Voice_TalkRequest := user
 	       }
 	 view.write_to_chat_win("Hi " || user || " is calling you ?, "||
@@ -553,7 +553,7 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
 
    method on_Off_btn(ev)
       DisableCellPhone()
-      check_box_group_1.set_which_one(VoiceDisabled_btn)
+      voipdlg.check_box_group_1.set_which_one(voipdlg.VoiceDisabled_btn)
       #WAttrib(subwin.cwin, "canvas=normal")
       view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
       view.restore_3DView()
@@ -587,14 +587,15 @@ class VoIP(voice_toolbar, check_box_group_1, VoiceDisabled_btn,
 
    method on_Local_Off_btn(ev)
       DisableLocalRoom()
-      check_box_group_1.set_which_one(VoiceDisabled_btn)
+      voipdlg.check_box_group_1.set_which_one(voipdlg.VoiceDisabled_btn)
       #WAttrib(subwin.cwin, "canvas=normal")
       view.Science_Hall_overlay.set_which_one(view.View_3D_overlay_item)
       view.restore_3DView(view.view_3d.set_label(MODEL_NAME))
       view.resize()
    end
 
-   method VoIP_toolbar()
+    method VoIP_toolbar()
+    local check_box_group_1
     voice_toolbar := Panel()
     voice_toolbar.set_pos("3%", "65%")
     voice_toolbar.set_size("95%", "33%")
