@@ -217,7 +217,9 @@ method do_netline(buffer)
       updatedlines_str, cwfiles_msg, accessedfiles_msg, addedfiles_msg, 
       f, sav
    local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent, 
-      active_percent, sessionName, lineno, users_str, projDeadline
+      active_percent, sessionName, lineno, users_str, projDeadline,
+      ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
+      hr, times_logged
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -316,7 +318,7 @@ method do_netline(buffer)
 	    view.all_users()
          }
       "avatlocation": { 
-         ici_groups.location.set_label("Location: "||parsed[2])
+         #ici_groups.location.set_label("Location: "||parsed[2])
          }
       "possess": {
          userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
@@ -587,10 +589,12 @@ method do_netline(buffer)
         parsed[2] ? {
            userID := tab(find(" "))
            move(1)
+           ppriority := tab(find(" "))
+           move(1)
            feed_lbl := tab(0)
            }
         if userID ~== view.user_me then
-           ici_newsfeed.mycreate_post(feed_lbl, ,0)
+           ici_newsfeed.mycreate_post(feed_lbl, , 0, ppriority)
         }
      "removeFeed" :{
         parsed[2] ? {
@@ -620,6 +624,8 @@ method do_netline(buffer)
            move(1)
            userID := tab(find(" "))
            move(1)
+#          ppriority := tab(find(" "))
+#          move(1)
            feed_lbl := tab(find("@@"))
            move(2)
            reply_lbl:= tab(0)
@@ -634,9 +640,11 @@ method do_netline(buffer)
 
      "groupInvite"    : {
         ici_pendings.ide_pendings(parsed[2])
+        ici_notifications.ide_pendings(parsed[2])
         }
      "addFriend"    : {
         ici_pendings.ide_pendings(parsed[2])
+        ici_notifications.ide_pendings(parsed[2])
         }
      "makesig"	      : {
         parsed[2] ? {
@@ -701,6 +709,36 @@ method do_netline(buffer)
            }
 
         world.all_registered_users [userID] := ustatus
+        }
+     "userAvailability" : {
+        str := str2 := ""
+        parsed[2] ? {
+           str := tab(find("@"))
+           move(1)
+           str2 := tab(0)
+           }
+        str ? {
+           while not pos(0) do { #& not(="~") 
+              aday := tab(find(":"))
+              move(1)
+              a_start_hr := tab(find(":"))
+              move(1)
+              a_end_hr := tab(find(":"))
+              move(1)
+              a_t_spent := tab(find("~"))
+              move(1)
+              }
+           }
+        str2 ? {
+           while not pos(0) do { #& not(="~") 
+              aday := tab(find(":"))
+              move(1)
+              hr := tab(find(":"))
+              move(1)
+              times_logged := tab(find("~")) #seconds
+              move(1)
+              }
+           }
         }
      "userProfile"    : {
         ici_profile.profile_tab(parsed[2])
@@ -1018,12 +1056,15 @@ method do_netline(buffer)
         }
      "projectInvite": {
         ici_pendings.ide_pendings(parsed[2])
+        ici_notifications.ide_pendings(parsed[2])
         }
      "projectJoin" : {
         ici_pendings.ide_pendings(parsed[2])
+        ici_notifications.ide_pendings(parsed[2])
         }
      "sendtoGroup" : {
         ici_pendings.ide_pendings(parsed[2])
+        ici_notifications.ide_pendings(parsed[2])
         }
      "getEmail" : {
         \parsed[2] ? {
@@ -1085,7 +1126,10 @@ method do_netline(buffer)
       # Start Collaborative IDE commands
       #
 
-     "CETLOpen"       : {ici_pendings.ide_pendings(parsed[2])}
+     "CETLOpen"       : {
+        ici_pendings.ide_pendings(parsed[2])
+        ici_notifications.ide_pendings(parsed[2])
+        }
 
      "CETLaccept"     : {idesession.CETL_Received_Accept(parsed[2])}
 
@@ -1120,7 +1164,10 @@ method do_netline(buffer)
 
      "CETLSendUser"   : {idesession.Add_User_To_IDE_Session(parsed[2])}
 
-     "CETLLock"       : {ici_pendings.ide_pendings(parsed[2])}
+     "CETLLock"       : {
+        ici_pendings.ide_pendings(parsed[2])
+        ici_notifications.ide_pendings(parsed[2])
+        }
 
      "CETLLockTransfer":{idesession.Transfer_IDE_Lock(parsed[2])}
 
