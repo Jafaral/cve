@@ -1,3 +1,4 @@
+import gui
 $include "../common/defaults.icn"
 $include "guih.icn"
 
@@ -1143,10 +1144,10 @@ $define MINDELTA 0.08
       objCol :=   object[currObjID].color
       world.nsh_dialog.write_to_chat_win( a_name, " possessed a ",objCol," color ", ownedObj)
 
-       #write(" x,y,z ",self.object[currObjID].x || " " || self.object[currObjID].y || " " ||  self.object[currObjID].z)
-      # write(" x,y,z ",self.object[currObjID].mov.x || " " || self.object[currObjID].mov.y || " " ||  self.object[currObjID].mov.z)
-       #write(" x,y,z ",self.object[currObjID].mv.x || " " || self.object[currObjID].mv.y || " " ||  self.object[currObjID].mv.z)
-      # write(" x,y,z ",self.object[currObjID].mvDraw.x || " " || self.object[currObjID].mvDraw.y || " " ||  self.object[currObjID].mvDraw.z)
+      #write(" x,y,z ",self.object[currObjID].x || " " || self.object[currObjID].y || " " ||  self.object[currObjID].z)
+      #write(" x,y,z ",self.object[currObjID].mov.x || " " || self.object[currObjID].mov.y || " " ||  self.object[currObjID].mov.z)
+      #write(" x,y,z ",self.object[currObjID].mv.x || " " || self.object[currObjID].mv.y || " " ||  self.object[currObjID].mv.z)
+      #write(" x,y,z ",self.object[currObjID].mvDraw.x || " " || self.object[currObjID].mvDraw.y || " " ||  self.object[currObjID].mvDraw.z)
    end
 
    method unpossess()
@@ -1869,14 +1870,74 @@ class AvatarInventory(
    )
    
    method add_new_pinv(pinv)
-      local k
+      local k, p, notifications := 0, emails := 0,
+         notification_item_lbl, email_item_lbl
+
       pending_inv_table[pinv.pid] := pinv
-    
-      # update the pending label counter to reflect the new added pinv
-      view.pendings_btn.set_label("Pendings("||*pending_inv_table ||")")
+      k := pinv.pid
+      every p := key(pending_inv_table) do {
+         if pending_inv_table[p].psubject ~== "Message(Email)" then
+            notifications +:= 1
+         else emails +:= 1
+         }
+
+      view.pendings_btn.set_label("Pendings("||*pending_inv_table||")")
+
+      if pending_inv_table[k].psubject ~== "Message(Email)" then {
+         # update the pending label counter to reflect the new added pinv
+         view.notifications_menu_icn.set_label(""||notifications)
+         notification_item_lbl := TextMenuItem()
+         notification_item_lbl.set_label("You got a "||pending_inv_table[k].psubject||
+            " from "||pending_inv_table[k].uname||" ["||k||"]")
+         notification_item_lbl.connect(self, "on_notifications_icon", ACTION_EVENT)
+         world.nsh_dialog.notifications_menu_icn.add(notification_item_lbl)
+         world.nsh_dialog.resize()
+         }
+      else {
+         view.emails_menu_icn.set_label(""||emails)
+         email_item_lbl := TextMenuItem()
+         email_item_lbl.set_label("You got a "||pending_inv_table[k].psubject||
+            " from "||pending_inv_table[k].uname||" ["||k||"]")
+         email_item_lbl.connect(self, "on_emails_icon", ACTION_EVENT)
+         world.nsh_dialog.emails_menu_icn.add(email_item_lbl)
+         world.nsh_dialog.resize()
+         }
+
       world.nsh_dialog.write_to_chat_win(
       " a new pending invitation was added successfully to your inventory!" )
       return
+   end
+
+   method on_notifications_icon(ev)
+      local btn_lbl, str, id, avat
+      btn_lbl := (ev.get_source()).label
+      btn_lbl ? {
+         str := tab(find("["))
+         move(1)
+         id := tab(find("]"))
+         move(1)
+         } 
+      if \pending_inv_table[id] then {
+         avat := world.get_avatar(pending_inv_table[id].uname)
+         if \avat then
+            pending_inv_table[id].pstatus := avat.get_activity_status()
+         else pending_inv_table[id].pstatus := "Offline"
+
+         p_id := id
+         p_name := pending_inv_table[id].uname
+         p_subject := pending_inv_table[id].psubject
+         p_date := pending_inv_table[id].pdate
+         p_status := pending_inv_table[id].pstatus
+         p_comment := pending_inv_table[id].pcomment
+         ici_notifications.notify_init(p_id, p_name, 
+            p_subject, p_date, p_status, p_comment, btn_lbl)
+
+         ici_notifications.show_modal()
+         }
+      view.resize()
+   end
+
+   method on_emails_icon(ev)
    end
 
    method add_new_quest(npc_name, quest)
