@@ -52,7 +52,7 @@ class ICIGroups (
          sigName, group_name, grp_name,grps_tree_root,
          grpSet := set(), sigNode, usrfound, invite_to_project,
          projs_tree_root, p_invited_user, projNode, projName,
-         project_name, interaction, chat, textchat, audiochat, send_email,
+         project_name, chat, textchat, audiochat, send_email,
          user_view, view_profile, view_activity_summary, view_active_quests,
          view_completed_quests, p, j, g, new_session_name, session_tree_root,
          mysession, session_name, projSet := set(), selected_node_depth,
@@ -125,25 +125,10 @@ class ICIGroups (
       block_user.connect(self, "on_block_user", ACTION_EVENT)
       p_menu.add(block_user)
 
-      interaction := Menu()
-      interaction.set_label("Interactions")
-      chat := Menu()
-      chat.set_label("Chat")
-      textchat := TextMenuItem()
-      textchat.set_label("Text")
-      textchat.connect(self, "on_text_chat", ACTION_EVENT)
-      chat.add(textchat)
-      audiochat := TextMenuItem()
-      audiochat.set_label("Audio")
-      audiochat.connect(self, "on_audio_chat", ACTION_EVENT)
-      chat.add(audiochat)
-      interaction.add(chat)
       send_email := TextMenuItem()
       send_email.set_label("Email")
       send_email.connect(self, "on_send_email", ACTION_EVENT)
-      interaction.add(send_email)
-      p_menu.add(interaction)
-
+      p_menu.add(send_email)
 
       user_view := Menu()
       user_view.set_label("View")
@@ -180,62 +165,6 @@ class ICIGroups (
          }
       p_menu.add(set_profile_permission_menu)
 
-      sep_0 := MenuSeparator()
-      sep_0.set_is_shaded()
-      p_menu.add(sep_0)
-
-      invite_to_ide_session := Menu()
-      invite_to_ide_session.set_label("Invite to IDE Session")
-
-      new_session_name := TextMenuItem()
-      new_session_name.set_label("New Session ....")
-      new_session_name.connect(self, "on_invite_to_new_ide_session",
-                           ACTION_EVENT)
-      invite_to_ide_session.add(new_session_name)
-
-      sep_1 := MenuSeparator()
-      sep_1.set_is_shaded()
-      invite_to_ide_session.add(sep_1)
-
-      session_tree_root := world.nsh_dialog.ide_session_tree.get_root_node()
-      invited_user := (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label()
-      mysession := world.nsh_dialog.VCSC_tab.get_which_one().label
-      if not find(mysession,"Science Hall" |
-                            "Janssen Engineering (JEB)" | "Map" |
-                            ".c"|".cpp"|".java"|".icn" | "Untitled") then {
-            session_name := TextMenuItem()
-            session_name.set_label(mysession)
-            session_name.connect(self, "on_invite_to_existing_ide_session",
-                                 ACTION_EVENT)
-            invite_to_ide_session.add(session_name)
-            sep_2 := MenuSeparator()
-            sep_2.set_is_shaded()
-            invite_to_ide_session.add(sep_2)
-         }
-
-      if *session_tree_root.subnodes > 0 then {
-          j := 1
-         while (j<=*session_tree_root.subnodes) do {
-            mysession := trim(session_tree_root.subnodes[j].label, " ", 0)
-            session_name := TextMenuItem()
-            session_name.set_label(mysession)
-            session_name.connect(self, "on_invite_to_new_ide_session",
-                                 ACTION_EVENT)
-            invite_to_ide_session.add(session_name)
-            j:=j+1
-            } #end while
-         }
-      p_menu.add(invite_to_ide_session)
-
-      leave_ide_session := TextMenuItem()
-      leave_ide_session.set_label("Leave IDE Session")
-      leave_ide_session.connect(self, "on_leave_ide_session", ACTION_EVENT)
-      p_menu.add(leave_ide_session)
-
-      ide_take_turn := TextMenuItem()
-      ide_take_turn.set_label("IDE: Take Turn")
-      ide_take_turn.connect(self, "on_ide_take_turn", ACTION_EVENT)
-      p_menu.add(ide_take_turn)
       world.nsh_dialog.add(tree_pop)
       tree_pop.init()
       tree_pop.resize()
@@ -372,7 +301,6 @@ class ICIGroups (
             move(1)
             on_add_user_to_group(sigName, userID, ustatus)
 	    }
-	 world.nsh_dialog.groups_tree.expand()
 	 world.nsh_dialog.groups_tree.tree_structure_changed()
          move(1)
          tab(many(' '))
@@ -393,7 +321,6 @@ class ICIGroups (
             if (\userID) & (userID ~== world.userId) then
                session.Write("\\groupInvite " || userID||" "||sigName||" "||
                world.nsh_dialog.user_me)
-            world.nsh_dialog.groups_tree.expand()
             world.nsh_dialog.groups_tree.tree_structure_changed()
             }
          else world.nsh_dialog.write_to_chat_win("Select a group to invite")
@@ -414,7 +341,6 @@ class ICIGroups (
             session.Write("\\groupInvite " || userID||" "||
             sigName||" "||world.nsh_dialog.user_me)
       #   }
-      world.nsh_dialog.groups_tree.expand()
    end
    #
    # On invite user to join a project
@@ -664,7 +590,6 @@ class ICIGroups (
 
          session.Write("\\userRemove "||removedUser||" "||sigName||" "||
             world.nsh_dialog.user_me)
-         world.nsh_dialog.groups_tree.expand()
          world.nsh_dialog.groups_tree.tree_structure_changed()
          }
    end
@@ -720,7 +645,6 @@ class ICIGroups (
       r.add(sigNode)
       if flag = 0 then
          session.Write("\\say "||" new group "|| sigName ||" is added")
-      world.nsh_dialog.groups_tree.expand()
       world.nsh_dialog.groups_tree.tree_structure_changed()
    end
    #
@@ -812,7 +736,6 @@ class ICIGroups (
       sigName := sigNode.get_label()
 
       session.Write("\\groupLeave "||world.nsh_dialog.user_me||" "||sigName)
-      world.nsh_dialog.groups_tree.expand()
       world.nsh_dialog.groups_tree.tree_structure_changed()
 
    end
@@ -829,7 +752,6 @@ class ICIGroups (
       userNode.set_bmps([editorimgs(ustatus),editorimgs(ustatus),
                       editorimgs(ustatus)])
       sigNode.add(userNode)
-      world.nsh_dialog.groups_tree.expand()
       world.nsh_dialog.groups_tree.tree_structure_changed()
    end
    #
@@ -848,7 +770,6 @@ class ICIGroups (
          r2 := world.nsh_dialog.Search_Tree(removedUser, sigNode)
          sigNode.delete_node(r2)
          }
-      world.nsh_dialog.groups_tree.expand()
       world.nsh_dialog.groups_tree.tree_structure_changed()
    end
 
@@ -1217,7 +1138,7 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox,
       check_box_group_3 := CheckBoxGroup()
       private_chkbox := CheckBox()
       private_chkbox.set_pos("10", "33")
-      private_chkbox.set_size("200", "20")
+      private_chkbox.set_size("250", "20")
       private_chkbox.connect(self, "on_private_chkbox", ACTION_EVENT)
       private_chkbox.set_toggles()
       check_box_group_3.add(private_chkbox)
@@ -1226,7 +1147,7 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox,
       main_border.add(private_chkbox)
       public_chkbox := CheckBox()
       public_chkbox.set_pos("10", "58")
-      public_chkbox.set_size("200", "20")
+      public_chkbox.set_size("250", "20")
       public_chkbox.connect(self, "on_public_chkbox", ACTION_EVENT)
       public_chkbox.set_toggles()
       check_box_group_3.add(public_chkbox)
@@ -1234,7 +1155,7 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox,
       main_border.add(public_chkbox)
       friends_chkbox := CheckBox()
       friends_chkbox.set_pos("10", "84")
-      friends_chkbox.set_size("200", "20")
+      friends_chkbox.set_size("250", "20")
       friends_chkbox.connect(self, "on_friends_chkbox", ACTION_EVENT)
       friends_chkbox.set_toggles()
       check_box_group_3.add(friends_chkbox)
