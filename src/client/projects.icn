@@ -144,15 +144,24 @@ class Projects : Dialog(
       selected_node := trim(selected_node, " ", 0)
       selected_node_depth := (view.projects_tree.object_get_cursor()).depth
 
-   if selected_node_depth == (1 | 2) then {
+   if selected_node_depth == 1 then {
       project_main := Menu()
       project_main.set_label("Project")
-
       add_project := TextMenuItem()
       add_project.set_label("Add")
 #     add_project.set_img_left(editorimgs("newfile"))
       add_project.connect(self, "on_add_project", ACTION_EVENT)
       project_main.add(add_project)
+      p_menu.add(project_main)
+      }
+
+###############################################
+
+   if selected_node_depth == 2 then 
+     {
+      project_main := Menu()
+      project_main.set_label("Project")
+      add_project := TextMenuItem()
 
       delete_project := TextMenuItem()
       delete_project.set_label("Delete")
@@ -190,14 +199,12 @@ class Projects : Dialog(
       project_main.add(leave_project)
 
       p_menu.add(project_main)
-
       if selected_node_depth == 2 then {
          sep_0 := MenuSeparator()
          sep_0.set_is_shaded()
          p_menu.add(sep_0)
          }
-      }
-   if selected_node_depth == (2 | 3) then {
+
       file_main := Menu()
       file_main.set_label("File")
 
@@ -209,10 +216,6 @@ class Projects : Dialog(
       new_project_name.connect(self, "on_add_existing_file_to_project",
                            ACTION_EVENT)
       add_project_file.add(new_project_name)
-
-      sep_1 := MenuSeparator()
-      sep_1.set_is_shaded()
-      add_project_file.add(sep_1)
 
       projects_tree_root := view.projects_tree.get_root_node()
       changed_project := (\view.projects_tree.object_get_selections()[1]).get_label()
@@ -226,6 +229,11 @@ class Projects : Dialog(
       if not find(newfile,"Science Hall" |
          "Janssen Engineering (JEB)" | "Map" |
          ".c"|".cpp"|".java"|".icn" | "Untitled") then {
+
+         sep_1 := MenuSeparator()
+         sep_1.set_is_shaded()
+         add_project_file.add(sep_1)
+
          file_name := TextMenuItem()
          file_name.set_label(newfile)
          file_name.connect(self, "on_add_opened_file_to_project",
@@ -239,34 +247,8 @@ class Projects : Dialog(
       add_project_file.add(new_project_name)
 
       file_main.add(add_project_file)
-
-      commit_project_file := TextMenuItem()
-      commit_project_file.set_label("Commit")
-      commit_project_file.connect(self, "on_commit_project_file", ACTION_EVENT)
-      file_main.add(commit_project_file)
-
-      delete_project_file := TextMenuItem()
-      delete_project_file.set_label("Delete")
-#     delete_project_file.set_img_left(editorimgs("closefile"))
-      delete_project_file.connect(self, "on_delete_project_file", ACTION_EVENT)
-      file_main.add(delete_project_file)
-
-      open_project_file := TextMenuItem()
-      open_project_file.set_label("Open")
-      open_project_file.set_img_left(editorimgs("openfile"))
-      open_project_file.connect(self, "on_open_project_file", ACTION_EVENT)
-      file_main.add(open_project_file)
-
-      close_project_file := TextMenuItem()
-      close_project_file.set_label("Close")
-      close_project_file.connect(self, "on_close_project_file", ACTION_EVENT)
-      close_project_file.set_img_left(editorimgs("closefile"))
-      file_main.add(close_project_file)
-
       p_menu.add(file_main)
-         }
 
-   if selected_node_depth == 2 then {
       sep_3 := MenuSeparator()
       sep_3.set_is_shaded()
       p_menu.add(sep_3)
@@ -292,6 +274,39 @@ class Projects : Dialog(
          }
       p_menu.add(user_activity_summary)
       }
+
+###############################################
+
+   if selected_node_depth == 3 then {
+      file_main := Menu()
+      file_main.set_label("File")
+
+      open_project_file := TextMenuItem()
+      open_project_file.set_label("Open")
+      open_project_file.set_img_left(editorimgs("openfile"))
+      open_project_file.connect(self, "on_open_project_file", ACTION_EVENT)
+      file_main.add(open_project_file)
+
+      close_project_file := TextMenuItem()
+      close_project_file.set_label("Close")
+      close_project_file.connect(self, "on_close_project_file", ACTION_EVENT)
+      close_project_file.set_img_left(editorimgs("closefile"))
+      file_main.add(close_project_file)
+
+      delete_project_file := TextMenuItem()
+      delete_project_file.set_label("Delete")
+#     delete_project_file.set_img_left(editorimgs("closefile"))
+      delete_project_file.connect(self, "on_delete_project_file", ACTION_EVENT)
+      file_main.add(delete_project_file)
+
+      commit_project_file := TextMenuItem()
+      commit_project_file.set_label("Commit")
+      commit_project_file.connect(self, "on_commit_project_file", ACTION_EVENT)
+      file_main.add(commit_project_file)
+
+      p_menu.add(file_main)
+      }
+
       view.add(tree_pop)
       tree_pop.init()
       tree_pop.resize()
@@ -323,7 +338,6 @@ class Projects : Dialog(
       r.add(node)
       #if flag = 0 then
       #   session.Write("\\say "||" new project "|| projName ||" is added")
-      view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
 
@@ -333,7 +347,6 @@ class Projects : Dialog(
       projNode := view.projects_tree.object_get_selections()[1]
       projName := projNode.get_label()
       session.Write("\\projectDelete "|| projName||" "||view.user_me)
-      view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
    #
@@ -352,7 +365,6 @@ class Projects : Dialog(
          r2 := view.Search_Tree(fileName, projNode)
          projNode.delete_node(r2)
          }
-      view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
 
@@ -367,7 +379,6 @@ class Projects : Dialog(
          if (\userID) & (userID ~== world.userId) then
             session.Write("\\projectInvite " || userID||" "||
                projName||" "||view.user_me)
-         view.projects_tree.expand()
          view.projects_tree.tree_structure_changed()
          }
    end
@@ -434,7 +445,6 @@ class Projects : Dialog(
       child.set_bmps([editorimgs(ustatus),editorimgs(ustatus),
                       editorimgs(ustatus)])
       node.add(child)
-      view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
 ################################################
@@ -481,7 +491,6 @@ class Projects : Dialog(
       projName := projNode.get_label()
 
       session.Write("\\projectLeave "||view.user_me||" "||projName)
-      view.groups_tree.expand()
       view.projects_tree.tree_structure_changed()
 
    end
@@ -532,7 +541,6 @@ class Projects : Dialog(
 
       session.Write("\\projfileDelete "||removedFile||" "||projName||" "||
                     view.user_me)
-      view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
 
@@ -633,7 +641,6 @@ class Projects : Dialog(
       newfile.set_bmps([editorimgs("file"),editorimgs("file"),
                       editorimgs("file")])
       node.add(newfile)
-      view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
 
@@ -644,7 +651,6 @@ class Projects : Dialog(
       projNode := view.Search_Tree(projName, r)
       r2 := view.Search_Tree(removedFile, projNode)
       projNode.delete_node(r2)
-      view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
 
@@ -758,7 +764,6 @@ $endif
             else new_root.add(r2)
             }
          }
-      view.projects_tree.expand()
       view.projects_tree.tree_structure_changed()
    end
 
@@ -1082,7 +1087,7 @@ $endif
       label_1.set_pos("4", "20%")
       label_1.set_size("100%-8", "20%")
       label_1.set_internal_alignment("c")
-      label_1.set_label("Are yo ready")
+      label_1.set_label("Are you ready")
       border_1.add(label_1)
       label_2 := Label()
       label_2.set_pos("4", "40%+2")
@@ -1300,7 +1305,7 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
       deadline_ex_lbl.set_pos("112", "113")
       deadline_ex_lbl.set_size("100", "20")
       deadline_ex_lbl.set_internal_alignment("l")
-      deadline_ex_lbl.set_label("Ex: (04/12/1977")
+      deadline_ex_lbl.set_label("Ex: 04/12/1977")
       self.add(deadline_ex_lbl)
 
       main_border := Border()
