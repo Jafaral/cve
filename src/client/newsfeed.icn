@@ -17,7 +17,8 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
    )
 
   method newsfeed_popup()
-     local t
+     local t, selected_node, selected_node_depth
+
 
      tree_pop := PopupMenu()
 
@@ -25,10 +26,24 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
 
      tree_pop.set_menu(p_menu)
 
+     selected_node := view.newsfeed_tree.object_get_cursor().get_label()
+     selected_node := trim(selected_node, " ", 0)
+     selected_node_depth := (view.newsfeed_tree.object_get_cursor()).depth
+
+  if selected_node_depth == 1 then {
      add_post := TextMenuItem()
      add_post.set_label("Add Post")
      add_post.connect(self, "on_add_post", ACTION_EVENT)
      p_menu.add(add_post)
+     }
+  if selected_node_depth == 2 then {
+     add_reply := TextMenuItem()
+     add_reply.set_label("Add Reply")
+     add_reply.connect(self, "on_add_reply", ACTION_EVENT)
+     p_menu.add(add_reply)
+     sep_1 := MenuSeparator()
+     sep_1.set_is_shaded()
+     p_menu.add(sep_1)
      del_post := TextMenuItem()
      del_post.set_label("Delete Post")
      del_post.connect(self, "on_delete_post", ACTION_EVENT)
@@ -37,18 +52,13 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
      view_post.set_label("View Post")
      view_post.connect(self, "on_view_post", ACTION_EVENT)
      p_menu.add(view_post)
-     sep_1 := MenuSeparator()
-     sep_1.set_is_shaded()
-     p_menu.add(sep_1)
-     add_reply := TextMenuItem()
-     add_reply.set_label("Add Reply")
-     add_reply.connect(self, "on_add_reply", ACTION_EVENT)
-     p_menu.add(add_reply)
+     }
+  if selected_node_depth == 3 then {
      del_reply := TextMenuItem()
      del_reply.set_label("Delete Reply")
      del_reply.connect(self, "on_delete_reply", ACTION_EVENT)
      p_menu.add(del_reply)
-
+     }
      world.nsh_dialog.add(tree_pop)
      tree_pop.init()
      tree_pop.resize()
@@ -121,10 +131,8 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
 
      if flag = 0 then {
         /reply_contents := ""
-
-        &window := world.nsh_dialog.win
-           post_dlg.show_modal()
-        &window := oldwindow
+        post_dlg := postDialog()
+        post_dlg.show_modal()
         }
   end
   #
@@ -167,11 +175,8 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
      local oldwindow
      
      dlg_type := "post"
-
-     oldwindow := &window
-     &window := world.nsh_dialog.win
-        post_dlg.show_modal()
-     &window := oldwindow
+     post_dlg := postDialog()
+     post_dlg.show_modal()
   end
   #
   #
@@ -367,7 +372,7 @@ class postDialog : Dialog(
          post_contents := post_etl.get_contents()
 
          ici_newsfeed.create_post(post_contents, ,0, post_priority)
-         #post_etl.set_contents([""])
+         post_etl.set_contents([""])
          }
       else if dlg_type === "reply" then {
          r:=world.nsh_dialog.newsfeed_tree.get_root_node()
