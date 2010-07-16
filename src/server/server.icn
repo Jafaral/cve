@@ -1210,7 +1210,7 @@ class Server(listen_UDP_sock,
                   trim(usrWall, "&&", 0)
 
                   sendtoOne(userID, profile_id||"$$"||alluserinfo ||
-                            "$$"||allfriendslst||"$$"||allgroupslst||"$$"||
+                            "$$"||((\allfriendslst|"")\1)||"$$"||allgroupslst||"$$"||
                             allinterestslst||"$$"||allprojectslst||"$$"||usrWall,
                             "userProfile", userID)
                   }
@@ -2107,6 +2107,7 @@ class Server(listen_UDP_sock,
                  move(1)
                  fName := tab(0)
                  }
+               pdeadline := ""
                if log1 := open(PROJECT_GLOBALPATH||PS||
                   projName||PS||"proj_info.log", "r") then {
                   while l := read(log1) do {
@@ -3218,6 +3219,8 @@ class Server(listen_UDP_sock,
                }
             close(log1)
             }
+# This part adds the owner as a child to each group node 
+$ifdef later
          if log1 := open(GROUP_GLOBALPATH||PS||grp||PS||
                          "owner.log","r") then {
             usr := read(log1)
@@ -3227,6 +3230,7 @@ class Server(listen_UDP_sock,
                   allgroupslst ||:=  usr || ":Offline_owner,"
               close(log1)
             }
+$endif
          trim(allgroupslst, ",", 0)
          allgroupslst ||:=  ") "
          }
@@ -6567,7 +6571,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.64 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.65 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
