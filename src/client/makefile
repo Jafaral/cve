@@ -15,7 +15,7 @@ include ../../makedefs
 UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	camera.u nshdlg.u texture.u pop3Ddlg.u \
 	cSceneGr.u dispatch.u subwin3d.u \
-	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
+	CourseTabItem.u Moodle.u dehtml.u  menubar.u \
 	version.u mapimage.u penguin.u dog.u \
 	questdlg.u  questinvitationdlg.u datopen.u \
 	../common/groups.u ../common/pendingsdlg.u ../common/forwarddlg.u \
@@ -203,7 +203,7 @@ zip:
 	zip cve-client.zip $(SRC) makefile cve.icn
 
 clean:
-	$(DEL) $(UFILES) nsh.cmd uniclass.dir uniclass.pag ../../bin/nsh.cmd ../uniclass.dir ../uniclass.pag cve cve.u logindlg.u amaker.u portHandler.u Moodle.u CourseTabItem.u  ProjectMenubar.u *~
+	$(DEL) $(UFILES) nsh.cmd uniclass.dir uniclass.pag ../../bin/nsh.cmd ../uniclass.dir ../uniclass.pag cve cve.u logindlg.u amaker.u portHandler.u Moodle.u CourseTabItem.u  menubar.u *~
 	cd ../model && make clean
 
 #amaker.cmd:
