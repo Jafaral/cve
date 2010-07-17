@@ -18,9 +18,9 @@ UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	CourseTabItem.u Moodle.u dehtml.u  ProjectMenubar.u \
 	version.u mapimage.u penguin.u dog.u \
 	questdlg.u  questinvitationdlg.u datopen.u \
-	../common/groups.u ../common/pendingsdlg.u ../common/forwarddlg.u projects.u newsfeed.u \
+	../common/groups.u ../common/pendingsdlg.u ../common/forwarddlg.u \
+        projects.u newsfeed.u account.u \
         profile.u
-
 #
 # SHARED are the .u files shared between client and server
 #
@@ -35,7 +35,7 @@ IDE=    ../ide/buffertabset.u ../ide/buffertabitem.u ../ide/classbrowser.u \
 	../ide/cetl.u ../ide/projeditor.u ../ide/templates.u \
 	../ide/cproject.u ../ide/jproject.u ../ide/uproject.u \
 	../ide/hfiledialog.u ../ide/definitions.u ../ide/ide.u ../ide/imgs.u \
-	../ide/utags.u ../ide/fontdialog.u ../ide/shelletl.u \
+	../ide/utags.u ../ide/shelletl.u \
 	../ide/configoptions.u ../ide/matchparen.u
 
 #
@@ -55,7 +55,7 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn camera.icn nshdlg.icn
 	texture.icn pop3Ddlg.icn \
 	cSceneGr.icn dispatch.icn subwin3d.icn ../SceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
-	ProjectMenubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
+	menubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
 	CourseTabItem.icn questdlg.icn questinvitationdlg.icn ../common/groups.icn \
 	../common/pendingsdlg.icn ../common/forwarddlg.icn projects.icn newsfeed.icn profile.icn
 
@@ -126,8 +126,8 @@ nshdlg.u: nshdlg.icn Moodle.icn CourseTabItem.icn questinvitationdlg.u \
 	questdlg.u projects.u  newsfeed.u profile.u camera.u
 	$(UC) -c -u -DNSH nshdlg
 
-ProjectMenubar.u: ProjectMenubar.icn 
-	$(UC) -c -u ProjectMenubar
+menubar.u: menubar.icn 
+	$(UC) -c -u menubar
 
 # dependencies need re-examining
 dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u pop3Ddlg.u
@@ -156,6 +156,9 @@ questinvitationdlg.u: questinvitationdlg.icn
 
 questdlg.u: questdlg.icn
 	$(UC) -c -u questdlg
+
+account.u: account.icn
+	$(UC) -c -u account
 
 # $include's ../defaults
 nsh-world.u: nsh-world.icn ../common/defaults.icn 
