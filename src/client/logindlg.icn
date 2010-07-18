@@ -86,15 +86,13 @@ method handle_OKBtnn(ev)
 end
 
    method handle_quit(ev)
-#write("ev: ", image(ev.source), ", ", image(ev.type), ", ", image(ev.param))
-#   if not (ev.type === (MOUSE_RELEASE_EVENT)) then fail
-   server := user := password := &null
-   dispose()
-   exit(0)
+      server := user := password := &null
+      dispose()
+      exit(0)
    end
 
-method handle_default(ev)
-end
+   method handle_default(ev)
+   end
 
    method dialog_event(ev)
       case ev.get_component() of {
@@ -175,6 +173,15 @@ end
 	 close(f)
 	 }
       dispose()
+   end
+
+   method on_ServerEditList(ev)
+      if find("Event", type(ev.param)) & ev.param.param == "\r" then {
+         getServername()
+	 user := UserTxt.get_contents() | ""
+	 password := PWTxt.get_contents() | ""
+	 dispose()
+      }
    end
 
    method setup()
@@ -319,6 +326,7 @@ end
       ServerEditList.set_pos("321", "87")
       ServerEditList.set_size("209", "24")
       ServerEditList.set_attribs("font=sans,20,bold")
+      ServerEditList.connect(self, "on_ServerEditList", &null)
       ServerEditList.set_selection_list(["Idaho", "NMSU", "localhost"])
       self.add(ServerEditList)
       self.connect(self, "handle_v2_events", &null)
@@ -514,8 +522,8 @@ end
 #l|X Spec|string|321|Y Spec|string|87|W Spec|string|209|H Spec|string|2
 #4|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|
 #null|Draw Border|null|Attribs|list|1|string|font=sans,20,bold|Tooltip|
-#null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Parent 
-#Component|1|Contents|string|Idaho|Selection|integer|1|Selection List|l
-#ist|3|string|Idaho|string|NMSU|string|localhost|Filter String|string||
-#Initial Focus|21|Event Handlers|list|1|list|2|string|&null|string|hand
-#le_v2_events|
+#null|Accel|null|Event Handlers|list|1|list|2|string|&null|string|on_Se
+#rverEditList|Class Variable|integer|1|Parent Component|1|Contents|stri
+#ng|Idaho|Selection|integer|1|Selection List|list|3|string|Idaho|string
+#|NMSU|string|localhost|Filter String|string||Initial Focus|21|Event Ha
+#ndlers|list|1|list|2|string|&null|string|handle_v2_events|
