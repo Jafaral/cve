@@ -1,8 +1,8 @@
 include ../../makedefs
 
-UFILES=ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u fontdialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
+UFILES=ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
 
-all: ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u fontdialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
+all: ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u idol.u preproce.u ytab_h.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
 
 UNICONPACKAGE=idol.u preproce.u tree.u unicon.u unigram.u unilex.u yyerror.u
 
@@ -35,9 +35,6 @@ matchparen.u: matchparen.icn
 
 configoptions.u: configoptions.icn
 	unicon -c configoptions
-
-fontdialog.u: fontdialog.icn
-	unicon -c fontdialog
 
 cproject.u: cproject.icn
 	unicon -c cproject
