@@ -185,9 +185,7 @@ class CVESceneGraph(
 	     nodeDirHandle := datopen(self.nodeRPath)) |
 	    stop("constructDynamicData()::can't open "||self.nodeRPath)
 	    }
-
 	 every dirName := !nodeDirHandle do { # dat/nodes/room
-
 	    if not (dirName == ("."|".."|"model.dat"|"CVS")) then {
 	       if find(" "|"-", dirName) then
 		  dirName := map(dirName, " -", "__")
@@ -207,15 +205,14 @@ class CVESceneGraph(
 		  #
 
 		  if fileName[-6:0] == ".state" then {
-
 		     fin := datopen(self.nodeRPath||PS||dirName||PS||
 				 fileName) |
 			stop("constructDynamicData()::can't open "||
 			     self.nodeRPath||PS||dirName|| PS||fileName)
 
 		     avtName := fileName[1:-6]
-		     tblAvatars[avtName] := \(cveBuilder.parseplace("",fin))
 
+		     tblAvatars[avtName] := \(cveBuilder.parseplace("",fin))
 		  #
 		  # Populate the universal table too but make
 		  # a reversible assignment
@@ -224,13 +221,12 @@ class CVESceneGraph(
 		  close(fin)
 		  }
 	       }
-
 	    #
 	    # If there were any avatars in the room then load them in
 	    # the per node avatar table.
 	    #
-	    if *tblAvatars ~= 0 then
-	       self.nodesTable[dirName].Tavatars := tblAvatars
+	    if *tblAvatars ~= 0 then 
+	       nodesTable[dirName].Tavatars := tblAvatars
 
 	    #
 	    # Recreate the table otherwise the due to referencing it
@@ -270,6 +266,9 @@ class CVESceneGraph(
 		  }
 	       TavtInfo := \ (cveBuilder.parseplace("",fin)) | table()
 	       close(fin)
+	       if find(" "|"-", TavtInfo["node"]) then
+		  TavtInfo["node"] := map(TavtInfo["node"], " -", "__")
+
 
 	       #
 	       # Populate the universal table too but make
@@ -304,7 +303,7 @@ class CVESceneGraph(
 	       #
 	       # load them in the per node avatar table.
 	       #
-	       self.nodesTable[TavtInfo["node"]].Tavatars[avtName] := TavtInfo
+	       nodesTable[TavtInfo["node"]].Tavatars[avtName] := TavtInfo
 
 	       } # if not (avtName == ("."|".."|"CVS"))
 	    } # every dirName := !usrRDirHandle
