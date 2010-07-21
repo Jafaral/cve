@@ -559,7 +559,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
    end
 
    method init_dialog()
-      n_recordinfo_lbl.set_contents([p_comment|| ". Do yo accept?"])
+      n_recordinfo_lbl.set_contents([p_comment|| ". Do you accept?"])
       n_actions_lst.set_selection_list(n_actionsList)
    end
 
@@ -576,7 +576,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
    end
 
    method on_n_ok_btn(ev)
-      on_notify_actions(n_myaction, p_name, p_subject, p_status, p_id, btn_lbl)
+      on_notify_actions(n_myaction, p_name, p_subject, p_status, p_id, p_comment, btn_lbl)
    end
 
    method on_close_btn(ev)
@@ -606,13 +606,13 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
          n_actionsList := ["Open", "Forward", "Reply"]
    end
 
-   method on_notify_actions(n_myaction, p_name, p_subject, p_status, p_id, btn_lbl)
+   method on_notify_actions(n_myaction, p_name, p_subject, p_status, p_id, p_comment, btn_lbl)
       local line, user, index_counter, slave, msg_contents, Addcounter, 
          str_users, userID, sigName, sigOwner, projName, projOwner, sdp_flag,
          sigType, projType, str, usrName, indx, txt, showEmail,m 
 
-     /index := indx
-     case \n_myaction of {
+      /index := indx
+      case \n_myaction of {
          "Accept" : {
             flag := 1
             if p_subject == "IDE Session" then {
@@ -655,7 +655,6 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   }
                }
             else if p_subject == "Group Invitation" then {
-               if /myargs then {
                   (p_comment) ? {
                      userID := tab(find(" "))
                      move(1)
@@ -666,12 +665,11 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                      sigName := tab(0)
                      }
                   sigOwner := p_name
+                  userID := view.user_me
                   myargs := userID||" "||sigName||" "||sigOwner
-                  }
                ici_groups.Invite_to_join_group(myargs, flag)
                }
             else if p_subject == "Project Invitation" then {
-               if /myargs then {
                   (p_comment) ? {
                      userID := tab(find(" "))
                      move(1)
@@ -682,9 +680,8 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                      projName := tab(0)
                      }
                   projOwner := p_name
+                  userID := view.user_me
                   myargs := userID||" "||projName||" "||projOwner||" "||projOwner
-                  }
-
                projectdlg.Invite_to_join_project(myargs, flag)
                }
             else if p_subject == "Friendship Request" then {
@@ -696,8 +693,6 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                ici_groups.addFriend_invitation(myargs, flag)
                }
             else if p_subject == "Join Group" then {
-               if /myargs then {
-                  #userID := view.user_me
                   (p_comment) ? {
                      userID := tab(find(" "))
                      move(1)
@@ -708,13 +703,11 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                      sigName := tab(0)
                      }
                   sigOwner := p_name
+                  userID := view.user_me
                   myargs := userID||" "||sigName||" "||sigOwner
-                  }
                ici_groups.accept_group_join_request(myargs)
                }
             else if p_subject == "Join Project" then {
-               if /myargs then {
-                  #userID := view.user_me
                   (p_comment) ? {
                      userID := tab(find(" "))
                      move(1)
@@ -725,11 +718,10 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                      projName := tab(0)
                      }
                   projOwner := p_name
+                  userID := view.user_me
                   myargs := userID||" "||projName||" "||projOwner
-                  }
                projectdlg.accept_project_join_request(myargs)
                }
-
             }
          "Ignore" : {
             flag := 0
