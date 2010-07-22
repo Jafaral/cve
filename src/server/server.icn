@@ -481,6 +481,8 @@ class Server(listen_UDP_sock,
       local user := getUser(username)
       local sock := Tuser_sock[user]
 
+      local includeFileName, roomStats, tmpWord, tmpRoom, tmpLetter, tmpNameFile, tmp, saveDatPath, newDat
+
       local command, userID, pcontents, flag, f, line, feed_lbl, reply_lbl,
          feed_contents, fcontents, ln, fowner, usrid, rcontents, grphost,
          client, pinv, rec_obj, sock_to, permission, objType, profileName,
@@ -574,7 +576,62 @@ class Server(listen_UDP_sock,
             "users"   :{   sendtoOne(username, who_is_up(), "users", username)}
 	    "allusers"   :{   sendtoOne(username, all_users(), "allusers", username)}
             "WEBopen" :{ Url_Send(sock, buffer) }
-
+            "createroom": 
+            {
+               roomStats := []
+               tmpWord := ""
+               every tmpLetter := !parsed[2] do 
+               {
+                  if tmpLetter == ' ' then 
+                  {
+                     put(roomStats, tmpWord)
+                     tmpWord := ""
+                  }
+                  else tmpWord ||:= tmpLetter
+               }
+               put(roomStats, tmpWord)
+               tmpRoom := Room(dynStHandler.srvSceneGraph.cveBuilder.opMode, dynStHandler.srvSceneGraph.cveBuilder.world, 
+                               dynStHandler.srvSceneGraph.cveBuilder.dispatcher, roomStats[1], roomStats[2], roomStats[3],
+                               roomStats[4], roomStats[5], roomStats[6], roomStats[7], roomStats[8])
+               tmpRoom.make_default_left_wall(roomStats[8])
+               tmpRoom.make_default_right_wall(roomStats[8])
+               tmpRoom.make_default_front_wall(roomStats[8])
+               tmpRoom.make_default_back_wall(roomStats[8])
+               /tmpRoom.actors := []
+               dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmpRoom
+#               sendtoOne(username, parsed[2], "createroom", username)
+            }
+            "saveroom":
+            {
+               saveDatPath := DAT || PS || "SavedDats"
+               if not stat(saveDatPath) then 
+                  if not mkdir(saveDatPath) then
+                  {
+                     write("Unable to save rooms to ", saveDatPath)
+                     fail
+                  }
+               newDat := "Room { \n"
+               newDat ||:= "name " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].name || "\n"
+               newDat ||:= "x " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].x || "\n"
+               newDat ||:= "y " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].y || "\n"
+               newDat ||:= "z " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].z || "\n"
+               newDat ||:= "w " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].w || "\n"
+               newDat ||:= "h " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].h || "\n"
+               newDat ||:= "l " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].l || "\n"
+               newDat ||:= "texture ../../../" || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].walls[1].texture || "\n"
+               newDat ||:= "}\n"
+               tmpNameFile := saveDatPath || PS || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].name || ".dat"
+               if tmp := open(tmpNameFile, "w") then
+                  write(tmp, newDat)
+               else write("didn't write newDat")
+               close(tmp)
+               includeFileName := "include SavedDats/" || parsed[2] || ".dat"
+               if tmp := open(DAT || PS || "model.dat", "wa") then
+                  write(tmp, includeFileName)
+               else write("didn't write model.dat")
+               close(tmp)
+}
+ 
 # towards minigames as special collaborative sessions
 #	    "createsession": {
 #	       write(&errout, "the server received your session request.")
@@ -6141,9 +6198,9 @@ $endif
 
       # if we managed to get here we can send the message
       message := trim(message, ' ', 0)
-      #write()
-      #write("message is : ",message)
-      #write()
+#      write()
+#      write("message is : ",message)
+#      write()
       (\to_driver).pending_output ||:= message || "\n"
    end
 
@@ -6571,7 +6628,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.65 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.66 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
