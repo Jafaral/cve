@@ -6,14 +6,8 @@ procedure main(av)
    local sleeptime := 5000
    local idaho_port, nmsu_port
    
-   #if *av > 0 then{
-   #   idaho_port := integer(av[1]) | DEFAULT_PORT
-   #   nmsu_port := integer(av[2])  | 4600
-   #   }
-   #else{
-      idaho_port := DEFAULT_PORT
+      idaho_port := 4500
       nmsu_port := 4600
-    #  }
 
    trap("SIGINT", SIGINT_handler)
    
@@ -31,10 +25,8 @@ procedure main(av)
       logHandler.logit("watchdog: going to sleep for " ||
       sleeptime/1000 || " secs")
       delay(sleeptime)
-      
       check_server("NMSU", nmsu_port)
-      logHandler.logit("watchdog: going to sleep for " ||
-	 sleeptime/1000 || " secs")
+      logHandler.logit("watchdog: going to sleep for " || sleeptime/1000 || " seconds")
       delay(sleeptime)
    }
 end
@@ -46,59 +38,26 @@ procedure check_server( server_name, port )
    }
    else {
       logHandler.logit("watchdog: " || server_name || " server is not responding")
-      #logHandler.logit("watchdog: attempting to kill it")
-      #i := system("sh stop-cved")
-      #logHandler.logit("stop-cved returned " || image(i))
+      logHandler.logit("watchdog: attempting to kill it")
+      stoping := "sh stop-cved" || server_name      
+      starting := "sh start-cved" || server_name
+      i := system(stoping)
+      logHandler.logit("stop-cved returned " || image(i))
       
       logHandler.logit("watchdog: attempting to restart it")
-      update_CONFIG(server_name)
-      ii := system("sh start-cved")
+      ii := system(starting)
       logHandler.logit("start-cved returned " || image(ii))
    }
-end
-
-procedure update_CONFIG(server_name)
-   local fin, model
-   static CONFIG
-   initial CONFIG := ".."|| PS ||"dat" || PS || "config.cve"
-   
-   if fin := open(CONFIG) then {
-      model := (read(fin) ? (="model " & tab(0)))
-      write("model in the File:", model)
-      close(fin)
-      case server_name of{
-	 "Idaho" :{
-	    if model ~=="uidaho" then{
-	       if fout := open(CONFIG, "w" ) then{
-		  write(fout, "model uidaho")
-		  close(fout)
-		  write("update model to uidaho")
-		  return
-		  }
-	       }
-	    }
-	 "NMSU" :{
-	    if model ~=="nmsu" then{
-	       if fout := open(CONFIG, "w" ) then{
-		  write(fout, "model nmsu")
-		  close(fout)
-		  write("update model to nmsu")
-		  return
-		  }
-	       }    
-	    }
-	 } # case
-      } # if fin
 end
 
 procedure heartbeat(port)
    local connID, uptime
    
-   if connID := open( "localhost:" || port , "n" ) then {
+   if connID := open( "virtual.cs.uidaho.edu:"||port, "n" ) then {
       logHandler.logit("heartbeat(): some network entity responded")
 
       logHandler.logit("heartbeat(): probing to find out if it is cved")
-      if uptime := login(connID, SYSTEM_ID, SYSTEM_PASS) then {
+      if uptime := login(connID, "system", "unicron") then {
          logHandler.logit("heartbeat(): cved identity confirmed; _
 			  uptime follows")
          logHandler.logit("heartbeat(): " || uptime)
