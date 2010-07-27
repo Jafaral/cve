@@ -1,6 +1,6 @@
 ##############################################################################
 #
-#   File:     CVESceneGraph.icn
+#   File:     SceneGraph.icn
 #
 #   Subject:  This file is shared and used by the server/sSceneGr.icn and
 #             cSceneGr.icn files.
@@ -118,10 +118,10 @@ class CVESceneGraph(
 	 else if ="Map" then {
 	    r := cveBuilder.parsemap(s, fin)
 	    }
-	 else if="Elevator" then {
+	 else if ="Elevator" then {
 	    r := cveBuilder.parseelevator(s, fin)
 	    }
-	 } #while
+	 }
       close(fin)
       if &progname == "cved" then write("... done.")
    end
@@ -133,7 +133,7 @@ class CVESceneGraph(
       #
       if &progname === "cved" then writes("Edges ")
 
-      fin := datopen(DAT || PS || "model.dat") | 
+      fin := datopen(DAT || PS || "model.dat") |
       stop("EdgeData():can't open " || DAT || PS || "model.dat")
 
       while s := cveBuilder.readlin(fin) do s ? {
@@ -185,6 +185,7 @@ class CVESceneGraph(
 	     nodeDirHandle := datopen(self.nodeRPath)) |
 	    stop("constructDynamicData()::can't open "||self.nodeRPath)
 	    }
+
 	 every dirName := !nodeDirHandle do { # dat/nodes/room
 	    if not (dirName == ("."|".."|"model.dat"|"CVS")) then {
 	       if find(" "|"-", dirName) then
@@ -211,8 +212,8 @@ class CVESceneGraph(
 			     self.nodeRPath||PS||dirName|| PS||fileName)
 
 		     avtName := fileName[1:-6]
-
 		     tblAvatars[avtName] := \(cveBuilder.parseplace("",fin))
+
 		  #
 		  # Populate the universal table too but make
 		  # a reversible assignment
@@ -221,11 +222,12 @@ class CVESceneGraph(
 		  close(fin)
 		  }
 	       }
+
 	    #
 	    # If there were any avatars in the room then load them in
 	    # the per node avatar table.
 	    #
-	    if *tblAvatars ~= 0 then 
+	    if *tblAvatars ~= 0 then
 	       nodesTable[dirName].Tavatars := tblAvatars
 
 	    #
@@ -257,6 +259,7 @@ class CVESceneGraph(
 	     usrRDirHandle := datopen(USER_LOCALPATH)) |
 	    stop("CVESceneGraph:can't open ",USER_LOCALPATH)
 	 }
+
 	 every avtName := !usrRDirHandle do { # dat/users/username
 	    if not (avtName == ("."|".."|"CVS")) then {
 	       usrDirName := USER_LOCALPATH||PS||avtName||PS||avtName||".state"
@@ -757,7 +760,7 @@ class CVESceneGraph(
 	 edgeName := createEdgeName(nodeEdge)
 	 edgeTbl[edgeName] := nodeEdge
          }
-    end
+   end
 
    #
    # Gets the dynamic state string for a given node from its adjacency lists
@@ -801,7 +804,7 @@ class CVESceneGraph(
        every tempnode :=!(currNode.directionTable["west"]["two"]) do
 	     TadjList1[tempnode.name] := tempnode
                }
-       "south":{
+       "south": {
        every tempnode := !(currNode.directionTable["south"]["three"]) do
              TadjList1[tempnode.name] := tempnode
        every tempnode := !(currNode.directionTable["north"]["three"]) do
@@ -811,7 +814,7 @@ class CVESceneGraph(
        every tempnode :=!(currNode.directionTable["west"]["two"]) do
 	     TadjList1[tempnode.name] := tempnode
                }
-      "east":{
+      "east": {
        every tempnode := !(currNode.directionTable["east"]["three"]) do
              TadjList1[tempnode.name] := tempnode
        every tempnode := !(currNode.directionTable["west"]["three"]) do
@@ -967,9 +970,8 @@ class CVESceneGraph(
    #
    method getAvtRoom(avtName)
       local avatar
-      every avatar := !avatarTable do
-	 if avtName === avatar["name"] then
-      return avatar["node"]
+      if avtName === (avatar := !avatarTable)["name"] then
+	 return avatar["node"]
    end
 
    #
@@ -1027,13 +1029,13 @@ local theta1,theta2
       theta2 := "east"
    else
    if (current_node.x-adj_node.x <= 0) & (current_node.z-adj_node.z >=0) then
-     theta2 := "north"
+      theta2 := "north"
    else
    if (current_node.z-adj_node.z <= 0) & (current_node.x-adj_node.x <=0) then
-     theta2 := "west"
+      theta2 := "west"
    else
    if (current_node.z-adj_node.z <= 0) & (current_node.x-adj_node.x >=0) then
-     theta2 := "south"
+      theta2 := "south"
 
    if theta == theta2 then
       return 1
