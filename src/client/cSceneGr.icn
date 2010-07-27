@@ -268,6 +268,8 @@ class ClientSceneGraph : CVESceneGraph()
    end
    
 initially(dyn,logging) 
+   CheckForUpdates()
+   ApplyUpdates()
    self$CVESceneGraph.initially()
    genDyn := dyn
    cltSceneGraph := self			# a global reference
@@ -277,4 +279,56 @@ initially(dyn,logging)
       logHandler := Logger()
    cveBuilder := CVEBuilder("c", self, world, gui::dispatcher)
    generateSceneGraph()
+   WcveBuilder := cveBuilder
+end
+
+procedure CheckForUpdates()
+   local clientFileName, toSend
+   if clientFileName := open(DAT || PS || "ClientUpdate.tim", "r") then
+   {
+      toSend := "\\checkforupdates " || read(clientFileName)
+      session.Write(toSend)
+      close(clientFileName)
+      clientFileName := open(DAT || PS || "ClientUpdate.tim", 'w')
+      write(clientFileName, &now)
+      close(clientFileName)
+   }
+   else write("checkforupdates() didn't work")
+end
+
+procedure ApplyUpdates()
+   local rad, saveDatPath, breakpoint, saveDatFileName, saveDatFileData, tmp,
+         tmpRead, boolIncluded
+   rad := session.Read()
+   while rad ~=== "BREAK" do {
+      if rad === "" then rad := session.Read()
+      else
+      {
+         saveDatPath := DAT || PS || "SavedDats"
+         if not stat(saveDatPath) then
+            if not mkdir(saveDatPath) then
+            {
+               write("unable to save rooms to ", saveDatPath)
+               fail
+            }
+         breakPoint := find('\t', rad)
+         if /breakPoint | /rad then break
+         saveDatFileName := rad[1:breakPoint]
+         saveDatFileData := rad[breakPoint+1:0]
+         saveDatFileData := map(saveDatFileData, '@', '\n')
+         saveDatFile := open(saveDatPath || PS || saveDatFileName, 'w')
+         write(saveDatFile, saveDatFileData)
+         close(saveDatFile)
+         if tmp := open(DAT || PS || "model.dat", "r") then
+            while tmpRead := read(tmp) do
+               if find(saveDatFileName, tmpRead) then
+                  boolIncluded := "yes"
+         close(tmp)
+         if tmp := open(DAT || PS || "model.dat", "wa") & boolIncluded ~=== "yes" then
+            write(tmp, "include SavedDats" || PS || saveDatFileName || '\n')
+         else write("didn't write model.dat")
+         close(tmp)
+         rad := session.Read()
+      }
+   }
 end
