@@ -599,7 +599,42 @@ class Server(listen_UDP_sock,
                tmpRoom.make_default_back_wall(roomStats[8])
                /tmpRoom.actors := []
                dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmpRoom
-#               sendtoOne(username, parsed[2], "createroom", username)
+               sendtoMany(username, parsed[2], "createroom", 1)
+            }
+            "checkforupdates":
+            {
+               serverUpdateFile := open(DAT || PS ||"ServerUpdate.tim", "r")
+               listUpdateFiles := []
+write('a')
+               while checkUpdate := read(serverUpdateFile) do
+               {
+                  tmpSplit := find('\t', checkUpdate)
+write(image(tmpSplit), " ", image(checkUpdate))
+                  if /checkUpdate | /tmpSplit then break
+write('c')
+                  checkTime := checkUpdate[1:tmpSplit]
+                  checkFile := checkUpdate[tmpSplit+1:0]
+                  if parsed[2] < checkTime then 
+                  {
+                     matched := 0
+                     every checking := !listUpdateFiles do if checkFile === checking then matched := 1
+                     if matched = 0 then put(listUpdateFiles, checkFile)
+                  }
+               }
+               close(serverUpdateFile)
+               every checkFile := !listUpdateFiles do
+               {
+write('d')
+                  saveDatPath := DAT || PS || "SavedDats" || PS || checkFile
+                  if not stat(saveDatPath) then break
+                  serverUpdateFile := open(saveDatPath, 'r')
+                  fileData := checkFile || "\t"
+                  while readingData := read(serverUpdateFile) do 
+                     fileData ||:= readingData || "@"
+                  close(serverUpdateFile)
+                  sendtoOne(username, fileData, "createDatFile", username)
+               }
+               sendtoOne(username, "BREAK", "createDatFile", username)
             }
             "saveroom":
             {
@@ -618,7 +653,7 @@ class Server(listen_UDP_sock,
                newDat ||:= "w " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].w || "\n"
                newDat ||:= "h " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].h || "\n"
                newDat ||:= "l " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].l || "\n"
-               newDat ||:= "texture ../../../" || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].walls[1].texture || "\n"
+               newDat ||:= "texture " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].walls[1].texture || "\n"
                newDat ||:= "}\n"
                tmpNameFile := saveDatPath || PS || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].name || ".dat"
                if tmp := open(tmpNameFile, "w") then
@@ -626,11 +661,19 @@ class Server(listen_UDP_sock,
                else write("didn't write newDat")
                close(tmp)
                includeFileName := "include SavedDats/" || parsed[2] || ".dat"
-               if tmp := open(DAT || PS || "model.dat", "wa") then
-                  write(tmp, includeFileName)
-               else write("didn't write model.dat")
+               if tmp := open(DAT || PS || "model.dat", "r") then
+                  while tmpRead := read(tmp) do
+                     if find(includeFileName, tmpRead) then
+                        boolIncluded := "yes"
                close(tmp)
-}
+               if tmp := open(DAT || PS || "model.dat", "wa") & boolIncluded ~=== "yes" then
+                  write(tmp, includeFileName || "\n")
+               else write("didn't write ", parsed[2], " to model.dat")
+               close(tmp)
+               if tmp := open(DAT || PS || "ServerUpdate.tim", "wa") then
+                  write(tmp, &now || '\t' || parsed[2] || ".dat")
+               close(tmp)
+            }
  
 # towards minigames as special collaborative sessions
 #	    "createsession": {
@@ -6167,6 +6210,11 @@ $endif
          "inform": {
             message := formulate_chat(buffer, command)
 	    }
+         "createDatFile": 
+         {
+            (\to_driver).pending_output ||:= buffer || '\n' 
+            return
+         }
          "afk" | "back": {
             message := formulate_chat(buffer, command, from_user)
 	    }
@@ -6628,7 +6676,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.66 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.67 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
