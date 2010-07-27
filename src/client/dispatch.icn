@@ -317,6 +317,9 @@ method do_netline(buffer)
             }
 	    view.all_users()
          }
+      "transfer": {
+	 filetransfer.receiveFile( parsed[2] )
+	 }
       "avatlocation": { 
          #ici_groups.location.set_label("Location: "||parsed[2])
          }
@@ -467,6 +470,30 @@ method do_netline(buffer)
 		} # if \(msg_from
 	     } # parsed[2]
 	 }
+      "createroom":
+      {
+         roomStats := []
+         tmpWord := ""
+         every tmpLetter := !parsed[2] do
+         {
+            if tmpLetter == ' ' then
+            {
+               put(roomStats, tmpWord)
+               tmpWord := ""
+            }
+            else tmpWord ||:= tmpLetter
+         }
+         put(roomStats, tmpWord)
+         tmpRoom := Room(WcveBuilder.opMode, WcveBuilder.world,
+                         WcveBuilder.dispatcher, roomStats[1], roomStats[2], roomStats[3],
+                         roomStats[4], roomStats[5], roomStats[6], roomStats[7], roomStats[8])
+         tmpRoom.make_default_left_wall(roomStats[8])
+         tmpRoom.make_default_right_wall(roomStats[8])
+         tmpRoom.make_default_front_wall(roomStats[8])
+         tmpRoom.make_default_back_wall(roomStats[8])
+         /tmpRoom.actors := []
+         WcveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmpRoom
+      }
       "inform" : {
 	 #session.checkP2P(parsed[2])
 	 parsed[2] ? {
