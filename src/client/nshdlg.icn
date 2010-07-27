@@ -503,10 +503,103 @@ write_to_chat_win(post_line)
       reset_input_bufs()
       return
       }
-
+   if usercmd === "saveroom" then
+   {
+      saveDatPath := DAT || PS || "SavedDats"
+      if not stat(saveDatPath) then 
+         if not mkdir(saveDatPath) then 
+            {
+               write("Unable to write to ", saveDatPath)
+               fail
+            }
+      newDat := "Room { \n"
+      newDat ||:= "name " || WcveBuilder.sceneGraph.nodesTable[userargs].name || "\n"
+      newDat ||:= "x " || WcveBuilder.sceneGraph.nodesTable[userargs].x || "\n"
+      newDat ||:= "y " || WcveBuilder.sceneGraph.nodesTable[userargs].y || "\n"
+      newDat ||:= "z " || WcveBuilder.sceneGraph.nodesTable[userargs].z || "\n"
+      newDat ||:= "w " || WcveBuilder.sceneGraph.nodesTable[userargs].w || "\n"
+      newDat ||:= "h " || WcveBuilder.sceneGraph.nodesTable[userargs].h || "\n"
+      newDat ||:= "l " || WcveBuilder.sceneGraph.nodesTable[userargs].l || "\n"
+      newDat ||:= "texture " || WcveBuilder.sceneGraph.nodesTable[userargs].walls[1].texture || "\n"
+      newDat ||:= "}\n"
+      tmpNameFile := saveDatPath || PS || WcveBuilder.sceneGraph.nodesTable[userargs].name || ".dat"
+      if tmp := open(tmpNameFile, "w") then
+         write(tmp, newDat)
+      else write("didn't write newDat")
+      close(tmp)
+      includeFileName := "include SavedDats/" || userargs || ".dat"
+      if tmp := open(DAT || PS || "model.dat", 'r') then
+         while tmpRead := read(tmp) do
+            if find(includeFileName, tmpRead) then
+               boolIncluded := "yes"
+      close(tmp)
+      if tmp := open(DAT || PS || "model.dat", "wa") & boolIncluded ~=== "yes" then
+         write(tmp, includeFileName)
+      else write("didn't write model.dat")
+      close(tmp)
+   }
+   if usercmd === "createroom" then
+   {
+      numSpaces := 0
+      every tmpLetter := !userargs do
+         if tmpLetter == " " then
+            numSpaces +:= 1
+      if numSpaces ~= 7 then fail
+      tmpWord := ""
+      roomStats := []
+      every tmpLetter := !userargs do
+      {
+         if tmpLetter == ' ' then
+         {
+            put(roomStats, tmpWord)
+            tmpWord := ""
+         }
+         else tmpWord ||:= tmpLetter
+      }
+      put(roomStats, tmpWord)
+      tmproom := Room(WcveBuilder.opMode, WcveBuilder.world, WcveBuilder.dispatcher, 
+                      roomStats[1], roomStats[2], roomStats[3], roomStats[4], 
+                      roomStats[5], roomStats[6], roomStats[7], roomStats[8])
+      tmproom.make_default_left_wall(roomStats[8])
+      tmproom.make_default_right_wall(roomStats[8])
+      tmproom.make_default_front_wall(roomStats[8])
+      tmproom.make_default_back_wall(roomStats[8])
+      /tmproom.actors := []
+      WcveBuilder.sceneGraph.putRoomInWorld(tmproom)
+      WcveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmproom
+   }
+   if usercmd === "teleport" then
+   {
+      numSpaces := 0
+      every tmpLetter := !userargs do
+         if tmpLetter == ' ' then
+            numSpaces +:= 1
+      if numSpaces = 0 then 
+      {
+         teleport_toroom(userargs)
+         return
+      }
+      else if numSpaces = 2 then 
+      {
+         tmpLoc := ""
+         newLoc := []
+         every tmpLetter := !userargs do
+         {
+            if tmpLetter == ' ' then
+            {
+               put(newLoc, tmpLoc)
+               tmpLoc := ""
+            }
+            else tmpLoc ||:= tmpLetter
+         }
+         put(newLoc, tmpLoc)  
+         world.cam.teleport(newLoc[1], newLoc[2], newLoc[3])
+         return
+      }
+   }
    # FINALLY - send input_line to server
 
-   # write("sending:::" || input_line || ":::" )
+#    write("sending:::" || input_line || ":::" )
 
    world.moodle.chatline_to_server(input_line)
    session.Write(input_line)
