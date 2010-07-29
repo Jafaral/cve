@@ -24,10 +24,24 @@ class logindialog : Dialog(QuitBtn_1, QuitBtn_2, UserLabel_1, label_10, label_11
    end
 
    method handle_go(ev)
+      local servername, f, model
       getServername()
       user := UserTxt.get_contents() | ""
       if ranAmaker = 0 then
 	 password := PWTxt.get_contents() | ""
+      servername := ServerEditList.get_contents()
+      if not stat("dat" || PS || map(servername)) then {
+         if stat("dat" || PS || "u" || map(servername)) then
+	    servername := "u" || servername
+	 else
+	    stop("no information on destination ", image(servername))
+	 }
+      model := map(servername)
+      if f := open("dat" || PS || "config.cve", "w") then {
+	 write(f, "model ", model)
+	 close(f)
+	 }
+
       dispose()
    end
 
@@ -168,7 +182,7 @@ end
 	    stop("no information on destination ", image(servername))
 	 }
       model := map(servername)
-      if f := datopen("dat" || PS || "config.cve", "w") then {
+      if f := open("dat" || PS || "config.cve", "w") then {
 	 write(f, "model ", model)
 	 close(f)
 	 }
