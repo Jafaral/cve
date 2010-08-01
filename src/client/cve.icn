@@ -12,7 +12,8 @@ global displayw, displayh
 global DAT, WDAT, CONFIG, MODEL_NAME
 
 procedure main(av)
-local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin, modfilename
+local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin,
+    modfilename, cmd
 
    #
    # calculate the display width, so initial windows can open in the middle
@@ -127,23 +128,22 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin, modfilename
       # invoke server new user commands
       newuser() 
       }
-
-   if / (dl.user | dl.password) then {
+   
 $ifdef _UNIX
-      system("iconx bin"||PS||"nsh.cmd &")
+   cmd := "./iconx bin"||PS||"nsh.cmd"
 $else
-      system("wiconx bin"||PS||"nsh.cmd &")
+   cmd := "wiconx bin"||PS||"nsh.cmd"
 $endif
-      }
-   else system( # "bin/" ||
-$ifdef _UNIX
-      "iconx" ||
-$else
-      "wiconx" ||
-$endif
-      " bin"||PS||"nsh.cmd -user " || \ (dl.user) ||
+   if not (/ (dl.user | dl.password)) then {
+      cmd ||:=
+      " -user " || \ (dl.user) ||
       " -password " || \ (dl.password) ||
-      " -server " || \ (dl.server) || " &")
+      " -server " || \ (dl.server)
+      }
+$ifndef _MACOSX
+      cmd ||:= " &"
+$endif
+      system(cmd)
 end
 
 
