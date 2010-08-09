@@ -292,8 +292,16 @@ class Server(listen_UDP_sock,
          #
          # Tell the user about projects and project files
          #
-	 if \(message := get_all_projects()) then{ #allprojectFiles()
+	 if \(message := get_all_projects()) then{
 	    message:= "PROJECTS " || message
+	    sendtoMany(driver.user.name, message,
+	    "inform", 1)
+            }
+         #
+         # Tell the user about his own projects list
+         #
+	 if \(message := get_my_projects(driver.user.name)) then{
+	    message:= "MYPROJECTS " || message
 	    sendtoMany(driver.user.name, message,
 	    "inform", 1)
             }
@@ -507,7 +515,7 @@ class Server(listen_UDP_sock,
          commited_line_user_table, line_user_table, lineno, updatedlines_str,
          clines_file, line_user_str, memberID, deadline,
          ppriority, new_user, userRequested, pdeadline, pprivacy,
-         f_lbl, c
+         f_lbl, c, info_str
 
       local Tsock_user  := table() # A temporary table going from sock -> user objects
                                    # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
@@ -599,6 +607,15 @@ class Server(listen_UDP_sock,
                tmpRoom.make_default_back_wall(roomStats[8])
                /tmpRoom.actors := []
                dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmpRoom
+
+               if log1 := open(PROJECT_GLOBALPATH||PS||
+                  "rooms_info.log", "w") then {
+                  write(log1, roomStats[1]||" "||roomStats[2]||" "||
+                     roomStats[3]||" "||roomStats[4]||" "||roomStats[5]||" "||
+                     roomStats[6]||" "||roomStats[7])
+                  close(log1)
+                  }
+
                sendtoMany(username, parsed[2], "createroom", 1)
             }
             "checkforupdates":
@@ -2166,6 +2183,18 @@ class Server(listen_UDP_sock,
                      project_history(userID, projName, fileName)
                   }
                }
+            "userTimeSpent" : {
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID :=  tab(find(" "))
+                  move(1)
+                  projName := tab(0)
+                  }
+               info_str := getMemberTimeList(projName)
+               sendtoOne(userID, projName||" "||info_str,
+                     "userTimeSpent", userID)
+               }
             "membersColorList"  : {
                buffer ? {
                  command := tab(find(" "))
@@ -2469,9 +2498,8 @@ class Server(listen_UDP_sock,
                if log1 := open(PROJECT_GLOBALPATH||PS||projName||
                   PS||"files_activity"||PS||fileName||
                   "_changedlines.log", "r") then {
-                  while l := read(log1) do {
+                  while l := read(log1) do
                      updatedlines_str ||:= l ||"&"
-                     }
                   close(log1)
                   }
 
@@ -3251,6 +3279,22 @@ class Server(listen_UDP_sock,
       return allprojectslst
    end
 
+   method get_my_projects(userID)
+      local myprojectslst:= "", projName
+
+      every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH)))))) do {
+         if projName ~== "appropriate_partner.log" then  {
+            if isMember(projName, userID, "project") |
+               isMember(userID, projName, "project") then
+               myprojectslst ||:=  projName || " "
+               }
+         }
+      trim(myprojectslst, " ", 0)
+ 
+      return myprojectslst
+   end
+
    method get_all_newsfeeds(user2)
       local allfeedslst, log1, feed_lbl, reply_lbl, line, line2,
          user1, ppriority, flbl, fpriority
@@ -3612,6 +3656,40 @@ $endif
              c ||:= l || ","
          close(log1)
          }
+      return c
+   end
+
+   method getMemberTimeList(objName)
+      local log1, l, tbl := table(0),
+         c := "", uId, tSpent, uColor
+
+      if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
+                      objName||"_spent_time.log", "r") then {
+         while l := read(log1) do {
+             l ? {
+                uId := tab(find(":"))
+                move(1)
+                tSpent := tab(0)
+                }
+             if /tSpent then tSpent := 0
+             tbl[uId] := tSpent
+             }
+         close(log1)
+         }
+
+      if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
+                      "member_color.log", "r") then {
+         while l := read(log1) do {
+            l ? {
+               uId := tab(find(":"))
+               move(1)
+               uColor := tab(0)
+               }
+            c ||:= uId||":"||uColor||":"||tbl[uId]||","
+            }
+         close(log1)
+         }
+
       return c
    end
 
@@ -6677,7 +6755,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.69 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.70 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

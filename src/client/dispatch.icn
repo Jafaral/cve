@@ -15,10 +15,14 @@ record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pst
 
 global openedprojfileTable,  #stores the opened files associated with their projects
        msgfrom, fwdrply_action
-class N3Dispatcher : Dispatcher(ptys, subwins, nets, connections, whiteboards,
+class N3Dispatcher : Dispatcher(ptys, subwins, subwins2d, nets, connections, whiteboards,
                 xdelta, ydelta, lookdelta)
    method add_subwin(sw)
       insert(subwins, sw)
+      if not (!connections === sw) then put(connections, sw)
+   end
+   method add_subwins2d(sw)
+      insert(subwins2d, sw)
       if not (!connections === sw) then put(connections, sw)
    end
    method add_net(n)
@@ -219,7 +223,7 @@ method do_netline(buffer)
    local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent, 
       active_percent, sessionName, lineno, users_str, projDeadline,
       ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
-      hr, times_logged, margs
+      hr, times_logged, margs, pName, info_lst
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -504,6 +508,16 @@ method do_netline(buffer)
 	    else if = "PROJECTS" then{
 	       view.projects_tree.set_root_node(&null)
 	       projectdlg.all_projects()
+	       }
+	    else if = "MYPROJECTS" then{
+               myprojectslst := []
+               while not(pos(0)) do {
+                  pName := tab(find(" "))
+                  move(1)
+                  if pName ~== "" then
+                     put(myprojectslst, pName)
+                  }
+               view.get_chart_info(?myprojectslst)
 	       }
 	    else if = "NEWSFEED" then{
 	       view.newsfeed_tree.set_root_node(&null)
@@ -923,6 +937,16 @@ method do_netline(buffer)
            }
 
         world.nsh_dialog.projects_tree.set_tooltip("Members: "||tooltip_msg)
+        }
+     "userTimeSpent": {
+        write("userTimeSpent  parsed ", image(parsed[2]))
+        parsed[2] ? {
+           projName := tab(find(" "))
+           move(1)
+           info_lst := tab(0)
+          }
+        if \projName then
+           world.nsh_dialog.activity_chart(parsed[2])
         }
      "projTooltip": {
         membersColorTable := table("")
@@ -1824,8 +1848,9 @@ $endif
       dialogwins := set()
       every insert(dialogwins, (!dialogs).win)
 
-      every put(connections, !dialogwins | !subwins | !nets | !ptys)
-                                        #| key(whiteboards))
+      every put(connections, !dialogwins | !subwins | !subwins2d | 
+         !nets | !ptys) #| key(whiteboards))
+
       while \r.is_open do {
 	 if *(L := select(connections,1)) > 0 then {
 	    every x := !L do {
@@ -1834,6 +1859,10 @@ $endif
 		  do_cve_event()
 		  if \(av_user := world.get_avatar() ) then
 		     av_user.update_active_time()
+		  break next
+		  }
+	       if member(subwins2d, x) then {
+		  do_event()
 		  break next
 		  }
 	       else if member(dialogwins, x) then {
@@ -2066,6 +2095,7 @@ initially
    xdelta := ydelta := lookdelta := 0
    ptys := set()
    subwins := set()
+   subwins2d := set()
    nets := set()
    dialogs := set()
    whiteboards := table()

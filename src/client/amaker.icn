@@ -276,8 +276,7 @@ class amaker : Dialog(quit_button,
    serverlist_,
    #pass_path,
    l0,l1,l2,l3,l4,l5,l6,l7,l8,l9,l10,l11,l12,l13,l14,l15,l16,l17,l20,l21,l22,l23,l18,l19,label_valid,
-
-   subwin)
+   subwin, subwin2d)
 
    method change(e)
       #write("The tabset selection changed")
@@ -1209,6 +1208,11 @@ class amaker : Dialog(quit_button,
       subwin.connect(self, "on_kp", KEY_PRESS_EVENT)
       self.add(subwin)
 
+      subwin2d := Subwindow2D()
+      subwin2d.set_pos(0,0)
+      subwin2d.set_size("250", "450")
+      self.add(subwin2d)
+
       # Refresh button
       b:=  TextButton("label=Refresh", "font=serif,12,bold" ,"fg=Blue","pos=700,520")
          
@@ -1482,6 +1486,29 @@ class Subwindow3D : Component ()
       #dispatcher.add_subwin(self.cwin)
    end
 end
+
+class Subwindow2D : Component ()
+   method display()
+      amake(cwin)
+      Refresh(cwin)
+   end
+   method init()
+      if /self.parent then
+         fatal("incorrect ancestry (parent null)")
+      self.parent_dialog := self.parent.get_parent_dialog_reference()
+
+      self.cwin := (Clone ! ([self.parent.get_cwin_reference(), "g",
+			      "size="||w_spec||","||h_spec, "bg=gray",
+			      "pos=605,50", "inputmask=mck"] |||
+			     self.attribs))
+      self.cbwin := (Clone ! ([self.parent.get_cbwin_reference(), "g",
+			       "size="||w_spec||","||h_spec, "bg=gray",
+			       "pos=605,50"] |||
+			      self.attribs))
+      set_accepts_focus()
+   end
+end
+
 #
 # gif2avt
 #

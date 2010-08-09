@@ -494,12 +494,14 @@ $endif
       }   
    
    pop3D.add_separator()
-   pop3D.add_menu_item("History ", self, "on_menu_history" )
-   pop3D.add_menu_item("Active Quests ", self, "on_menu_active_quests" )
-   pop3D.add_menu_item("Completed Quests ", self, "on_menu_completed_quests" )
+   pop3D.add_menu_item("History ", self, "on_menu_history")
+   pop3D.add_menu_item("Active Quests ", self, "on_menu_active_quests")
+   pop3D.add_menu_item("Completed Quests ", self, "on_menu_completed_quests")
    pop3D.add_separator()
    lbl_img := "" #editorimgs("file")
-   pop3D.add_menu_item("Project Activity", self, "on_avat_project_activity",lbl_img)
+   pop3D.add_menu_item("Project Activity", self, 
+      "on_avat_project_activity",lbl_img)
+   pop3D.add_menu_item("Teleport", self, "on_teleport",lbl_img)
 end
 
 method on_menu_tell(e)
@@ -523,7 +525,7 @@ method on_menu_history(e)
 end
 
 method on_avat_project_activity(ev)
-   local m, s, t, lbl_img, u
+   local u
 
    if \pop3D then{
       if \(pop3D.is_open) then  pop3D.dispose()
@@ -546,8 +548,32 @@ method on_avat_project_activity(ev)
 #      "ICIProject"||" "||a_name)
 end
 
+method on_teleport(ev)
+   local u
+   if \pop3D then{
+      if \(pop3D.is_open) then  pop3D.dispose()
+         pop3D := &null
+       }
+   # get the avatar projects' list
+   session.Write("\\memberProjectsList "||a_name||" "||view.user_me)
+
+   pop3DP := PopupMenu3D()
+   pop3DP.is_ready := 1
+   every u := !member_proj_set do {
+      if \u ~== "" then {
+         pop3DP.add_menu_item(u, self, "on_teleport_to_project_room","")
+         }
+      }
+end
+
+method on_teleport_to_project_room(ev)
+   local projRoom
+   projRoom := trim((ev.get_source()).label, " ", 0)
+   session.Write("\\teleport "||projRoom)
+end
+
 method on_selected_project_activity(ev)
-   local u, lbl_img
+   local active_projName
 
    active_projName := trim((ev.get_source()).label, " ", 0)
    session.Write("\\getAccessedProjFiles "||view.user_me||" "||
@@ -1881,7 +1907,7 @@ class AvatarInventory(
          else emails +:= 1
          }
 
-      view.pendings_btn.set_label("Pendings("||*pending_inv_table||")")
+      #view.pendings_btn.set_label("Pendings("||*pending_inv_table||")")
 
       if pending_inv_table[k].psubject ~== "Message(Email)" then {
          # update the pending label counter to reflect the new added pinv
@@ -1897,7 +1923,7 @@ class AvatarInventory(
          else
             world.nsh_dialog.notifications_icn.set_attribs("bg=gray", 
                "fg=white", "font=serif, bold, 12")
-         world.nsh_dialog.resize() #invalidate()
+         world.nsh_dialog.resize()
          world.nsh_dialog.display()
          }
       else {

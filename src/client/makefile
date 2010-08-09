@@ -14,7 +14,7 @@ include ../../makedefs
 #
 UFILES= nsh.u nsh-world.u avatar.u session.u voip.u \
 	camera.u nshdlg.u texture.u pop3Ddlg.u \
-	cSceneGr.u dispatch.u subwin3d.u \
+	cSceneGr.u dispatch.u subwin3d.u subwin2d.u \
 	CourseTabItem.u Moodle.u dehtml.u  menubar.u \
 	version.u mapimage.u penguin.u dog.u \
 	questdlg.u  questinvitationdlg.u datopen.u \
@@ -53,7 +53,7 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn camera.icn nshdlg.icn \
 	texture.icn pop3Ddlg.icn \
-	cSceneGr.icn dispatch.icn subwin3d.icn ../SceneGraph.icn \
+	cSceneGr.icn dispatch.icn subwin3d.icn subwin2d.icn ../SceneGraph.icn \
 	cmdhelp.icn ../utilities.icn CourseTabItem.icn Moodle.icn dehtml.icn \
 	menubar.icn mapimage.icn ../services.icn penguin.icn dog.icn \
 	CourseTabItem.icn questdlg.icn questinvitationdlg.icn ../common/groups.icn \
@@ -138,6 +138,9 @@ pop3Ddlg.u: pop3Ddlg.icn
 
 subwin3d.u: subwin3d.icn
 	$(UC) -c -u subwin3d
+
+subwin2d.u: subwin2d.icn
+	$(UC) -c -u subwin2d
 
 texture.u: texture.icn
 	$(UC) -c -u texture
