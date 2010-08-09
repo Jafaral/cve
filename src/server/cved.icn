@@ -13,7 +13,7 @@ global  WB_PATH, NODERPATH, EDGERPATH
 global  FIRST_PORT
 
 procedure main(av)
-   local cwd, i, fin, p, s
+   local cwd, i, fin, p, s, mod
 
    trap("SIGINT", SIGINT_handler)
 
@@ -25,26 +25,38 @@ procedure main(av)
    else write("didn't see where I was to chdir to; staying put in ", cwd)
 
    DAT := "dat" || PS || "nmsu"
+  
+   every i:=1 to *av do
+      case av[i] of {
+	 "-port" | "-p" :
+         { 
+	    p := integer(av[i+1])
+	 }
+         "-model" | "-m" :
+         {
+	    s := av[i+1]
+	    if find("idaho",s) then 
+            {
+               mod := "uidaho"
+	       DAT := "dat" || PS || "uidaho"
+            }
+	    else
+	    {
+               mod := "nmsu" 
+	       DAT := "dat" || PS || "nmsu"
+	    }
+            if fin := open("dat" || PS || "config.cve", 'w') then
+	    {
+               write(fin, "model ", mod)
+               close(fin)
+	    }
+         }
+      } # case
    CONFIG := "dat" || PS || "config.cve"
    if fin := open(CONFIG) then {
        DAT := "dat" || PS || (read(fin) ? (="model " & tab(0)))
        close(fin)
-   }
-   
-   every i:=1 to *av do
-      case av[i] of {
-	 "-port" | "-p" :{ 
-	    p := integer(av[i+1])
-	 }
-      "-model" | "-m" :{
-	 s := av[i+1]
-	 if find("idaho",s) then
-	    DAT := "dat" || PS || "uidaho"
-	    else
-	       DAT := "dat" || PS || "nmsu"
-	 }
-      } # case
-      
+   }      
       
    USER_LOCALPATH := DAT ||PS|| "users"
    USER_GLOBALPATH := "dat" ||PS|| "users"
