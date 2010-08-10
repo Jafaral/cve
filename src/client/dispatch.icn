@@ -1321,7 +1321,6 @@ method do_netline(buffer)
 	    world.write_chat("Rendering done, ", &time-t1, "ms")
 	 / (world.cam.avatar) := \ (world.TAvatars) [\ (world.userId)]
 	 if \ (world.cam.avatar) then {
-	    world.cam.avatar.actions("move_forward", 0.01)
 	    world.nsh_dialog.set_label(world.curr_room.name)
             gui::dispatcher.cam_turn(0.000001)
             world.cam.eye()
@@ -1340,9 +1339,12 @@ end
       moved := 0
       if xdelta ~= 0 then {
          if av := \ (world.cam.avatar) then {
-	    if xdelta > 0 then
+	    if xdelta > 0 then {
                av.actions("move_forward", xdelta)
-	    else av.actions("move_backward", xdelta)
+	       }
+	    else {
+	       av.actions("move_backward", xdelta)
+	       }
             }
 	 else cam_move(xdelta)      # Move Forward
 	 moved +:= 1
@@ -1516,8 +1518,9 @@ end
 	   if L[1] === Key_Down then Event()
 	   xdelta -:= 0.12
            }
-        if av := \ (world.cam.avatar) then
+        if av := \ (world.cam.avatar) then {
 	   av.actions("move_backward", xdelta)
+	   }
         else        cam_move(xdelta)        # Move Backward
         }
       Key_Left: {
