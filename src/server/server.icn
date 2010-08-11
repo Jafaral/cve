@@ -302,8 +302,10 @@ class Server(listen_UDP_sock,
          #
 	 if \(message := get_my_projects(driver.user.name)) then{
 	    message:= "MYPROJECTS " || message
-	    sendtoMany(driver.user.name, message,
-	    "inform", 1)
+	    #sendtoMany(driver.user.name, message,
+	    #"inform", 1)
+	    sendtoOne(driver.user.name, message,
+	    "inform", driver.user.name)
             }
          #
          # Create everyone else's avatar on new user's client
@@ -1201,7 +1203,8 @@ class Server(listen_UDP_sock,
                params := Cmds.SplitArgs(buffer)
                new_user := User(params[2],dynStHandler.srvSceneGraph.cveBuilder)
                new_user.updateAvatarTable()
-               sendtoOne(params[3], new_user.TAvatarRoom[params[2]], "avatlocation", params[3])
+               roomName := new_user.TAvatarRoom[params[2]]
+               sendtoMany(params[3], roomName, "avatlocation", 0)
                }
 
         #############################################
@@ -6755,7 +6758,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.70 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.71 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
