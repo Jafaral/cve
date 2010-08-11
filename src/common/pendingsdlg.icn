@@ -549,7 +549,9 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    initially
       self.Dialog.initially()
 end
-
+#
+#class NotificationsDlg
+#
 class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_btn, n_recordinfo_lbl, ptable, index)
    method component_setup()
       self.setup()
@@ -911,8 +913,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
 	   break
 	   }
         }
-
-      view.notifications_menu_icn.set_label(""||*pendings_tbl)
+      view.notifications_menu_icn.set_label(""||(*view.notifications_menu_icn.children - 1))
       view.notifications_menu_icn.resize()
       view.notifications_menu_icn.display()
 
@@ -920,30 +921,61 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
       self.dispose()
    end
 
+   method showEmail(args, user, flag, action, objName, objType)
+      local sav, dt, grpName
+      ##showEmaildlg.sendto_usrs_lst.set_selection_list([user])
+      msg_txt := []
+      if flag = 1 then {
+         put(msg_txt, "")
+         put(msg_txt, "")
+         put(msg_txt, user ||" wrote:")
+         put(msg_txt, "_______________________")
+         }
+      
+      if find("~Group(", p_comment) then {
+         p_comment ? {
+            dt := tab(find("~Group(")) #date and time of the message
+            move(7)
+            grpName := trim(tab(0), ")")
+            }
+         }
+      else if find("~User(", p_comment) then{
+         p_comment ? {
+            dt := tab(find("~User(")) #date and time of the message
+            move(6)
+            grpName := trim(tab(0), ")")
+            }
+         }
+
+      /action := "open"
+      session.Write("\\getEmail "||action||" "||objName||" "||objType||" "||
+         user||" "||view.user_me||" "||dt)
+   end
+
    method setup()
-      self.set_attribs("size=160,150", "font=serif, 12, bold")
+      self.set_attribs("size=180,150", "font=serif, 12, bold")
       self.set_min_size(160, 150)
       n_recordinfo_lbl := EditableTextList()
       n_recordinfo_lbl.set_pos("1", "0")
-      n_recordinfo_lbl.set_size("100%-2", "60%")
+      n_recordinfo_lbl.set_size("100%-2", "45%")
       n_recordinfo_lbl.set_wrap_mode(25)
       n_recordinfo_lbl.set_draw_border()
       n_recordinfo_lbl.set_contents([""])
       self.add(n_recordinfo_lbl)
 
       n_action_lbl := Label()
-      n_action_lbl.set_pos("1", "60%")
+      n_action_lbl.set_pos("1", "45%")
       n_action_lbl.set_size("35%-2", "15%")
       n_action_lbl.set_draw_border()
       n_action_lbl.set_internal_alignment("l")
       n_action_lbl.set_label("Action")
       self.add(n_action_lbl)
       n_actions_lst := List()
-      n_actions_lst.set_pos("35%", "60%")
+      n_actions_lst.set_pos("35%", "45%")
       n_actions_lst.set_size("65%", "15%")
       n_actions_lst.set_attribs("bg=white")
       n_actions_lst.connect(self, "on_n_actions_lst", SELECTION_CHANGED_EVENT)
-      n_actions_lst.set_selection_list([""])
+      n_actions_lst.set_selection_list(n_actionsList)
       self.add(n_actions_lst)
 
       n_ok_btn := TextButton()
