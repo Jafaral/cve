@@ -54,8 +54,8 @@ global sdprojfilesSet,     # Set to store opened software development file
        line_color_table,
        members_accessed_file,        # list to store members accessed
                                     # a specific file
-       userhaveColor
-
+       userhaveColor,
+       win2d
 
 class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, menu_1, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, floormap, notifications_icn, notifications_menu_icn, emails_icn, emails_menu_icn, notification_item_lbl, menu_19, menu_button_3, chat_border, subwin2d, chart_border)
 
@@ -198,6 +198,8 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       if \floormap then image_5.set_filename(floormap)
       else image_5.set_filename(DAT || "/images/map.gif")
       image_5.set_scale_up()
+
+      win2d := subwin2d.cwin
 
       display()      
       View_3D_overlay_item :=Science_Hall_overlay.children[1]
@@ -1960,42 +1962,51 @@ write("selected_user  ", image(selected_user))
 
   method plot_figure(user_time_tbl, user_color_tbl, projName)
      local xscale := 0.0, yscale := 0.0, total_spent := 0,
-        win2d, maxi, t_spent, u, k
-     win2d := subwin2d.cwin
+        maxi, t_spent, u, k
 
      every u := key(user_time_tbl) do {
         total_spent +:= user_time_tbl[u]
         }
      
      if total_spent > 0 then {
-     xscale := (165.0/(*user_time_tbl))
-     maxi := 0
-     every u := key(user_time_tbl) do {
-        #percentage time spent scaled to the window height
-        t_spent := ((user_time_tbl[u] * 1.0) / total_spent) * 165.0
-        if t_spent > maxi then maxi := t_spent
-        if maxi > 0 then
-           yscale := 152.0/maxi
+        EraseArea(win2d)
+        xscale := (165.0/(*user_time_tbl))
+        maxi := 0
+        every u := key(user_time_tbl) do {
+           #percentage time spent scaled to the window height
+           t_spent := ((user_time_tbl[u] * 1.0) / total_spent) * 165.0
+           if t_spent > maxi then maxi := t_spent
+           if maxi > 0 then
+              yscale := 152.0/maxi
+           }
+
+        WAttrib(win2d, "fg=black")
+        CenterString(win2d, 105, 05, "Activity of ("||projName||")")
+        CenterString(win2d, 105, 20, "project members")
+        CenterString(win2d, 105, 35, "Members are : ["||*user_time_tbl||"]")
+        CenterString(win2d, 105, 45, "--------------------")
+
+        k := 1
+        every u := key(user_time_tbl) do {
+           WAttrib(win2d, "fg="||user_color_tbl[u])
+           #percentage time spent
+           t_spent := round(((user_time_tbl[u] * 1.0) / (total_spent * 1.0)) * 100.0)
+           FillRectangle(win2d, ((k-1)*xscale)+15, 152-t_spent*yscale, xscale/2, yscale*t_spent)
+           WAttrib(win2d, "fg=black")
+           CenterString(win2d, ((k-1)*xscale)+30, 157, u)
+           CenterString(win2d, ((k-1)*xscale)+30, 145-t_spent*yscale, t_spent ||" %")
+           k +:= 1
+           }
         }
-
-      WAttrib(win2d, "fg=black")
-      CenterString(win2d, 105, 05, "Activity of ("||projName||")")
-      CenterString(win2d, 105, 20, "project members")
-      CenterString(win2d, 105, 35, "Members are : ["||*user_time_tbl||"]")
-      CenterString(win2d, 105, 45, "--------------------")
-
-      k := 1
-      every u := key(user_time_tbl) do {
-         WAttrib(win2d, "fg="||user_color_tbl[u])
-         #percentage time spent
-         t_spent := round(((user_time_tbl[u] * 1.0) / (total_spent * 1.0)) * 100.0)
-         FillRectangle(win2d, ((k-1)*xscale)+15, 152-t_spent*yscale, xscale/2, yscale*t_spent)
-         WAttrib(win2d, "fg=black")
-         CenterString(win2d, ((k-1)*xscale)+30, 157, u)
-         CenterString(win2d, ((k-1)*xscale)+30, 145-t_spent*yscale, t_spent ||" %")
-         k +:= 1
-         }
-     }
+     else {
+        EraseArea(win2d)
+        WAttrib(win2d, "fg=black")
+        CenterString(win2d, 105, 05, "Activity of ("||projName||")")
+        CenterString(win2d, 105, 20, "project members")
+        CenterString(win2d, 105, 35, "Members are : ["||*user_time_tbl||"]")
+        CenterString(win2d, 105, 45, "--------------------")
+        CenterString(win2d, 105, 75, "No activity on this project.")
+        }
   end
 
   method on_newsfeed_tree(ev)
@@ -2391,8 +2402,8 @@ write("selected_user  ", image(selected_user))
     chart_border.set_attribs("resize=on")
     chart_border.set_internal_alignment("l")
     subwin2d := Subwindow2D()
-    subwin2d.set_pos("2", "2")
-    subwin2d.set_size("100%-4", "100%-4")
+    subwin2d.set_pos("1", "1")
+    subwin2d.set_size("100%-2", "100%-2")
     subwin2d.set_attribs("resize=on")
     chart_border.add(subwin2d)
     pendings_btn := TextButton()
@@ -3459,7 +3470,7 @@ $endif
 #ng|l|Children|list|2|class|CanvasCustom|25|Parent Canvas|1|Name|string
 #|subwin2d|Class Name|string|Subwindow2D|Import Name|string|gui|X Fix|n
 #ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
-#pec|string|2|Y Spec|string|2|W Spec|string|100%-4|H Spec|string|100%-4
+#pec|string|1|Y Spec|string|1|W Spec|string|100%-2|H Spec|string|100%-2
 #|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|n
 #ull|Draw Border|null|Attribs|list|1|string|resize=on|Tooltip|null|Acce
 #l|null|Event Handlers|list|0|Class Variable|integer|1|Parent Component

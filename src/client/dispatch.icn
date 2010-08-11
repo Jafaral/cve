@@ -14,15 +14,15 @@ link "../common/groups"
 record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
 
 global openedprojfileTable,  #stores the opened files associated with their projects
-       msgfrom, fwdrply_action
-class N3Dispatcher : Dispatcher(ptys, subwins, subwins2d, nets, connections,
+       msgfrom, fwdrply_action, avatloc
+class N3Dispatcher : Dispatcher(ptys, subwins, subwins_2d, nets, connections,
 				whiteboards, xdelta, ydelta, lookdelta)
    method add_subwin(sw)
       insert(subwins, sw)
       if not (!connections === sw) then put(connections, sw)
    end
    method add_subwins2d(sw)
-      insert(subwins2d, sw)
+      insert(subwins_2d, sw)
       if not (!connections === sw) then put(connections, sw)
    end
    method add_net(n)
@@ -324,7 +324,8 @@ method do_netline(buffer)
       "transfer": {
 	 filetransfer.receiveFile( parsed[2] )
 	 }
-      "avatlocation": { 
+      "avatlocation": {
+         avatloc := parsed[2]
          #ici_groups.location.set_label("Location: "||parsed[2])
          }
       "possess": {
@@ -1851,7 +1852,7 @@ $endif
       dialogwins := set()
       every insert(dialogwins, (!dialogs).win)
 
-      every put(connections, !dialogwins | !subwins | !subwins2d | 
+      every put(connections, !dialogwins | !subwins | !subwins_2d | 
          !nets | !ptys) #| key(whiteboards))
 
       while \r.is_open do {
@@ -1864,7 +1865,7 @@ $endif
 		     av_user.update_active_time()
 		  break next
 		  }
-	       else if member(subwins2d, x) then {
+	       else if member(subwins_2d, x) then {
 		  ::Event(x) # throw away for now
 		  break next
 		  }
@@ -2098,7 +2099,7 @@ initially
    xdelta := ydelta := lookdelta := 0
    ptys := set()
    subwins := set()
-   subwins2d := set()
+   subwins_2d := set()
    nets := set()
    dialogs := set()
    whiteboards := table()
