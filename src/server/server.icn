@@ -3284,14 +3284,14 @@ class Server(listen_UDP_sock,
 
    method get_my_projects(userID)
       local myprojectslst:= "", projName
-
       every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
          !open(PROJECT_GLOBALPATH)))))) do {
          if projName ~== "appropriate_partner.log" then  {
-            if isMember(projName, userID, "project") |
-               isMember(userID, projName, "project") then
+            if \isMember(projName, userID, "project") |
+               \isOwner(userID, projName, "project") then {
                myprojectslst ||:=  projName || " "
                }
+            }
          }
       trim(myprojectslst, " ", 0)
  
@@ -3461,6 +3461,7 @@ $endif
 
    method isMember(objName, userID, objType)
       local log1, u, ismember := &null
+
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "members.log", "r") then {
@@ -3477,6 +3478,7 @@ $endif
             close(log1)
             }
          }
+
       return ismember
    end
 
@@ -3537,6 +3539,7 @@ $endif
    #
    method isOwner(userID, objName, objType)
       local log1, u, isowner := &null
+
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "owner.log", "r") then {
@@ -3553,6 +3556,7 @@ $endif
             close(log1)
             }
          }
+
       return isowner
    end
 
@@ -6758,7 +6762,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.71 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.72 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

@@ -223,7 +223,7 @@ method do_netline(buffer)
    local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent, 
       active_percent, sessionName, lineno, users_str, projDeadline,
       ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
-      hr, times_logged, margs, pName, info_lst
+      hr, times_logged, margs, pName, info_lst, myprojectslst
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -511,14 +511,24 @@ method do_netline(buffer)
 	       projectdlg.all_projects()
 	       }
 	    else if = "MYPROJECTS" then{
-               myprojectslst := []
+               myprojectslst := set()
                while not(pos(0)) do {
                   pName := tab(find(" "))
                   move(1)
                   if pName ~== "" then
-                     put(myprojectslst, pName)
+                     insert(myprojectslst, pName)
                   }
-               view.get_chart_info(?myprojectslst)
+
+               if *myprojectslst > 0 then
+                  view.get_chart_info(?myprojectslst)
+               else {
+                  EraseArea(win2d)
+                  WAttrib(win2d, "fg=black")
+                  CenterString(win2d, 105, 75, 
+                     "You are not yet a member")
+                  CenterString(win2d, 105, 90,
+                     "of any project.")
+                  }
 	       }
 	    else if = "NEWSFEED" then{
 	       view.newsfeed_tree.set_root_node(&null)
@@ -940,7 +950,6 @@ method do_netline(buffer)
         world.nsh_dialog.projects_tree.set_tooltip("Members: "||tooltip_msg)
         }
      "userTimeSpent": {
-        write("userTimeSpent  parsed ", image(parsed[2]))
         parsed[2] ? {
            projName := tab(find(" "))
            move(1)
