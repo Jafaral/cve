@@ -474,7 +474,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    end
 
    method setup()
-      self.set_attribs("size=475,208", "bg=light gray", "fg=very dark blue", "font=serif, 13")
+      self.set_attribs("size=475,208", "bg=light gray", "fg=very dark blue", "font=serif, 13", "label=Pending Invitations")
       pending_activity_tbl := Table()
       pending_activity_tbl.set_pos("1", "1")
       pending_activity_tbl.set_size("100%-155", "100%-2")
@@ -561,8 +561,12 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
    end
 
    method init_dialog()
-      n_recordinfo_lbl.set_contents([p_comment|| ". Do you accept?"])
+      if \p_subject == ("Group Message" | "Message(Email)") then
+         n_recordinfo_lbl.set_contents([p_comment|| "You got message from "||
+            p_name||"."])
+      else n_recordinfo_lbl.set_contents([p_comment|| ". Do you accept?"])
       n_actions_lst.set_selection_list(n_actionsList)
+      showEmaildlg := ReadEmail()
    end
 
    method on_n_actions_lst(ev)
@@ -594,15 +598,14 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
       p_comment := p_c
       btn_lbl := p_lbl
       if \p_subject == "IDE Session" then
-          n_actionsList := ["Accept", "Ignore", "Forward", 
-               "Chat", "Email", "Priorities"]
+         n_actionsList := ["Accept", "Ignore", "Forward", 
+            "Chat", "Email", "Priorities"]
       else if \p_subject == "IDE: Take Turn" then
          n_actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
       else if \p_subject == "Forward IDE Session" then
          n_actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
-      else if \p_subject == ("Group Invitation" | 
-         "Project Invitation" | "Friendship Request" | "Join Group" |
-         "Join Project") then
+      else if \p_subject == ("Group Invitation" | "Project Invitation" | 
+         "Friendship Request" | "Join Group" | "Join Project") then
          n_actionsList := ["Accept", "Ignore"]
       else if \p_subject == ("Group Message" | "Message(Email)") then
          n_actionsList := ["Open", "Forward", "Reply"]
@@ -836,7 +839,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(7)
                   sigName := tab(find(")"))
                   }
-               showEmail(myargs, p_name, 1, "forward", sigName, "sig")
+               showEmail(p_name, 1, "forward", sigName, "sig")
                }
             if (p_subject == "Message(Email)") then {
                p_comment ? {
@@ -844,7 +847,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(6)
                   usrName := tab(find(")"))
                   }
-               showEmail(myargs, p_name, 1, "forward", usrName, "user")
+               showEmail(p_name, 1, "forward", usrName, "user")
                }
                #showEmaildlg.sendto_lbl.set_label("Forward To:")
                #showEmaildlg.replyto_btn.set_is_shaded()
@@ -857,7 +860,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(7)
                   sigName := tab(find(")"))
                   }
-               showEmail(myargs, p_name, 1, "reply", sigName, "sig")
+               showEmail(p_name, 1, "reply", sigName, "sig")
                }
             if (p_subject == "Message(Email)") then {
                p_comment ? {
@@ -865,7 +868,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(6)
                   usrName := tab(find(")"))
                   }
-               showEmail(myargs, p_name, 1, "reply", usrName, "user")
+               showEmail(p_name, 1, "reply", usrName, "user")
                }
                #showEmaildlg.sendto_lbl.set_label("Reply To:")
                #showEmaildlg.forwardto_btn.set_is_shaded()
@@ -883,7 +886,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(7)
                   sigName := tab(find(")"))
                   }
-               showEmail(myargs, p_name, 0, "open", sigName, "sig")
+               ici_notifications.showEmail(p_name, 0, "open", sigName, "sig")
                }
             if (p_subject == "Message(Email)") then {
                p_comment ? {
@@ -891,7 +894,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(6)
                   usrName := tab(find(")"))
                   }
-               showEmail(myargs, p_name, 0, "open", usrName, "user")
+               ici_notifications.showEmail(p_name, 0, "open", usrName, "user")
                }
             }
          "Priorities" : {
@@ -913,17 +916,26 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
 	   break
 	   }
         }
-      view.notifications_menu_icn.set_label(""||(*view.notifications_menu_icn.children - 1))
-      view.notifications_menu_icn.resize()
-      view.notifications_menu_icn.display()
 
+      if p_subject === ("Group Message" | "Message(Email)") then {
+         view.emails_menu_icn.set_label(""||
+            (*view.emails_menu_icn.children - 1))
+         view.emails_menu_icn.resize()
+         view.emails_menu_icn.display()
+         }
+      else {
+         view.notifications_menu_icn.set_label(""||
+            (*view.notifications_menu_icn.children - 1))
+         view.notifications_menu_icn.resize()
+         view.notifications_menu_icn.display()
+         }
       self.resize()
       self.dispose()
    end
 
-   method showEmail(args, user, flag, action, objName, objType)
+   method showEmail(user, flag, action, objName, objType)
       local sav, dt, grpName
-      ##showEmaildlg.sendto_usrs_lst.set_selection_list([user])
+
       msg_txt := []
       if flag = 1 then {
          put(msg_txt, "")
@@ -939,7 +951,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
             grpName := trim(tab(0), ")")
             }
          }
-      else if find("~User(", p_comment) then{
+      else if find("~User(", p_comment) then {
          p_comment ? {
             dt := tab(find("~User(")) #date and time of the message
             move(6)
@@ -953,7 +965,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
    end
 
    method setup()
-      self.set_attribs("size=180,150", "font=serif, 12, bold")
+      self.set_attribs("size=180,190", "font=serif, 12, bold", "label=Notifications ...")
       self.set_min_size(160, 150)
       n_recordinfo_lbl := EditableTextList()
       n_recordinfo_lbl.set_pos("1", "0")

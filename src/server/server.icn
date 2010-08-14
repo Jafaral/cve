@@ -961,7 +961,7 @@ class Server(listen_UDP_sock,
                if /isFriend(userID, newfriend) then {
                   pinv := pending_invitation( SetUID(client[1]),
                           client, "Friendship Request", 3 , &now,
-                          "Add as Friend Request")
+                          "You got a friendship request from user "||client)
 
                   if rec_obj := getUser(newfriend) then
                      sock_to := Tuser_sock[rec_obj]
@@ -1054,7 +1054,6 @@ class Server(listen_UDP_sock,
                sigName := params[3]
 
                sigOwner := getOwner(sigName, "sig")
-
                if /isOwner(new_member, sigName, "sig") then {
                   if /isMember(sigName, new_member, "sig") then {
                      if getPermission(sigName, "sig") === "Friends" then {
@@ -1172,13 +1171,14 @@ class Server(listen_UDP_sock,
             "sendToGroup" : {
                params := Cmds.SplitArgs(buffer)
                msg := ""
-               sigName := params[2]
+               sType := params[2] # can be either user or group name
                recipient := params[3]
                sender := params[4]
                snode := params[5]
+               
                every i:= 6 to *params do
                   msg ||:= params[i]
-               setMsg(sock, sigName, recipient, sender, snode, msg)
+               setMsg(sock, sType, recipient, sender, snode, msg)
                }
             "getEmail"   : {
                #params := Cmds.SplitArgs(buffer)
@@ -2926,7 +2926,8 @@ class Server(listen_UDP_sock,
         if rec_obj := getUser(recipient) then {
            sock_to := Tuser_sock[rec_obj]
            pinv := pending_invitation(SetUID(client[1]), client, 
-              "IDE: Take Turn", 1 , &now, "IDE Session: Take turn")
+              "IDE: Take Turn", 1 , &now, 
+               "User "||user||" is requesting to take turn editing the session")
            new_pending_invitation(sock_from, pinv, sock_to)
            sendtoOne(recipient, user||" "||index, "CETLLock", client)
            return
@@ -3367,18 +3368,20 @@ class Server(listen_UDP_sock,
                }
             close(log1)
             }
-# This part adds the owner as a child to each group node 
-$ifdef later
+         # This part adds the owner as a child to each group node 
          if log1 := open(GROUP_GLOBALPATH||PS||grp||PS||
                          "owner.log","r") then {
             usr := read(log1)
+            if usr ~== "system" then {
                if \(u:=Tusername_user[usr]) then
-                  allgroupslst ||:=  usr || ":" ||u.get_activity_status(1) ||"_owner,"
+                  allgroupslst ||:= usr||":"||u.get_activity_status(1)||
+                     "_owner,"
                else
-                  allgroupslst ||:=  usr || ":Offline_owner,"
-              close(log1)
+                  allgroupslst ||:= usr||":Offline_owner,"
+               }
+            close(log1)
             }
-$endif
+
          trim(allgroupslst, ",", 0)
          allgroupslst ||:=  ") "
          }
@@ -3422,40 +3425,39 @@ $endif
    #
    # Request to join group/project
    #
-   #############join_request(sock, new_member, projName, projOwner, "project")
    method join_request(sock_from, new_member, objName, objOwner, objType)
       local rec_obj, client, sock_to, pinvType, msg, cmd, pinv
-      if rec_obj := (getUser(objOwner)) then {
-         client := Tsocket_drivers[sock_from].user.name
-         sock_to := Tuser_sock[rec_obj]
-         if objType === "sig" then {
-            pinvType := "Join Group"
-            msg := new_member ||" is interested in joining~group:"||
-                   objName
-            cmd := "groupJoin"
-            if objName === ("cpp"|"java"|"unicon"|"se&uml") then {
-               sendtoOne(new_member, 0||" "||new_member||" "||objName||" "||
-                  objOwner, cmd, objOwner)
-               }
-            else {
-               pinv := pending_invitation(SetUID(client[1]), client, pinvType,
-                  1 , &now, msg)
-               new_pending_invitation(sock_from, pinv, sock_to)
-               sendtoOne(objOwner, 1||" "||new_member||" "||objName||" "||
-                  objOwner, cmd, new_member)
-               }
+
+      rec_obj := (getUser(objOwner))
+      client := Tsocket_drivers[sock_from].user.name
+      sock_to := Tuser_sock[rec_obj]
+      if objType === "sig" then {
+         pinvType := "Join Group"
+         msg := new_member ||" is interested in joining~group:"||
+                objName
+         cmd := "groupJoin"
+         if objName === ("cpp"|"java"|"unicon"|"se&uml") then {
+            sendtoOne(new_member, 0||" "||new_member||" "||objName||" "||
+               objOwner, cmd, objOwner)
             }
-         else if objType === "project" then {
-            pinvType := "Join Project"
-            msg := new_member ||" is interested in joining~project:"||
-                   objName
-            cmd := "projectJoin"
+         else {
             pinv := pending_invitation(SetUID(client[1]), client, pinvType,
                1 , &now, msg)
             new_pending_invitation(sock_from, pinv, sock_to)
-            sendtoOne(new_member, new_member||" "||objName||" "||
+            sendtoOne(new_member, 1||" "||new_member||" "||objName||" "||
                objOwner, cmd, objOwner)
             }
+         }
+      else if objType === "project" then {
+         pinvType := "Join Project"
+         msg := new_member ||" is interested in joining~project:"||
+                objName
+         cmd := "projectJoin"
+         pinv := pending_invitation(SetUID(client[1]), client, pinvType,
+            1 , &now, msg)
+         new_pending_invitation(sock_from, pinv, sock_to)
+         sendtoOne(new_member, new_member||" "||objName||" "||
+            objOwner, cmd, objOwner)
          }
    end
 
@@ -3988,26 +3990,39 @@ $endif
    method setMsg(sock_from, sigName, recipient, sender, snode, msg)
       local log1, u, rec_obj, client, sock_to, pinv
       if (snode === "group") then {
-      if (recipient === "All") then {
-         if log1 := open(GROUP_GLOBALPATH||PS||sigName||PS||"msgs"||
-                      PS||"msgs.log", "a") then {
-            write(log1, "("||&date||" : "||&clock||") --> "||sender||
-                        " --> "||msg)
-            close(log1)
-            }
-         every u := !getMembers(sigName, "sig") do {
+         if (recipient === "All") then {
+            if log1 := open(GROUP_GLOBALPATH||PS||sigName||PS||"msgs"||
+               PS||"msgs.log", "a") then {
+               write(log1, "("||&date||" : "||&clock||") --> "||sender||
+                  " --> "||msg)
+               close(log1)
+               }
+            #send notifications to all members
+            every u := !getMembers(sigName, "sig") do {
+               if rec_obj := getUser(u) then {
+                  client := Tsocket_drivers[sock_from].user.name
+                  sock_to := Tuser_sock[rec_obj]
+
+                  pinv := pending_invitation(SetUID(client[1]),
+                     client, "Group Message", 1 , &now, "("||&date||" : "||
+                     &clock||")~"||"Group("||sigName||")")
+                  new_pending_invitation(sock_from, pinv, sock_to)
+                  ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
+                  }
+               }
+            #sends notification to the owner
+            u := getOwner(sigName, "sig")
             if rec_obj := getUser(u) then {
                client := Tsocket_drivers[sock_from].user.name
                sock_to := Tuser_sock[rec_obj]
 
                pinv := pending_invitation(SetUID(client[1]),
-                  client, "Group Message", 1 , &now, "("||&date||" : "||&clock||
-                                                  ")~"||"Group("||sigName||")")
+                  client, "Group Message", 1 , &now, "("||&date||" : "||
+                  &clock||")~"||"Group("||sigName||")")
                new_pending_invitation(sock_from, pinv, sock_to)
                ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
                }
             }
-         }
          else {
             if log1 := open(USER_GLOBALPATH||PS||recipient||PS||
                "msgs.log", "a") then {
@@ -4027,7 +4042,6 @@ $endif
                }
             }
 
-#            }
          }
       else if (snode === "user") then{
          if log1 := open(USER_GLOBALPATH||PS||recipient||PS||
@@ -4089,7 +4103,7 @@ $endif
       sname := Tsocket_drivers[sock_from].user.name #pending_from
 
       if f := open(USER_GLOBALPATH||PS||uname||PS||
-         "pending_inv.log", "r") then{
+         "pending_inv.log", "r") then {
          while l := read(f) do {
             if find(pinv.uname||", "||pinv.psubject, l) then {
                l := read(f)
@@ -6762,7 +6776,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.72 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.73 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

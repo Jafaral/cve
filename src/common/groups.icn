@@ -441,10 +441,10 @@ class ICIGroups (
    #
    method on_sendto_user()
       local sav, d
-
+      selected_node := "user"
       sav := &window
       &window  := &null
-         d := SendToGroup()
+         d := Send_To_Group()
          d.show_modal()
       &window := sav
 
@@ -615,7 +615,7 @@ class ICIGroups (
       selected_node := "group"
       sav := &window
       &window  := &null
-         d := SendToGroup()
+         d := Send_To_Group()
          d.show_modal()
       &window := sav
 
@@ -623,10 +623,10 @@ class ICIGroups (
 
    method on_replyto_group()
       local sav, d
-
+      selected_node := "group"
       sav := &window
       &window  := &null
-         d := SendToGroup()
+         d := Send_To_Group()
          d.show_modal()
       &window := sav
 
@@ -679,11 +679,12 @@ class ICIGroups (
    # On join group
    #
    method on_join_group()
-      local sigName, sigNode, r
+      local sigName, sigNode
 
       /sigName := ""
       sigNode := \world.nsh_dialog.groups_tree.object_get_selections()[1]
       sigName := \sigNode.get_label()
+
       session.Write("\\groupJoin " || world.nsh_dialog.user_me||" "||sigName)
    end
    #
@@ -836,7 +837,7 @@ class ICIGroups (
 end
 
 
-class SendToGroup : Dialog(
+class Send_To_Group : Dialog(
     cancel_btn, sendto_btn, replyto_btn, sendto_lbl, sendto_msg_box,
     sendto_usrs_lst, grpusrsList
     )
@@ -853,14 +854,15 @@ class SendToGroup : Dialog(
       if selected_node === "group" then {
          sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
          sigName := \sigNode.get_label()
-         every put(grpusrsList, trim((!sigNode.subnodes).label))
+         every put(grpusrsList, trim((!sigNode.subnodes).label, " ", 0))
          }
       else if selected_node === "user" then{
          usrsnode := world.nsh_dialog.users_tree.object_get_selections()[1]
          usrsname := \usrsnode.get_label()
-         put(grpusrsList, trim(usrsname))
+         put(grpusrsList, trim(usrsname, " ", 0))
          }
       sendto_usrs_lst.set_selection_list(grpusrsList)
+      self.set_attribs("size=441,180", "label=Send To Group ("||sigName||")")
    end
 
    method on_cancel_btn(ev)
@@ -871,17 +873,21 @@ class SendToGroup : Dialog(
       local msg := ""
       local sigNode, sName, userID, sType
 
-      if selected_node === "group" then {
-         sName := selected_group
-         }
-      else if selected_node === "user" then{
-         sName := selected_user
-         }
+     every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
 
-      every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
+     if selected_node === "group" then {
+         sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
+         sigName := \sigNode.get_label()
+         sName := sigName
+         }
+      else if selected_node === "user" then {
+         usrsnode := world.nsh_dialog.users_tree.object_get_selections()[1]
+         usrsname := \usrsnode.get_label()
+         sName := usrsname
+         }
       session.Write("\\sendToGroup "||sName||" "||
-                    grpusrsList[sendto_usrs_lst.get_selection()]||
-                    " "||world.nsh_dialog.user_me||" "||selected_node||" "||msg)
+         grpusrsList[sendto_usrs_lst.get_selection()]||" "||
+         world.nsh_dialog.user_me||" "||selected_node||" "||msg)
       dispose()
    end
 
@@ -958,7 +964,7 @@ end
 
 class ReadEmail : Dialog(
     cancel_btn, forwardto_btn, replyto_btn, sendto_lbl, sendto_msg_box,
-    sendto_usrs_lst
+    sendto_usrs_lst, send_btn
     )
    method component_setup()
       self.setup()
@@ -992,8 +998,37 @@ class ReadEmail : Dialog(
       dispose()
    end
 
+   method on_form_msg()
+      local msg_txt := [], lbl_title, lbl_sender 
+
+      sendto_msg_box.set_contents([""])
+      if flag = 1 then {
+         put(msg_txt, "")
+         put(msg_txt, "")
+         put(msg_txt, "user ....." ||" wrote:")
+         put(msg_txt, "_______________________")
+         }
+     every put(msg_txt, !sendto_msg_box.get_contents())
+     sendto_msg_box.set_contents(msg_txt)
+   end
+
    method on_forwardto_btn(ev)
+      on_form_msg()
+      showEmaildlg.set_attribs("label=Forward Message ...")
+      replyto_btn.set_is_shaded()
+      forwardto_btn.set_is_shaded()
+   end
+
+   method on_replyto_btn(ev)
+      on_form_msg()
+      showEmaildlg.set_attribs("label=Reply To Message ...")
+      replyto_btn.set_is_shaded()
+      forwardto_btn.set_is_shaded()
+   end
+
+   method on_send_btn()
       local msg := "", sName
+
       every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
       sName := grpusrsList[sendto_usrs_lst.get_selection()]
       session.Write("\\sendToGroup "||sName||" "||
@@ -1002,21 +1037,13 @@ class ReadEmail : Dialog(
       dispose()
    end
 
-   method on_replyto_btn()
-      local msg := "", sName
-      every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
-      sName := grpusrsList[sendto_usrs_lst.get_selection()]
-      session.Write("\\sendToGroup "||sName||" "||
-                    grpusrsList[sendto_usrs_lst.get_selection()]||
-                    " "||world.nsh_dialog.user_me||" "||"user"||" "||msg)
-      dispose()
-   end
 
    method setup()
       self.set_attribs("size=441,180", "label=Read Email")
       sendto_usrs_lst := EditList()
       sendto_usrs_lst.set_pos("103", "8")
       sendto_usrs_lst.set_size("158", "25")
+      #sendto_usrs_lst.connect(self, "on_sendto_usrs_lst", SELECTION_CHANGED_EVENT)
       sendto_usrs_lst.set_selection_list([])
       self.add(sendto_usrs_lst)
       sendto_lbl := Label()
@@ -1036,7 +1063,7 @@ class ReadEmail : Dialog(
       sendto_msg_box.set_contents([""])
       self.add(sendto_msg_box)
       forwardto_btn := TextButton()
-      forwardto_btn.set_pos(130, 154)
+      forwardto_btn.set_pos(80, 154)
       forwardto_btn.set_size("50", "22")
       forwardto_btn.set_align("c", "t")
       forwardto_btn.connect(self, "on_forwardto_btn", ACTION_EVENT)
@@ -1045,7 +1072,7 @@ class ReadEmail : Dialog(
       forwardto_btn.set_internal_alignment("c")
       self.add(forwardto_btn)
       replyto_btn := TextButton()
-      replyto_btn.set_pos(185, 154)
+      replyto_btn.set_pos(135, 154)
       replyto_btn.set_size("50", "22")
       replyto_btn.set_align("c", "t")
       replyto_btn.connect(self, "on_replyto_btn", ACTION_EVENT)
@@ -1053,8 +1080,19 @@ class ReadEmail : Dialog(
       replyto_btn.set_label("Reply")
       replyto_btn.set_internal_alignment("c")
       self.add(replyto_btn)
+
+      send_btn := TextButton()
+      send_btn.set_pos(190, 154)
+      send_btn.set_size("50", "22")
+      send_btn.set_align("c", "t")
+      send_btn.connect(self, "on_send_btn", ACTION_EVENT)
+      send_btn.clear_toggles()
+      send_btn.set_label("Send")
+      send_btn.set_internal_alignment("c")
+      self.add(send_btn)
+
       cancel_btn := TextButton()
-      cancel_btn.set_pos(240, 153)
+      cancel_btn.set_pos(245, 153)
       cancel_btn.set_size("50", "22")
       cancel_btn.set_align("c", "t")
       cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)

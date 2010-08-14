@@ -1902,14 +1902,30 @@ class AvatarInventory(
       pending_inv_table[pinv.pid] := pinv
       k := pinv.pid
       every p := key(pending_inv_table) do {
-         if pending_inv_table[p].psubject ~== "Message(Email)" then
-            notifications +:= 1
-         else emails +:= 1
+         if pending_inv_table[p].psubject === ("Message(Email)" | "Group Message") then
+            emails +:= 1
+         else notifications +:= 1
          }
 
       #view.pendings_btn.set_label("Pendings("||*pending_inv_table||")")
 
-      if pending_inv_table[k].psubject ~== "Message(Email)" then {
+      if pending_inv_table[k].psubject === ("Message(Email)" | "Group Message") then {
+         view.emails_menu_icn.set_label(""||emails)
+         email_item_lbl := TextMenuItem()
+         email_item_lbl.set_label("You got a "||pending_inv_table[k].psubject||
+            " from "||pending_inv_table[k].uname||" ["||k||"]")
+         email_item_lbl.connect(self, "on_emails_icon", ACTION_EVENT)
+         world.nsh_dialog.emails_menu_icn.add(email_item_lbl)
+         if emails > 0 then
+            world.nsh_dialog.emails_icn.set_attribs("bg=red", "fg=white", 
+               "font=serif, bold, 12")
+         else
+            world.nsh_dialog.emails_icn.set_attribs("bg=gray", "fg=white", 
+                "font=serif, bold, 12")
+         world.nsh_dialog.resize()
+         world.nsh_dialog.display()
+         }
+      else {
          # update the pending label counter to reflect the new added pinv
          view.notifications_menu_icn.set_label(""||notifications)
          notification_item_lbl := TextMenuItem()
@@ -1926,25 +1942,9 @@ class AvatarInventory(
          world.nsh_dialog.resize()
          world.nsh_dialog.display()
          }
-      else {
-         view.emails_menu_icn.set_label(""||emails)
-         email_item_lbl := TextMenuItem()
-         email_item_lbl.set_label("You got a "||pending_inv_table[k].psubject||
-            " from "||pending_inv_table[k].uname||" ["||k||"]")
-         email_item_lbl.connect(self, "on_emails_icon", ACTION_EVENT)
-         world.nsh_dialog.emails_menu_icn.add(email_item_lbl)
-         if emails > 0 then
-            world.nsh_dialog.emails_icn.set_attribs("bg=red", "fg=white", 
-               "font=serif, bold, 12")
-         else
-            world.nsh_dialog.emails_icn.set_attribs("bg=gray", "fg=white", 
-                "font=serif, bold, 12")
-         world.nsh_dialog.resize()
-         }
 
       world.nsh_dialog.write_to_chat_win(
       " a new pending invitation was added successfully to your inventory!" )
-
 
       return
    end
