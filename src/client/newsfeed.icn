@@ -95,7 +95,7 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
 
      world.nsh_dialog.newsfeed_tree.expand()
      world.nsh_dialog.newsfeed_tree.tree_structure_changed()
-     session.Write("\\addFeed "||world.nsh_dialog.user_me||" "||ppriority||" "||
+     session.Write("\\addFeed "||world.nsh_dialog.user_me||" "||
         pcontents||"@@"||flag||" "||"ALL:ALL")
   end
   #
@@ -136,7 +136,7 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
         }
   end
   #
-  # Add the new reply to the newsfeed tree
+  # Add the new reply to the newsfeed node
   #
   method add_reply_node(post_lbl, reply_lbl)
      local node,child,r, rcontents := "", rcontents_lbl
@@ -158,6 +158,7 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
      r:= world.nsh_dialog.newsfeed_tree.get_root_node()
      if flag = 1 then { #Remove the post from the tree
         node:=world.nsh_dialog.Search_Tree(feed_lbl, r)
+
         r.delete_node(node)
         }
      else { #Remove the reply from the post node
@@ -182,13 +183,13 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
   #
   #
   method on_delete_post(ev)
-     local feednode, feed_lbl, reply_lbl, flag := 1
+     local feednode, feed_lbl, reply_lbl, flag := 1, f_lbl, userID
 
      feednode := world.nsh_dialog.newsfeed_tree.object_get_selections()[1]
      feed_lbl := feednode.get_label()
-     reply_lbl := ""
 
-     del_node(feed_lbl, reply_lbl, flag)
+     reply_lbl := ""
+     #del_node(feed_lbl, reply_lbl, flag)
      session.Write("\\removeFeed "||feed_lbl||"@@"||
                    reply_lbl||"@@"||flag||" "||world.nsh_dialog.user_me)
   end
@@ -237,7 +238,7 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
   #
   #
   method on_view_post(ev)
-     local feednode, feed_lbl
+     local feednode, feed_lbl, userID, f_lbl
 
      feednode := world.nsh_dialog.newsfeed_tree.object_get_selections()[1]
      feed_lbl := feednode.get_label()
@@ -280,8 +281,8 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
             move(1)
             fName := tab(0)
             }
-         
-         feedName := fName
+
+         feedName := userID ||" "||fName
          if \feedName ~== "" then {
             put(allfeedslst, feedName)
             create_newsfeed(feedName, ,1, fpriority)

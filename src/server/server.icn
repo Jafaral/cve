@@ -747,17 +747,16 @@ class Server(listen_UDP_sock,
                      write()
                      close(f)
                      }
-
-			      }
-			   }
+                  }
+               }
             "addFeed" :{
                buffer ? {
                   command := tab(find(" "))
                   move(1)
                   userID := tab(find(" "))
                   move(1)
-                  ppriority := tab(find(" "))
-                  move(1)
+                  #ppriority := tab(find(" "))
+                  #move(1)
                   pcontents := tab(find("@@"))
                   move(2)
                   flag := tab(find(" "))
@@ -776,7 +775,7 @@ class Server(listen_UDP_sock,
 
                if \flag = 0 then {
                   f := open(NEWSFEED_GLOBALPATH||PS||
-                     userID||" "||ppriority||" "||feed_lbl||"["||who_is_allowed||"].log", "w") | {
+                     userID||" "||feed_lbl||"["||who_is_allowed||"].log", "w") | {
                      write("can not add feed")
                      fail
                      }
@@ -814,13 +813,13 @@ class Server(listen_UDP_sock,
 
                fcontents_lst := []
                feed_name := ""
-               every feed_name := !open(NEWSFEED_GLOBALPATH||PS) do {
+               every feed_name := !open(NEWSFEED_GLOBALPATH) do {
                   if \find(feed_lbl, feed_name) then {
                      feed_name ? {
-                        userID := tab(find(" "))
+                        usrID := tab(find(" "))
                         move(1)
-                        ppriority := tab(find(" "))
-                        move(1)
+                        #ppriority := tab(find(" "))
+                        #moveability(1)
                         f_lbl := tab(0)
                         }
                      feed_lbl := feed_name
@@ -828,12 +827,16 @@ class Server(listen_UDP_sock,
                   }
 
                if f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "r") then {
-                  ln := read(f)
-                  ln ? {
-                     flbl := tab(find(" "))
-                     move(1)
-                     fowner := tab(find(" "))
+                  while ln := read(f) do {
+                     if find("User:", ln) then {
+                        ln ? {
+                           flbl := tab(find(" "))
+                           move(1)
+                           fowner := tab(find(" "))
+                           }
+                        }
                      }
+                  close(f)
                   }
                f_lbl := ""
                every c := 0 to *feed_lbl do {
@@ -841,37 +844,42 @@ class Server(listen_UDP_sock,
                      f_lbl ||:= "\\"||feed_lbl[c]
                   else f_lbl ||:= feed_lbl[c]
                   }
+               feed_name := feed_lbl
                feed_lbl := f_lbl
 
                if fowner == userID then {
                   if flag = 1 then { #Remove the feed
-                     system("rm "||NEWSFEED_GLOBALPATH||PS||f_lbl)
-                     sendtoMany(userID, feed_lbl ||"@@"||reply_lbl||"@@"||
-                                        flag, "removeFeed", 1)
-                     }
+                     system("rm "||NEWSFEED_GLOBALPATH||PS||feed_lbl)
+                     sendtoMany(userID, feed_name[1:-4]||"@@"||
+                        reply_lbl||"@@"||flag, "removeFeed", 1)
+                     } #if
                   else if flag = 0 then { #Remove the reply
-                     f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "r")
-                       while line := read(f) do {
-                          line2 := read(f)
-                          put(fcontents_lst, line2)
-                          if find("Replied >>>>", line) &
-                             find(reply_lbl, line2) then {
-                             while l := read(f) do
-                                if find("Replied >>>>", l) then {
-                                   put(fcontents_lst, line)
-                                   break
-                                   }
-                             }
-                          else put(fcontents_lst, line)
-                          }
-                      close(f)
-                     f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "w")
-                     every write(f, !fcontents_lst)
-                     close(f)
-                     sendtoMany(userID, feed_lbl ||"@@"||reply_lbl||"@@"||
+                     if f := open(NEWSFEED_GLOBALPATH||PS||feed_name, "r") then {
+                        while line := read(f) do {
+                           line2 := read(f)
+                           if find("Replied >>>>", line) &
+                              find(reply_lbl, line2) then {
+                              while l := read(f) do
+                                 if find("Replied >>>>", l) then {
+                                    put(fcontents_lst, l)
+                                    break
+                                    }
+                              }
+                           else {
+                              put(fcontents_lst, line)
+                              put(fcontents_lst, line2)
+                              }
+                           }
+                        close(f)
+                        } #if f := open
+                     if f := open(NEWSFEED_GLOBALPATH||PS||feed_name, "w") then {
+                        every write(f, !fcontents_lst)
+                        close(f)
+                        }
+                     sendtoMany(userID, feed_name ||"@@"||reply_lbl||"@@"||
                                         flag, "removeFeed", 0)
-                     }
-                  }
+                     } #else
+                  } #if fowner
                }
             "viewFeed" :{
                buffer ? {
@@ -893,20 +901,20 @@ class Server(listen_UDP_sock,
                  }
                sendtoOne(userID, feed_lbl[1:-4]||"@@"||fcontents, "viewFeed", userID)
                }
+#         session.Write("\\replytoFeed "||world.nsh_dialog.user_me||" "||
+#            post_lbl||"@@"||rcontents)
             "replytoFeed" :{
                buffer ? {
                   command := tab(find(" "))
                   move(1)
                   userID := tab(find(" "))
                   move(1)
-#                  ppriority := tab(find(" "))
-#                  move(1)
                   feed_lbl := tab(find("@@"))
                   move(2)
                   rcontents := tab(0)
                   }
 
-               every feed_name := !open(NEWSFEED_GLOBALPATH||PS) do {
+               every feed_name := !open(NEWSFEED_GLOBALPATH) do {
                   if \find(feed_lbl, feed_name) then feed_lbl := feed_name
                   }
                f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "a") | {
@@ -3301,23 +3309,24 @@ class Server(listen_UDP_sock,
 
    method get_all_newsfeeds(user2)
       local allfeedslst, log1, feed_lbl, reply_lbl, line, line2,
-         user1, ppriority, flbl, fpriority
+         user1, ppriority, flbl, fpriority, orig_feed_lbl
       allfeedslst := ""
       every feed_lbl :=("."~==(".."~==("CVS"~==("cvs"~==(
                     !open(NEWSFEED_GLOBALPATH)))))) do {
          feed_lbl ? {
             user1 := tab(find(" "))
             move(1)
-            ppriority := tab(find(" "))
-            move(1)
+            #ppriority := tab(find(" "))
+            #move(1)
             flbl := tab(0)
             }
-
-         fpriority := get_feed_priority(user1, user2)  
+         orig_feed_lbl := feed_lbl
+         fpriority := get_feed_priority(user1, user2)
          feed_lbl := user1||" "||fpriority||" "||flbl[1:-4]
+         
          allfeedslst ||:=  feed_lbl|| "{"
 
-         if log1 := open(NEWSFEED_GLOBALPATH||PS||feed_lbl,"r") then {
+         if log1 := open(NEWSFEED_GLOBALPATH||PS||orig_feed_lbl,"r") then {
             while \(line := read(log1)) do {
                line2 := read(log1)
                if \find("Replied >>>>", line) then {
@@ -6776,7 +6785,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.73 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.74 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
