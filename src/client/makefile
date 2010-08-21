@@ -62,7 +62,7 @@ SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn camera.icn nshdlg.icn
 #
 # List of targets to build, starting with library directories.
 #
-exes: shared model npc ide nsh.cmd cve
+exes: shared model npc ide nsh.cmd cve scriptandpause
 
 $(SHARED): shared
 
@@ -91,6 +91,10 @@ nsh.cmd: $(UFILES) $(MODEL) $(IDE) $(SHARED)
 cve: cve.u logindlg.u amaker.u ../common/commands.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
 	$(UC) -G cve.u logindlg.u amaker.u ../common/commands.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
 	-$(COPY) cve$(EXE) ../../bin
+
+scriptandpause: scriptandpause.icn
+	$(UC) scriptandpause
+	-$(COPY) scriptandpause$(EXE) ../../bin
 
 #
 # Source file targets. Normally a compile with a -c -u option.
