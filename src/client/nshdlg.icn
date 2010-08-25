@@ -55,7 +55,7 @@ global sdprojfilesSet,     # Set to store opened software development file
        members_accessed_file,        # list to store members accessed
                                     # a specific file
        userhaveColor,
-       win2d
+       win2d, profile_win2d
 
 class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, menu_1, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, floormap, notifications_icn, notifications_menu_icn, emails_icn, emails_menu_icn, notification_item_lbl, menu_19, menu_button_3, chat_border, subwin2d, chart_border)
 
@@ -1174,6 +1174,8 @@ write_to_chat_win(post_line)
    method on_tab_selection(ev)
       if (VCSC_tab.get_which_one()).label === MODEL_NAME then {
 	 winflag := 0
+         if \ici_profile.profile_subwin2d then
+            ici_profile.profile_subwin2d.set_size("1", "1")
          projMenu.set_isShaded()
 	 restore_3DView()
          activity_tab_teardown()
@@ -1182,18 +1184,24 @@ write_to_chat_win(post_line)
 	 }
       else if (VCSC_tab.get_which_one()).label === "Map" then {
 	 winflag := 0
+         if \ici_profile.profile_subwin2d then
+            ici_profile.profile_subwin2d.set_size("1", "1")
          projMenu.set_isShaded()
 	 resize_3DView()
          activity_tab_teardown()
 	 }
       else if find("(PF):", (VCSC_tab.get_which_one()).label) then {
 	 winflag := 0
+         if \ici_profile.profile_subwin2d then
+            ici_profile.profile_subwin2d.set_size("1", "1")
          projMenu.set_isShaded()
          activity_tab_setup()
 	 resize_3DView()
 	 }
       else {
 	 winflag := 1
+         if \ici_profile.profile_subwin2d then
+            ici_profile.profile_subwin2d.set_size("100%-8", "100%-8")
          projMenu.clear_isShaded()
 	 resize_3DView()
          activity_tab_teardown()
@@ -1839,7 +1847,7 @@ $endif
    end
 
   method on_ide_session_tree(ev)
-     local selected_node_depth
+     local selected_node_depth, str1, str2
 
      selected_node := world.nsh_dialog.ide_session_tree.object_get_cursor().get_label()
      selected_node := trim(selected_node, " ", 0)
@@ -1997,10 +2005,14 @@ $endif
            WAttrib(win2d, "fg="||user_color_tbl[u])
            #percentage time spent
            t_spent := round(((user_time_tbl[u] * 1.0) / (total_spent * 1.0)) * 100.0)
-           FillRectangle(win2d, ((k-1)*xscale)+15, 152-t_spent*yscale, xscale/2, yscale*t_spent)
+           #FillRectangle(win2d, ((k-1)*xscale)+15, 152-t_spent*yscale, xscale/2, yscale*t_spent)
+           #CenterString(win2d, ((k-1)*xscale)+30, 157, u)
+           #CenterString(win2d, ((k-1)*xscale)+30, 145-t_spent*yscale, t_spent ||" %")
+           FillRectangle(win2d, 50, 152-(k*(xscale/2)+15), yscale*t_spent, xscale/2)
            WAttrib(win2d, "fg=black")
-           CenterString(win2d, ((k-1)*xscale)+30, 157, u)
-           CenterString(win2d, ((k-1)*xscale)+30, 145-t_spent*yscale, t_spent ||" %")
+           DrawString(win2d, 1, 157-(k*(xscale/2)-(xscale/4)+15), u)
+           WAttrib(win2d, "fg=blue")
+           DrawString(win2d, (yscale*t_spent)+50, 157-(k*(xscale/2)-(xscale/4)+15), t_spent ||"%")
            k +:= 1
            }
         }
