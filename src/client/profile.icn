@@ -52,7 +52,8 @@ class Profile(
    settings_menu, acct_settings, privacy_settings,
    acct_settings_save_btn, privacy_settings_save_btn,
    privacy_settings_lbl, privacy_settings_save_btn,
-   privacy_lst, projects_lst, groups_lst, newsfeed_lst, status_lst
+   privacy_lst, projects_lst, groups_lst, newsfeed_lst, status_lst,
+   profile_subwin2d, chart_border
    )
 
    method profile_tab(profile_info)
@@ -347,18 +348,32 @@ class Profile(
 
       interests_etl := TextList()
       interests_etl.set_pos("34%", "46%+2")
-      interests_etl.set_size("32%-2", "21%")
+      interests_etl.set_size("32%-2", "18%")
       interests_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
       interests_etl.set_contents(u)
       profile_border.add(interests_etl)
 
-      calendar := Image()
-      calendar.set_pos("34%", "67%")
-      calendar.set_size("32%-2", "32%")
-      calendar.set_draw_border()
+      chart_border := Border()
+      chart_border.set_pos("34%", "64%")
+      chart_border.set_size("32%-2", "35%-4")
+      chart_border.set_attribs("resize=on")
+      chart_border.set_internal_alignment("l")
+      profile_subwin2d := Subwindow2D()
+      profile_subwin2d.set_pos("4", "4")
+      profile_subwin2d.set_size("100%-8", "100%-8")
+      profile_subwin2d.set_attribs("resize=on")
+      chart_border.add(profile_subwin2d)
+      profile_border.add(chart_border)
+
+      profile_win2d := profile_subwin2d.cwin
+
+      #calendar := Image()
+      #calendar.set_pos("34%", "67%")
+      #calendar.set_size("32%-2", "32%")
+      #calendar.set_draw_border()
       #calendar.set_filename("dat/uidaho/textures/calendar.gif")
-      calendar.set_internal_alignment("c", "c")
-      profile_border.add(calendar)
+      #calendar.set_internal_alignment("c", "c")
+      #profile_border.add(calendar)
 
       wall_lbl := Label()
       wall_lbl.set_pos("68%-2", "34%+2")
@@ -765,6 +780,84 @@ class Profile(
 
    end
 
+   method progress_chart(info_str)
+      local proj_time_tbl, proj_color_tbl, proj_total_time_tbl,
+         projName, info_lst, l, uId, uColor, time_spent, total_time
+      proj_time_tbl := table(0)
+      proj_total_time_tbl := table(0)
+      proj_color_tbl := table(0)
+
+      info_str ? {
+         uId := tab(find(" "))
+         move(1)
+         info_lst := tab(0)
+         }
+
+      info_lst ? {
+         while not(pos(0)) do {
+            l :=  tab(find(","))
+            move(1)
+            if l ~== "" then {
+               l ? {
+                  projName := tab(find(":"))
+                  move(1)
+                  uColor := tab(find(":"))
+                  move(1)
+                  time_spent := tab(find(":"))
+                  move(1)
+                  total_time := tab(0)
+                  }
+               proj_time_tbl[projName] := time_spent
+               proj_total_time_tbl[projName] := total_time
+               proj_color_tbl[projName] := uColor
+               }
+            }
+         }
+      plot_progress_figure(proj_time_tbl, proj_total_time_tbl, proj_color_tbl, uId)
+   end
+
+   method plot_progress_figure(proj_time_tbl, proj_total_time_tbl, 
+      proj_color_tbl, userID)
+      local xscale := 0.0, yscale := 0.0, maxi, t_spent, p, k,
+         pname, total_time
+
+      EraseArea(profile_win2d)
+      profile_win2d := profile_subwin2d.cwin
+
+      WAttrib(profile_win2d, "fg=black")
+      CenterString(profile_win2d, 105, 05, "Progress of ("||userID||")")
+      CenterString(profile_win2d, 105, 20, "in all ["||*proj_time_tbl||"] projects.")
+      CenterString(profile_win2d, 105, 35, "--------------------")
+
+      every pname := key(proj_total_time_tbl) do {
+      if proj_total_time_tbl[pname] > 0 then {   
+         xscale := (200.0/(*proj_total_time_tbl))
+         yscale := 0.8
+
+         k := 1
+         every p := key(proj_time_tbl) do {
+            WAttrib(profile_win2d, "fg="||proj_color_tbl[p])
+            #percentage time spent
+            if proj_total_time_tbl[p] > 0 then
+               t_spent := round(((proj_time_tbl[p] * 1.0) / (proj_total_time_tbl[p] * 1.0)) * 100.0)
+            else t_spent := 0
+            #FillRectangle(profile_win2d, ((k-1)*xscale)+15, 122-t_spent*yscale, xscale/2, yscale*t_spent)
+            #WAttrib(profile_win2d, "fg=black")
+            #CenterString(profile_win2d, ((k-1)*xscale)+24, 117-t_spent*yscale, t_spent ||"%")
+            # Draws the project name 
+            #CenterString(profile_win2d, ((k-1)*xscale)+24, 120, p)
+
+            FillRectangle(profile_win2d, 60, 160-(k*(xscale/2)+15), yscale*t_spent, xscale/2)
+            WAttrib(profile_win2d, "fg=black")
+            DrawString(profile_win2d, 1, 160-(k*(xscale/2)-(xscale/4)+15), p)
+            WAttrib(profile_win2d, "fg=blue")
+            DrawString(profile_win2d, (yscale*t_spent)+60, 160-(k*(xscale/2)-(xscale/4)+15), t_spent ||"%")
+
+            k +:= 1
+            }
+         }
+       }
+   end
    #
    # Begin of Account Settings Overlay Methods
    #
