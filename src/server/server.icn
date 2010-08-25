@@ -1305,25 +1305,29 @@ class Server(listen_UDP_sock,
                   #get user's projects and their members
                   every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(PROJECT_GLOBALPATH)))))) do {
-                     if \isMember(projName, profile_id, "project") |
-                        \isOwner(profile_id, projName, "project") |
-                        \getPermission(projName, "project") === "Public" then {
-                        #if projName ~== "appropriate_partner.log" then
-                        allprojectslst ||:=  projName || "("
-                        if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                                        "members.log","r") then {
-                           while u := read(log1) do
-                              allprojectslst ||:=  u ||","
-                           close(log1)
+                     if projName ~== "appropriate_partner.log" then {
+                     if projName ~== "rooms_info.log" then {
+                        if \isMember(projName, profile_id, "project") |
+                           \isOwner(profile_id, projName, "project") |
+                           \getPermission(projName, "project") === "Public" then {
+                           #if projName ~== "appropriate_partner.log" then
+                           allprojectslst ||:=  projName || "("
+                           if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                              "members.log","r") then {
+                              while u := read(log1) do
+                                 allprojectslst ||:=  u ||","
+                              close(log1)
+                              }
+                           if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                              "owner.log","r") then {
+                              while u := read(log1) do
+                                 allprojectslst ||:=  u ||","
+                              close(log1)
+                              }
+                           trim(allprojectslst, ",", 0)
+                           allprojectslst ||:=  ") "
                            }
-                        if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                                        "owner.log","r") then {
-                           while u := read(log1) do
-                              allprojectslst ||:=  u ||","
-                           close(log1)
-                           }
-                        trim(allprojectslst, ",", 0)
-                        allprojectslst ||:=  ") "
+                        }
                         }
                      }
 
@@ -1511,10 +1515,12 @@ class Server(listen_UDP_sock,
                   pdeadline := read(log1)
                   pprivacy := read(log1)
                   }
-               if pname ~== "appropriate_partner.log" then {
-                  sendtoOne(userID, pname||"&&"||powner||"&&"||pmembers||"&&"||
+               if pname ~== ("appropriate_partner.log") then {
+                  if pname ~== ("rooms_info.log") then {
+                     sendtoOne(userID, pname||"&&"||powner||"&&"||pmembers||"&&"||
                          pfiles||"&&"||pdate||"&&"||pdeadline||"&&"||pprivacy, 
                          "getProjectInfo", userID)
+                     }
                   }
                }
             "projfileOpen"       : {
@@ -2205,6 +2211,18 @@ class Server(listen_UDP_sock,
                info_str := getMemberTimeList(projName)
                sendtoOne(userID, projName||" "||info_str,
                      "userTimeSpent", userID)
+               }
+            "userProgress" : {
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID :=  tab(find(" "))
+                  move(1)
+                  userRequested := tab(0)
+                  }
+               info_str := getMemberProgress(userID)
+               sendtoOne(userRequested, userID||" "||info_str,
+                         "userProgress", userRequested)
                }
             "membersColorList"  : {
                buffer ? {
@@ -3263,30 +3281,29 @@ class Server(listen_UDP_sock,
       every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
          !open(PROJECT_GLOBALPATH)))))) do {
 
-         if projName ~== "appropriate_partner.log" then 
-            {
-            allprojectslst ||:=  projName || "("
-            every fname :=("."~==(".."~==("CVS"~==("cvs"~==(
-               !open(PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do{
-               r := stat(PROJECT_GLOBALPATH||PS||projName||PS||"files"||
-                  PS||fname)
-               if r.mode[1] === "d" then {
-                  f ||:= fname||"[dir]["
-                  every d :=("."~==(".."~==("CVS"~==("cvs"~==(
-                     !open(PROJECT_GLOBALPATH||PS||projName||PS||
-                     "files"||PS||fname)))))) do{
-                     f ||:= d || ","
-                     }
-                  trim(f, ",", -1)
-                  f ||:= "]:"
-                  fname := f
-                  allprojectslst ||:=  fname
+         allprojectslst ||:=  projName || "("
+         every fname :=("."~==(".."~==("CVS"~==("cvs"~==(
+            !open(PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do{
+            r := stat(PROJECT_GLOBALPATH||PS||projName||PS||"files"||
+               PS||fname)
+            if r.mode[1] === "d" then {
+               f ||:= fname||"[dir]["
+               every d :=("."~==(".."~==("CVS"~==("cvs"~==(
+                  !open(PROJECT_GLOBALPATH||PS||projName||PS||
+                  "files"||PS||fname)))))) do {
+                  if d ~== ("appropriate_partner.log") then
+                     if d ~== ("rooms_info.log") then f ||:= d || ","
                   }
-               else allprojectslst ||:=  fname ||":"
+               trim(f, ",", -1)
+               f ||:= "]:"
+               fname := f
+               allprojectslst ||:=  fname
                }
-            trim(allprojectslst, ":", 0)
-            allprojectslst ||:=  ")&&&"
+            else allprojectslst ||:=  fname ||":"
             }
+         trim(allprojectslst, ":", 0)
+         allprojectslst ||:=  ")&&&"
+         }
          }
       return allprojectslst
    end
@@ -3710,6 +3727,61 @@ class Server(listen_UDP_sock,
 
       return c
    end
+
+
+   # get the time user spent in each project
+   method getMemberProgress(userID)
+      local log1, l, tbl_time := table(0), tbl_color := table(0),
+         c := "", uId, tSpent, total_spent, uColor
+
+      every projName := ("."~==(".."~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH)))))) do {
+         total_spent := 0
+         if projName ~== "appropriate_partner.log" then {
+         if projName ~== "rooms_info.log" then {
+ 
+         if \isMember(projName, userID, "project") |
+            \isOwner(userID, projName, "project") |
+            \getPermission(projName, "project") === "Public" then {
+
+            if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+               projName||"_spent_time.log", "r") then {
+               while l := read(log1) do {
+                  l ? {
+                     uId := tab(find(":"))
+                     move(1)
+                     tSpent := tab(0)
+                     }
+                  if /tSpent then tSpent := 0
+                  if uId === userID then
+                     tbl_time[projName] := tSpent
+                  total_spent +:= tSpent
+                  }
+               close(log1)
+               }
+            if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
+               "member_color.log", "r") then {
+               while l := read(log1) do {
+                  l ? {
+                     uId := tab(find(":"))
+                     move(1)
+                     uColor := tab(0)
+                     }
+                  if uId === userID then
+                     tbl_color[projName] := uColor
+                  }
+               close(log1)
+               }
+
+            c ||:= projName||":"||tbl_color[projName]||":"||tbl_time[projName]||
+                   ":"||total_spent||","
+            }
+            }
+            }
+         }
+      return c
+   end
+
 
    method setOwner(objName, objOwner, objType)
       local log1
@@ -6785,7 +6857,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.74 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.75 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
