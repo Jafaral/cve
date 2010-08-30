@@ -880,6 +880,7 @@ class Server(listen_UDP_sock,
                                         flag, "removeFeed", 0)
                      } #else
                   } #if fowner
+               update_statics("Feed/Delete")
                }
             "viewFeed" :{
                buffer ? {
@@ -899,10 +900,9 @@ class Server(listen_UDP_sock,
                while line := read(f) do {
                  fcontents ||:= line ||"$$"
                  }
+               update_statics("Feed/View")
                sendtoOne(userID, feed_lbl[1:-4]||"@@"||fcontents, "viewFeed", userID)
                }
-#         session.Write("\\replytoFeed "||world.nsh_dialog.user_me||" "||
-#            post_lbl||"@@"||rcontents)
             "replytoFeed" :{
                buffer ? {
                   command := tab(find(" "))
@@ -1003,7 +1003,7 @@ class Server(listen_UDP_sock,
                   write(f, userID)
                   close(f)
                   }
-
+               update_statics("Friend/Add")
                }
             "makesig"        : { #create special interest group
                params := Cmds.SplitArgs(buffer)
@@ -1024,7 +1024,7 @@ class Server(listen_UDP_sock,
                  fail
                  }
                close(f)
-
+               update_statics("Group/Add")
                sendtoMany(sigOwner, sigName||" "||sigOwner, "makesig", 0)
                }
             "setPermissions"     : {
@@ -1053,6 +1053,7 @@ class Server(listen_UDP_sock,
 
                if \isOwner(userID, sigName, "sig") then {
                   system("rm -r "||GROUP_GLOBALPATH||PS||sigName||PS)
+                  update_statics("Group/Delete")
                   sendtoMany(userID, sigName, "groupRemove", 0)
                   }
                }
@@ -1128,6 +1129,7 @@ class Server(listen_UDP_sock,
                         close(log1)
                         }
                      }
+                  update_statics("Group/Join")
                   sendtoMany(objOwner, buffer, "sciAdduser", 0)
                   }
                else if objType === "project" then {
@@ -1147,6 +1149,7 @@ class Server(listen_UDP_sock,
                         }
                      set_Member_Color(objName, new_member, "red")
                      }
+                  update_statics("Project/Join")
                   }
                }
             "userRemove"        : { #Remove a user
@@ -1347,6 +1350,7 @@ class Server(listen_UDP_sock,
                             allinterestslst||"$$"||allprojectslst||"$$"||usrWall,
                             "userProfile", userID)
                   }
+               update_statics("Profile/View")
                }
             "memberProjectsList" : {
                params := Cmds.SplitArgs(buffer)
@@ -1389,6 +1393,7 @@ class Server(listen_UDP_sock,
                   write(fout, "Privacy  = "||privacy)
                   }
                close(fout)
+               update_statics("Profile/Update")
                }
             "setPrivacySettings" : {
                buffer ? {
@@ -1415,8 +1420,8 @@ class Server(listen_UDP_sock,
                   write(fout, "Status   = "||status_privacy)
                   }
                close(fout)
+               update_statics("Profile/Update")
                }
-
             "getAccountSettings" : {
                params := Cmds.SplitArgs(buffer)
                userID := params[2]
@@ -1425,8 +1430,8 @@ class Server(listen_UDP_sock,
                                "account_settings.log","r") then {
                   while u := read(log1) do
                         a_settings ||:=  u ||"&&"   # account settings
+                  close(log1)
                   }
-               close(log1)
                sendtoOne(userID, a_settings, "getAccountSettings", userID)
                }
             "getPrivacySettings" : {
@@ -1438,8 +1443,8 @@ class Server(listen_UDP_sock,
                   while u := read(log1) do {
                      p_settings ||:=  u ||"&&"   # privacy settings
                      }
+                  close(log1)
                   }
-               close(log1)
                sendtoOne(userID, p_settings, "getPrivacySettings", userID)
                }
         #############################################
@@ -1775,6 +1780,7 @@ class Server(listen_UDP_sock,
                   sendtoOne(userID, "You don't have permission to add "||
                               "files to the project", "tell", userID)
                   }
+               update_statics("Project/Add")
                }
             "projfileDelete"        : { #Remove a project file
                lst := [] #  store project files
@@ -1791,6 +1797,7 @@ class Server(listen_UDP_sock,
                else
                   sendtoOne(hostuser, "Only the project owner, "||projOwner||
                             ", can delete files", "tell", hostuser)
+               update_statics("Project/Delete")
                }
 
             "readytoCommit"       : {
@@ -2608,9 +2615,9 @@ class Server(listen_UDP_sock,
             "CETLSendUser"    :{ Send_Added_IDE_User(sock, buffer)   }
             "CETLLock"        :{ CETL_Lock_Request(sock, buffer)     }
             "CETLLockTransfer":{ CETL_Change_Owner(sock, buffer)     }
-            "SHLResize"       :{ handle_CETL_Event(sock, buffer,5,)   }
-            "SHLHighlight"    :{ handle_CETL_Event(sock, buffer,6,)   }
-            "CETLPaste"       :{ handle_CETL_Event(sock, buffer,7,)   }
+            "SHLResize"       :{ handle_CETL_Event(sock, buffer,5,)  }
+            "SHLHighlight"    :{ handle_CETL_Event(sock, buffer,6,)  }
+            "CETLPaste"       :{ handle_CETL_Event(sock, buffer,7,)  }
             "setIDESession"   :{ handle_session_creation(buffer)}
         #############################################
         ## End Collaborative IDE commands
@@ -2925,9 +2932,9 @@ class Server(listen_UDP_sock,
             }
          Swap_IDE_Owner(user,table_index)
          if f := open(SESSION_GLOBALPATH||PS||
-            Tide[table_index].IDEFile||"_activities.log", "w") then {
-            write(f, user||" --- "||&now||" --- "||"Present"||
-               " --- "||"Take Turn"||" --- "||0)
+            "activities.log", "w") then {
+            write(f, Tide[table_index].IDEFile||" --- "||user||" --- "||&now||
+                  " --- "||"Present"||" --- "||"Take Turn"||" --- "||0)
             close(f)
             }
          }
@@ -2963,18 +2970,20 @@ class Server(listen_UDP_sock,
    #
    #
    #
-   method handle_session_activity(userID, fileName, is_Owner)
+   method handle_session_activity(userID, fileName)
       local f, lst := [], sUser, startTime, endTime,
-            sOwner, action, t_spent, l
-
+            sOwner, action, t_spent, l, fName
       #
-      # Code to update the fileName||"_activities.log"
+      # Code to update the "activities.log"
       #
-      if is_Owner == 1 then {
-         if f := open(SESSION_GLOBALPATH||PS||
-            fileName||"_activities.log", "r") then {
-            while l := read(f) do {
+      if f := open(SESSION_GLOBALPATH||PS||
+         "activities.log", "r") then {
+         while l := read(f) do {
+            if find(fileName||" --- ", l) &
+               find("Present", l) then {
                l ? {
+                  fName  := tab(find(" --- "))
+                  move(5)
                   sUser  := tab(find(" --- "))
                   move(5)
                   startTime := tab(find(" --- "))
@@ -2985,40 +2994,16 @@ class Server(listen_UDP_sock,
                   move(5)
                   t_spent   := tab(0)
                   }
-               l := sUser||" --- "||startTime||" --- "||&date||
-                  " --- "||action||" --- "||(&now - startTime)
+               l := fName||" --- "||sUser||" --- "||startTime||" --- "||
+                  &date||" --- "||action||" --- "||(&now - startTime)
                put(lst, l)
                }
-            close(f)
             }
+         close(f)
          }
-      else {
-         if f := open(SESSION_GLOBALPATH||PS||
-            fileName||"_activities.log", "r") then {
-            while l := read(f) do {
-               if find(userID, l) &
-                  find("Present", l) then {
-                  l ? {
-                     sUser  := tab(find(" --- "))
-                     move(5)
-                     startTime := tab(find(" --- "))
-                     move(5)
-                     endTime   := tab(find(" --- "))
-                     move(5)
-                     action    := tab(find(" --- "))
-                     move(5)
-                     t_spent   := tab(0)
-                     }
-                  l := sUser||" --- "||startTime||" --- "||&date||
-                     " --- "||action||" --- "||(&now - startTime)
-                  put(lst, l)
-                  }
-               }
-            close(f)
-            }
-         }
+
       if f := open(SESSION_GLOBALPATH||PS||
-         fileName||"_activities.log", "w") then {
+         "activities.log", "w") then {
          every write(f, !lst)
          close(f)
          }
@@ -3029,9 +3014,11 @@ class Server(listen_UDP_sock,
       sOwner := getOwner(fileName, "session")
       if f := open(SESSION_GLOBALPATH||PS||
          fileName||"_activity_summary.log", "r") then {
-         if is_Owner == 1 then {
-            while l := read(f) do {
+         while l := read(f) do {
+            if find(fileName||" --- ", l) then {
                l ? {
+                  fName  := tab(find(" --- "))
+                  move(5)
                   sUser  := tab(find(" --- "))
                   move(5)
                   startTime := tab(find(" --- "))
@@ -3042,40 +3029,18 @@ class Server(listen_UDP_sock,
                   move(5)
                   t_spent   := tab(0)
                   }
-               l := sUser||" --- "||startTime||" --- "||&now||
-                  " --- "||action||" --- "||(&now - startTime)
-               put(lst, l)
+               l := fName||" --- "||sUser||" --- "||startTime||" --- "||
+                  &now||" --- "||action||" --- "||(&now - startTime)
                }
+            put(lst, l)
             }
-         else {
-            while l := read(f) do {
-               if find(userID, l) &
-                  find("Present", l) then {
-                  l ? {
-                    sUser  := tab(find(" --- "))
-                    move(5)
-                    startTime := tab(find(" --- "))
-                    move(5)
-                    endTime   := tab(find(" --- "))
-                    move(5)
-                    action    := tab(find(" --- "))
-                    move(5)
-                    t_spent   := tab(0)
-                    }
-                  l := sUser||" --- "||startTime||" --- "||&now||
-                     " --- "||action||" --- "||(&now - startTime)
-                  }
-               put(lst, l)
-               }
-            }
-         close(f)
          }
+
       if f := open(SESSION_GLOBALPATH||PS||
          fileName||"_activity_summary.log", "w") then {
          every write(f, !lst)
          close(f)
          }
-     
    end
    #
    #
@@ -3092,35 +3057,29 @@ class Server(listen_UDP_sock,
          sWatcher := tab(0)         
          }
       if f := open(SESSION_GLOBALPATH||PS||
-         fName||"_owner.log", "a") then {
-         write(f, sOwner)
+         "owners.log", "a") then {
+         write(f, fName||" --- "||sOwner)
          close(f)
          }
       if f := open(SESSION_GLOBALPATH||PS||
-         fName||"_members.log", "a") then {
-         close(f)
-         }
-      if f := open(SESSION_GLOBALPATH||PS||
-         fName||"_activities.log", "a") then {
-         write(f, sOwner||" --- "||&now||" --- "||"Present"||
+         "activities.log", "a") then {
+         write(f, fName||" --- "||sOwner||" --- "||&now||" --- "||"Present"||
          " --- "||"Created"||" --- "||0)
-         write(f, sWatcher||" --- "||&now||" --- "||"Present"||
+         write(f, fName||" --- "||sWatcher||" --- "||&now||" --- "||"Present"||
          " --- "||"Joined"||" --- "||0)
          close(f)
          }
       if f := open(SESSION_GLOBALPATH||PS||
          fName||"_activity_summary.log", "w") then {
          write(f, "File : "||fName)
-         write(f, "Session Created  : "||
-            seconds_to_clock(&now))
-         write(f, "File Access Time : "||
-            seconds_to_clock(&now))
+         write(f, "Session Created  : "||seconds_to_clock(&now))
+         write(f, "File Access Time : "||seconds_to_clock(&now))
          write(f, "-------------------------------------------")
          write(f, "Session Activity:")
          write(f, "-------------------------------------------")
-         write(f, sOwner||" --- "||&now||" --- "||"Present"||
+         write(f, fName||" --- "||sOwner||" --- "||&now||" --- "||"Present"||
          " --- "||"Created"||" --- "||0)
-         write(f, sWatcher||" --- "||&now||" --- "||"Present"||
+         write(f, fName||" --- "||sWatcher||" --- "||&now||" --- "||"Present"||
          " --- "||"Joined"||" --- "||0)
          close(f)
          }
@@ -3202,15 +3161,16 @@ class Server(listen_UDP_sock,
                                            " "||scrol_type, cetl_type,sock_from)
                         }
                     else if event_type == 4 then{ #compiler
+                        update_statics("Session/Debug")
                         sendtoOne(sock_to, table_index ||" "||compile_msg,"CETLCompile", sock_from)
                       }
                     else if event_type == 5 then{ #resize
                         sendtoOne(sock_to, table_index ||" ","SHLResize", sock_from)
                       }
-                     else if event_type == 6 then{ #highlight
+                    else if event_type == 6 then{ #highlight
                         sendtoOne(sock_to, table_index ||" "||highlightline,"SHLHighlight", sock_from)
                       }
-                     else if event_type == 7 then{ #clipboard contents
+                    else if event_type == 7 then{ #clipboard contents
                         sendtoOne(sock_to, table_index ||" "||clipboard_contents,"CETLPaste", sock_from)
                       }
                     else{#event
@@ -3272,7 +3232,35 @@ class Server(listen_UDP_sock,
         "w") then {
         close(f)
         }
+      update_statics("Project/Access")
+      update_statics("File/Open")
       sendtoOne(userID, fbuffer, "projfileOpen", userID)
+   end
+   #
+   # This method updates the statics log file
+   #
+   method update_statics(etype)
+      local f, l, event_type, count, lst := []
+      if f := open("dat" || PS || "statics.log", "r") then {
+        while l := read(f) do {
+           put(lst, l)
+           }
+        close(f)
+        }
+      if f := open("dat" || PS || "statics.log", "w") then {
+         every l := !lst do {
+            if find(etype, l) then {
+               l ? {
+                  event_type := tab(find(" "))
+                  move(1)
+                  count := integer(tab(0))
+                  }
+               l := event_type ||" "||(count+1)
+               }
+            write(f, l)
+            }
+         close(f)
+         }
    end
 
    method get_all_projects()
@@ -3644,9 +3632,16 @@ class Server(listen_UDP_sock,
             }
          }
       else if objType === "session" then {
-         if log1 := open(SESSION_GLOBALPATH||PS||objName||
-                         "_owner.log", "r") then {
-            owner := read(log1)
+         if log1 := open(SESSION_GLOBALPATH||PS||
+            "owners.log", "r") then {
+            while l:= read(log1) do
+              if find(objName, l) then {
+                 l ? {
+                    fname := tab(find(" --- "))
+                    move(5)
+                    owner := tab(0)
+                    }
+                 }
             close(log1)
             }
          }
@@ -4351,6 +4346,7 @@ $endif
             who_is_allowed||"]", "addFeed", sock_from)
             }
          }
+      update_statics("Feed/Add")
    end
 
 ##
@@ -4442,11 +4438,11 @@ $endif
                         " "||slave||" "||sdp_flag , "CETLaccept", sock_from)
             Add_IDE(recipient,index_counter,file_name ,slave)
             if f := open(SESSION_GLOBALPATH||PS||
-               file_name||"_members.log", "a") then {
-               write(f, slave)
+               "members.log", "a") then {
+               write(f, file_name||" --- "||slave)
                close(f)
-            }
-
+               }
+            update_statics("Session/Edit")
             }
            return
          }
@@ -4585,8 +4581,6 @@ end
             }
          delete(Tide,IDECounter)
          IDECounter:=IDECounter-1
-
-         handle_session_activity(user, file_name, 1)
          } # end if, he is the owner
       else{# the user who closed the file is not the owner
          j:=1
@@ -4621,8 +4615,8 @@ end
                Send_To_Delete_IDE_User(index,user,sock_from,2)
                 }
                }# end if user found
-            handle_session_activity(user, file_name, 0)
             }#end else
+         handle_session_activity(user, file_name)
          }
    end
 #
@@ -5442,23 +5436,29 @@ end
       user_active_percent_tbl := table(0)
       every fn :=("."~==(".."~==("CVS"~==("cvs"~==(
          !open(SESSION_GLOBALPATH)))))) do {
-         if find("_activities.log", fn) then {
-            if fd := open(SESSION_GLOBALPATH||PS||fn, "r") then {
+         #if find("_activities.log", fn) then 
+            {
+            if fd := open(SESSION_GLOBALPATH||PS||
+               "activities.log", "r") then {
                while l := read(fd) do {
-                  l ? {
-                     sUser  := tab(find(" --- "))
-                     move(5)
-                     startTime := tab(find(" --- "))
-                     move(5)
-                     endTime   := tab(find(" --- "))
-                     move(5)
-                     action    := tab(find(" --- "))
-                     move(5)
-                     t_spent   := tab(0)
+                  if find(fileName|" --- "||userID, l) then {
+                     l ? {
+                        fName  := tab(find(" --- "))
+                        move(5)
+                        sUser  := tab(find(" --- "))
+                        move(5)
+                        startTime := tab(find(" --- "))
+                        move(5)
+                        endTime   := tab(find(" --- "))
+                        move(5)
+                        action    := tab(find(" --- "))
+                        move(5)
+                        t_spent   := tab(0)
+                        }
+                     if t_spent < (&now - startTime) then
+                        t_spent := (&now - startTime)
+                     user_time_tbl[sUser] +:= t_spent
                      }
-                  if t_spent < (&now - startTime) then
-                     t_spent := (&now - startTime)
-                  user_time_tbl[sUser] +:= t_spent
                   }
                close(fd)
                }
@@ -5740,9 +5740,11 @@ end
       local lst := []
 
       if f := open(SESSION_GLOBALPATH||PS||
-         sessionName||"_activities.log", "r") then {
+         "activities.log", "r") then {
          while l := read(f) do {
             l ? {
+               fName  := tab(find(" --- "))
+               move(5)
                sUser  := tab(find(" --- "))
                move(5)
                startTime := tab(find(" --- "))
@@ -5753,7 +5755,7 @@ end
                move(5)
                t_spent   := tab(0)
                }
-            l := sUser||" "||seconds_to_clock(&now - startTime)
+            l := fName||" "||sUser||" "||seconds_to_clock(&now - startTime)
             put(lst, l)
             }
          close(f)
@@ -5764,6 +5766,7 @@ end
          every session_tooltip_msg ||:= \(!lst) || "~"
          }
    end
+
    method proj_file_activity(projName, fileName, userID)
       local cw_msg, fa_msg, f, l, f_name, u_name, t_start, t_spent, 
          l2, fn, t_end, f_activity
@@ -5814,7 +5817,8 @@ end
                       f_activity := tab(0)
                      }
                   if t_end ~== "-----" then {
-                     t_spent := seconds_to_clock(t_end - t_start)
+                     if (t_start ~== "-----" | "") then
+                        t_spent := seconds_to_clock(t_end - t_start)
                      l2 := u_name||" "|| t_spent
                      fa_msg ||:= l2 ||" ~ "
                      }
@@ -6856,7 +6860,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.76 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.77 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
