@@ -367,14 +367,6 @@ class Profile(
 
       profile_win2d := profile_subwin2d.cwin
 
-      #calendar := Image()
-      #calendar.set_pos("34%", "67%")
-      #calendar.set_size("32%-2", "32%")
-      #calendar.set_draw_border()
-      #calendar.set_filename("dat/uidaho/textures/calendar.gif")
-      #calendar.set_internal_alignment("c", "c")
-      #profile_border.add(calendar)
-
       wall_lbl := Label()
       wall_lbl.set_pos("68%-2", "34%+2")
       wall_lbl.set_size("32%-4", "5%-4")
@@ -402,13 +394,12 @@ class Profile(
       profile_border.add(wall_etl)
 
       profile_overlay.add(profile_main_overlay)
+      profile_overlay.set_which_one(profile_main_overlay)
 
       #
       # Begin of Account Settings Overlay Components
       #
       profile_account_settings_overlay := OverlayItem()
-      profile_account_settings_overlay.set_attribs("size=532,333", 
-         "bg=pale gray")
 
       acct_settings_lbl := Label()
       acct_settings_lbl.set_pos("35%", "2%")
@@ -431,7 +422,7 @@ class Profile(
       acct_settings_border := Border()
       acct_settings_border.set_pos("12%", "12%")
       acct_settings_border.set_size("74%", "74%")
-      acct_settings_border.set_attribs("size=532,333", "bg=pale gray")
+      acct_settings_border.set_attribs("bg=pale gray")
       acct_settings_border.set_internal_alignment("l")
 
       separater_1 := TextButton()
@@ -610,7 +601,7 @@ class Profile(
       acct_settings_border.add(privacy_change_btn)
 
       profile_account_settings_overlay.add(acct_settings_border)
-
+      profile_overlay.add(profile_account_settings_overlay)
       #
       # End of Account Settings Overlay
       #
@@ -619,8 +610,6 @@ class Profile(
       # Begin of Privacy Settings Overlay Components
       #
       profile_privacy_settings_overlay := OverlayItem()
-      profile_privacy_settings_overlay.set_attribs("size=532,333", 
-         "bg=very light gray")
 
       privacy_settings_lbl := Label()
       privacy_settings_lbl.set_pos("35%", "2%")
@@ -633,7 +622,7 @@ class Profile(
       privacy_settings_border := Border()
       privacy_settings_border.set_pos("15%", "15%")
       privacy_settings_border.set_size("70%", "70%")
-      privacy_settings_border.set_attribs("size=532,333", "bg=pale gray")
+      privacy_settings_border.set_attribs("bg=pale gray")
       privacy_settings_border.set_internal_alignment("l")
       separater_6 := TextButton()
       separater_6.set_pos("2", "12%-1")
@@ -761,15 +750,11 @@ class Profile(
       privacy_settings_border.add(privacy_settings_save_btn)
 
       profile_privacy_settings_overlay.add(privacy_settings_border)
+      profile_overlay.add(profile_privacy_settings_overlay)
       #
       # End of Privacy Settings Overlay
       #
 
-
-      profile_overlay.add(profile_account_settings_overlay)
-      profile_overlay.add(profile_privacy_settings_overlay)
-
-      profile_overlay.set_which_one(profile_main_overlay)
 
       profile_tab_item.add(profile_overlay)
       world.nsh_dialog.VCSC_tab.add(profile_tab_item)
@@ -777,7 +762,6 @@ class Profile(
       profile_tab_item.init()
       world.nsh_dialog.VCSC_tab.resize()
       world.nsh_dialog.VCSC_tab.set_which_one(profile_tab_item)
-
    end
 
    method progress_chart(info_str)
@@ -1149,11 +1133,15 @@ class Profile(
    end
 
    method on_privacy_settings(ev)
+      if \ici_profile.profile_subwin2d then
+         ici_profile.profile_subwin2d.set_size("1", "1")
       session.Write("\\getPrivacySettings "|| world.nsh_dialog.user_me)
       profile_overlay.set_which_one(profile_privacy_settings_overlay)
    end
 
    method on_acct_settings(ev)
+      if \ici_profile.profile_subwin2d then
+         ici_profile.profile_subwin2d.set_size("1", "1")
       session.Write("\\getAccountSettings "|| world.nsh_dialog.user_me)
       profile_overlay.set_which_one(profile_account_settings_overlay)
   end
