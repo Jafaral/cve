@@ -879,8 +879,9 @@ class Server(listen_UDP_sock,
                      sendtoMany(userID, feed_name ||"@@"||reply_lbl||"@@"||
                                         flag, "removeFeed", 0)
                      } #else
+                  update_statics()
+                  update_user_statics("Feed/Delete", userID)
                   } #if fowner
-               update_statics("Feed/Delete")
                }
             "viewFeed" :{
                buffer ? {
@@ -901,6 +902,7 @@ class Server(listen_UDP_sock,
                  fcontents ||:= line ||"$$"
                  }
                update_statics("Feed/View")
+               update_user_statics("Feed/View", userID)
                sendtoOne(userID, feed_lbl[1:-4]||"@@"||fcontents, "viewFeed", userID)
                }
             "replytoFeed" :{
@@ -1004,6 +1006,7 @@ class Server(listen_UDP_sock,
                   close(f)
                   }
                update_statics("Friend/Add")
+               update_user_statics("Friend/Add", userID)
                }
             "makesig"        : { #create special interest group
                params := Cmds.SplitArgs(buffer)
@@ -1025,6 +1028,7 @@ class Server(listen_UDP_sock,
                  }
                close(f)
                update_statics("Group/Add")
+               update_user_statics("Group/Add", sigOwner)
                sendtoMany(sigOwner, sigName||" "||sigOwner, "makesig", 0)
                }
             "setPermissions"     : {
@@ -1053,6 +1057,7 @@ class Server(listen_UDP_sock,
 
                if \isOwner(userID, sigName, "sig") then {
                   system("rm -r "||GROUP_GLOBALPATH||PS||sigName||PS)
+                  update_user_statics("Group/Delete", userID)
                   update_statics("Group/Delete")
                   sendtoMany(userID, sigName, "groupRemove", 0)
                   }
@@ -1130,6 +1135,8 @@ class Server(listen_UDP_sock,
                         }
                      }
                   update_statics("Group/Join")
+                  update_user_statics("Group/Join", new_member)
+                  update_user_statics("Group/Join", objOwner)
                   sendtoMany(objOwner, buffer, "sciAdduser", 0)
                   }
                else if objType === "project" then {
@@ -1150,6 +1157,8 @@ class Server(listen_UDP_sock,
                      set_Member_Color(objName, new_member, "red")
                      }
                   update_statics("Project/Join")
+                  update_user_statics("Project/Join", new_member)
+                  update_user_statics("Project/Join", objOwner)
                   }
                }
             "userRemove"        : { #Remove a user
@@ -1351,6 +1360,7 @@ class Server(listen_UDP_sock,
                             "userProfile", userID)
                   }
                update_statics("Profile/View")
+               update_user_statics("Profile/View", userID)
                }
             "memberProjectsList" : {
                params := Cmds.SplitArgs(buffer)
@@ -1394,6 +1404,7 @@ class Server(listen_UDP_sock,
                   }
                close(fout)
                update_statics("Profile/Update")
+               update_user_statics("Profile/Update", userID)
                }
             "setPrivacySettings" : {
                buffer ? {
@@ -1421,6 +1432,7 @@ class Server(listen_UDP_sock,
                   }
                close(fout)
                update_statics("Profile/Update")
+               update_user_statics("Profile/Update", userID)
                }
             "getAccountSettings" : {
                params := Cmds.SplitArgs(buffer)
@@ -1490,6 +1502,8 @@ class Server(listen_UDP_sock,
                setOwner(projName, projOwner, "project")
                #setPermission(projName, permission, "project")
                set_Member_Color(projName, projOwner, ownerColor)
+               update_statics("Project/Add")
+               update_user_statics("Project/Add", projOwner)
                sendtoMany(projOwner, projName||" "||projOwner, "makeProject", 0)
                }
             "projectDelete"        : { #Delete a project
@@ -1499,6 +1513,8 @@ class Server(listen_UDP_sock,
 
                if isOwner(userID, projName, "project") then {
                   system("rm -r "||PROJECT_GLOBALPATH||PS||projName||PS)
+                  update_statics("Project/Delete")
+                  update_user_statics("Project/Delete", userID)
                   sendtoMany(userID, projName, "projectDelete", 0)
                   }
                }
@@ -1772,7 +1788,8 @@ class Server(listen_UDP_sock,
                      #write(f, 0||":"||userID)
                      close(f)
                      }
-
+                  update_statics("Project/Add")
+                  update_user_statics("Project/Add", userID)
                   sendtoMany(userID, projName||" "||fileName, "projfileAdd",
                              userID)
                   }
@@ -1780,7 +1797,6 @@ class Server(listen_UDP_sock,
                   sendtoOne(userID, "You don't have permission to add "||
                               "files to the project", "tell", userID)
                   }
-               update_statics("Project/Add")
                }
             "projfileDelete"        : { #Remove a project file
                lst := [] #  store project files
@@ -1792,14 +1808,14 @@ class Server(listen_UDP_sock,
                if isOwner(userID, objName, objType) then {
                   system("rm "||PROJECT_GLOBALPATH||PS||
                           projName||PS||"files"||PS||removedFile)
+                  update_statics("Project/Delete")
+                  update_user_statics("Project/Delete", userID)
                   sendtoMany(userID,removedFile||" "||projName,"projfileDelete", 0)
                   }
                else
                   sendtoOne(hostuser, "Only the project owner, "||projOwner||
                             ", can delete files", "tell", hostuser)
-               update_statics("Project/Delete")
                }
-
             "readytoCommit"       : {
                currentlyworkingrecords := ""
                previuoslychangedrecords := ""
@@ -3162,6 +3178,7 @@ class Server(listen_UDP_sock,
                         }
                     else if event_type == 4 then{ #compiler
                         update_statics("Session/Debug")
+                        update_user_statics("Session/Debug", sock_from)
                         sendtoOne(sock_to, table_index ||" "||compile_msg,"CETLCompile", sock_from)
                       }
                     else if event_type == 5 then{ #resize
@@ -3234,6 +3251,9 @@ class Server(listen_UDP_sock,
         }
       update_statics("Project/Access")
       update_statics("File/Open")
+      update_user_statics("Project/Access", userID)
+      update_user_statics("File/Open", userID)
+
       sendtoOne(userID, fbuffer, "projfileOpen", userID)
    end
    #
@@ -3262,7 +3282,37 @@ class Server(listen_UDP_sock,
          close(f)
          }
    end
-
+   #
+   # This method updates the userID statics log file
+   #
+   method update_user_statics(etype, userID)
+      local f, l, event_type, count, lst := []
+      if f := open(USER_GLOBALPATH||PS||userID||PS||
+         "statics.log", "r") then {
+         while l := read(f) do {
+            put(lst, l)
+            }
+         close(f)
+         }
+      if f := open(USER_GLOBALPATH||PS||userID||PS||
+         "statics.log", "w") then {
+         every l := !lst do {
+            if find(etype, l) then {
+               l ? {
+                  event_type := tab(find(" "))
+                  move(1)
+                  count := integer(tab(0))
+                  }
+               l := event_type ||" "||(count+1)
+               }
+            write(f, l)
+            }
+         close(f)
+         }
+   end
+   #
+   #
+   #
    method get_all_projects()
       local fname, lst := [], r, f := "", allprojectslst, projName, d
       allprojectslst := ""
@@ -4347,6 +4397,7 @@ $endif
             }
          }
       update_statics("Feed/Add")
+      update_user_statics("Feed/Add", userID)
    end
 
 ##
@@ -4443,6 +4494,7 @@ $endif
                close(f)
                }
             update_statics("Session/Edit")
+            update_user_statics("Session/Edit", slave)
             }
            return
          }
@@ -6860,7 +6912,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.77 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.78 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
