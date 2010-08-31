@@ -104,7 +104,6 @@ class ClientSceneGraph : CVESceneGraph()
       strNodeState ? {
 	 nodeName := tab(find("{"))
 	 move(1)
-
 	 # Populate the list with the node thats going to be updated
 	 if not(member(TupdatedNodes,nodeName)) then
 	    TupdatedNodes[nodeName] := \self.nodesTable[nodeName]
@@ -258,7 +257,7 @@ class ClientSceneGraph : CVESceneGraph()
 	 # Derender the nodes that don't appear in the ToBeRendered set.
 	 #
 	 every node := !TrenderedNodes do {
-	    if not member(TnodesToBeRendered, node.name) then
+	    if not member(TadjList, node.name) then
 	       node.deRender()
 	    }
 
@@ -303,37 +302,20 @@ procedure CheckForUpdates()
 end
 
 procedure ApplyUpdates()
-   local rad, saveDatPath, breakpoint, saveDatFileName, saveDatFileData, tmp,
-         tmpRead, boolIncluded
+   local rad, saveDatFile, breakPoint, saveDatFileName, saveDatFileData
    rad := session.Read()
    while rad ~=== "BREAK" do {
       if rad === "" then rad := session.Read()
       else
       {
-         saveDatPath := DAT || PS || "SavedDats"
-         if not stat(saveDatPath) then
-            if not mkdir(saveDatPath) then
-            {
-               write("unable to save rooms to ", saveDatPath)
-               fail
-            }
          breakPoint := find('\t', rad)
          if /breakPoint | /rad then break
          saveDatFileName := rad[1:breakPoint]
          saveDatFileData := rad[breakPoint+1:0]
          saveDatFileData := map(saveDatFileData, '@', '\n')
-         saveDatFile := open(saveDatPath || PS || saveDatFileName, 'w')
+         saveDatFile := open(saveDatFileName, 'w')
          write(saveDatFile, saveDatFileData)
          close(saveDatFile)
-         if tmp := open(DAT || PS || "model.dat", "r") then
-            while tmpRead := read(tmp) do
-               if find(saveDatFileName, tmpRead) then
-                  boolIncluded := "yes"
-         close(tmp)
-         if tmp := open(DAT || PS || "model.dat", "wa") & boolIncluded ~=== "yes" then
-            write(tmp, "include SavedDats" || PS || saveDatFileName || '\n')
-         else write("didn't write model.dat")
-         close(tmp)
          rad := session.Read()
       }
    }
