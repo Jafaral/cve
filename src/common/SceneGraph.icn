@@ -317,7 +317,7 @@ class CVESceneGraph(
 
 
    method constructDynamicEdgeData()
-      local doorPath, fin, fout, t := table(), s, edgeName, doorFileName
+      local doorPath, fin, fout, t := table(), s, edgeName, doorFileName, openNumber
 
       if not stat(edgeRPath) then {
 	 mkdir(edgeRPath)
@@ -331,13 +331,15 @@ class CVESceneGraph(
          #
          # dat/edges/edge{x,y,z}.dat
          #
-         every doorFileName := key(self.edgesTable) & (type(edgesTable[doorFileName]) == "Door__state") do {
+         every doorFileName := key(self.edgesTable) do {
             doorPath := self.edgeRPath||PS||doorFileName||".state"
             if not (fin := datopen(doorPath,"r")) then {
                # If file doesn't exist create it with default values
                if fout := datopen(doorPath,"w") then {
+                  if type(edgesTable[doorFileName]) == "Door__state" then openNumber := 0.0
+                  else openNumber := 1.0
                   write(doorFileName," created")
-                  write(fout,"edge {\nname ",doorFileName,"\nopenness 0.0\n",
+                  write(fout,"edge {\nname ",doorFileName,"\nopenness ", openNumber, "\n",
                         "delta 0.0\ndirection 1.00\n}")
                   close(fout)
 
@@ -468,6 +470,7 @@ class CVESceneGraph(
       # Clear the DFS traversal marks made by getAdjacencyList()
       #
       clearVisited()
+
       getAdjacency(currNodeName,TadjList,maxlevel,initlevel)
       clearVisited()
    end
@@ -531,7 +534,6 @@ class CVESceneGraph(
 	       if nextNode := nodeEdge.other(currNode) then {
 		  if nextNode.isVisited = 0 then
 		     TadjList[edgeName] := nextNode # put it in adjacency list
-
 		  #
 		  # Recursive call
 		  #
