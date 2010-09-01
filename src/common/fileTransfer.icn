@@ -38,8 +38,8 @@ class fileTransfer(commander, log, xm_ports, connection)
    end
 
    #
-   # ackonTransfer: this method is executed when either the client
-   #                or the server has requested a file and the necessary
+   # ackonTransfer: this method is executed when the client has requested
+   #                to send a file and the necessary
    #                checks for existence of that file have been performed
    #                in which case the participating party acks by issuing
    #                a transfer command
@@ -95,6 +95,27 @@ class fileTransfer(commander, log, xm_ports, connection)
    end
 
    #
+   # listenOn(): open up a listener on the given port and
+   #             read a predetermined amount of data.
+   #
+   method listenAndWrite( port, data )
+      local listen, ready_when, ready_now, destcont
+      
+      log.logit("listenOn(): opening listener and sending data")
+      listen := open(":" || port, "nl") |
+	 stop("Open failed for file transfer: ", sys_errstr(&errno))
+
+      ready_when := select( listen )
+      every ready_now := !ready_when do
+         writes(ready_now, data)
+      close(ready_now)
+
+      # port not needed any more so release it.
+      # this might have to get threaded at one point
+      xm_ports.releasePort( port )
+   end
+
+   #
    # connectTo: open up a TCP connection to ip and port and 
    #            prepare for file transfer. return the connID
    #
@@ -109,10 +130,11 @@ class fileTransfer(commander, log, xm_ports, connection)
       close(conn)
    end
 
-   # receiveTransfer(): complete a file trasnfer
+   #
+   # receiveTransfer(): complete a file transfer
    #
    method receiveFile( args )
-      local parsed_result, packet, tolisten, filename, filesize,sname
+      local parsed_result, packet, tolisten, filename, filesize, sname
             
       log.logit("handleFileTransfer(): trying to download, " || args )
       if parsed_result := commander.SplitArgs( args ) then {
@@ -120,17 +142,28 @@ class fileTransfer(commander, log, xm_ports, connection)
          filesize := parsed_result[2]
          sname := parsed_result[3]
                     
-         # fix this getIP needs an argument
-         if tolisten :=
-            ackonTransfer( filename, filesize, sname) then {
-               packet := listenOn( tolisten, filesize )
+	 if *parsed_result < 4 then {
+	    # if I am server, I do this protocol.
+
+	    # fix this getIP needs an argument
+	    if tolisten := ackonTransfer( filename, filesize, sname) then {
+	       packet := listenOn( tolisten, filesize )
                if createFile( filename, packet ) then
 		  log.logit("receiveFile(): file " || filename ||
 			    " received successfully")
-            }
+	       }
+	    }
+	 else {
+	    #if I am client, I need to go ahead and connect and read()
+	    receiveFrom := connectTo(parsed_result[3], parsed_result[4])
+	    packet := reads(receiveFrom, filesize)
+	    if *packet ~= filesize then
+	       write(&errout, "warning, ", image(filename), " size ", *packet, " does not match ", filesize)
+	    close(receiveFrom)
+	    createFile(filename, packet)
+	    }
          return         
-         }
-
+	 }
       connection.Write( "\\failure syntax error in transfer command" )
       fail
    end
@@ -156,17 +189,34 @@ class fileTransfer(commander, log, xm_ports, connection)
    #
    # sendTransfer: issues a \transfer filename filesize
    #
-   method sendTransfer( filename,srv)
+   method sendTransfer( filename, srv)
       local filesize
                        
+      if type(variable("server")) == ("Server"|"Server__state") then {
+
+         port := xm_ports.getNextPort()
+
          if filesize := fileExists(filename) then {
-         log.logit("sendTransfer(): the size of " || filename ||
-		   " is " || filesize || " bytes.")
-         connection.Write("\\transfer " || filename || " "||filesize||" "||srv)
-         return
-         }
-      connection.Write("\\failure file doesn't exist. aborting transfer")
-      log.logit("sendTransfer(): file " || filename || " is missing!")
+	    log.logit("sendTransfer(): the size of " || filename ||
+		      " is " || filesize || " bytes.")
+	    connection.Write("\\transfer " || filename || " "||filesize||" "||srv)
+	    data := loadFile(filename, filesize)
+	    listenAndWrite(port, data)
+	    return
+	    }
+	 log.logit("sendTransfer(): file " || filename || " is missing!")
+	 }
+      else {
+
+         if filesize := fileExists(filename) then {
+	    log.logit("sendTransfer(): the size of " || filename ||
+		      " is " || filesize || " bytes.")
+	    connection.Write("\\transfer " || filename || " "||filesize||" "||srv)
+	    return
+	    }
+	 connection.Write("\\failure file doesn't exist. aborting transfer")
+	 log.logit("sendTransfer(): file " || filename || " is missing!")
+	 }
       fail
    end
 
