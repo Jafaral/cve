@@ -318,16 +318,16 @@ class Server(listen_UDP_sock,
          #
 	 if \(message := get_all_projects()) then{
 	    message:= "PROJECTS " || message
-	    sendtoMany(driver.user.name, message,
-	    "inform", 1)
+         sendtoMany(driver.user.name, message,
+         "inform", 1)
             }
          #
          # Tell the user about his own projects list
          #
-	 if \(message := get_my_projects(driver.user.name)) then{
-	    message:= "MYPROJECTS " || message
-	    #sendtoMany(driver.user.name, message,
-	    #"inform", 1)
+         if \(message := get_my_projects(driver.user.name)) then{
+            message:= "MYPROJECTS " || message
+            #sendtoMany(driver.user.name, message,
+            #"inform", 1)
 	    sendtoOne(driver.user.name, message,
 	    "inform", driver.user.name)
             }
@@ -662,6 +662,7 @@ class Server(listen_UDP_sock,
                   if parsed[2] < checkTime then 
                   {
                      matched := 0
+#Pretty sure I can use the member function to make this more elegant
                      every checking := !listUpdateFiles do if checkFile === checking then matched := 1
                      if matched = 0 then put(listUpdateFiles, checkFile)
                   }
@@ -669,9 +670,9 @@ class Server(listen_UDP_sock,
                close(serverUpdateFile)
                every checkFile := !listUpdateFiles do
                {
-                  saveDatPath := DAT || PS || "SavedDats" || PS || checkFile
-                  if not stat(saveDatPath) then break
-                  serverUpdateFile := open(saveDatPath, 'r')
+                  saveDatPath := checkFile
+                  if not stat(checkFile) then break
+                  serverUpdateFile := open(checkFile, 'r')
                   fileData := checkFile || "\t"
                   while readingData := read(serverUpdateFile) do 
                      fileData ||:= readingData || "@"
@@ -680,43 +681,102 @@ class Server(listen_UDP_sock,
                }
                sendtoOne(username, "BREAK", "createDatFile", username)
             }
-            "saveroom":
+            "saveroom": #might need to add a send to many to keep online users up to date with saves...
             {
-               saveDatPath := DAT || PS || "SavedDats"
-               if not stat(saveDatPath) then 
-                  if not mkdir(saveDatPath) then
-                  {
-                     write("Unable to save rooms to ", saveDatPath)
-                     fail
+               trt := dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]] 
+               if \trt then  
+               {
+                  if CheckIncludes(parsed[2], DAT || PS || "roomdat" || PS || "roomlist.dat") then {
+                     fone := open(DAT || PS || "roomdat" || PS || "roomlist.dat", "wa")
+                     write(fone, "include roomdat" || PS || trt.name || ".dat")
+                     close(fone)
+                     fone := open(DAT || PS || "ServerUpdate.tim", "wa")  
+                     write(fone, &now || '\t' || DAT || PS || "roomdat" || PS || "roomlist.dat")
                   }
-               newDat := "Room { \n"
-               newDat ||:= "name " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].name || "\n"
-               newDat ||:= "x " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].x || "\n"
-               newDat ||:= "y " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].y || "\n"
-               newDat ||:= "z " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].z || "\n"
-               newDat ||:= "w " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].w || "\n"
-               newDat ||:= "h " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].h || "\n"
-               newDat ||:= "l " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].l || "\n"
-               newDat ||:= "texture " || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].walls[1].texture || "\n"
-               newDat ||:= "}\n"
-               tmpNameFile := saveDatPath || PS || dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]].name || ".dat"
-               if tmp := open(tmpNameFile, "w") then
-                  write(tmp, newDat)
-               else write("didn't write newDat")
-               close(tmp)
-               includeFileName := "include SavedDats/" || parsed[2] || ".dat"
-               if tmp := open(DAT || PS || "model.dat", "r") then
-                  while tmpRead := read(tmp) do
-                     if find(includeFileName, tmpRead) then
-                        boolIncluded := "yes"
-               close(tmp)
-               if tmp := open(DAT || PS || "model.dat", "wa") & boolIncluded ~=== "yes" then
-                  write(tmp, includeFileName || "\n")
-               else write("didn't write ", parsed[2], " to model.dat")
-               close(tmp)
-               if tmp := open(DAT || PS || "ServerUpdate.tim", "wa") then
-                  write(tmp, &now || '\t' || parsed[2] || ".dat")
-               close(tmp)
+                  ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "w")
+                  write(ftwo, "Room {")
+                  write(ftwo, "\tname  ", trt.name)
+                  write(ftwo, "\tx ", trt.x) 
+                  write(ftwo, "\ty ", trt.y) 
+                  write(ftwo, "\tz ", trt.z) 
+                  write(ftwo, "\tw ", trt.w) 
+                  write(ftwo, "\th ", trt.h) 
+                  write(ftwo, "\tl ", trt.l) 
+                  write(ftwo, "\ttexture ", trt.walls[1].texture)
+                  every tempWall := !trt.walls do {
+                     if find("Tiled", type(tempWall)) then {
+                        if (tempWall.plane = 1) & (tempWall.coords[1] = trt.x) then write(ftwo, "\tleft_wall_tiled [")
+                        if (tempWall.plane = 1) & (tempWall.coords[1] ~= trt.x) then write(ftwo, "\tright_wall_tiled [")
+                        if (tempWall.plane = 3) & (tempWall.coords[3] = trt.z) then write(ftwo, "\tback_wall_tiled [")
+                        if (tempWall.plane = 3) & (tempWall.coords[3] ~= trt.z) then write(ftwo, "\tfront_wall_tiled [")
+                        every tempWallz := !tempWall.walls do {
+                           write(ftwo, "\t\tWall {")
+                           write(ftwo, "\t\t\ttexture ", tempWallz.texture)
+                           write(ftwo, "\t\t\tcoords [")
+                           write(ftwo, "\t\t\t\t", tempWallz.coords[1], ", ", tempWallz.coords[2], ", ", tempWallz.coords[3], ",")
+                           write(ftwo, "\t\t\t\t", tempWallz.coords[4], ", ", tempWallz.coords[5], ", ", tempWallz.coords[6], ",")
+                           write(ftwo, "\t\t\t\t", tempWallz.coords[7], ", ", tempWallz.coords[8], ", ", tempWallz.coords[9], ",")
+                           write(ftwo, "\t\t\t\t", tempWallz.coords[10], ", ", tempWallz.coords[11], ", ", tempWallz.coords[12])
+                           write(ftwo, "\t\t\t]")
+                           write(ftwo, "\t\t}")
+                        }
+                        write(ftwo, "\t]")
+                     }
+                  }
+                  if find("Tiled", type(trt.floor)) then {
+                     write(ftwo, "\tfloor_tiled [")
+                     every tempWall := !trt.floor.walls do {
+                        write(ftwo, "\t\tWall {")
+                        write(ftwo, "\t\t\ttexture ", tempWall.texture)
+                        write(ftwo, "\t\t\tcoords [")
+                        write(ftwo, "\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
+                        write(ftwo, "\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
+                        write(ftwo, "\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
+                        write(ftwo, "\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
+                        write(ftwo, "\t\t\t]")
+                        write(ftwo, "\t\t}")
+                     }
+                     write(ftwo, "\t]")
+                  }
+                  else write(ftwo, "\tfloor Wall { texture ", trt.floor.texture, " }")
+                  if find("Tiled", type(trt.ceiling)) then {
+                     write(ftwo, "\tceiling_tiled [")
+                     every tempWall := !trt.ceiling.walls do {
+                        write(ftwo, "\t\tWall {")
+                        write(ftwo, "\t\t\ttexture ", tempWall.texture)
+                        write(ftwo, "\t\t\tcoords [")
+                        write(ftwo, "\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
+                        write(ftwo, "\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
+                        write(ftwo, "\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
+                        write(ftwo, "\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
+                        write(ftwo, "\t\t\t]")
+                        write(ftwo, "\t\t}")
+                     }
+                     write(ftwo, "\t]")
+                  }
+                  else write(ftwo, "\tceiling Wall { texture ", trt.ceiling.texture, " }")
+                  write(ftwo, "\tobstacles [")
+                  every tot := !trt.obstacles do {
+                     ConvertTwo(tot, ftwo)
+                  }
+                  write(ftwo, "\t]")
+                  write(ftwo, "\tdecorations [")
+                  every tot := !trt.decorations do {
+                     ConvertTwo(tot, ftwo)
+                  }
+                  write(ftwo, "\t]")
+                  write(ftwo, "\ttools [")
+                  every tot := !trt.tools do {
+                     ConvertTwo(tot, ftwo)
+                  }
+                  write(ftwo, "\t]")
+                  write(ftwo, "}")
+                  close(ftwo)
+                  if fone := open(DAT || PS || "ServerUpdate.tim", "wa") then {
+                     write(fone, &now || '\t' || DAT || PS || "roomdat" || PS || parsed[2] || ".dat")
+                     close(fone)
+                  }
+               }
             }
  
 # towards minigames as special collaborative sessions
@@ -772,7 +832,7 @@ class Server(listen_UDP_sock,
                      close(f)
                      }
                   }
-               }
+	       }
             "addFeed" :{
                buffer ? {
                   command := tab(find(" "))
@@ -1051,6 +1111,7 @@ class Server(listen_UDP_sock,
                  fail
                  }
                close(f)
+
                update_statics("Group/Add")
                update_user_statics("Group/Add", sigOwner)
                sendtoMany(sigOwner, sigName||" "||sigOwner, "makesig", 0)
@@ -1092,6 +1153,7 @@ class Server(listen_UDP_sock,
                sigName := params[3]
 
                sigOwner := getOwner(sigName, "sig")
+
                if /isOwner(new_member, sigName, "sig") then {
                   if /isMember(sigName, new_member, "sig") then {
                      if getPermission(sigName, "sig") === "Friends" then {
@@ -1219,7 +1281,6 @@ class Server(listen_UDP_sock,
                recipient := params[3]
                sender := params[4]
                snode := params[5]
-               
                every i:= 6 to *params do
                   msg ||:= params[i]
                setMsg(sock, sType, recipient, sender, snode, msg)
@@ -1458,6 +1519,7 @@ class Server(listen_UDP_sock,
                update_statics("Profile/Update")
                update_user_statics("Profile/Update", userID)
                }
+
             "getAccountSettings" : {
                params := Cmds.SplitArgs(buffer)
                userID := params[2]
@@ -1840,6 +1902,7 @@ class Server(listen_UDP_sock,
                   sendtoOne(hostuser, "Only the project owner, "||projOwner||
                             ", can delete files", "tell", hostuser)
                }
+
             "readytoCommit"       : {
                currentlyworkingrecords := ""
                previuoslychangedrecords := ""
@@ -3013,6 +3076,7 @@ class Server(listen_UDP_sock,
    method handle_session_activity(userID, fileName)
       local f, lst := [], sUser, startTime, endTime,
             sOwner, action, t_spent, l, fName
+
       #
       # Code to update the "activities.log"
       #
@@ -3041,7 +3105,6 @@ class Server(listen_UDP_sock,
             }
          close(f)
          }
-
       if f := open(SESSION_GLOBALPATH||PS||
          "activities.log", "w") then {
          every write(f, !lst)
@@ -3075,12 +3138,12 @@ class Server(listen_UDP_sock,
             put(lst, l)
             }
          }
-
       if f := open(SESSION_GLOBALPATH||PS||
          fileName||"_activity_summary.log", "w") then {
          every write(f, !lst)
          close(f)
          }
+     
    end
    #
    #
@@ -3277,9 +3340,9 @@ class Server(listen_UDP_sock,
       update_statics("File/Open")
       update_user_statics("Project/Access", userID)
       update_user_statics("File/Open", userID)
-
       sendtoOne(userID, fbuffer, "projfileOpen", userID)
    end
+
    #
    # This method updates the statics log file
    #
@@ -3337,6 +3400,7 @@ class Server(listen_UDP_sock,
    #
    #
    #
+
    method get_all_projects()
       local fname, lst := [], r, f := "", allprojectslst, projName, d
       allprojectslst := ""
@@ -3381,7 +3445,7 @@ class Server(listen_UDP_sock,
             }
          }
       trim(myprojectslst, " ", 0)
- 
+
       return myprojectslst
    end
 
@@ -3398,10 +3462,10 @@ class Server(listen_UDP_sock,
             #move(1)
             flbl := tab(0)
             }
+
          orig_feed_lbl := feed_lbl
          fpriority := get_feed_priority(user1, user2)
          feed_lbl := user1||" "||fpriority||" "||flbl[1:-4]
-         
          allfeedslst ||:=  feed_lbl|| "{"
 
          if log1 := open(NEWSFEED_GLOBALPATH||PS||orig_feed_lbl,"r") then {
@@ -3514,7 +3578,6 @@ class Server(listen_UDP_sock,
    #
    method join_request(sock_from, new_member, objName, objOwner, objType)
       local rec_obj, client, sock_to, pinvType, msg, cmd, pinv
-
       rec_obj := (getUser(objOwner))
       client := Tsocket_drivers[sock_from].user.name
       sock_to := Tuser_sock[rec_obj]
@@ -3550,7 +3613,6 @@ class Server(listen_UDP_sock,
 
    method isMember(objName, userID, objType)
       local log1, u, ismember := &null
-
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "members.log", "r") then {
@@ -3567,7 +3629,6 @@ class Server(listen_UDP_sock,
             close(log1)
             }
          }
-
       return ismember
    end
 
@@ -3628,7 +3689,6 @@ class Server(listen_UDP_sock,
    #
    method isOwner(userID, objName, objType)
       local log1, u, isowner := &null
-
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "owner.log", "r") then {
@@ -3645,7 +3705,6 @@ class Server(listen_UDP_sock,
             close(log1)
             }
          }
-
       return isowner
    end
 
@@ -3807,7 +3866,7 @@ class Server(listen_UDP_sock,
          total_spent := 0
          if projName ~== "appropriate_partner.log" then {
          if projName ~== "rooms_info.log" then {
- 
+
          if \isMember(projName, userID, "project") |
             \isOwner(userID, projName, "project") |
             \getPermission(projName, "project") === "Public" then {
@@ -6936,7 +6995,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.80 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.81 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -7048,4 +7107,128 @@ end
 
 procedure datfile(fn)
    return fn
+end
+
+procedure CheckIncludes(name, location)
+   local filename, readline
+   filename := open(location, "r")
+   while readline := read(filename) do {
+      if find(name, readline) then {
+         close(filename)
+         return
+     }
+  }
+   close(filename)
+   fail
+end
+
+procedure ConvertTwo(tot, ftwo)
+   local tempWall
+   if find("Box", type(tot)) then {
+      write(ftwo, "\t\tBox {")
+      every tempWall := !tot.walls do {
+         write(ftwo, "\t\t\tWall {")
+         if \tempWall.texture then write(ftwo, "\t\t\t\ttexture ", tempWall.texture)
+         write(ftwo, "\t\t\t\tcoords [")
+         write(ftwo, "\t\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
+         write(ftwo, "\t\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
+         write(ftwo, "\t\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
+         write(ftwo, "\t\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
+         write(ftwo, "\t\t\t\t]")
+         write(ftwo, "\t\t\t}")
+     }
+      write(ftwo, "\t\t}")
+  }
+   if find("Wall", type(tot)) then {
+      write(ftwo, "\t\tWall {")
+      write(ftwo, "\t\t\ttexture ", tot.texture)
+      write(ftwo, "\t\t\tcoords [")
+      write(ftwo, "\t\t\t\t", tot.coords[1], ", ", tot.coords[2], ", ", tot.coords[3], ",")
+      write(ftwo, "\t\t\t\t", tot.coords[4], ", ", tot.coords[5], ", ", tot.coords[6], ",")
+      write(ftwo, "\t\t\t\t", tot.coords[7], ", ", tot.coords[8], ", ", tot.coords[9], ",")
+      write(ftwo, "\t\t\t\t", tot.coords[10], ", ", tot.coords[11], ", ", tot.coords[12])
+      write(ftwo, "\t\t\t]")
+      write(ftwo, "\t\t}")
+  }
+   if find("WhiteBoard", type(tot)) then {
+   }
+   if find("Windowblinds", type(tot)) then {
+      write(ftwo, "\t\tWindowblinds {")
+      write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
+      write(ftwo, "\t\t\tangle ", tot.angle)
+      write(ftwo, "\t\t\tcrod ", tot.color_rod)
+      write(ftwo, "\t\t\tcblinds ", tot.color_blinds)
+      write(ftwo, "\t\t\theight ", tot.height)
+      write(ftwo, "\t\t\twidth ", tot.width)
+      write(ftwo, "\t\t}")           
+  }
+   if find("Chair", type(tot)) then {
+      write(ftwo, "\t\tChair {")
+      write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
+      write(ftwo, "\t\t\tposition ", tot.position_cube)
+      write(ftwo, "\t\t\tcolor ", tot.color)
+      write(ftwo, "\t\t\ttype ", tot.type)
+      write(ftwo, "\t\t\tmovable ", tot.movable)
+      write(ftwo, "\t\t}")
+  }
+   if find("Table", type(tot)) then {
+      write(ftwo, "\t\tTable {")
+      write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
+      write(ftwo, "\t\t\tposition ", tot.angle)
+      write(ftwo, "\t\t\tcolor ", tot.color)
+      write(ftwo, "\t\t\ttype ", tot.type)
+      write(ftwo, "\t\t}")
+  }
+   if find("Pen", type(tot)) then {
+      write(ftwo, "\t\tPen {")
+      write(ftwo, "\t\t\tId ", tot.Id)
+      write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
+      write(ftwo, "\t\t\tcolor ", tot.color)
+      write(ftwo, "\t\t\tAngle ", tot.origYangle)
+      write(ftwo, "\t\t}")
+  }
+   if find("Book", type(tot)) then {
+      write(ftwo, "\t\tBook {")
+      write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
+      write(ftwo, "\t\t\tcolor ", tot.color)
+      write(ftwo, "\t\t\tAngle ", tot.type)
+      write(ftwo, "\t\t}")
+  }
+   if find("Computer", type(tot)) then {
+      write(ftwo, "\t\tComputer {")
+      write(ftwo, "\t\t\tcoords_mntr [", tot.x_mntr, ", ", tot.y_mntr, ", ", tot.z_mntr, "]")
+      write(ftwo, "\t\t\tcoords_cpu [", tot.x_cpu, ", ", tot.y_cpu, ", ", tot.z_cpu, "]")
+      write(ftwo, "\t\t\tcoords_kb [", tot.x_kb, ", ", tot.y_kb, ", ", tot.z_kb, "]")
+      write(ftwo, "\t\t\tcolor ", tot.color)
+      write(ftwo, "\t\t\tangle ", tot.angle)
+      write(ftwo, "\t\t}")           
+  }
+   if find("Printer", type(tot)) then {
+      write(ftwo, "\t\tPrinter {")
+      write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
+      write(ftwo, "\t\t\tangle ", tot.angle)
+      write(ftwo, "\t\t\tcolor ", tot.color)
+      write(ftwo, "\t\t}")
+  }
+   if find("Ramp", type(tot)) then {
+      write(ftwo, "\t\tRamp {")
+      write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
+      write(ftwo, "\t\t\tcolor ", tot.color_ramp)
+      write(ftwo, "\t\t\ttexture ", tot.color_ramp)
+      write(ftwo, "\t\t\ttexture ", tot.toptexture)
+      write(ftwo, "\t\t\ttype ", tot.type)
+      write(ftwo, "\t\t\twidth ", tot.width)
+      write(ftwo, "\t\t\theight ", tot.height)
+      write(ftwo, "\t\t\tlength ", tot.length)
+      write(ftwo, "\t\t\tnumsteps ", tot.numsteps)
+      write(ftwo, "\t\t}")           
+  }
+   if find("Object3D", type(tot)) then {
+      write(ftwo, "\t\tObject3D {")
+      write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
+      write(ftwo, "\t\t\tposition ", tot.angle)
+      write(ftwo, "\t\t\tscale [", tot.scalex, ", ", tot.scaley, ", ", tot.scalez, "]")
+      write(ftwo, "\t\t\tmodel3d ", tot.model3d_filename)
+      write(ftwo, "\t\t}")
+  }
 end
