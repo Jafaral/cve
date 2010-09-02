@@ -1242,6 +1242,13 @@ class Server(listen_UDP_sock,
                         }
                      set_Member_Color(objName, new_member, "red")
                      }
+                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                     "updaters.log","a") then {
+                             #filename updater count_updates
+                     write(f, fileName||" "||userID||" "||0)
+                     close(f)
+                     }
+                  
                   update_statics("Project/Join")
                   update_user_statics("Project/Join", new_member)
                   update_user_statics("Project/Join", objOwner)
@@ -1874,6 +1881,18 @@ class Server(listen_UDP_sock,
                      #write(f, 0||":"||userID)
                      close(f)
                      }
+                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                     "creators.log","w") then {
+                     write(f, fileName||" "||userID)
+                     close(f)
+                     }
+                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+                     "updaters.log","w") then {
+                             #filename updater count_updates
+                     write(f, fileName||" "||userID||" "||1)
+                     close(f)
+                     }
+
                   update_statics("Project/Add")
                   update_user_statics("Project/Add", userID)
                   sendtoMany(userID, projName||" "||fileName, "projfileAdd",
@@ -2097,7 +2116,7 @@ class Server(listen_UDP_sock,
                #
                ma_member := proj_most_active_member(projName, fileName, userID)
                add_expert_record(ma_member, fileName)
-
+               update_fileupdates_statics(projName, fileName, userID)
                }
            "checkdiff"       : {
                file_contents := []
@@ -3398,9 +3417,38 @@ class Server(listen_UDP_sock,
          }
    end
    #
+   # This method updates each file's updates count
+   #
+   method update_fileupdates_statics(pname, fname, userID)
+      local f, l, f_name, u_id, count, lst := []
+      if f := open(PROJECT_GLOBALPATH||PS||pname||PS||
+         "updaters.log", "r") then {
+         while l := read(f) do {
+            put(lst, l)
+            }
+         close(f)
+         }
+      if f := open(PROJECT_GLOBALPATH||PS||pname||PS||
+         "updaters.log", "w") then {
+         every l := !lst do {
+            if find(fname||" "||userID, l) then {
+               l ? {
+                  f_name := tab(find(" "))
+                  move(1)
+                  u_id := tab(find(" "))
+                  move(1)
+                  count := integer(tab(0))
+                  }
+               l := f_name||" "||u_id||" "||(count+1)
+               }
+            write(f, l)
+            }
+         close(f)
+         }
+   end
    #
    #
-
+   #
    method get_all_projects()
       local fname, lst := [], r, f := "", allprojectslst, projName, d
       allprojectslst := ""
@@ -6995,7 +7043,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.81 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.82 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
