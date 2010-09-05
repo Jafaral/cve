@@ -217,6 +217,12 @@ class Server(listen_UDP_sock,
 		  close(fd)
 		  }
                }
+
+            if not stat("dat"||PS||"partner_statics.log") then {
+	       if fd := open("dat"||PS||"partner_statics.log", "w") then
+		  write(fd, "P:Project Partner ~ G:Group Partner")
+		  close(fd)
+               }
             }
 
           addUser(driver, user_id)
@@ -612,6 +618,7 @@ class Server(listen_UDP_sock,
             "WEBopen" :{ Url_Send(sock, buffer) }
             "createroom": 
             {
+write("createroom ......................... ")
                roomStats := []
                tmpWord := ""
                every tmpLetter := !parsed[2] do 
@@ -1091,6 +1098,10 @@ class Server(listen_UDP_sock,
                   }
                update_statics("Friend/Add")
                update_user_statics("Friend/Add", userID)
+               if \isPartner (newfriend, userID, "project") then
+                  update_partner_statics("Friend", "P", "Join")
+               if \isPartner (newfriend, userID, "sig") then
+                  update_partner_statics("Friend", "G", "Join")
                }
             "makesig"        : { #create special interest group
                params := Cmds.SplitArgs(buffer)
@@ -1223,6 +1234,10 @@ class Server(listen_UDP_sock,
                   update_statics("Group/Join")
                   update_user_statics("Group/Join", new_member)
                   update_user_statics("Group/Join", objOwner)
+                  if \isPartner (new_member, objOwner, "sig") then
+                     update_partner_statics(objName, "G", "Join")
+                  if \isPartner (new_member, objOwner, "project") then
+                     update_partner_statics(objName, "P", "Join")
                   sendtoMany(objOwner, buffer, "sciAdduser", 0)
                   }
                else if objType === "project" then {
@@ -1242,16 +1257,14 @@ class Server(listen_UDP_sock,
                         }
                      set_Member_Color(objName, new_member, "red")
                      }
-                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                     "updaters.log","a") then {
-                             #filename updater count_updates
-                     write(f, fileName||" "||userID||" "||0)
-                     close(f)
-                     }
                   
                   update_statics("Project/Join")
                   update_user_statics("Project/Join", new_member)
                   update_user_statics("Project/Join", objOwner)
+                  if \isPartner (new_member, objOwner, "project") then
+                     update_partner_statics(objName, "P", "Join")
+                  if \isPartner (new_member, objOwner, "sig") then
+                     update_partner_statics(objName, "G", "Join")
                   }
                }
             "userRemove"        : { #Remove a user
@@ -1453,6 +1466,10 @@ class Server(listen_UDP_sock,
                   }
                update_statics("Profile/View")
                update_user_statics("Profile/View", userID)
+               if \isPartner (profile_id, userID, "project") then
+                  update_partner_statics("Profile", "P", "View")
+               if \isPartner (profile_id, userID, "sig") then
+                  update_partner_statics("Profile", "G", "View")
                }
             "memberProjectsList" : {
                params := Cmds.SplitArgs(buffer)
@@ -3285,6 +3302,10 @@ class Server(listen_UDP_sock,
                     else if event_type == 4 then{ #compiler
                         update_statics("Session/Debug")
                         update_user_statics("Session/Debug", sock_from)
+                        if \isPartner (sock_to, sock_from, "project") then
+                           update_partner_statics(table_index, "P", "Debug")
+                        if \isPartner (sock_to, sock_from, "sig") then
+                           update_partner_statics(table_index, "G", "Debug")
                         sendtoOne(sock_to, table_index ||" "||compile_msg,"CETLCompile", sock_from)
                       }
                     else if event_type == 5 then{ #resize
@@ -3442,6 +3463,41 @@ class Server(listen_UDP_sock,
                l := f_name||" "||u_id||" "||(count+1)
                }
             write(f, l)
+            }
+         close(f)
+         }
+   end
+   #
+   # This method updates partners' interactions statics
+   #
+   method update_partner_statics(objName, objType, etype)
+      local f, l, f_name, u_id, count, lst := [], rec_found := 0
+      if f := open("dat"||PS||"partner_statics.log", "r") then {
+         while l := read(f) do {
+            put(lst, l)
+            }
+         close(f)
+         }
+      if f := open("dat"||PS||"partner_statics.log", "w") then {
+         every l := !lst do {
+            if find(objName||" "||objType||" "||etype, l) then {
+               l ? {
+                  objName := tab(find(" "))
+                  move(1)
+                  objType := tab(find(" "))
+                  move(1)
+                  event_type := tab(find(" "))
+                  move(1)
+                  count := integer(tab(0))
+                  }
+               l := objName ||" "||objType ||" "||event_type ||" "||(count+1)
+               rec_found := 1
+               }
+            write(f, l)
+            }
+         if rec_found == 0 then {
+            count := 0
+            write(f, objName ||" "||objType ||" "||etype ||" "||(count+1))
             }
          close(f)
          }
@@ -4626,6 +4682,10 @@ $endif
                }
             update_statics("Session/Edit")
             update_user_statics("Session/Edit", slave)
+            if \isPartner (client, slave, "project") then
+               update_partner_statics(file_name, "P", "Edit")
+            if \isPartner (client, slave, "sif") then
+               update_partner_statics(file_name, "G", "Edit")
             }
            return
          }
@@ -7043,7 +7103,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.82 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.83 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
