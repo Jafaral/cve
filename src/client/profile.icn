@@ -803,7 +803,7 @@ class Profile(
    method plot_progress_figure(proj_time_tbl, proj_total_time_tbl, 
       proj_color_tbl, userID)
       local xscale := 0.0, yscale := 0.0, maxi, t_spent, p, k,
-         pname, total_time
+         pname, total_time, cwidth, maxlength
 
       EraseArea(profile_win2d)
       profile_win2d := profile_subwin2d.cwin
@@ -813,6 +813,13 @@ class Profile(
       CenterString(profile_win2d, 105, 20, "in all ["||*proj_time_tbl||"] projects.")
       CenterString(profile_win2d, 105, 35, "--------------------")
 
+      maxlength := 0  #stores the max length of the file names
+      every p := key(proj_time_tbl) do {
+         if *p > maxlength then maxlength := *p
+         }
+      # maxlength * char_width
+      drawing_shift := maxlength * WAttrib("fwidth") + 2
+
       every pname := key(proj_total_time_tbl) do {
       if proj_total_time_tbl[pname] > 0 then {   
          xscale := (200.0/(*proj_total_time_tbl))
@@ -820,7 +827,6 @@ class Profile(
 
          k := 1
          every p := key(proj_time_tbl) do {
-            WAttrib(profile_win2d, "fg="||proj_color_tbl[p])
             #percentage time spent
             if proj_total_time_tbl[p] > 0 then
                t_spent := round(((proj_time_tbl[p] * 1.0) / (proj_total_time_tbl[p] * 1.0)) * 100.0)
@@ -831,12 +837,14 @@ class Profile(
             # Draws the project name 
             #CenterString(profile_win2d, ((k-1)*xscale)+24, 120, p)
 
-            FillRectangle(profile_win2d, 60, 160-(k*(xscale/2)+15), yscale*t_spent, xscale/2)
             WAttrib(profile_win2d, "fg=black")
             DrawString(profile_win2d, 1, 160-(k*(xscale/2)-(xscale/4)+15), p)
+            WAttrib(profile_win2d, "fg="||proj_color_tbl[p])
+            FillRectangle(profile_win2d, drawing_shift, 
+               160-(k*(xscale/2)+15)-3, yscale*t_spent, xscale/2)
             WAttrib(profile_win2d, "fg=blue")
-            DrawString(profile_win2d, (yscale*t_spent)+60, 160-(k*(xscale/2)-(xscale/4)+15), t_spent ||"%")
-
+            DrawString(profile_win2d, (yscale*t_spent)+ drawing_shift, 
+               160-(k*(xscale/2)-(xscale/4)+15), t_spent ||"%")
             k +:= 1
             }
          }

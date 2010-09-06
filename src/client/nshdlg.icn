@@ -1286,6 +1286,15 @@ write_to_chat_win(post_line)
          activity_tab_setup()
 	 resize_3DView()
 	 }
+      else if find(".cpp"|".java"|".icn"|"Untitled", 
+         (VCSC_tab.get_which_one()).label) then {
+	 winflag := 0
+         if \ici_profile.profile_subwin2d then
+            ici_profile.profile_subwin2d.set_size("1", "1")
+         projMenu.set_isShaded()
+         activity_tab_setup()
+	 resize_3DView()
+	 }
       else {
 	 winflag := 1
          if \ici_profile.profile_subwin2d then
@@ -2064,7 +2073,7 @@ $endif
 
   method plot_figure(user_time_tbl, user_color_tbl, projName)
      local xscale := 0.0, yscale := 0.0, total_spent := 0,
-        maxi, t_spent, u, k
+        maxi, t_spent, u, k, maxlength
 
      every u := key(user_time_tbl) do {
         total_spent +:= user_time_tbl[u]
@@ -2089,19 +2098,29 @@ $endif
         CenterString(win2d, 105, 35, "Members are : ["||*user_time_tbl||"]")
         CenterString(win2d, 105, 45, "--------------------")
 
+        maxlength := 0  #stores the max length of the file names
+        every u := key(user_time_tbl) do {
+           if *u > maxlength then maxlength := *u
+           }
+        # maxlength * char_width
+        drawing_shift := maxlength * WAttrib("fwidth") + 2
+
         k := 1
         every u := key(user_time_tbl) do {
-           WAttrib(win2d, "fg="||user_color_tbl[u])
            #percentage time spent
            t_spent := round(((user_time_tbl[u] * 1.0) / (total_spent * 1.0)) * 100.0)
            #FillRectangle(win2d, ((k-1)*xscale)+15, 152-t_spent*yscale, xscale/2, yscale*t_spent)
            #CenterString(win2d, ((k-1)*xscale)+30, 157, u)
            #CenterString(win2d, ((k-1)*xscale)+30, 145-t_spent*yscale, t_spent ||" %")
-           FillRectangle(win2d, 50, 152-(k*(xscale/2)+15), yscale*t_spent, xscale/2)
+
            WAttrib(win2d, "fg=black")
            DrawString(win2d, 1, 157-(k*(xscale/2)-(xscale/4)+15), u)
+           WAttrib(win2d, "fg="||user_color_tbl[u])
+           FillRectangle(win2d, drawing_shift, 152-(k*(xscale/2)+15), 
+              yscale*t_spent, xscale/2)
            WAttrib(win2d, "fg=blue")
-           DrawString(win2d, (yscale*t_spent)+50, 157-(k*(xscale/2)-(xscale/4)+15), t_spent ||"%")
+           DrawString(win2d, (yscale*t_spent)+ drawing_shift, 
+              157-(k*(xscale/2)-(xscale/4)+15), t_spent ||"%")
            k +:= 1
            }
         }
