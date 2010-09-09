@@ -1949,19 +1949,24 @@ $endif
      selected_node := world.nsh_dialog.ide_session_tree.object_get_cursor().get_label()
      selected_node := trim(selected_node, " ", 0)
      selected_node_depth := (world.nsh_dialog.ide_session_tree.object_get_cursor()).depth
-     selected_node ? {
-        str1 := tab(find("("))
-        move(1)
-        str2 := integer(tab(find(")"))) # number of sessions
-        move(1)
-        }
-     if str2 > 0 then {
-        if ev.get_param() = -6 then
-           idesession_popup_menu()
-        else {
-           if selected_node_depth == (2) then
-              session.Write("\\sessionTooltip "||user_me||" "||\selected_node)
+ write("selected node depth: ", image(selected_node_depth))
+     if selected_node_depth == 1 then {
+        selected_node ? {
+           str1 := tab(find("("))
+           move(1)
+           str2 := integer(tab(find(")"))) # number of sessions
+           move(1)
            }
+        #if \str2 = 0 then
+        #   idesession_popup_menu()
+        }
+     if ev.get_param() = -6 then
+        if selected_node_depth == 2 then
+           idesession_popup_menu()
+     else {
+        if selected_node_depth == (2) then
+           session.Write("\\sessionTooltip "||user_me||
+              " "||\selected_node)
         }
   end
 
