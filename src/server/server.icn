@@ -970,7 +970,7 @@ write("createroom ......................... ")
                      sendtoMany(userID, feed_name ||"@@"||reply_lbl||"@@"||
                                         flag, "removeFeed", 0)
                      } #else
-                  update_statics()
+                  update_statics("Feed/Delete")
                   update_user_statics("Feed/Delete", userID)
                   } #if fowner
                }
@@ -1067,6 +1067,8 @@ write("createroom ......................... ")
                   if rec_obj := getUser(newfriend) then
                      sock_to := Tuser_sock[rec_obj]
 
+                  add_notification_record("Friend/Add", userID, newfriend)
+
                   new_pending_invitation(sock, pinv, sock_to)
                   sendtoOne(newfriend, newfriend||" "||userID,"addFriend", userID)
                   }
@@ -1096,6 +1098,7 @@ write("createroom ......................... ")
                   write(f, userID)
                   close(f)
                   }
+               update_notification_record("Friend/Add", userID, newfriend)
                update_statics("Friend/Add")
                update_user_statics("Friend/Add", userID)
                if \isPartner (newfriend, userID, "project") then
@@ -1231,6 +1234,7 @@ write("createroom ......................... ")
                         close(log1)
                         }
                      }
+                  update_notification_record("Group/Join", new_member, objOwner)
                   update_statics("Group/Join")
                   update_user_statics("Group/Join", new_member)
                   update_user_statics("Group/Join", objOwner)
@@ -1257,7 +1261,7 @@ write("createroom ......................... ")
                         }
                      set_Member_Color(objName, new_member, "red")
                      }
-                  
+                  update_notification_record("Project/Join", new_member, objOwner)
                   update_statics("Project/Join")
                   update_user_statics("Project/Join", new_member)
                   update_user_statics("Project/Join", objOwner)
@@ -3099,8 +3103,11 @@ write("createroom ......................... ")
            sock_to := Tuser_sock[rec_obj]
            pinv := pending_invitation(SetUID(client[1]), client, 
               "IDE: Take Turn", 1 , &now, 
-               "User "||user||" is requesting to take turn editing the session")
+              "User "||user||" is requesting to take turn editing the session")
            new_pending_invitation(sock_from, pinv, sock_to)
+
+           add_notification_record("Session/TakeTurn", params[3], params[2])
+
            sendtoOne(recipient, user||" "||index, "CETLLock", client)
            return
         }
@@ -3382,7 +3389,6 @@ write("createroom ......................... ")
       update_user_statics("File/Open", userID)
       sendtoOne(userID, fbuffer, "projfileOpen", userID)
    end
-
    #
    # This method updates the statics log file
    #
@@ -3468,6 +3474,53 @@ write("createroom ......................... ")
          }
    end
    #
+   #
+   #
+   method add_notification_record(nType, uFrom, uTo)
+      local f
+      if f := open("dat"||PS||"notification_response.log", "a") then {
+         write(f, nType||" "||uFrom||" "||uTo||" "||&now||" "||"----")
+         close(f)
+         }
+   end
+   #
+   #
+   #
+   method update_notification_record(nType, uFrom, uTo)
+      local l, f, nT, uF, uT, tStart, tSpent,
+        lst := []
+      if f := open("dat"||PS||
+         "notification_response.log", "r") then {
+         while l := read(f) do {
+            if find(nType||" "||uFrom||" "||uTo, l) |
+               find(nType||" "||uTo||" "||uFrom, l) then {
+               l ? {
+                  nT := tab(find(" "))
+                  move(1)
+                  uF := tab(find(" "))
+                  move(1)
+                  uT := tab(find(" "))
+                  move(1)
+                  tStart := tab(find(" "))
+                  move(1)
+                  tSpent := tab(0)
+                  }
+               if tSpent === "----" then {
+                  tSpent := &now - tStart
+                  l := nT||" "||uF||" "||uT||" "||tStart||" "||tSpent
+                  }
+               }
+            put(lst, l)
+            }
+         close(f)
+         }
+      if f := open("dat"||PS||
+         "notification_response.log", "w") then {
+         every write(f, !lst)
+         close(f)
+         }
+   end
+   #
    # This method updates partners' interactions statics
    #
    method update_partner_statics(objName, objType, etype)
@@ -3522,7 +3575,8 @@ write("createroom ......................... ")
                   !open(PROJECT_GLOBALPATH||PS||projName||PS||
                   "files"||PS||fname)))))) do {
                   if d ~== ("appropriate_partner.log") &
-                     d ~== ("appropriate_partner.log~") then
+                     d ~== ("appropriate_partner.log~") &
+                     d ~== ("rooms_info.log") then
                      if d ~== ("rooms_info.log") then f ||:= d || ","
                   }
                trim(f, ",", -1)
@@ -3543,7 +3597,8 @@ write("createroom ......................... ")
       every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
          !open(PROJECT_GLOBALPATH)))))) do {
          if projName ~== "appropriate_partner.log"  &
-            projName ~== ("appropriate_partner.log~") then {
+            projName ~== ("appropriate_partner.log~") &
+            projName ~== "rooms_info.log"then {
             if \isMember(projName, userID, "project") |
                \isOwner(userID, projName, "project") then {
                myprojectslst ||:=  projName || " "
@@ -3645,7 +3700,9 @@ write("createroom ......................... ")
       trim(allgroupslst, " ", 0)
       if allgroupslst~=="" then return allgroupslst
    end
-
+   #
+   #
+   #
    method Invite_to_join(sock_from, args, objType)
       local params, command, recipient, sigName, rec_obj,
          client, sock_to, pinv
@@ -3665,14 +3722,22 @@ write("createroom ......................... ")
 
          if objType === "sig" then {
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Group Invitation", 1 , &now, client||" invited you to join~group:"||params[3])
+               client, "Group Invitation", 1 , &now, client||
+               " invited you to join~group:"||params[3])
+
+            add_notification_record("Group/Join", params[2], params[4])
+
             new_pending_invitation(sock_from, pinv, sock_to)
             sendtoOne(params[2], params[2]||" "||params[3]||" "||params[4],
-                      "groupInvite", params[4])
+                      "groupInvite", params[2])
             }
          else if objType === "project" then {
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Project Invitation", 1 , &now, client||" invited you to join~project:"||params[3])
+               client, "Project Invitation", 1 , &now, client||
+               " invited you to join~project:"||params[3])
+
+            add_notification_record("Project/Join", params[2], params[4])
+
             new_pending_invitation(sock_from, pinv, sock_to)
             sendtoOne(sock_to, params[2]||" "||params[3]||" "||params[4]||
                " "||params[5], "projectInvite", sock_from)
@@ -3700,6 +3765,9 @@ write("createroom ......................... ")
             pinv := pending_invitation(SetUID(client[1]), client, pinvType,
                1 , &now, msg)
             new_pending_invitation(sock_from, pinv, sock_to)
+
+            add_notification_record("Group/Join", new_member, objOwner)
+
             sendtoOne(new_member, 1||" "||new_member||" "||objName||" "||
                objOwner, cmd, objOwner)
             }
@@ -3712,6 +3780,9 @@ write("createroom ......................... ")
          pinv := pending_invitation(SetUID(client[1]), client, pinvType,
             1 , &now, msg)
          new_pending_invitation(sock_from, pinv, sock_to)
+
+         add_notification_record("Project/Join", new_member, objOwner)
+
          sendtoOne(new_member, new_member||" "||objName||" "||
             objOwner, cmd, objOwner)
          }
@@ -4324,6 +4395,8 @@ $endif
                      client, "Group Message", 1 , &now, "("||&date||" : "||
                      &clock||")~"||"Group("||sigName||")")
                   new_pending_invitation(sock_from, pinv, sock_to)
+
+                  add_notification_record("Group/Message", sender, recipient)
                   ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
                   }
                }
@@ -4337,6 +4410,8 @@ $endif
                   client, "Group Message", 1 , &now, "("||&date||" : "||
                   &clock||")~"||"Group("||sigName||")")
                new_pending_invitation(sock_from, pinv, sock_to)
+
+               add_notification_record("Group/Message", sender, recipient)
                ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
                }
             }
@@ -4353,12 +4428,13 @@ $endif
 
                pinv := pending_invitation(SetUID(client[1]),
                   client, "Message(Email)", 1 , &now, "("||&date||" : "||&clock||
-                                                  ")~"||"User("||recipient||")")
+                  ")~"||"User("||recipient||")")
                new_pending_invitation(sock_from, pinv, sock_to)
+
+               add_notification_record("Email", client, recipient)
                ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
                }
             }
-
          }
       else if (snode === "user") then{
          if log1 := open(USER_GLOBALPATH||PS||recipient||PS||
@@ -4374,6 +4450,8 @@ $endif
                client, "Message(Email)", 1 , &now, "("||&date||" : "||&clock||
                                                   ")~"||"User("||sigName||")")
             new_pending_invitation(sock_from, pinv, sock_to)
+
+            add_notification_record("Email", sender, recipient)
             ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
             }
          }
@@ -4674,6 +4752,9 @@ $endif
             " "||\sdp_flag, "CETLOpen", sock_from)
             pinv := pending_invitation(SetUID(client[1]), client, "IDE Session", 1 , &now,
                     "File:"||file_name)
+
+            add_notification_record("Session/Edit", client, recipient)
+
             new_pending_invitation(sock_from, pinv, sock_to)
             }
          if which_command = 1 then{
@@ -4685,8 +4766,10 @@ $endif
                write(f, file_name||" --- "||slave)
                close(f)
                }
+            update_notification_record("Session/Edit", recipient, client)
             update_statics("Session/Edit")
             update_user_statics("Session/Edit", slave)
+
             if \isPartner (client, slave, "project") then
                update_partner_statics(file_name, "P", "Edit")
             if \isPartner (client, slave, "sif") then
@@ -7108,7 +7191,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.84 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.85 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
