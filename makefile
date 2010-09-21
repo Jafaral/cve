@@ -33,6 +33,24 @@ makedefs:
 	./configure
 
 # source distribution zip
+distro:	
+	-$(DEL) uni-cve.zip
+	-$(DEL) uni-cve
+	mkdir uni-cve
+	mkdir uni-cve/unicon
+	mkdir uni-cve/cve
+	cp makefile configure README makedefs.in uni-cve/cve
+	cp -r src uni-cve/cve 
+	cp -r dat uni-cve/cve
+	cp -r ../unicon/* uni-cve/unicon
+	cp dest/make.sh dest/README.uni-cve uni-cve
+	cp dest/build.sh uni-cve/unicon
+	cd uni-cve/cve; make clean
+	cd uni-cve/unicon;make Pure
+	zip -r uni-cve.zip uni-cve
+	-$(DEL) uni-cve
+
+
 zip:
 	-$(DEL) cve.zip
 	zip cve.zip  makefile configure README makedefs.in
