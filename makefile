@@ -47,6 +47,7 @@ distro:
 	cp dest/build.sh uni-cve/unicon
 	cd uni-cve/cve; make clean
 	cd uni-cve/unicon;make Pure
+	cd uni-cve;find * -type d -name CVS | xargs rm -rf
 	zip -r uni-cve.zip uni-cve
 	-$(DEL) uni-cve
 
