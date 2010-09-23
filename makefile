@@ -47,6 +47,26 @@ distro:
 	cp dest/build.sh uni-cve/unicon
 	cd uni-cve/cve; make clean
 	cd uni-cve/unicon;make Pure
+	cp dest/utext.txt uni-cve/cve/dat/uidaho/textures
+	cd uni-cve/cve/dat/uidaho/textures;cat utext.txt | xargs rm -rf
+	cd uni-cve/cve/dat/uidaho/textures;ls > removal.txt
+	cp -r dat/uidaho/textures/* uni-cve/cve/dat/uidaho/textures
+	cd uni-cve/cve/dat/uidaho/textures;cat removal.txt | xargs rm -rf
+	cp dest/ustext.txt uni-cve/cve/dat/uidaho/texsmall
+	cd uni-cve/cve/dat/uidaho/texsmall;cat ustext.txt | xargs rm -rf
+	cd uni-cve/cve/dat/uidaho/texsmall;ls > removal.txt
+	cp -r dat/uidaho/texsmall/* uni-cve/cve/dat/uidaho/texsmall
+	cd uni-cve/cve/dat/uidaho/texsmall;cat removal.txt | xargs rm -rf
+	cp dest/ntext.txt uni-cve/cve/dat/nmsu/textures
+	cd uni-cve/cve/dat/nmsu/textures;cat ntext.txt | xargs rm -rf
+	cd uni-cve/cve/dat/nmsu/textures;ls > removal.txt
+	cp -r dat/nmsu/textures/* uni-cve/cve/dat/nmsu/textures
+	cd uni-cve/cve/dat/nmsu/textures;cat removal.txt | xargs rm -rf
+	cp dest/nstext.txt uni-cve/cve/dat/nmsu/texsmall
+	cd uni-cve/cve/dat/nmsu/texsmall;cat nstext.txt | xargs rm -rf
+	cd uni-cve/cve/dat/nmsu/texsmall;ls > removal.txt
+	cp -r dat/nmsu/texsmall/* uni-cve/cve/dat/nmsu/texsmall
+	cd uni-cve/cve/dat/nmsu/texsmall;cat removal.txt | xargs rm -rf
 	cd uni-cve;find * -type d -name CVS | xargs rm -rf
 	zip -r uni-cve.zip uni-cve
 	-$(DEL) uni-cve
