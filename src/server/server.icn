@@ -125,7 +125,7 @@ class Server(listen_UDP_sock,
       local savedPosition,u
 
       local temp1, isP2P, message     # Used for VoIP initialization
-      local currNodeName
+      local currNodeName, fd
 
       local avatar   # To deal with agent avatars
       local pinv
@@ -297,10 +297,18 @@ class Server(listen_UDP_sock,
 	    	       ", " || pinv.pdate || ", " || pinv.pcomment
 	       driver.pending_output ||:= message || "\n"
 	    }
+         #
+         # Tell the user about his friends' locations
+         #
+         if \(message := get_my_friendsLocations(driver.user.name)) then {
+            message:= "FRIENDLOCATION " || message
+  	    sendtoOne(driver.user.name, message,
+	    "inform", driver.user.name)
+            }
 	 #
 	 # Tell the user about all registered users
 	 #
-	 if \(message := all_users()) then{
+	 if \(message := all_users(driver.user.name)) then{
 	     sendtoOne(driver.user.name, message, "allusers", driver.user.name)
 	    }
          #
@@ -550,7 +558,7 @@ class Server(listen_UDP_sock,
          commited_line_user_table, line_user_table, lineno, updatedlines_str,
          clines_file, line_user_str, memberID, deadline,
          ppriority, new_user, userRequested, pdeadline, pprivacy,
-         f_lbl, c, info_str
+         f_lbl, c, info_str, usrID, sType, roomName, event_type
 
       local Tsock_user  := table() # A temporary table going from sock -> user objects
                                    # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
@@ -617,11 +625,11 @@ class Server(listen_UDP_sock,
             "moveavatar": { moveAvatar ( sock, parsed[2] )          }
             "say":    { sendtoMany( sock, parsed[2], UserCmd, 1 )   }
             "users"   :{   sendtoOne(username, who_is_up(), "users", username)}
-	    "allusers"   :{   sendtoOne(username, all_users(), "allusers", username)}
+            "allusers"   :{   sendtoOne(username, all_users(username), 
+               "allusers", username)}
             "WEBopen" :{ Url_Send(sock, buffer) }
-            "createroom": 
+            "createroom":
             {
-write("createroom ......................... ")
                roomStats := []
                tmpWord := ""
                every tmpLetter := !parsed[2] do 
@@ -1371,8 +1379,12 @@ write("createroom ......................... ")
                   if f := open(USER_GLOBALPATH||PS||profile_id||PS||
                      "friends.log", "r") then {
                      allfriendslst := ""
-                     while u := read(f) do
+                     while u := read(f) do {
                         allfriendslst ||:=  u || " "
+                        new_user := User(u, 
+                           dynStHandler.srvSceneGraph.cveBuilder)
+                        new_user.updateAvatarTable()
+                        }
                      close(f)
                      }
                  if /allfriendslst then
@@ -1487,9 +1499,8 @@ write("createroom ......................... ")
                every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
                   !open(PROJECT_GLOBALPATH)))))) do {
                      if \isMember(projName, memberID, "project") |
-                        \isOwner(memberID, projName, "project")
-                        then {
-                        allprojectslst ||:=  projName || " "
+                        \isOwner(memberID, projName, "project") then {
+                        allprojectslst ||:=  projName || "~~"
                         }
                      }
                sendtoOne(userID, allprojectslst, "memberProjectsList", userID)
@@ -2730,12 +2741,20 @@ write("createroom ......................... ")
                         if l_no == lineno then
                            line_user_str ||:= userID ||" ~ "
                         }
-                     
                      }
                   close(log1)
                   }
                sendtoOne(userID, lineno||" "||
                   line_user_str,"getUpdatedLines", userID)
+               }
+            "updatelocations" :{
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  username := tab(0)
+                  }
+               update_rooms_changed(username)
+               sendtoMany(username, all_users(username), "allusers", 0)
                }
         #############################################
         ## Start pendings management commands
@@ -3341,13 +3360,78 @@ write("createroom ......................... ")
           }
    end
 
-   method all_users()
-      local u, allusers_str := ""
+   method update_rooms_changed(username)
+      local found := &null, count:= 0,
+         new_user, rname, log1, l, locs_changed := table(),
+         room_name, times_visited
+
+      new_user := User(username, dynStHandler.srvSceneGraph.cveBuilder)
+      new_user.updateAvatarTable()
+      rname := new_user.TAvatarRoom[username]
+
+      if log1 := open(USER_GLOBALPATH||PS||username||
+         PS||"locations.log", "r") then {
+         count := read(log1)
+         while l := read(log1) do {
+            if l ~== "" then {
+               l ? {
+                  room_name := tab(find(":"))
+                  move(1)
+                  times_visited := integer(tab(0))
+                  }
+               if room_name === rname then {
+                  found := 1
+                  locs_changed [room_name] := (times_visited + 1)
+                  }
+               else
+                  locs_changed [room_name] := times_visited
+               }
+            }
+         close(log1)
+         }
+
+      if log1 := open(USER_GLOBALPATH||PS||username||
+         PS||"locations.log", "w") then {
+         write(log1, count +1)
+         if *(\locs_changed) > 0 then {
+            every l := key(locs_changed) do 
+               write(log1, l||":"||locs_changed[l])
+            }
+         if /found then
+            write(log1, rname||":"||1)
+         close(log1)
+         }
+   end
+   #
+   # Returns a list of all friends and their locations
+   #
+   method all_users(userID)
+      local allusers_str := "", f, u, new_user,
+         friend_loc_tbl := table()
+
+      if f := open(USER_GLOBALPATH||PS||userID||PS||
+         "friends.log", "r") then {
+         while u := read(f) do {
+            new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
+            new_user.updateAvatarTable()
+            friend_loc_tbl[u] := new_user.TAvatarRoom[u]
+            }
+         close(f)
+         }
       every u :=!open(USER_GLOBALPATH) do{
 	 if u == ("." | ".." | "CVS" |"cvs"| "system") then next
-	 allusers_str ||:=  u || ","
+         if u === userID then {
+            new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
+            new_user.updateAvatarTable()
+            friend_loc_tbl[u] := new_user.TAvatarRoom[u] 
+            }
+         if \isFriend(userID, u) |
+            \isPartner(userID, u, "sig") |
+            \isPartner(userID, u, "project") |
+            u === userID then
+	    allusers_str ||:=  u||":"||friend_loc_tbl[u]||","
          }
-	 if allusers_str~=="" then return allusers_str
+      if allusers_str~=="" then return allusers_str
    end
 
    method on_projfileOpen(projName, fileName, userID)
@@ -3527,7 +3611,9 @@ write("createroom ......................... ")
    # This method updates partners' interactions statics
    #
    method update_partner_statics(objName, objType, etype)
-      local f, l, f_name, u_id, count, lst := [], rec_found := 0
+      local f, l, f_name, u_id, count, event_type, 
+         lst := [], rec_found := 0
+
       if f := open("dat"||PS||"partner_statics.log", "r") then {
          while l := read(f) do {
             put(lst, l)
@@ -3611,6 +3697,28 @@ write("createroom ......................... ")
       trim(myprojectslst, " ", 0)
 
       return myprojectslst
+   end
+
+   method get_my_friendsLocations(userID)
+      local f, friend_loc_lst, u, new_user,
+         friend_loc_tbl := table()
+
+      if f := open(USER_GLOBALPATH||PS||userID||PS||
+         "friends.log", "r") then {
+         friend_loc_lst := ""
+         while u := read(f) do {
+            new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
+            new_user.updateAvatarTable()
+            friend_loc_lst ||:=  u || " "||new_user.TAvatarRoom[u]||"~"
+            friend_loc_tbl[u] := new_user.TAvatarRoom[u]
+            }
+         close(f)
+         }
+      if /friend_loc_lst then
+         friend_loc_lst := ""
+      else trim(friend_loc_lst, " ", 0)
+
+      return friend_loc_lst
    end
 
    method get_all_newsfeeds(user2)
@@ -3929,7 +4037,7 @@ write("createroom ......................... ")
    end
 
    method getOwner(objName, objType)
-      local log1, owner, u
+      local log1, owner, u, l, fname
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "owner.log", "r") then {
@@ -4035,11 +4143,10 @@ write("createroom ......................... ")
       return c
    end
 
-
    # get the time user spent in each project
    method getMemberProgress(userID)
       local log1, l, tbl_time := table(0), tbl_color := table(0),
-         c := "", uId, tSpent, total_spent, uColor
+         c := "", uId, tSpent, total_spent, uColor, projName
 
       every projName := ("."~==(".."~==("CVS"~==("cvs"~==(
          !open(PROJECT_GLOBALPATH)))))) do {
@@ -5756,7 +5863,7 @@ end
          max_time_spent, min_time_spent, user_time_tbl, most_active_member := userID,
          user_active_percent_tbl, sUser, startTime, endTime, action, t_spent, 
          active_percent, u, total_time_members_spent, user_active_str, a_percent, 
-         active_t
+         active_t, fName
 
       rec_obj := getUser(userID)
 
@@ -6070,8 +6177,8 @@ end
    end
 
    method session_file_activity(sessionName)
-      local f, l, sUser, startTime, endTime, action, t_spent
-      local lst := []
+      local f, l, sUser, startTime, endTime, action, t_spent,
+         lst := [], fName
 
       if f := open(SESSION_GLOBALPATH||PS||
          "activities.log", "r") then {
@@ -7194,7 +7301,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.87 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.88 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
