@@ -482,7 +482,9 @@ $endif
 
    /pop3D := PopupMenu3D()
    pop3D.is_ready := 1
-   pop3D.add_menu_item("Tell "  || a_name || " Hello", self, "on_menu_tell")
+   if a_name ~== view.user_me then
+      pop3D.add_menu_item("Tell "  || a_name || 
+      " Hello", self, "on_menu_tell")
    if is_afk() then{
       t:=&now - last_active_time
       m := t / 60
@@ -500,7 +502,8 @@ $endif
    lbl_img := "" #editorimgs("file")
    pop3D.add_menu_item("Project Activity", self, 
       "on_avat_project_activity",lbl_img)
-   pop3D.add_menu_item("Teleport", self, "on_teleport")
+   if a_name === view.user_me then
+      pop3D.add_menu_item("Teleport", self, "on_teleport")
 end
 
 method on_menu_tell(e)
@@ -534,14 +537,19 @@ method on_avat_project_activity(ev)
    # get the avatar projects' list
    session.Write("\\memberProjectsList "||a_name||" "||view.user_me)
 
-   pop3DP := PopupMenu3D()
-   pop3DP.is_ready := 1
+   if *member_proj_set > 0 then {
+      pop3DP := PopupMenu3D()
+      pop3DP.is_ready := 1
 
-   every u := !member_proj_set do {
-      if \u ~== "" then {
-         pop3DP.add_menu_item(u, self, "on_selected_project_activity","")
+      every u := !member_proj_set do {
+        if \u ~== "" then {
+            pop3DP.add_menu_item(u, self, "on_selected_project_activity","")
+            }
          }
       }
+   else
+      world.nsh_dialog.write_to_chat_win("\\tell "||
+         a_name||" You have no projects")
 
 #   session.Write("\\getAccessedProjFiles "||view.user_me||" "||
 #      "ICIProject"||" "||a_name)
@@ -559,9 +567,11 @@ method on_teleport(ev)
    pop3DP := PopupMenu3D()
    pop3DP.is_ready := 1
 
-   every u := !member_proj_set do {
-      if \u ~== "" then {
-         pop3DP.add_menu_item(u, self, "on_teleport_to_project_room","")
+   if *member_proj_set > 0 then {
+      every u := !member_proj_set do {
+         if \u ~== "" then {
+            pop3DP.add_menu_item(u, self, "on_teleport_to_project_room","")
+            }
          }
       }
 end
@@ -729,7 +739,7 @@ end
 	           }
 	       "face picture": {
 		   face := val
-#		   write("facepic ", image(face))
+                   #write("facepic ", image(face))
 		   }
 	       default : {
 			self[nm] := val
