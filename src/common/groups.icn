@@ -56,7 +56,8 @@ class ICIGroups (
          user_view, view_profile, view_activity_summary, view_active_quests,
          view_completed_quests, p, j, g, new_session_name, session_tree_root,
          mysession, session_name, projSet := set(), selected_node_depth,
-         permissionsLst := ["Private", "Public", "Friends"]
+         permissionsLst := ["Private", "Public", "Friends"],
+         usr, loc, avatloc
 
 
       tree_pop := PopupMenu()
@@ -67,6 +68,12 @@ class ICIGroups (
 
       selected_node := world.nsh_dialog.users_tree.object_get_cursor().get_label()
       selected_node := trim(selected_node, " ", 0)
+      selected_node ? {
+         usr := tab(find(" "))
+         move(1)
+         loc := tab(0)
+         }
+      selected_node := usr
       selected_node_depth := (world.nsh_dialog.users_tree.object_get_cursor()).depth
 
    if selected_node_depth == (2) then {
@@ -74,7 +81,8 @@ class ICIGroups (
       if /avatloc then avatloc := " "
       location := TextMenuItem()
       if selected_node == world.nsh_dialog.user_me then
-         location.set_label("Location:"||world.curr_room.name)
+         location.set_label("Location:"||
+            world.all_friends_location[selected_node])
       else location.set_label("Location:"||avatloc)
       p_menu.add(location)
 
@@ -450,26 +458,40 @@ class ICIGroups (
 
    end
    #
+   #
+   #
+   method get_selected_user()
+      local userNode,loc, userID, usr:= world.nsh_dialog.user_me
+      userNode := world.nsh_dialog.users_tree.object_get_selections()[1]
+      if \userNode then {
+         userID := \userNode.get_label()
+         userID ? {
+            usr := tab(find(" "))
+            move(1)
+            loc := tab(0)
+            }
+         }
+      return usr
+   end
+   #
    # On user's profile view
    #
    method on_view_profile(ev, userID)
-      local userNode
-      if /userID then {
-         userNode := world.nsh_dialog.users_tree.object_get_selections()[1]
-         if \userNode then
-            userID := \userNode.get_label()
-         else userID := world.nsh_dialog.user_me
-         }
-      openedprofile := userID
-      session.Write("\\userAvailability "||userID||" "||world.nsh_dialog.user_me)
-      session.Write("\\userProfile "||userID||" "||world.nsh_dialog.user_me)
-      session.Write("\\userProgress "||userID||" "||world.nsh_dialog.user_me)
+      local usr, curr_user
+      if /userID then
+         usr := get_selected_user()
+
+      openedprofile := usr
+      curr_user := world.nsh_dialog.user_me
+      session.Write("\\userAvailability "||usr||" "||curr_user)
+      session.Write("\\userProfile "||usr||" "||curr_user)
+      session.Write("\\userProgress "||usr||" "||curr_user)
    end
    #
    # On group's member profile view
    #
    method on_view_group_member_profile(ev, userID)
-      local userNode
+      local userNode, curr_user
       if /userID then {
          userNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
          if \userNode then
@@ -477,65 +499,67 @@ class ICIGroups (
          else userID := world.nsh_dialog.user_me
          }
       openedprofile := trim(userID, " ", 0)
-      session.Write("\\userProfile "||userID||" "||world.nsh_dialog.user_me)
+      curr_user := world.nsh_dialog.user_me
+      session.Write("\\userProfile "||userID||" "||curr_user)
    end
    #
    # View user's activity summary
    #
    method on_view_activity(ev)
-      session.Write("\\history " ||
-         (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label())
+      local usr
+      usr := get_selected_user()
+      session.Write("\\history " ||usr)
    end
 
    method on_view_active_quests(ev)
-      session.Write("\\history " ||
-         (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label() ||
-         " QuestActive")
+      local usr
+      usr := get_selected_user()
+      session.Write("\\history " ||usr||" QuestActive")
    end
 
    method on_view_completed_quests(ev)
-      session.Write("\\history " ||
-         (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label() ||
-         " QuestActive")
+      local usr
+      usr := get_selected_user()
+
+      session.Write("\\history "||usr||" QuestActive")
    end
    #
    # On Set Profile Permissions (Private, Public, or FriendsOnly)
    #
    method on_set_profile_permission(ev)
-      local userNode, userID, permissionType
+      local usr, permissionType, curr_user
 
-      userNode := \world.nsh_dialog.users_tree.object_get_selections()[1]
-      userID := \userNode.get_label()
+      usr := get_selected_user()
+      curr_user := world.nsh_dialog.user_me
       permissionType := (ev.get_source()).label
-      if userID === world.nsh_dialog.user_me then
+      if usr ===  curr_user then
          session.Write("\\setPermissions " ||"profile"||" "||
-            userID||" "||permissionType||" "||world.nsh_dialog.user_me)
+            usr||" "||permissionType||" "||curr_user)
    end
    #
    # Invite user to start a new collaboration session
    #
    method on_invite_to_new_ide_session(ev)
-      local fileName, userID, userNode, sdp_flag := 0, projName, fn
+      local fileName, userID, sdp_flag := 0, projName, fn
 
-      userNode := \world.nsh_dialog.users_tree.object_get_selections()[1]
-      if \userNode then {      
-      userID := userNode.get_label()
-      if not find("New Session",(ev.get_source()).label) then
-         fileName := (ev.get_source()).label
-      else {
-         fileName := world.nsh_dialog.tab_label
-         if world.nsh_dialog.uide.handle_openfile(ev) then
+      userID := get_selected_user()
+      if \userID then {
+         if not find("New Session",(ev.get_source()).label) then
+            fileName := (ev.get_source()).label
+         else {
             fileName := world.nsh_dialog.tab_label
-         }
-      if find("(PF)", fileName) then {
-         fileName ? {
-            fn := tab(find("(PF):"))
-            move(5)
-            projName := tab(0)
+            if world.nsh_dialog.uide.handle_openfile(ev) then
+               fileName := world.nsh_dialog.tab_label
             }
-         fileName := fn
-         sdp_flag := 1
-         }
+         if find("(PF)", fileName) then {
+            fileName ? {
+               fn := tab(find("(PF):"))
+               move(5)
+               projName := tab(0)
+               }
+            fileName := fn
+            sdp_flag := 1
+            }
          }
 
       world.nsh_dialog.on_user_invitation_btn(ev, userID, 
@@ -547,9 +571,8 @@ class ICIGroups (
    method on_invite_to_existing_ide_session(ev)
       local fileName, userID, userNode, sdp_flag := 0, fn, projName
 
-      userNode := \world.nsh_dialog.users_tree.object_get_selections()[1]
-      if \userNode then {
-         userID := \userNode.get_label()
+      userID := get_selected_user()
+      if \userID then {
          if \((ev.get_source()).label) then
             fileName:= (ev.get_source()).label
          else world.nsh_dialog.tab_label
@@ -563,9 +586,11 @@ class ICIGroups (
             fileName := fn
             sdp_flag := 1
             }
-         world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, sdp_flag, 1)
+         world.nsh_dialog.on_user_invitation_btn(ev, userID, 
+            fileName, sdp_flag, 1)
          }
-       else world.nsh_dialog.write_to_chat_win("Select a user to invite")
+       else 
+          world.nsh_dialog.write_to_chat_win("Select a user to invite")
    end
    #
    # The user leaves the IDE session
