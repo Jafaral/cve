@@ -2754,6 +2754,19 @@ class Server(listen_UDP_sock,
                   username := tab(0)
                   }
                update_rooms_changed(username)
+               update_3D_interactions(username, "ChangeLocation")
+               sendtoMany(username, all_users(username), "allusers", 0)
+               }
+            "interactionsIn3D" :{
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  username := tab(find(" "))
+                  move(1)
+                  interactionType := tab(0)
+                  }
+               update_rooms_changed(username)
+               update_3D_interactions(username, interactionType)
                sendtoMany(username, all_users(username), "allusers", 0)
                }
         #############################################
@@ -2840,31 +2853,31 @@ class Server(listen_UDP_sock,
                 sendtoOne(username, dynStHandler.getMyRoom(Tsock_user[sock].name),
                           "vchroom", username)
                 }
-        "possess":{
-              write("server parsed",image(sock),UserCmd)
-              write("parsed[2]",parsed[2])
-              sendtoMany( sock, parsed[2], "possess", 1 )
+            "possess":{
+               write("server parsed",image(sock),UserCmd)
+               write("parsed[2]",parsed[2])
+               sendtoMany( sock, parsed[2], "possess", 1 )
                }
-        "unpossess": {
-              write("server parsed",image(sock),UserCmd)
-              write("parsed[2]",parsed[2])
+            "unpossess": {
+               write("server parsed",image(sock),UserCmd)
+               write("parsed[2]",parsed[2])
                sendtoMany( sock, parsed[2], "unpossess", 1 )
-         }
-        "switchobjectup": {
-              write("server parsed",image(sock),UserCmd)
-              write("parsed[2]",parsed[2])
-              sendtoMany( sock, parsed[2], "switchobjectup", 1 )
-              write("entred up")
-         }
-        "switchobjectdown": {
-              write("server parsed",image(sock),UserCmd)
-              write("parsed[2]",parsed[2])
-              sendtoMany( sock, parsed[2], "switchobjectdown", 1 )
-              write("entred down")
-         }
-
+               }
+            "switchobjectup": {
+               write("server parsed",image(sock),UserCmd)
+               write("parsed[2]",parsed[2])
+               sendtoMany( sock, parsed[2], "switchobjectup", 1 )
+               write("entred up")
+               }
+            "switchobjectdown": {
+               write("server parsed",image(sock),UserCmd)
+               write("parsed[2]",parsed[2])
+               sendtoMany( sock, parsed[2], "switchobjectdown", 1 )
+               write("entred down")
+               }
 	    "history":   {
 	       user_history(username, buffer)
+               update_3D_interactions(username, "History")
             }
 	    "tell":   {
                tell( username, buffer )
@@ -3358,6 +3371,43 @@ class Server(listen_UDP_sock,
                    sendtoOne(sock_from, "no such user is online: " || recipient,"say", sock_from)
              }#end every
           }
+   end
+
+   method update_3D_interactions(username, type)
+
+      local found := &null, interactionType, log1,
+         l, interactionsTbl := table(), times_done
+
+      if log1 := open(USER_GLOBALPATH||PS||username||
+         PS||"interactionsTbl_in3D.log", "r") then {
+         while l := read(log1) do {
+            if l ~== "" then {
+               l ? {
+                  interactionType := tab(find(":"))
+                  move(1)
+                  times_done := integer(tab(0))
+                  }
+               if interactionType === type then {
+                  found := 1
+                  interactionsTbl[interactionType] := (times_done + 1)
+                  }
+               else
+                  interactionsTbl[interactionType] := times_done
+               }
+            }
+         close(log1)
+         }
+
+      if log1 := open(USER_GLOBALPATH||PS||username||
+         PS||"interactionsTbl_in3D.log", "w") then {
+         if *(\interactionsTbl) > 0 then {
+            every l := key(interactionsTbl) do 
+               write(log1, l||":"||interactionsTbl[l])
+            }
+         if /found then
+            write(log1, type||":"||1)
+         close(log1)
+         }
    end
 
    method update_rooms_changed(username)
@@ -7301,7 +7351,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.88 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.89 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
