@@ -529,10 +529,10 @@ class Server(listen_UDP_sock,
       local user := getUser(username)
       local sock := Tuser_sock[user]
 
-      local includeFileName, roomStats, tmpWord, tmpRoom, tmpLetter, tmpNameFile, 
-            tmp, saveDatPath, newDat, serverUpdateFile, listUpdateFiles, 
-            checkUpdate, tmpSplit, checkTime, checkFile, matched, checking, 
-            fileData, readingData, trt, fone, ftwo, tempWall, tempWallz, tot
+      local breakPoint, saveDatFileName, saveDatFileData, includeListDat, saveDatFile,
+         fone, roomStats, tmpWord, tmpLetter, serverUpdateFile, listUpdateFiles,
+         checkUpdate, tmpSplit, matched, checking, saveDatPath, readingData, fileData,
+         tmpRoom, checkTime, checkFile
 
       local command, userID, pcontents, flag, f, line, feed_lbl, reply_lbl,
          feed_contents, fcontents, ln, fowner, usrid, rcontents, grphost,
@@ -547,7 +547,7 @@ class Server(listen_UDP_sock,
          project_access_time, file_access_time, fd, fbuffer, l, removedFile,
          currentlyworkingrecords, previuoslychangedrecords, closedfileinfo,
          old_ver, allfilesstr, compare_file, with_file, diff_results_str,
-         projhost,
+         projhost, interactionType,
          mpart_1, mpart_2, userID_1, userID_2, who_is_allowed, fcontents_lst,
          feed_name, flbl, blockedUser, line2, snode, i, action, usrWall,
          ownerColor, permissionType, fname, uId, faccess_time, time_spent, 
@@ -564,7 +564,7 @@ class Server(listen_UDP_sock,
                                    # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
                                    # table -- it looks like they really only want a list of the active users. -- brian
 
-
+write("server buffer is:", buffer)
       every x := key(Tsocket_drivers)  do {
          Tsock_user[x] := \ (Tsocket_drivers[x]).user
       }
@@ -700,100 +700,25 @@ class Server(listen_UDP_sock,
                sendtoOne(username, "BREAK", "createDatFile", username)
             }
             "saveroom": #might need to add a send to many to keep online users up to date with saves...
-            {
-               trt := dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[parsed[2]] 
-               if \trt then  
-               {
-                  if CheckIncludes(parsed[2], DAT || PS || "roomdat" || PS || "roomlist.dat") then {
-                     fone := open(DAT || PS || "roomdat" || PS || "roomlist.dat", "wa")
-                     write(fone, "include roomdat" || PS || trt.name || ".dat")
-                     close(fone)
-                     fone := open(DAT || PS || "ServerUpdate.tim", "wa")  
-                     write(fone, &now || '\t' || DAT || PS || "roomdat" || PS || "roomlist.dat")
-                  }
-                  ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "w")
-                  write(ftwo, "Room {")
-                  write(ftwo, "\tname  ", trt.name)
-                  write(ftwo, "\tx ", trt.x) 
-                  write(ftwo, "\ty ", trt.y) 
-                  write(ftwo, "\tz ", trt.z) 
-                  write(ftwo, "\tw ", trt.w) 
-                  write(ftwo, "\th ", trt.h) 
-                  write(ftwo, "\tl ", trt.l) 
-                  write(ftwo, "\ttexture ", trt.walls[1].texture)
-                  every tempWall := !trt.walls do {
-                     if find("Tiled", type(tempWall)) then {
-                        if (tempWall.plane = 1) & (tempWall.coords[1] = trt.x) then write(ftwo, "\tleft_wall_tiled [")
-                        if (tempWall.plane = 1) & (tempWall.coords[1] ~= trt.x) then write(ftwo, "\tright_wall_tiled [")
-                        if (tempWall.plane = 3) & (tempWall.coords[3] = trt.z) then write(ftwo, "\tback_wall_tiled [")
-                        if (tempWall.plane = 3) & (tempWall.coords[3] ~= trt.z) then write(ftwo, "\tfront_wall_tiled [")
-                        every tempWallz := !tempWall.walls do {
-                           write(ftwo, "\t\tWall {")
-                           write(ftwo, "\t\t\ttexture ", tempWallz.texture)
-                           write(ftwo, "\t\t\tcoords [")
-                           write(ftwo, "\t\t\t\t", tempWallz.coords[1], ", ", tempWallz.coords[2], ", ", tempWallz.coords[3], ",")
-                           write(ftwo, "\t\t\t\t", tempWallz.coords[4], ", ", tempWallz.coords[5], ", ", tempWallz.coords[6], ",")
-                           write(ftwo, "\t\t\t\t", tempWallz.coords[7], ", ", tempWallz.coords[8], ", ", tempWallz.coords[9], ",")
-                           write(ftwo, "\t\t\t\t", tempWallz.coords[10], ", ", tempWallz.coords[11], ", ", tempWallz.coords[12])
-                           write(ftwo, "\t\t\t]")
-                           write(ftwo, "\t\t}")
-                        }
-                        write(ftwo, "\t]")
-                     }
-                  }
-                  if find("Tiled", type(trt.floor)) then {
-                     write(ftwo, "\tfloor_tiled [")
-                     every tempWall := !trt.floor.walls do {
-                        write(ftwo, "\t\tWall {")
-                        write(ftwo, "\t\t\ttexture ", tempWall.texture)
-                        write(ftwo, "\t\t\tcoords [")
-                        write(ftwo, "\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
-                        write(ftwo, "\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
-                        write(ftwo, "\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
-                        write(ftwo, "\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
-                        write(ftwo, "\t\t\t]")
-                        write(ftwo, "\t\t}")
-                     }
-                     write(ftwo, "\t]")
-                  }
-                  else write(ftwo, "\tfloor Wall { texture ", trt.floor.texture, " }")
-                  if find("Tiled", type(trt.ceiling)) then {
-                     write(ftwo, "\tceiling_tiled [")
-                     every tempWall := !trt.ceiling.walls do {
-                        write(ftwo, "\t\tWall {")
-                        write(ftwo, "\t\t\ttexture ", tempWall.texture)
-                        write(ftwo, "\t\t\tcoords [")
-                        write(ftwo, "\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
-                        write(ftwo, "\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
-                        write(ftwo, "\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
-                        write(ftwo, "\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
-                        write(ftwo, "\t\t\t]")
-                        write(ftwo, "\t\t}")
-                     }
-                     write(ftwo, "\t]")
-                  }
-                  else write(ftwo, "\tceiling Wall { texture ", trt.ceiling.texture, " }")
-                  write(ftwo, "\tobstacles [")
-                  every tot := !trt.obstacles do {
-                     ConvertTwo(tot, ftwo)
-                  }
-                  write(ftwo, "\t]")
-                  write(ftwo, "\tdecorations [")
-                  every tot := !trt.decorations do {
-                     ConvertTwo(tot, ftwo)
-                  }
-                  write(ftwo, "\t]")
-                  write(ftwo, "\ttools [")
-                  every tot := !trt.tools do {
-                     ConvertTwo(tot, ftwo)
-                  }
-                  write(ftwo, "\t]")
-                  write(ftwo, "}")
-                  close(ftwo)
-                  if fone := open(DAT || PS || "ServerUpdate.tim", "wa") then {
-                     write(fone, &now || '\t' || DAT || PS || "roomdat" || PS || parsed[2] || ".dat")
-                     close(fone)
-                  }
+            {     
+               breakPoint := find("&", parsed[2])
+               saveDatFileName := parsed[2][1:breakPoint]
+               saveDatFileData := parsed[2][breakPoint + 2:0]
+               includeListDat := parsed[2][breakPoint+1:breakPoint+2]
+               saveDatFileData := map(saveDatFileData, "@", "\n")
+               saveDatFileData := map(saveDatFileData, "#", "\t")
+               saveDatFileData := map(saveDatFileData, "~", " ")
+               saveDatFile := open(DAT||PS||"roomdat"||PS||saveDatFileName||".dat", "w")
+               write(saveDatFile, saveDatFileData)
+               close(saveDatFile)
+               if includeListDat = 1 then {
+                  fone := open(DAT || PS || "roomdat" || PS || "roomlist.dat", "wa")
+                  write(fone, "include roomdat" || PS || saveDatFileName || ".dat")
+                  close(fone)
+               }
+               if fone := open(DAT || PS || "ServerUpdate.tim", "wa") then {
+                  write(fone, &now || '\t' || DAT || PS || "roomdat" || PS || parsed[2] || ".dat")
+                  close(fone)
                }
             }
  
@@ -7351,7 +7276,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.89 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.90 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
