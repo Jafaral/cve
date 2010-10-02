@@ -297,7 +297,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    local input_line, parse, fheight, fwidth, userarglist, message, tmp
    local pw,t1, post_line, usr
    local fone, ftwo, tot, trt, numSpaces, tmpLetter, tmpWord, roomStats, tmproom, tmpLoc, newLoc, 
-      tmpthing, tempWall, tempWallz, tempth
+      tmpthing, tempWall, tempWallz, tempth, includeListDat
 
    static last_told_user
    initial last_told_user:=""
@@ -318,7 +318,6 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 	 reset_input_bufs()
 	 fail
          }
-
    input_line := "\\" || usercmd || " " || userargs
 
    case usercmd of {
@@ -542,10 +541,12 @@ write_to_chat_win(post_line)
       trt := !WcveBuilder.sceneGraph.nodesTable[userargs] 
       if \trt then  
       {
+         includeListDat:= 0
          if CheckIncludes(userargs, DAT || PS || "roomdat" || PS || "roomlist.dat") then {
             fone := open(DAT || PS || "roomdat" || PS || "roomlist.dat", "a")
             write(fone, "include roomdat" || PS || trt.name || ".dat")
             close(fone)
+            includeListDat := 1
          }
          ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "w")
          write(ftwo, "Room {")
@@ -626,6 +627,14 @@ write_to_chat_win(post_line)
          write(ftwo, "\t]")
          write(ftwo, "}")
          close(ftwo)
+         ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "r")
+         userargs := trt.name||"&"||includeListDat
+         while tmpWord := read(ftwo) do
+            userargs ||:= tmpWord || "@"
+         userargs := map(userargs, "\t", "#")
+         userargs := map(userargs, " ", "~")
+         close(ftwo)
+         input_line := "\\" || usercmd || " " || userargs
       }
    }
    if usercmd === "createroom" then
@@ -3050,13 +3059,13 @@ procedure CheckIncludes(name, location)
    local filename, readline
    filename := open(location, "r")
    while readline := read(filename) do {
-      if find(name, readline) then {
+      if find(name, "/"||readline||".dat") then {
          close(filename)
-         return
+         fail
       }
    }
    close(filename)
-   fail
+   return
 end
 
 procedure ConvertTwo(tot, ftwo)
