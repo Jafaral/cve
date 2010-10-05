@@ -598,12 +598,11 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
       p_comment := p_c
       btn_lbl := p_lbl
       if \p_subject == "IDE Session" then
-         n_actionsList := ["Accept", "Ignore", "Forward", 
-            "Chat", "Email", "Priorities"]
+         n_actionsList := ["Accept", "Ignore", "Forward"]
       else if \p_subject == "IDE: Take Turn" then
-         n_actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
+         n_actionsList := ["Accept", "Ignore"]
       else if \p_subject == "Forward IDE Session" then
-         n_actionsList := ["Accept", "Ignore", "Chat", "Priorities"]
+         n_actionsList := ["Accept", "Ignore"]
       else if \p_subject == ("Group Invitation" | "Project Invitation" | 
          "Friendship Request" | "Join Group" | "Join Project") then
          n_actionsList := ["Accept", "Ignore"]
@@ -715,7 +714,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                      }
                   sigOwner := p_name
                   userID := view.user_me
-                  myargs := userID||" "||sigName||" "||sigOwner
+                  myargs := sigOwner||" "||sigName||" "||userID
                ici_groups.accept_group_join_request(myargs)
                }
             else if p_subject == "Join Project" then {
@@ -728,8 +727,8 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                      move(1)
                      projName := tab(0)
                      }
-                  projOwner := p_name
-                  userID := view.user_me
+                  projOwner := view.user_me
+                  userID := p_name
                   myargs := userID||" "||projName||" "||projOwner
                projectdlg.accept_project_join_request(myargs)
                }
@@ -845,7 +844,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(7)
                   sigName := tab(find(")"))
                   }
-               showEmail(p_name, 1, "forward", sigName, "sig")
+               ici_notifications.showEmail(p_name, 1, "forward", sigName, "sig")
                }
             if (p_subject == "Message(Email)") then {
                p_comment ? {
@@ -853,11 +852,8 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(6)
                   usrName := tab(find(")"))
                   }
-               showEmail(p_name, 1, "forward", usrName, "user")
+               ici_notifications.showEmail(p_name, 1, "forward", usrName, "user")
                }
-               #showEmaildlg.sendto_lbl.set_label("Forward To:")
-               #showEmaildlg.replyto_btn.set_is_shaded()
-               #showEmaildlg.forwardto_btn.set_is_unshaded()
             }
          "Reply" : {
             if (p_subject == "Group Message") then {
@@ -866,7 +862,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(7)
                   sigName := tab(find(")"))
                   }
-               showEmail(p_name, 1, "reply", sigName, "sig")
+               ici_notifications.showEmail(p_name, 1, "reply", sigName, "sig")
                }
             if (p_subject == "Message(Email)") then {
                p_comment ? {
@@ -874,16 +870,8 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   move(6)
                   usrName := tab(find(")"))
                   }
-               showEmail(p_name, 1, "reply", usrName, "user")
+               ici_notifications.showEmail(p_name, 1, "reply", usrName, "user")
                }
-               #showEmaildlg.sendto_lbl.set_label("Reply To:")
-               #showEmaildlg.forwardto_btn.set_is_shaded()
-               #showEmaildlg.replyto_btn.set_is_unshaded()
- 
-            }
-         "Chat" : {
-            }
-         "Email" : {
             }
          "Open" : {
             if (p_subject == "Group Message") then {
@@ -903,8 +891,6 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                ici_notifications.showEmail(p_name, 0, "open", usrName, "user")
                }
             }
-         "Priorities" : {
-            }
          default : {
             }
          }
@@ -916,20 +902,27 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
       #delete(pendings_tbl, index)
       #view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
 
-      every m := ! (view.notifications_menu_icn.children) do {
-	if m.label==btn_lbl then {
-	   view.notifications_menu_icn.remove(m)
-	   break
-	   }
-        }
 
-      if p_subject === ("Group Message" | "Message(Email)") then {
+      if p_subject == "Group Message" | 
+         p_subject == "Message(Email)" then {
+         every m := ! (view.emails_menu_icn.children) do {
+            if m.label==btn_lbl then {
+               view.emails_menu_icn.remove(m)
+               break
+               }
+            }
          view.emails_menu_icn.set_label(""||
             (*view.emails_menu_icn.children - 1))
          view.emails_menu_icn.resize()
          view.emails_menu_icn.display()
          }
       else {
+         every m := ! (view.notifications_menu_icn.children) do {
+         if m.label==btn_lbl then {
+            view.notifications_menu_icn.remove(m)
+            break
+            }
+         }
          view.notifications_menu_icn.set_label(""||
             (*view.notifications_menu_icn.children - 1))
          view.notifications_menu_icn.resize()
