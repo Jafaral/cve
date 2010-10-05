@@ -346,6 +346,14 @@ class Server(listen_UDP_sock,
 	    "inform", driver.user.name)
             }
          #
+         # Tell the user about his block list
+         #
+         if \(message := get_my_blocklist(driver.user.name)) then{
+            message:= "MYBLOCKLIST " || message
+	    sendtoOne(driver.user.name, message,
+	    "inform", driver.user.name)
+            }
+         #
          # Create everyone else's avatar on new user's client
          #
          every u := key(Tuser_sock) do {
@@ -539,7 +547,7 @@ class Server(listen_UDP_sock,
          client, pinv, rec_obj, sock_to, permission, objType, profileName,
          new_member, userslst, log1, objName, objOwner, lst, removedUser,
          ustatus, Tusers, recipient, sender, msg, msgfrom, msgto, dt,
-         profile_id, alluserinfo, allfriendslst, allprojectslst,
+         profile_id, alluserinfo, allfriendslst, allprojectslst, myfriends_str,
          allgroupslst, allinterestslst, projName, profuserID, email, password,
          privacy, fout, privacy_settings, projects_privacy, groups_privacy,
          newsfeed_privacy, status_privacy, a_settings, p_settings, projOwner,
@@ -547,7 +555,7 @@ class Server(listen_UDP_sock,
          project_access_time, file_access_time, fd, fbuffer, l, removedFile,
          currentlyworkingrecords, previuoslychangedrecords, closedfileinfo,
          old_ver, allfilesstr, compare_file, with_file, diff_results_str,
-         projhost, interactionType,
+         projhost, profName, mypartners_str, 
          mpart_1, mpart_2, userID_1, userID_2, who_is_allowed, fcontents_lst,
          feed_name, flbl, blockedUser, line2, snode, i, action, usrWall,
          ownerColor, permissionType, fname, uId, faccess_time, time_spent, 
@@ -558,7 +566,8 @@ class Server(listen_UDP_sock,
          commited_line_user_table, line_user_table, lineno, updatedlines_str,
          clines_file, line_user_str, memberID, deadline,
          ppriority, new_user, userRequested, pdeadline, pprivacy,
-         f_lbl, c, info_str, usrID, sType, roomName, event_type
+         f_lbl, c, info_str, usrID, sType, roomName, event_type,
+         interactionType, blockedUsersLst, mfound, user_is_allowed, room_coords
 
       local Tsock_user  := table() # A temporary table going from sock -> user objects
                                    # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
@@ -653,7 +662,7 @@ write("server buffer is:", buffer)
                dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmpRoom
 
                if log1 := open(PROJECT_GLOBALPATH||PS||
-                  "rooms_info.log", "w") then {
+                  "rooms_info.log", "a") then {
                   write(log1, roomStats[1]||" "||roomStats[2]||" "||
                      roomStats[3]||" "||roomStats[4]||" "||roomStats[5]||" "||
                      roomStats[6]||" "||roomStats[7])
@@ -974,22 +983,27 @@ write("server buffer is:", buffer)
         ## Start Groups commands
         #############################################
             "groupInvite"    : { #invite user to join group
-               buffer ? {
+              buffer ? {
                   command := tab(find(" "))
-                  &pos +:= 1
+                  move(1)
                   userID := tab(find(" "))       #invited user
-                  &pos +:= 1
+                  move(1)
                   sigName := tab(find(" "))
-                  &pos +:= 1
+                  move(1)
                   grphost:= tab(0)
                   }
                sigOwner := getOwner(sigName, "sig")
-
-               if grphost === sigOwner then
-                  Invite_to_join(sock, buffer, "sig")
-               else
-                  sendtoOne(grphost, "you are not the group owner, only "||
-                            sigOwner ||" can invite users to the group", "tell", grphost)
+               if /isBlocked(grphost, userID) then {
+                  if grphost === sigOwner then
+                     Invite_to_join(sock, buffer, "sig")
+                  else
+                     sendtoOne(grphost, "You are not the group owner, only "||
+                        sigOwner ||" can invite users to the group", 
+                        "tell", grphost)
+                  }
+               else 
+                  sendtoOne(grphost, "You cannot send invitation to user "||
+                  userID, "tell", grphost)
                }
             "addFriend"      : { #add user to friends list
                params := Cmds.SplitArgs(buffer)
@@ -997,19 +1011,24 @@ write("server buffer is:", buffer)
                userID := params[3]
                client := Tsocket_drivers[sock].user.name
 
-               if /isFriend(userID, newfriend) then {
-                  pinv := pending_invitation( SetUID(client[1]),
-                          client, "Friendship Request", 3 , &now,
-                          "You got a friendship request from user "||client)
+               if /isBlocked(userID, newfriend) then {
+                  if /isFriend(userID, newfriend) then {
+                     pinv := pending_invitation( SetUID(client[1]),
+                        client, "Friendship Request", 3 , &now,
+                        "You got a friendship request from user "||client)
 
-                  if rec_obj := getUser(newfriend) then
-                     sock_to := Tuser_sock[rec_obj]
+                     if rec_obj := getUser(newfriend) then
+                        sock_to := Tuser_sock[rec_obj]
 
-                  add_notification_record("Friend/Add", userID, newfriend)
-
-                  new_pending_invitation(sock, pinv, sock_to)
-                  sendtoOne(newfriend, newfriend||" "||userID,"addFriend", userID)
+                     add_notification_record("Friend/Add", userID, newfriend)
+                     new_pending_invitation(sock, pinv, sock_to)
+                     sendtoOne(newfriend, newfriend||" "||userID,
+                        "addFriend", userID)
+                     }
                   }
+               else 
+                  sendtoOne(userID, "You cannot send invitation to user "||
+                  newfriend, "tell", userID)
                }
             "blockUser"      : { #add user to friends list
                params := Cmds.SplitArgs(buffer)
@@ -1018,6 +1037,24 @@ write("server buffer is:", buffer)
                if f := open(USER_GLOBALPATH||PS||userID||PS||
                             "blocklist.log", "a") then {
                   write(f, blockedUser)
+                  close(f)
+                  }
+               }
+            "unblockUser"      : { #remove user from the block list
+               params := Cmds.SplitArgs(buffer)
+               blockedUser := params[2]
+               blockedUsersLst := []
+               userID := params[3]
+               if f := open(USER_GLOBALPATH||PS||userID||PS||
+                            "blocklist.log", "r") then {
+                  while u := read(f) do
+                     if u ~== blockedUser then
+                        put(blockedUsersLst, u)
+                  close(f)
+                  }
+               if f := open(USER_GLOBALPATH||PS||userID||PS||
+                            "blocklist.log", "w") then {
+                  every write(f, !blockedUsersLst)
                   close(f)
                   }
                }
@@ -1077,6 +1114,9 @@ write("server buffer is:", buffer)
                   sigName := params[3]
                   if userID === getOwner(sigName, "sig") then
                      setPermission(sigName, permission, objType)
+                  else 
+                     sendtoOne(userID, "You cannot change this group permissions.", 
+                     "tell", userID)
                   }
                else if objType === "profile" then {
                   profileName := params[3]
@@ -1084,7 +1124,11 @@ write("server buffer is:", buffer)
                   }
                else if objType === "project" then{
                   projName := params[3]
-                  setPermission(projName, permission, objType)
+                  if userID === getOwner(projName, "project") then
+                     setPermission(projName, permission, objType)
+                  else
+                     sendtoOne(userID, "You cannot change this project permissions.", 
+                     "tell", userID)
                   }
                }
             "groupRemove"        : { #Remove a group
@@ -1098,6 +1142,9 @@ write("server buffer is:", buffer)
                   update_statics("Group/Delete")
                   sendtoMany(userID, sigName, "groupRemove", 0)
                   }
+               else
+                  sendtoOne(userID, "You cannot delete this group.", 
+                     "tell", userID)
                }
             "groupJoin"        : { #join a group
                params := Cmds.SplitArgs(buffer)
@@ -1106,31 +1153,39 @@ write("server buffer is:", buffer)
 
                sigOwner := getOwner(sigName, "sig")
 
-               if /isOwner(new_member, sigName, "sig") then {
-                  if /isMember(sigName, new_member, "sig") then {
-                     if getPermission(sigName, "sig") === "Friends" then {
-                        if \isFriend(sigOwner, new_member) then {
+               if /isBlocked(new_member, sigOwner) then {
+                  if /isOwner(new_member, sigName, "sig") then {
+                     if /isMember(sigName, new_member, "sig") then {
+                        if getPermission(sigName, "sig") === "Friends" then {
+                           if \isFriend(sigOwner, new_member) then {
+                              join_request(sock, new_member, sigName, 
+                                 sigOwner, "sig")
+                              }
+                           else
+                              sendtoOne(new_member, "Only owner friends'"||
+                              "can join the group", "tell", new_member)
+                           }
+                        else if getPermission(sigName, "sig") === 
+                           "Private" then {
+                           sendtoOne(new_member, "You cannot join this group "||
+                              ", It is private", "tell", new_member)
+                           }
+                        else if getPermission(sigName, "sig") === "Public" then {
                            join_request(sock, new_member, sigName, sigOwner, "sig")
                            }
-                        else
-                           sendtoOne(new_member, "Only group owner friends "||
-                              "can join the group", "tell", new_member)
-                        }
-                     else if getPermission(sigName, "sig") === "Private" then {
-                        sendtoOne(new_member, "You cannot join this group "||
-                             ", It is private", "tell", new_member)
-                        }
-                     else if getPermission(sigName, "sig") === "Public" then {
-                        join_request(sock, new_member, sigName, sigOwner, "sig")
                         }
                      }
                   }
+               else 
+                  sendtoOne(new_member, "You cannot join "||sigOwner||
+                     "'s groups.", "tell", new_member)
                }
             "groupLeave"        : { #leave a group
                userslst := []
                params := Cmds.SplitArgs(buffer)
                userID := params[2]
                sigName:= params[3]
+               mfound := &null
                if log1 := open(GROUP_GLOBALPATH||PS||sigName||PS||
                                "members.log", "r") then {
                   every put(userslst, read(log1))
@@ -1140,10 +1195,15 @@ write("server buffer is:", buffer)
                                "members.log", "w") then {
                   every u := !userslst do {
                      if u ~== userID then write(log1, u)
+                     else mfound := 1
                      }
                   close(log1)
                   }
-               sendtoMany(userID, userID||" "||sigName, "groupLeave", 0)
+               if \mfound then
+                  sendtoMany(userID, userID||" "||sigName, "groupLeave", 0)
+               else 
+                  sendtoOne(userID, "You cannot leave this group.", 
+                     "tell", userID)
                }
             "sciAdduser"        : { #add new user to the group/project
                params := Cmds.SplitArgs(buffer)
@@ -1152,8 +1212,10 @@ write("server buffer is:", buffer)
                new_member := \params[3]
                objName := \params[4]
                objOwner := \params[5]
+               #actType := \params[6]  #activity type (join or request)
                if objType === "sig" then {
                   #adds expert record
+                  fileName := &null
                   if objName == "cpp" then
                      fileName := "objname.cpp"
                   else if objName == "java" then
@@ -1186,7 +1248,8 @@ write("server buffer is:", buffer)
                   #adds expert record
                   fileName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(PROJECT_GLOBALPATH||PS||objName||PS||"files"))))))
-                  if \fileName then
+                  if \fileName &
+                     \find(".icn" | ".cpp" | ".c" | ".java", fileName) then
                      add_expert_record(new_member, fileName)
 
                   #adds the new member to the users' list
@@ -1207,6 +1270,8 @@ write("server buffer is:", buffer)
                      update_partner_statics(objName, "P", "Join")
                   if \isPartner (new_member, objOwner, "sig") then
                      update_partner_statics(objName, "G", "Join")
+                  sendtoOne(new_member, new_member||" "||objName, 
+                     "projTeleport", new_member)
                   }
                }
             "userRemove"        : { #Remove a user
@@ -1226,8 +1291,8 @@ write("server buffer is:", buffer)
                      getOwner(sigName, "sig"), "userRemove", 0)
                   }
                else
-                  sendtoOne(userID, "Only the owner "||sigOwner||
-                            " can remove users", "tell", userID)
+                  sendtoOne(userID, "Only the owner "||
+                      getOwner(sigName, "sig")||" can remove users", "tell", userID)
                }
             "changeStatus"        : {#change status away, busy, offline, online
                params := Cmds.SplitArgs(buffer)
@@ -1287,10 +1352,9 @@ write("server buffer is:", buffer)
                params := Cmds.SplitArgs(buffer)
                profile_id := trim(params[2], " ", 0)
                userID :=  params[3]  # the user requested the profile
-
-               if \isAllowed(profile_id, userID,
-                  getPermission(profile_id, "profile"),
-                  "profile") then {
+               user_is_allowed := isAllowed(profile_id, userID, 
+                  getPermission(profile_id, "profile"), "profile")
+               if \user_is_allowed then {
                   #get user's general information
                   if log1 := open(USER_GLOBALPATH||PS||profile_id||
                      PS||profile_id||".reg", "r") then {
@@ -1369,7 +1433,8 @@ write("server buffer is:", buffer)
                   every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(PROJECT_GLOBALPATH)))))) do {
                      if projName ~== "appropriate_partner.log" then {
-                     if projName ~== "rooms_info.log" then {
+                     if projName ~== "rooms_info.log" &
+                        projName ~== "lastroom.log" then {
                         if \isMember(projName, profile_id, "project") |
                            \isOwner(profile_id, projName, "project") |
                            \getPermission(projName, "project") === "Public" then {
@@ -1410,6 +1475,10 @@ write("server buffer is:", buffer)
                             allinterestslst||"$$"||allprojectslst||"$$"||usrWall,
                             "userProfile", userID)
                   }
+               else {
+                  sendtoOne(userID, "You are not allowed to view "||
+                     "this profile.", "tell", userID)
+                  }
                update_statics("Profile/View")
                update_user_statics("Profile/View", userID)
                if \isPartner (profile_id, userID, "project") then
@@ -1432,13 +1501,43 @@ write("server buffer is:", buffer)
                      }
                sendtoOne(userID, allprojectslst, "memberProjectsList", userID)
                }
+            "myProjectsList" : {
+               params := Cmds.SplitArgs(buffer)
+               userID :=  params[2]  # the user requested the info
+               allprojectslst := ""
+               #get user's projects and their members
+               every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
+                  !open(PROJECT_GLOBALPATH)))))) do {
+                     if \isMember(projName, userID, "project") |
+                        \isOwner(userID, projName, "project") then {
+                        allprojectslst ||:=  projName || "~~"
+                        }
+                     }
+               sendtoOne(userID, allprojectslst, "myProjectsList", userID)
+               }
+            "myFriendsList" : {
+               params := Cmds.SplitArgs(buffer)
+               userID :=  params[2]  # the user requested the info
+               myfriends_str := ""
+               if *friendsList(userID) > 0 then
+                  every myfriends_str ||:= !(friendsList(userID)) || "~~"
+               sendtoOne(userID, myfriends_str, "myFriendsList", userID)
+               }
+            "myPartnersList" : {
+               params := Cmds.SplitArgs(buffer)
+               userID :=  params[2]  # the user requested the info
+               mypartners_str := ""
+               if *partnersList(userID) > 0 then
+                  every mypartners_str ||:= !(partnersList(userID)) || "~~"
+               sendtoOne(userID, mypartners_str, "myPartnersList", userID)
+               }
             "setAccountSettings" : {
                buffer ? {
                   command  := tab(find(" "))
                   move(1)
                   userID   := tab(find("&&"))
                   move(2)
-                  projName     := tab(find("&&"))
+                  profName     := tab(find("&&"))
                   move(2)
                   profuserID := tab(find("&&")) #profile user ID
                   move(2)
@@ -1450,7 +1549,7 @@ write("server buffer is:", buffer)
                   }
                if fout := open(USER_GLOBALPATH||PS||userID||PS||
                   "account_settings.log", "w") then{
-                  write(fout, "Name     = "||projName)
+                  write(fout, "Name     = "||profName)
                   write(fout, "Username = "||profuserID)
                   write(fout, "Email    = "||email)
                   write(fout, "Password = "||password)
@@ -1554,24 +1653,37 @@ write("server buffer is:", buffer)
                   close(log1)
                   }
 
+               if log1 := open(PROJECT_GLOBALPATH||PS||
+                  "lastroom.log", "r") then {
+                  room_coords := read(log1)
+                  close(log1)
+                  }
+               else {
+                  room_coords := "1000 1000 200 25 25 25"
+                  }
+               change_lastRoom_coordinates(room_coords)
                setOwner(projName, projOwner, "project")
                #setPermission(projName, permission, "project")
                set_Member_Color(projName, projOwner, ownerColor)
                update_statics("Project/Add")
                update_user_statics("Project/Add", projOwner)
-               sendtoMany(projOwner, projName||" "||projOwner, "makeProject", 0)
+               sendtoMany(projOwner, projName||" "||projOwner||" "||
+                  room_coords, "makeProject", 0)
                }
             "projectDelete"        : { #Delete a project
                params := Cmds.SplitArgs(buffer)
                projName := params[2]
                userID := params[3]
 
-               if isOwner(userID, projName, "project") then {
+               if \isOwner(userID, projName, "project") then {
                   system("rm -r "||PROJECT_GLOBALPATH||PS||projName||PS)
                   update_statics("Project/Delete")
                   update_user_statics("Project/Delete", userID)
                   sendtoMany(userID, projName, "projectDelete", 0)
                   }
+               else
+                  sendtoOne(userID, "You cannot delete this project."||
+                     " You are not the project owner.", "tell", userID)
                }
             "getProjectInfo"     : {
                params := Cmds.SplitArgs(buffer)
@@ -1592,7 +1704,8 @@ write("server buffer is:", buffer)
                   pprivacy := read(log1)
                   }
                if pname ~== ("appropriate_partner.log") then {
-                  if pname ~== ("rooms_info.log") then {
+                  if pname ~== "rooms_info.log" &
+                     pname ~== "lastroom.log" then {
                      sendtoOne(userID, pname||"&&"||powner||"&&"||pmembers||"&&"||
                          pfiles||"&&"||pdate||"&&"||pdeadline||"&&"||pprivacy, 
                          "getProjectInfo", userID)
@@ -1615,6 +1728,10 @@ write("server buffer is:", buffer)
                else if \permissionType == "Friends" then {
                   if \isFriend(getOwner(projName, "project"), userID) then
                      on_projfileOpen(projName, fileName, userID)
+                  }
+               else {
+                  sendtoOne(userID, "You don't have permission"||
+                     " to open this file.", "tell", userID)
                   }
                }
             "projfileClose"       : {
@@ -1785,10 +1902,9 @@ write("server buffer is:", buffer)
                   }
 
                if \isMember(projName, userID, "project") |
-                  \isOwner(userID, projName, "project") |
-                  \permissionType == "Public"  then {
-                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||"files"||
-                     PS||fileName, "w") then {
+                  \isOwner(userID, projName, "project") then {
+                  if f := open(PROJECT_GLOBALPATH||PS||projName||
+                     PS||"files"||PS||fileName, "w") then {
                      fcontents ? {
                         while not(pos(0)) do {
                            l := tab(upto("\x1e"))
@@ -1798,7 +1914,6 @@ write("server buffer is:", buffer)
                         }
                      close(f)
                      }
-
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                      "members_activity"||PS||"currently_working.log",
                      "w") then {
@@ -1828,14 +1943,12 @@ write("server buffer is:", buffer)
                               " "||"Added")
                      close(f)
                      }
-
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                      "files_activity"||PS||fileName||"_changedlines.log",
                      "w") then {
                      #write(f, 0||":"||userID)
                      close(f)
                      }
-
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                      "files_activity"||PS||fileName||
                      "_changedlines_with_uncommitted("||
@@ -1862,7 +1975,7 @@ write("server buffer is:", buffer)
                   }
                else {
                   sendtoOne(userID, "You don't have permission to add "||
-                              "files to the project", "tell", userID)
+                              "files to the project.", "tell", userID)
                   }
                }
             "projfileDelete"        : { #Remove a project file
@@ -1872,16 +1985,17 @@ write("server buffer is:", buffer)
                projName:= params[3]
                userID := params[4]
 
-               if isOwner(userID, objName, objType) then {
+               if \isOwner(userID, projName, "project") then {
                   system("rm "||PROJECT_GLOBALPATH||PS||
                           projName||PS||"files"||PS||removedFile)
                   update_statics("Project/Delete")
                   update_user_statics("Project/Delete", userID)
-                  sendtoMany(userID,removedFile||" "||projName,"projfileDelete", 0)
+                  sendtoMany(userID,removedFile||" "||
+                     projName,"projfileDelete", 0)
                   }
                else
-                  sendtoOne(hostuser, "Only the project owner, "||projOwner||
-                            ", can delete files", "tell", hostuser)
+                  sendtoOne(userID, "Only the project owner"||
+                     " can delete files.", "tell", userID)
                }
 
             "readytoCommit"       : {
@@ -2195,21 +2309,28 @@ write("server buffer is:", buffer)
             "projectInvite"    : { #invite user to join project
                buffer ? {
                   command := tab(find(" "))
-                  &pos +:= 1
+                  move(1)
                   userID := tab(find(" "))
-                  &pos +:= 1
+                  move(1)
                   projName := tab(find(" "))
-                  &pos +:= 1
+                  move(1)
                   projhost:= tab(0)
                   }
-               projOwner := getOwner(projName, "project")
-               buffer ||:= " "||projOwner
 
-               if projhost === projOwner then
-                  Invite_to_join(sock, buffer, "project")
-               else
-                  sendtoOne(projhost, "you are not the project owner, only "||
-                            projOwner ||" can invite users to the group", "tell", projhost)
+               projOwner := getOwner(projName, "project")
+
+               buffer ||:= " "||projOwner
+               if /isBlocked(grphost, userID) then {
+                  if projhost === projOwner then
+                     Invite_to_join(sock, buffer, "project")
+                  else
+                     sendtoOne(projhost, "you are not the project owner, only "||
+                     projOwner ||" can invite users to the group", "tell", 
+                     projhost)
+                  }
+               else 
+                  sendtoOne(projhost, "You cannot send invitation to user "||
+                  userID)
                }
             "projectJoin"   : {
                params := Cmds.SplitArgs(buffer)
@@ -2217,30 +2338,37 @@ write("server buffer is:", buffer)
                projName := params[3]
 
                projOwner := getOwner(projName, "project")
-               if /isOwner(new_member, projName, "project") then {
-                  if /isMember(projName, new_member, "project") then {
-                     if getPermission(projName, "project") === "Friends" then {
-                        if \isFriend(projOwner, new_member) then {
-                           join_request(sock, new_member, projName,
+
+               if /isBlocked(new_member, projOwner) then {
+                  if /isOwner(new_member, projName, "project") then {
+                     if /isMember(projName, new_member, "project") then {
+                        if getPermission(projName, "project") === "Friends" then {
+                           if \isFriend(projOwner, new_member) then {
+                              join_request(sock, new_member, projName,
                               projOwner, "project")
-                           }
-                        else
-                           sendtoOne(new_member, "Only project owner friends"||
+                              }
+                           else
+                              sendtoOne(new_member, "Only project owner friends"||
                               " can join the project", "tell", new_member)
-                        }
-                     else if getPermission(projName, "project") ===
-                        "Private" then {
-                        sendtoOne(new_member, "You cannot join this project "||
-                             ", It is private", "tell", new_member)
-                        }
-                     else if getPermission(projName, "project") ===
-                        "Public" then {
-                        join_request(sock, new_member, projName,
+                           }
+                        else if getPermission(projName, "project") ===
+                           "Private" then {
+                           sendtoOne(new_member, 
+                              "You cannot join this project, It is private.", 
+                              "tell", new_member)
+                           }
+                        else if getPermission(projName, "project") ===
+                           "Public" then {
+                           join_request(sock, new_member, projName,
                            projOwner, "project")
+                           }
                         }
                      }
                   }
-              }
+               else 
+                  sendtoOne(new_member, "You cannot join "||projOwner||
+                     "'s projects.", "tell", new_member)
+               }
             "projectLeave"        : { #leave a project
                userslst := []
                params := Cmds.SplitArgs(buffer)
@@ -2258,7 +2386,9 @@ write("server buffer is:", buffer)
                      }
                   close(log1)
                   }
-               #sendtoMany(userID, userID||" "||projName, "projectLeave", 0)
+               every u := !userslst do
+                  sendtoOne(u, userID||" left the prject "||
+                  projName , "tell", u)
                }
             "sessionActivity"  : {
                buffer ? {
@@ -3301,12 +3431,11 @@ write("server buffer is:", buffer)
    end
 
    method update_3D_interactions(username, type)
-
       local found := &null, interactionType, log1,
          l, interactionsTbl := table(), times_done
 
       if log1 := open(USER_GLOBALPATH||PS||username||
-         PS||"interactionsTbl_in3D.log", "r") then {
+         PS||"interactions_in3D.log", "r") then {
          while l := read(log1) do {
             if l ~== "" then {
                l ? {
@@ -3326,7 +3455,7 @@ write("server buffer is:", buffer)
          }
 
       if log1 := open(USER_GLOBALPATH||PS||username||
-         PS||"interactionsTbl_in3D.log", "w") then {
+         PS||"interactions_in3D.log", "w") then {
          if *(\interactionsTbl) > 0 then {
             every l := key(interactionsTbl) do 
                write(log1, l||":"||interactionsTbl[l])
@@ -3395,20 +3524,29 @@ write("server buffer is:", buffer)
             }
          close(f)
          }
+
+      new_user := User(userID,dynStHandler.srvSceneGraph.cveBuilder)
+      new_user.updateAvatarTable()
+      friend_loc_tbl[userID] := new_user.TAvatarRoom[userID] 
+ 
+      every u := key(friend_loc_tbl) do {
+          allusers_str ||:=  u||":"||friend_loc_tbl[u]||","
+          }
+$ifdef changedH
       every u :=!open(USER_GLOBALPATH) do{
-	 if u == ("." | ".." | "CVS" |"cvs"| "system") then next
+         if u == ("." | ".." | "CVS" |"cvs"| "system") then next
          if u === userID then {
             new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
             new_user.updateAvatarTable()
             friend_loc_tbl[u] := new_user.TAvatarRoom[u] 
             }
-         if \isFriend(userID, u) |
-            \isPartner(userID, u, "sig") |
-            \isPartner(userID, u, "project") |
-            u === userID then
-	    allusers_str ||:=  u||":"||friend_loc_tbl[u]||","
+         if (\isFriend(userID, u) | (u === userID)) then {
+            allusers_str ||:=  u||":"||friend_loc_tbl[u]||","
+            }
          }
-      if allusers_str~=="" then return allusers_str
+$endif
+      if allusers_str ~== "" then 
+         return allusers_str
    end
 
    method on_projfileOpen(projName, fileName, userID)
@@ -3642,8 +3780,8 @@ write("server buffer is:", buffer)
                   "files"||PS||fname)))))) do {
                   if d ~== ("appropriate_partner.log") &
                      d ~== ("appropriate_partner.log~") &
-                     d ~== ("rooms_info.log") then
-                     if d ~== ("rooms_info.log") then f ||:= d || ","
+                     d ~== ("rooms_info.log") &
+                     d ~== ("last_room.log") then f ||:= d || ","
                   }
                trim(f, ",", -1)
                f ||:= "]:"
@@ -3664,16 +3802,26 @@ write("server buffer is:", buffer)
          !open(PROJECT_GLOBALPATH)))))) do {
          if projName ~== "appropriate_partner.log"  &
             projName ~== ("appropriate_partner.log~") &
-            projName ~== "rooms_info.log"then {
+            projName ~== "rooms_info.log" &
+            projName ~== "lastroom.log" then {
             if \isMember(projName, userID, "project") |
                \isOwner(userID, projName, "project") then {
-               myprojectslst ||:=  projName || " "
+               myprojectslst ||:=  projName || ","
                }
             }
          }
-      trim(myprojectslst, " ", 0)
-
       return myprojectslst
+   end
+
+   method get_my_blocklist(userID)
+      local f, blst := "", u
+      if f := open(USER_GLOBALPATH||PS||userID||PS||
+         "blocklist.log", "r") then {
+         while u := trim(read(f)) do 
+            blst := u ||","
+         close(f)
+        }
+      return blst
    end
 
    method get_my_friendsLocations(userID)
@@ -3916,10 +4064,10 @@ write("server buffer is:", buffer)
       local log1, u, isblocked := &null, f
       if f := open(USER_GLOBALPATH||PS||second_user||PS||
          "blocklist.log", "r") then {
-         while u := trim(read(log1)) do {
-            if u == first_user then isblocked := 1
+         while u := trim(read(f)) do {
+            if u === first_user then isblocked := 1
             }
-         close(log1)
+         close(f)
         }
       return isblocked
    end
@@ -3936,6 +4084,45 @@ write("server buffer is:", buffer)
          }
       return friendslst
    end
+   #
+   #
+   #
+   method partnersList(userID)
+      local log1, f, partnerslst := set(), u, objName
+
+      every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
+         !open(GROUP_GLOBALPATH)))))) do {
+         if \isMember(objName, userID, "sig") |
+            \isOwner(userID, objName, "sig") then {
+            if f := open(GROUP_GLOBALPATH||PS||objName||PS||"members.log", "r") then {
+               while u := read(f) do {
+                  insert(partnerslst, u)
+                  }
+               }
+            if f := open(GROUP_GLOBALPATH||PS||objName||PS||"owner.log", "r") then {
+               insert(partnerslst, u := read(f))
+               }
+            }
+         }
+
+      every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH)))))) do {
+         if \isMember(objName, userID, "project") |
+            \isOwner(userID, objName, "project") then {
+            if f := open(PROJECT_GLOBALPATH||PS||objName||PS||"members.log", "r") then {
+               while u := read(f) do {
+                  insert(partnerslst, u)
+                  }
+               }
+            if f := open(PROJECT_GLOBALPATH||PS||objName||PS||"owner.log", "r") then {
+               insert(partnerslst, u:= read(f))
+               }
+            }
+         }
+
+      return partnerslst
+   end
+ 
    #
    #
    #
@@ -4014,7 +4201,7 @@ write("server buffer is:", buffer)
    end
 
    method getOwner(objName, objType)
-      local log1, owner, u, l, fname
+      local log1, owner := &null, u, l, fname
       if objType === "sig" then {
          if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
                          "owner.log", "r") then {
@@ -4044,6 +4231,30 @@ write("server buffer is:", buffer)
             }
          }
       return owner
+   end
+   
+   method change_lastRoom_coordinates(roomCoords)
+      local rx, ry, rz, rw, rl, rh, log1
+      if /roomCoords then
+         roomCoords := "1000 1000 200 25 25 25"
+      roomCoords ? {
+          rx := tab(find(" "))
+          move(1)
+          ry := integer(tab(find(" "))) + 26
+          move(1)
+          rz := tab(find(" "))
+          move(1)
+          rw := tab(find(" "))
+          move(1)
+          rl := tab(find(" "))
+          move(1)
+          rh := tab(0)
+          }
+       if log1 := open(PROJECT_GLOBALPATH||PS||
+          "lastroom.log", "w") then {
+          write(log1, rx||" "||ry||" "||rz||" "||rw||" "||rl||" "||rh)
+          close(log1)
+          }
    end
 
    method set_Member_Color(objName, userID, member_color)
@@ -4130,7 +4341,8 @@ write("server buffer is:", buffer)
          total_spent := 0
          if projName ~== "appropriate_partner.log" &
             projName ~== ("appropriate_partner.log~") then {
-         if projName ~== "rooms_info.log" then {
+         if projName ~== "rooms_info.log" &
+            projName ~== "lastroom.log" then {
 
          if \isMember(projName, userID, "project") |
             \isOwner(userID, projName, "project") |
@@ -4201,15 +4413,16 @@ write("server buffer is:", buffer)
 
       if profile_id === user_id then
          isallowed := 1
-      else if permission === ("Everyone" | "Public") then
-         isallowed := 1
-      else if isFriend(profile_id, user_id) &
-         permission === "Friends Only" then
-         isallowed := 1
-      else if /isBlocked(user_id, profile_id) then
-         isallowed := 1
-      else if isPartner (profile_id, user_id, objType) then
-         isallowed := 1
+      else if /isBlocked(user_id, profile_id) then   {
+            if permission === ("Everyone" | "Public") then
+               isallowed := 1
+            else if \isFriend(profile_id, user_id) & 
+                    permission === "Friends" then
+               isallowed := 1
+            else if \isPartner (profile_id, user_id, objType) then
+               isallowed := 1
+            else isallowed := &null
+         }
 
       return isallowed
    end
@@ -4548,11 +4761,9 @@ $endif
       local log1, mdt, mf, line, msg_contents, fpath
 
       if objType === "sig" then
-         fpath := GROUP_GLOBALPATH||PS||objName||PS||
-                  "msgs"||PS||"msgs.log"
+         fpath := GROUP_GLOBALPATH||PS||objName||PS||"msgs"||PS||"msgs.log"
       else
-         fpath := USER_GLOBALPATH||PS||objName||PS||
-                  "msgs"||PS||"msgs.log"
+         fpath := USER_GLOBALPATH||PS||objName||PS||"msgs.log"
 
       if log1 := open(fpath, "r") then {
          while line := read(log1) do {
@@ -4614,11 +4825,6 @@ $endif
             pinv.ppriority || ", " ||
             pinv.pdate
 
-#         if find("Group", pinv.pcomment) then
-#            objType := "sig"
-#         else if find("Project", pinv.pcomment) then
-#            objType := "project"
-
          sendtoOne(sock_to, data ||", " || pinv.pcomment,"ADDPending",sock_from)
 
          if f := open(USER_GLOBALPATH||PS||uname||PS||
@@ -4640,11 +4846,11 @@ $endif
 
       mybuffer ? {
          command := tab(find(" "))
-         &pos +:= 1
+         move(1)
          fwdfrom_usr := tab(find(" "))
-         &pos +:= 1
+         move(1)
          fwdto_usr := tab(find(" "))
-         &pos +:= 1
+         move(1)
          fwd_args := tab(0)
          }
 
@@ -4833,16 +5039,17 @@ $endif
             else {
                str_users:="No"
                }
-            sendtoOne(sock_to, client||" "||IDE_Checked_Counter||" "||
-            recipient||" "||file_name||"|"||file_contents||"@@"||
-            msg_contents||"$$"||hostuser||"$$"||Addcounter||" "||str_users||
-            " "||\sdp_flag, "CETLOpen", sock_from)
             pinv := pending_invitation(SetUID(client[1]), client, "IDE Session", 1 , &now,
                     "File:"||file_name)
 
             add_notification_record("Session/Edit", client, recipient)
 
             new_pending_invitation(sock_from, pinv, sock_to)
+
+            sendtoOne(sock_to, client||" "||IDE_Checked_Counter||" "||
+            recipient||" "||file_name||"|"||file_contents||"@@"||
+            msg_contents||"$$"||hostuser||"$$"||Addcounter||" "||str_users||
+            " "||\sdp_flag, "CETLOpen", sock_from)
             }
          if which_command = 1 then{
             sendtoOne(sock_to, recipient||" "||index_counter||" "||file_name||
@@ -6501,26 +6708,27 @@ $endif
    end
 
    method add_expert_record(expert_id, fileName)
-     local rec_found := &null, f, l, expert_in
-
-     if find(".icn", fileName) then
-        expert_in := "Unicon"
-     else if find(".java", fileName) then
-        expert_in := "Java"
-     else if find(".c", fileName) then {
-        expert_in := "C"
-        if find(".cpp", fileName) then
-           expert_in := "C++"
-        }
-
-     if f := open(PROJECT_GLOBALPATH||PS||
-        "appropriate_partner.log", "r") then {
-        while l := read(f) do {
-           if find(l, expert_id||":"||expert_in) then
-              rec_found := 1
-           }
-        close(f)
-        }
+      local rec_found := &null, f, l, expert_in
+ 
+      if find(".icn", fileName) then
+         expert_in := "Unicon"
+      else if find(".java", fileName) then
+         expert_in := "Java"
+      else if find(".c", fileName) then {
+         expert_in := "C"
+         if find(".cpp", fileName) then
+            expert_in := "C++"
+         }
+      if \expert_in then {
+         if f := open(PROJECT_GLOBALPATH||PS||
+            "appropriate_partner.log", "r") then {
+            while l := read(f) do {
+               if find(l, expert_id||":"||expert_in) then
+                  rec_found := 1
+               }
+            close(f)
+            }
+         }
       if \expert_in then {
          if rec_found === &null then {
             if f := open(PROJECT_GLOBALPATH||PS||
@@ -6812,11 +7020,10 @@ $endif
          "inform": {
             message := formulate_chat(buffer, command)
 	    }
-         "createDatFile": 
-         {
+         "createDatFile": {
             (\to_driver).pending_output ||:= buffer || '\n' 
             return
-         }
+            }
          "afk" | "back": {
             message := formulate_chat(buffer, command, from_user)
 	    }
@@ -7278,7 +7485,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.91 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.92 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
