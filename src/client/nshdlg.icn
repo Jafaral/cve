@@ -22,7 +22,8 @@ global idesession,ide, maxtime, projectCreated,
        ici_pendings, ici_notifications, ici_profile, fwrddlg, newsfeed, pendings_tbl, n_username,
        selectedProjFileID, project_access_time, file_access_time,
        projActivitylst, memberActivitylst, sessionActivitylst, projMembersSet,
-       active_projName, expertsList, myide_sessions
+       active_projName, expertsList, myide_sessions,
+       myprojectslst, myblocklst, myfriendsslst, mypartnersslst
 
 global sdprojfilesSet,     # Set to store opened software development file
        updatedsdfilelines, # Table to store the changed file lines
@@ -260,7 +261,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 # Initialize Session Tree and Users Tree
       idesession_lbl:=Node("label=IDE Sessions("||0||")")
       ide_session_tree.set_root_node(idesession_lbl)
-      users_lbl := Node("label=Users")
+      users_lbl := Node("label=Friends")
       users_tree.set_root_node(users_lbl)
       groups_lbl := Node("label=SCI Groups")
       groups_tree.set_root_node(groups_lbl)
@@ -927,43 +928,47 @@ write_to_chat_win(post_line)
          msg_box_attribute, attrib, attrib1, is_owner
       hostuser := user_me
 
-    if s == 1 then {
+    if \s == 1 then {
         \selected_user | fail 
         /user_name := selected_user
         }
 
-     if (\user_name)&(user_name~==user_me) then { #user didn't choose himself
-     if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
-        view.write_to_chat_win("Please Choose a file tab")
-        }
-     else {# It is file Tab
-        edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
-        attrib:=edit_box_attribute[1]
-        msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
-        attrib1:=msg_box_attribute[1]
+      if (\user_name)&(user_name~==user_me) then { #user didn't choose himself
+         
+         if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
+            view.write_to_chat_win("Please Choose a file tab")
+            }
+         else 
+            {# It is file Tab
+            edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
+            attrib:=edit_box_attribute[1]
+            msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
+            attrib1:=msg_box_attribute[1]
 
-        /file_name := VCSC_tab.get_which_one().label
-        found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
-        if find("light yellow",attrib) &
-           find("light yellow",attrib1) then {#send events only to the yellow
-           is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)
-           #check if session already exist between these users
-           if (found=0) &(is_owner=1) then {
-              hostuser := user_me
-              idesession.Invite_to_IDE(user_name, file_name, hostuser, sdp_flag)
-              }# end if
-           if found=1 then {
-              view.write_to_chat_win(" You already have IDE session with " || user_name )
-              }
-           if is_owner=0 then {
-              view.write_to_chat_win(" Sorry you are not the owner of the file " || file_name )
-              }
-           }
-        else {#white backround send invite without check ,also will save the EditBox
-           hostuser := user_me
-           idesession.Invite_to_IDE(user_name, file_name, hostuser, sdp_flag)
-           }
-        } # end else
+            /file_name := VCSC_tab.get_which_one().label
+            found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
+            if find("light yellow",attrib) &
+               find("light yellow",attrib1) then {#send events only to the yellow
+               is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)
+               #check if session already exist between these users
+               if (found=0) &(is_owner=1) then {
+                  hostuser := user_me
+                  idesession.Invite_to_IDE(user_name, file_name, hostuser, sdp_flag)
+                  }# end if
+               if found=1 then {
+                  view.write_to_chat_win(" You already have IDE session with " || user_name )
+                  }
+               if is_owner=0 then {
+                  view.write_to_chat_win(" Sorry you are not the owner of the file " || file_name )
+                  }
+               }
+            else {#white backround send invite without check ,also will save the EditBox
+               hostuser := user_me
+               idesession.Invite_to_IDE(user_name, file_name, hostuser, sdp_flag)
+               }
+            } # end else
+
+
         } # end if
      else {
         view.write_to_chat_win(" Please select user other than yourself " )
@@ -1815,7 +1820,7 @@ $endif
          }
 
       if \selected_user &
-         snode ~== "Users" then {
+         snode ~== "Friends" then {
          if ev.get_param() = -4 then {
             session.Write("\\memberProjectsList "||selected_user||" "||
                view.user_me)
@@ -1823,7 +1828,7 @@ $endif
          if ev.get_param() = -6 then {
             session.Write("\\memberProjectsList "||selected_user||" "||
                view.user_me)
-            ici_groups.users_popup_menu() #users_popup_menu()
+            ici_groups.users_popup_menu()
            }
         }
    end
@@ -1962,7 +1967,7 @@ $endif
    method all_users()
       local usrid, users_lbl, ustat, avat, uloc
       users_tree.set_root_node(&null)
-      users_lbl := Node("label=Users")
+      users_lbl := Node("label=Friends")
       users_tree.set_root_node(users_lbl)
       every usrid := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(usrid)) then
@@ -2044,48 +2049,58 @@ $endif
   end
 
   method on_groups_tree(ev)
-     selected_node := "group"
-     selected_group := groups_tree.object_get_cursor().get_label()
-     if ev.get_param() = -6 then
-        ici_groups.groups_popup_menu()
+     if \view.user_me then {
+        selected_node := "group"
+        selected_group := groups_tree.object_get_cursor().get_label()
+        if ev.get_param() = -6 then ici_groups.groups_popup_menu()
+        }
   end
 
   method on_projects_tree(ev)
      local projName, txt, user_id, selected_node_depth, selected_proj_node,
-        sNode, sName
+        sNode, sName, pt, ptn
+     if \view.user_me then {
+        pt := \(projects_tree.object_get_selections()[1])
+        if \pt then
+           active_projName := \(pt.get_label())
 
-     selectedProjFileID := 1
-     if ev.get_param() = -6 then
-        projectdlg.project_popup_menu()
-     else {
-        active_projName := (\projects_tree.object_get_selections()[1]).get_label()
-        if \active_projName then {
-           session.Write("\\membersColorList "||user_me||
-              " "||\active_projName)
+        selectedProjFileID := 1
+        if ev.get_param() = -6 then {
+           session.Write("\\myProjectsList "||view.user_me)
+           projectdlg.project_popup_menu()
            }
-        session.Write("\\projMembersLst "||user_me||" "||\active_projName)
+        else {
+           pt := \(projects_tree.object_get_selections()[1])
+           if \pt then
+              active_projName := \(pt.get_label())
+           if \active_projName then {
+              session.Write("\\membersColorList "||user_me||
+              " "||\active_projName)
+              session.Write("\\projMembersLst "||user_me||" "||
+              \active_projName)
+           }
+           ptn := world.nsh_dialog.projects_tree.object_get_cursor()
+           selected_node := ptn.get_label()
+           selected_node := trim(selected_node, " ", 0)
+           selected_node_depth := ptn.depth
 
+           if selected_node_depth == (2) then {
+              session.Write("\\projTooltip "||2||" "||user_me||
+              " "||\selected_node||" "||"NULL")
+              }
+           else if selected_node_depth == (3) then {
+              sNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+              if \sNode then {
+                 sName := sNode.get_parent_node()
+                 sName := sName.get_label()
+                 }
 
-       selected_node := world.nsh_dialog.projects_tree.object_get_cursor().get_label()
-       selected_node := trim(selected_node, " ", 0)
-       selected_node_depth := (world.nsh_dialog.projects_tree.object_get_cursor()).depth
+              selected_proj_node := sName
 
-       if selected_node_depth == (2) then {
-          session.Write("\\projTooltip "||2||" "||user_me||
-             " "||\selected_node||" "||"NULL")
-          }
-       else if selected_node_depth == (3) then {
-          sNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
-          if \sNode then {
-             sName := sNode.get_parent_node()
-             sName := sName.get_label()
-             }
-
-          selected_proj_node := sName
-
-          session.Write("\\projTooltip "||3||" "||user_me||
-             " "||\selected_proj_node||" "||selected_node)
-          }
+              session.Write("\\projTooltip "||3||" "||user_me||
+              " "||\selected_proj_node||" "||selected_node)
+              }
+           }
         }
   end
 
@@ -2793,6 +2808,7 @@ initially
    changed_file_line_Table := table("")
    line_color_table := table("")
    member_proj_set   := set("")
+   mypartnersslst := set()
 
    cwfiles_set := set()
    accessedfiles_set := set()
