@@ -501,14 +501,16 @@ $endif
       pop3D.add_menu_item("Active Quests ", self, "on_menu_active_quests")
       pop3D.add_menu_item("Completed Quests ", self, "on_menu_completed_quests")
       lbl_img := "" #editorimgs("file")
-      pop3D.add_menu_item("Project Activity", self, 
-         "on_avat_project_activity",lbl_img)
-      if a_name ~== view.user_me then
-        pop3D.add_menu_item("Invite(IDE Session)", self, 
-        "on_invite_to_ide_session",lbl_img)
-      if a_name === view.user_me then
-         pop3D.add_menu_item("Teleport", self, "on_teleport")
+      if /isNPC then {
+         pop3D.add_menu_item("Project Activity", self, 
+            "on_avat_project_activity",lbl_img)
+         if a_name ~== view.user_me then
+           pop3D.add_menu_item("Invite(IDE Session)", self, 
+           "on_invite_to_ide_session",lbl_img)
+         if a_name === view.user_me then
+            pop3D.add_menu_item("Teleport", self, "on_teleport")
       }
+   }
 end
 
 method on_menu_tell(e)
@@ -567,7 +569,7 @@ method on_avat_project_activity(ev)
 end
 
 method on_invite_to_ide_session()
-   local u
+   local u, num
    local ti,i
    if \pop3D then{
       if \(pop3D.is_open) then  pop3D.dispose()
@@ -575,13 +577,21 @@ method on_invite_to_ide_session()
        }
 
    session.Write("\\interactionsIn3D "||a_name||" "||"IDESession")
-
+   num := 0
    # get the avatar projects' list
-
-   pop3DP := PopupMenu3D()
-   pop3DP.is_ready := 1
-
    ti := view.VCSC_tab | stop("no tab set")
+   every i := 1 to *(ti.children) do {
+      if not find("Science Hall" | "Janssen Engineering (JEB)" | 
+         "Map" | "Profile", (ti.children[i]).label) then {
+         num +:= 1
+         }
+      }
+
+   if num > 0 then {
+      pop3DP := PopupMenu3D()
+      pop3DP.is_ready := 1
+      }
+
    every i := 1 to *(ti.children) do {
       if not find("Science Hall" | "Janssen Engineering (JEB)" | 
          "Map" | "Profile", (ti.children[i]).label) then {
