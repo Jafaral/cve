@@ -149,13 +149,10 @@ class Projects : Dialog(
       project_main.set_label("Project")
       add_project := TextMenuItem()
       add_project.set_label("Add")
-#     add_project.set_img_left(editorimgs("newfile"))
       add_project.connect(self, "on_add_project", ACTION_EVENT)
       project_main.add(add_project)
       p_menu.add(project_main)
       }
-
-###############################################
 
    if selected_node_depth == 2 then 
      {
@@ -165,17 +162,17 @@ class Projects : Dialog(
 
       delete_project := TextMenuItem()
       delete_project.set_label("Delete")
-#     delete_project.set_img_left(editorimgs("closefile"))
       delete_project.connect(self, "on_delete_project", ACTION_EVENT)
       project_main.add(delete_project)
 
       invite_project := Menu()
       invite_project.set_label("Invite")
 
-      every userID := key(world.all_registered_users) do {
+      every userID := !myfriendsslst do {
+      #every userID := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(userID)) then {
 	    ustat := avat.get_activity_status()
-#        if ustat == ("online" | "away" | "busy") then {
+            if \ustat == ("Online" | "Away" | "Busy") then {
             if userID ~== view.user_me then {
                invited_usr := TextMenuItem()
                invited_usr.set_label(userID)
@@ -183,9 +180,10 @@ class Projects : Dialog(
                                    ACTION_EVENT)
                invite_project.add(invited_usr)
                }
-#           }
+               }
             }
          }
+
       project_main.add(invite_project)
 
       join_project := TextMenuItem()
@@ -275,8 +273,6 @@ class Projects : Dialog(
       p_menu.add(user_activity_summary)
       }
 
-###############################################
-
    if selected_node_depth == 3 then {
       file_main := Menu()
       file_main.set_label("File")
@@ -295,7 +291,6 @@ class Projects : Dialog(
 
       delete_project_file := TextMenuItem()
       delete_project_file.set_label("Delete")
-#     delete_project_file.set_img_left(editorimgs("closefile"))
       delete_project_file.connect(self, "on_delete_project_file", ACTION_EVENT)
       file_main.add(delete_project_file)
 
@@ -332,6 +327,7 @@ class Projects : Dialog(
       local r, node
       r := view.projects_tree.get_root_node()
 
+      insert(myprojectslst, projName)
       node:=Node("label="||projName)
       node.set_bmps([editorimgs("editor"),editorimgs("editor"),
                      editorimgs("editor")])
@@ -346,8 +342,10 @@ class Projects : Dialog(
 
       projNode := view.projects_tree.object_get_selections()[1]
       projName := projNode.get_label()
-      session.Write("\\projectDelete "|| projName||" "||view.user_me)
-      view.projects_tree.tree_structure_changed()
+      if \projName then {
+         session.Write("\\projectDelete "|| projName||" "||view.user_me)
+         view.projects_tree.tree_structure_changed()
+         }
    end
    #
    # Delete a project (node)
@@ -357,6 +355,7 @@ class Projects : Dialog(
 
       r:= view.projects_tree.get_root_node()
       if flag = 1 then { #Remove the project from the tree
+         delete(myprojectslst, projName)
          projNode := view.Search_Tree(projName, r)
          r.delete_node(projNode)
          }
@@ -373,9 +372,8 @@ class Projects : Dialog(
 
       projNode := view.projects_tree.object_get_selections()[1]
       if \projNode then {
-         projName := projNode.get_label()
-         userID := (ev.get_source()).label
-
+         projName := trim(projNode.get_label(), " ", 0)
+	  userID := trim((ev.get_source()).label, " ", 0)
          if (\userID) & (userID ~== world.userId) then
             session.Write("\\projectInvite " || userID||" "||
                projName||" "||view.user_me)
@@ -405,7 +403,7 @@ class Projects : Dialog(
 
       if \projOwner == grphost then {
          if flag == 1 then {
-            session.Write("\\tell "||userID||" has accepted to join "||
+            session.Write("\\say "||userID||" has accepted to join "||
                           projName||" project")
             session.Write("\\sciAdduser "||"project"||" "||userID||" "||
                           projName||" "||projOwner)
@@ -416,7 +414,7 @@ class Projects : Dialog(
 
             }
          else {
-            session.Write("\\tell "||userID ||" has rejected to join "||
+            session.Write("\\say "||userID ||" has rejected to join "||
                           projName||" project")
             }
          }
@@ -499,12 +497,11 @@ class Projects : Dialog(
       local fileName, projNode, projName, fcontents := "", f
 
       projNode := \view.projects_tree.object_get_selections()[1]
-      #projNode := fileNode.get_parent_node()
       projName := trim(projNode.get_label(), " ", 0)
 
       ide.handle_openfile(ev,,"sdp", projName)
-
       fileName := ide.CurrentTabItem().label
+
       every f := !ide.CurrentEditBox().get_contents() do
          fcontents ||:= f || "\x1e"
 
@@ -539,8 +536,8 @@ class Projects : Dialog(
       projName := projName.get_label()
       removedFile := projNode.get_label()
 
-      session.Write("\\projfileDelete "||removedFile||" "||projName||" "||
-                    view.user_me)
+      session.Write("\\projfileDelete "||removedFile||
+         " "||projName||" "||view.user_me)
       view.projects_tree.tree_structure_changed()
    end
 
@@ -668,7 +665,8 @@ class Projects : Dialog(
             projlst ? {
                projName := trim(tab(find("("))," ", 0)
                if projName ~== "rooms_info.log" &
-                  projName ~== "appropriate_partner.log" then {
+                  projName ~== "appropriate_partner.log" &
+                  projName ~== "lastroom.log" then {
                   put(allprojlst, projName)
                   ptree := view.projects_tree.get_root_node()
                   projs_lbl := Node("always_expandable=t")
@@ -1236,17 +1234,16 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
       projName := projName_txt.get_contents()
       projOwner := view.user_me
       ownerColor := memColor_txt.selection_list[memColor_txt.get_selection()]
-      deadline := deadline_txt.get_contents()
+      if /deadline := deadline_txt.get_contents() then
+         deadline := &date
       /permission := "Public"
       every g := !allprojlst do
          if g == projName then found := 1
       if found = 0 then {
+         #get_the_last_room_created_coordinates
+
          session.Write("\\makeProject "||projName||" "||projOwner||" "||
             ownerColor||" "||deadline||" "||permission)
-         session.Write("\\createroom "||projName||" "||1000||" "||1000||" "||200||" "||
-            25||" "||25||" "||25||" wall.gif")
-         world.nsh_dialog.teleport_toroom(projName)
-#         session.Write("\\saveroom "||projName)
          }
       else
          session.Write("\\say "||projName||
