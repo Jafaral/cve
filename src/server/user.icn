@@ -24,7 +24,7 @@ class User(name,
 	   position,
 	   filename,
            user_db, state_db,
-	   auth_f,reg_f,statics_f,
+	   auth_f,reg_f,statics_f,settings_f, privacy_f,
            state_f,isLoggedIn,
            afk, IgnoreList, groups,
            def_cmd, def_user, def_group,
@@ -215,6 +215,20 @@ class User(name,
 	 write(fd, affiliation)
          close(fd)
 	 }
+      if fd := open(settings_f, "w") then{
+         write(fd, "Name     = "||firstname ||" "||lastname)
+         write(fd, "Username = "||name)
+         write(fd, "Email    = "||emailid)
+         write(fd, "Password = "||new_password)
+         write(fd, "Privacy  = "||"Public")
+         }
+      if fd := open(privacy_f, "w") then{
+         write(fd, "Projects = EveryOne")
+         write(fd, "Groups   = EveryOne")
+         write(fd, "NewsFeed = EveryOne")
+         write(fd, "Groups   = EveryOne")
+         write(fd, "Status   = EveryOne")
+         }
 
       if fd := open(statics_f, "w") then {
 	 write(fd, "Project/Add 0")
@@ -760,6 +774,8 @@ class User(name,
       auth_f := USER_GLOBALPATH||PS||name||PS||name||".auth"
       state_f := USER_LOCALPATH||PS||name||PS||name||".state"
       reg_f := USER_GLOBALPATH||PS||name||PS||name||".reg"
+      settings_f := USER_GLOBALPATH||PS||name||PS||"account_settings.log"
+      privacy_f := USER_GLOBALPATH||PS||name||PS||"privacy_settings.log"
       statics_f:= USER_GLOBALPATH||PS||name||PS||"statics.log"
       loadState()
       load_summary()
