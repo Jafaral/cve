@@ -225,8 +225,9 @@ method do_netline(buffer)
    local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent, 
       active_percent, sessionName, lineno, users_str, projDeadline,
       ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
-      hr, times_logged, margs, pName, info_lst, myprojectslst,
-      uName, uLoc, rec_lst, friend_loc_lst := [], loc
+      hr, times_logged, margs, pName, info_lst, 
+      uName, uLoc, rec_lst, friend_loc_lst := [], loc,
+      rx, ry, rz, rw, rl, rh, room_coords
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -517,7 +518,7 @@ $endif
 	    else if = "MYPROJECTS" then{
 	       myprojectslst := set()
 	       while not(pos(0)) do {
-	          pName := tab(find(" "))
+	          pName := tab(find(","))
 	          move(1)
 	          if pName ~== "" then
 	             insert(myprojectslst, pName)
@@ -530,21 +531,32 @@ $endif
                   view.set_member_not_active()
                   }
 	       }
+	    else if = "MYBLOCKLIST" then{
+	       myblocklst := set()
+	       while not(pos(0)) do {
+	          uName := tab(find(","))
+	          move(1)
+	          if uName ~== "" then
+	             insert(myblocklst, uName)
+	          }
+	       }
             else if = "FRIENDLOCATION" then {
                tab(find(" "))
                move(1)
+               myfriendsslst := set()
                while not(pos(0)) do {
                   rec_lst := []
                   uName := tab(find(" "))
                   move(1)
                   uLoc := tab(find("~"))
                   move(1)
+                  insert(myfriendsslst, uName)
                   put(rec_lst, uName)
                   put(rec_lst, uLoc)
                   put(friend_loc_lst, rec_lst)
                   }
                #view.friends_tbl.set_contents(friend_loc_lst)
-               }
+              }
 	    else if = "NEWSFEED" then{
 	       view.newsfeed_tree.set_root_node(&null)
 	       ici_newsfeed.on_login_newsfeed_creation()
@@ -754,8 +766,9 @@ $endif
 	   move(1)
 	   objOwner:= tab(0)
 	   }
-	if objType == "sig" then
+	if objType == "sig" then {
 	   ici_groups.on_add_user_to_group(objName, userID, "online")
+           }
 #        else if objType == "project" then
 #           projectdlg.on_add_user_to_project(objName, userID, "online")
 	}
@@ -820,15 +833,86 @@ $endif
 	      }
 	   }
 	}
+     "myProjectsList" : {
+        myprojectslst := set()
+	parsed[2] ? {
+	   while not(pos(0)) do {
+	      projName := tab(find("~~"))
+	      move(2)
+              if \projName & projName ~== "" then
+	         insert(myprojectslst, projName)
+	      }
+	   }
+	}
+     "myFriendsList" : {
+        myfriendsslst := set()
+	parsed[2] ? {
+	   while not(pos(0)) do {
+	      uName := tab(find("~~"))
+	      move(2)
+              if \uName & uName ~== "" then
+	         insert(myfriendsslst, uName)
+	      }
+	   }
+	}
+     "myPartnersList" : {
+        mypartnersslst := set()
+	parsed[2] ? {
+	   while not(pos(0)) do {
+	      uName := tab(find("~~"))
+	      move(2)
+              if \uName & uName ~== "" then
+	         insert(mypartnersslst, uName)
+	      }
+	   }
+	}
      "makeProject"	      : {
 	buffer := parsed[2]
 	buffer ? {
 	   projName := tab(find(" "))
 	   move(1)
-	   projOwner := tab(0)
+	   projOwner := tab(find(" "))
+	   move(1)
+	   room_coords := tab(0)
 	   }
-	projectdlg.create_project(projName, projOwner, 0)
+
+        room_coords ? {
+           rx := tab(find(" "))
+           move(1)
+           ry := integer(tab(find(" "))) + 26
+           move(1)
+           rz := tab(find(" "))
+           move(1)
+           rw := tab(find(" "))
+           move(1)
+           rl := tab(find(" "))
+           move(1)
+           rh := tab(0)
+           }
+        projectdlg.create_project(projName, projOwner, 0)
+
+        if projOwner === view.user_me then {
+           #world.nsh_dialog.chat_input.set_contents("\\createroom "||projName||
+           #" "||rx||" "||ry||" "||rz||" "||rw||" "||rl||" "||rh||" wall.gif")
+           #world.nsh_dialog.on_chat(ev)
+           #world.nsh_dialog.chat_input.set_contents("\\teleport " ||projName)
+           #world.nsh_dialog.on_chat(ev)
+           #world.nsh_dialog.chat_input.set_contents("\\saveroom "||projName)
+           #world.nsh_dialog.on_chat(ev)
+           session.Write("\\say "||projOwner|| " is teleported to room "||projName)
+           world.nsh_dialog.on_chat()
+           }
 	}
+     "projTeleport" : {
+	buffer := parsed[2]
+	buffer ? {
+	   userID := tab(find(" "))
+	   move(1)
+	   projName := tab(0)
+	   }
+        #world.nsh_dialog.chat_input.set_contents("\\teleport " ||projName)
+        #world.nsh_dialog.on_chat(ev)
+        }
      "projectDelete"    : {
 	projectdlg.delete_node_from_project_tree(parsed[2], "", 1)
 	}
@@ -1199,13 +1283,15 @@ $endif
 	   =", "
 	   pinv.pcomment := tab(0) | ""
 	   } # line
-
+        world.user_inventory.add_new_pinv(pinv)
+$ifdef chech_later
 	if find("IDE Session" | "IDE: Take Turn" | 
 	        "Forwad IDE Session" , pinv.psubject) then {
 	   if \member(onlineusers_set, pinv.uname) then
 	      world.user_inventory.add_new_pinv(pinv)
 	   }
 	else world.user_inventory.add_new_pinv(pinv)
+$endif
 	}
 #     "DELPending"    : {
 #        parsed[2]
@@ -1363,7 +1449,8 @@ $endif
 	 if chat_filter_flag =="low" then 
 	    world.write_chat("Rendering and loading textures...")
 	 t1 := &time
-         session.Write("\\updatelocations " || view.user_me)
+         if \view.user_me then
+            session.Write("\\updatelocations " || view.user_me)
          view.all_users()
 	 please(world.nsh_dialog.subwin.cwin,TupdatedNodes,TupdatedAvatars)
 	 if chat_filter_flag =="low" then 
