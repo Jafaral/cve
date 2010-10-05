@@ -2812,7 +2812,9 @@ write("server buffer is:", buffer)
                   }
                update_rooms_changed(username)
                update_3D_interactions(username, "ChangeLocation")
-               sendtoMany(username, all_users(username), "allusers", 0)
+               every u := !friendsList(username) do
+                  sendtoOne(username, all_users(username), "allusers", u)
+               sendtoOne(username, all_users(username), "allusers", username)
                }
             "interactionsIn3D" :{
                buffer ? {
@@ -2824,7 +2826,7 @@ write("server buffer is:", buffer)
                   }
                update_rooms_changed(username)
                update_3D_interactions(username, interactionType)
-               sendtoMany(username, all_users(username), "allusers", 0)
+#               sendtoMany(username, all_users(username), "allusers", 0)
                }
         #############################################
         ## Start pendings management commands
@@ -7485,7 +7487,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.92 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.93 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
