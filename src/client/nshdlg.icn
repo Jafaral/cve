@@ -1813,23 +1813,26 @@ $endif
       local snode, loc 
       snode := users_tree.object_get_cursor().get_label()
       selected_node := "user"
-      snode ? {
-         selected_user := tab(find(" "))
-         move(1)
-         loc := tab(0)
-         }
-
-      if \selected_user &
-         snode ~== "Friends" then {
-         if ev.get_param() = -4 then {
-            session.Write("\\memberProjectsList "||selected_user||" "||
-               view.user_me)
+      if \snode then {
+         snode ? {
+            selected_user := tab(find(" "))
+            move(1)
+            loc := tab(0)
             }
-         if ev.get_param() = -6 then {
-            session.Write("\\memberProjectsList "||selected_user||" "||
+
+         if \selected_user &
+            snode ~== "Friends" then {
+            if ev.get_param() = -4 then {
+               session.Write("\\memberProjectsList "||selected_user||" "||
                view.user_me)
-            ici_groups.users_popup_menu()
-           }
+               }
+            if ev.get_param() = -6 then {
+               session.Write("\\memberProjectsList "||selected_user||" "||
+               view.user_me)
+               if \snode then
+                  ici_groups.users_popup_menu()
+               }
+            }
         }
    end
    #
@@ -2052,7 +2055,9 @@ $endif
      if \view.user_me then {
         selected_node := "group"
         selected_group := groups_tree.object_get_cursor().get_label()
-        if ev.get_param() = -6 then ici_groups.groups_popup_menu()
+        if \ selected_group then
+           if ev.get_param() = -6 then 
+              ici_groups.groups_popup_menu()
         }
   end
 
@@ -2063,7 +2068,7 @@ $endif
         pt := \(projects_tree.object_get_selections()[1])
         if \pt then
            active_projName := \(pt.get_label())
-
+        if \active_projName & \pt then {
         selectedProjFileID := 1
         if ev.get_param() = -6 then {
            session.Write("\\myProjectsList "||view.user_me)
@@ -2100,6 +2105,7 @@ $endif
               session.Write("\\projTooltip "||3||" "||user_me||
               " "||\selected_proj_node||" "||selected_node)
               }
+           }
            }
         }
   end
