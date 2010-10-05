@@ -1592,20 +1592,43 @@ write("server buffer is:", buffer)
                params := Cmds.SplitArgs(buffer)
                userID := params[2]
                a_settings := ""
-               if log1 := open(USER_GLOBALPATH||PS||userID||PS||
-                               "account_settings.log","r") then {
-                  while u := read(log1) do
-                        a_settings ||:=  u ||"&&"   # account settings
-                  close(log1)
+               if not stat(USER_GLOBALPATH||PS||userID||PS||
+                  "account_settings.log") then {
+                  if log1 := open(USER_GLOBALPATH||PS||userID||PS||
+                     "account_settings.log", "w") then{
+                     write(log1, "Name     = "||userID)
+                     write(log1, "Username = "||userID)
+                     write(log1, "Email    = "||"")
+                     write(log1, "Password = "||"welcome")
+                     write(log1, "Privacy  = "||"EveryOne")
+                     }
                   }
+               if log1 := open(USER_GLOBALPATH||PS||userID||PS||
+                  "account_settings.log","r") then {
+                   while u := read(log1) do
+                      a_settings ||:=  u ||"&&"   # account settings
+                   close(log1)
+                   }
                sendtoOne(userID, a_settings, "getAccountSettings", userID)
                }
             "getPrivacySettings" : {
                params := Cmds.SplitArgs(buffer)
                userID := params[2]
                p_settings := ""
+               if not stat(USER_GLOBALPATH||PS||userID||PS||
+                  "privacy_settings.log") then {
+                  if log1 := open(USER_GLOBALPATH||PS||userID||PS||
+                     "privacy_settings.log", "w") then{
+                     #write(log1, "Privacy  = "||privacy_settings)
+                     write(log1, "Projects = "||"EveryOne")
+                     write(log1, "Groups   = "||"EveryOne")
+                     write(log1, "NewsFeed = "||"EveryOne")
+                     write(log1, "Status   = "||"EveryOne")
+                     }
+                  }
+
                if log1 := open(USER_GLOBALPATH||PS||userID||PS||
-                               "privacy_settings.log","r") then {
+                  "privacy_settings.log","r") then {
                   while u := read(log1) do {
                      p_settings ||:=  u ||"&&"   # privacy settings
                      }
@@ -7487,7 +7510,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.93 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.94 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
