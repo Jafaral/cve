@@ -646,11 +646,14 @@ class IDE (events,
      available_header_lbl.set_label("~~Available~~")
      invite_menu_btn.add(available_header_lbl)
 
+     session.Write("\\myFriendsList "||view.user_me)
+     session.Write("\\myPartnersList "||view.user_me)
+
      m_sep_1 := MenuSeparator()
      m_sep_1.set_is_shaded()
      invite_menu_btn.add(m_sep_1)
-
-     every userID := key(world.all_registered_users) do {
+     if *(\myfriendsslst) > 0 then
+     every userID := !myfriendsslst do {
         if \(avat := world.get_avatar(userID)) then
            ustat := avat.get_activity_status()
         else ustat := "Offline"
@@ -664,6 +667,26 @@ class IDE (events,
               }
            }
         }
+
+     if *(\mypartnersslst) > 0 then
+     every userID := !mypartnersslst do {
+        if not member(myfriendsslst, userID) then {
+           if \(avat := world.get_avatar(userID)) then
+              ustat := avat.get_activity_status()
+           else ustat := "Offline"
+           if \ustat == ("Online" | "Away" | "Busy") then {
+              if userID ~== world.nsh_dialog.user_me then {
+                 invited_user_lbl := TextMenuItem()
+                 invited_user_lbl.set_label(userID)
+                 invited_user_lbl.connect(self, 
+                    "on_share_btn", ACTION_EVENT)
+                 invite_menu_btn.add(invited_user_lbl)
+                 }
+              }
+           }
+        }
+
+
      m_sep_2 := MenuSeparator()
      m_sep_2.set_is_shaded()
      invite_menu_btn.add(m_sep_2)
@@ -730,6 +753,9 @@ class IDE (events,
      local line, nchars, fd, file, found, which_tab, fin
      local tab_id, c
 
+     session.Write("\\myFriendsList "||view.user_me)
+     session.Write("\\myPartnersList "||view.user_me)
+
      if /filename then {
         $ifdef _UNIX
            fd := HFileDialog()
@@ -741,7 +767,6 @@ class IDE (events,
            filename := WinOpenDialog(&window, "Open File ...", "", 50) | fail
         $endif
         }
-
      create_experts_list(filename)
 
      if /filename | filename=="" | filename[-1]==("\\"|"/") then {
