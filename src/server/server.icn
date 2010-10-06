@@ -3983,8 +3983,8 @@ $endif
 
          if objType === "sig" then {
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Group Invitation", 1 , &now, client||
-               " invited you to join~group:"||params[3])
+               client, "Group Invitation", 1 , &now, recipient||
+               ", "||client||" invited you to join~group:"||params[3])
 
             add_notification_record("Group/Join", params[2], params[4])
 
@@ -3994,8 +3994,8 @@ $endif
             }
          else if objType === "project" then {
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Project Invitation", 1 , &now, client||
-               " invited you to join~project:"||params[3])
+               client, "Project Invitation", 1 , &now, recipient||
+               ", "||client||" invited you to join~project:"||params[3])
 
             add_notification_record("Project/Join", params[2], params[4])
 
@@ -4773,7 +4773,7 @@ $endif
             sock_to := Tuser_sock[rec_obj]
             pinv := pending_invitation(SetUID(client[1]),
                client, "Message(Email)", 1 , &now, "("||&date||" : "||&clock||
-                                                  ")~"||"User("||sigName||")")
+                                                  ")~"||"User("||recipient||")")
             new_pending_invitation(sock_from, pinv, sock_to)
 
             add_notification_record("Email", sender, recipient)
@@ -4815,9 +4815,63 @@ $endif
 ##
 ##
    method new_pending_invitation(sock_from, pinv, sock_to)
-      local f, data, uname, invitation_found := 0, sname, l
+      local f, data, uname, invitation_found := 0, sname, l,
+         str, objName
 
-      uname := Tsocket_drivers[sock_to].user.name #pending_to
+      if /Tsocket_drivers[sock_to] then {
+         if (pinv.psubject == "Join Group") | 
+            (pinv.psubject == "Group Message") then {
+            pinv.pcomment ? {
+               str := tab(find("~group:"))
+               move(7)
+               objName := tab(0)
+               }
+            uname := getOwner(objName, "sig")
+            }
+         if (pinv.psubject == "Group Invitation") then {
+            pinv.pcomment ? {
+               uname := tab(find(","))
+               move(1)
+               str := tab(find("~group:"))
+               move(7)
+               objName := tab(0)
+               }
+            }
+         if (pinv.psubject == "Project Invitation") then {
+            pinv.pcomment ? {
+               uname := tab(find(","))
+               move(1)
+               str := tab(find("~project:"))
+               move(9)
+               objName := tab(0)
+               }
+            }
+         else if (pinv.psubject == "Join Project") then {
+            pinv.pcomment ? {
+               str := tab(find("~project:"))
+               move(9)
+               objName := tab(0)
+               }
+            uname := getOwner(objName, "sig")
+            }
+         else if (pinv.psubject == "Friendship Request") then {
+            pinv.pcomment ? {
+               str := tab(find("from user "))
+               move(10)
+               uname := tab(0)
+               }
+            }
+         else if (pinv.psubject == "Message(Email)") then {
+            pinv.pcomment ? {
+               str := tab(find("User("))
+               move(10)
+               uname := tab(find(")"))
+               }
+            }
+         }
+      else 
+         uname := Tsocket_drivers[sock_to].user.name #pending_to
+
       sname := Tsocket_drivers[sock_from].user.name #pending_from
 
       if f := open(USER_GLOBALPATH||PS||uname||PS||
@@ -7510,7 +7564,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.94 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.95 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
