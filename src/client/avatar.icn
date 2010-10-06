@@ -476,7 +476,6 @@ $ifdef later
          pop3DF := &null
       }
 $endif
-
    # get the avatar projects' list
    if \view.user_me then {
       session.Write("\\memberProjectsList "||a_name||" "||view.user_me)
@@ -561,45 +560,37 @@ method on_avat_project_activity(ev)
          }
       }
    else
-      world.nsh_dialog.write_to_chat_win("\\tell "||
-         a_name||" You have no projects")
+      world.nsh_dialog.write_to_chat_win(a_name||" You have no projects.")
 
 #   session.Write("\\getAccessedProjFiles "||view.user_me||" "||
 #      "ICIProject"||" "||a_name)
 end
 
 method on_invite_to_ide_session()
-   local u, num
-   local ti,i
+   local u, flist := set(), ti,i
    if \pop3D then{
       if \(pop3D.is_open) then  pop3D.dispose()
          pop3D := &null
        }
 
    session.Write("\\interactionsIn3D "||a_name||" "||"IDESession")
-   num := 0
+  
    # get the avatar projects' list
    ti := view.VCSC_tab | stop("no tab set")
    every i := 1 to *(ti.children) do {
       if not find("Science Hall" | "Janssen Engineering (JEB)" | 
          "Map" | "Profile", (ti.children[i]).label) then {
-         num +:= 1
+         put(flist, (ti.children[i]).label)
          }
       }
 
-   if num > 0 then {
+   if *flist > 0 then {
       pop3DP := PopupMenu3D()
       pop3DP.is_ready := 1
-      }
-
-   every i := 1 to *(ti.children) do {
-      if not find("Science Hall" | "Janssen Engineering (JEB)" | 
-         "Map" | "Profile", (ti.children[i]).label) then {
+      every i := 1 to *flist do
          pop3DP.add_menu_item((ti.children[i]).label, self, 
-         "on_ide_session","")
-         }
+            "on_ide_session","")
       }
-
 end
 
 method on_ide_session(ev)
@@ -643,8 +634,7 @@ method on_teleport(ev)
          }
       }
    else
-      world.nsh_dialog.write_to_chat_win("\\tell "||
-         a_name||" You have no projects")
+      world.nsh_dialog.write_to_chat_win(a_name||" You have no projects.")
 end
 
 method on_teleport_to_project_room(ev)
