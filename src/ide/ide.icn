@@ -30,7 +30,8 @@ global targs,browser,
    EditBox,fileCompiled, overwrite, url_field,
    lst, dlst, web_mode, commands_file, ide,
    file_contents, pty, debugger, MsgBox1, dfound, dcounter,
-   session_menu_btn, invite_menu_btn
+   session_menu_btn, invite_menu_btn,
+   uproj_filedirectory
 
 #
 # Class IDE
@@ -705,16 +706,19 @@ class IDE (events,
   #
   #
   method on_add_experts_menu_items(expertsList)
-     if \expertsList then
-     if *expertsList > 0 then {
-        every userID := !expertsList do {
+     expertsSet := set()
+     if \expertsList then {
+        if *expertsList > 0 then {
+           every insert(expertsSet, !expertsList)
 
-           if userID ~== world.nsh_dialog.user_me then {
-              expert_user_lbl := TextMenuItem()
-              expert_user_lbl.set_label(userID)
-              expert_user_lbl.connect(self, 
-                 "on_share_btn", ACTION_EVENT)
-              invite_menu_btn.add(expert_user_lbl)
+           every userID := !expertsSet do {
+              if userID ~== world.nsh_dialog.user_me then {
+                 expert_user_lbl := TextMenuItem()
+                 expert_user_lbl.set_label(userID)
+                 expert_user_lbl.connect(self, 
+                    "on_share_btn", ACTION_EVENT)
+                 invite_menu_btn.add(expert_user_lbl)
+                 }
               }
            }
         }
@@ -750,8 +754,8 @@ class IDE (events,
   #  Open File Menu Item Method
   #
   method handle_openfile(ev, filename, type, projName)
-     local line, nchars, fd, file, found, which_tab, fin
-     local tab_id, c
+     local line, nchars, fd, file, found, which_tab, fin,
+        tab_id, c
 
      session.Write("\\myFriendsList "||view.user_me)
      session.Write("\\myPartnersList "||view.user_me)
@@ -871,6 +875,7 @@ $endif
         return
         }
 
+     file_stat := stat(file) | fail
      tab_label :=  file_name(projectname)
      found := 1
 
@@ -1001,7 +1006,6 @@ $ifdef later
         }
 $endif
   end
-
   #
   # Receive_Compile_message Method
   #
@@ -1009,17 +1013,16 @@ $endif
      local pos,msgbox_contents,index
 
      if pos:=find(" ",args) then {
-	 index:=integer(args[1:pos])
-	 msgbox_contents:="^n"||args[pos+1:0]
-	 idesession.CETL_SetMsgBoxContents(msgbox_contents, 1)
-	 MsgBox.set_contents(ide_msgbox_contents)
-	 }
+        index:=integer(args[1:pos])
+        msgbox_contents:="^n"||args[pos+1:0]
+        idesession.CETL_SetMsgBoxContents(msgbox_contents, 1)
+        MsgBox.set_contents(ide_msgbox_contents)
+        }
 
      MsgBox.set_cursor_y(*ide_msgbox_contents)
      MsgBox.goto_line(*ide_msgbox_contents,1)
      MsgBox.handle_delete_line()
   end
-
   # 
   # Check_shared_file_contents()
   #  Check if the new file has contents before 
@@ -1055,12 +1058,12 @@ $endif
   #
   method Change_Compile_Msg_contents(dlst, index)
      local pos1:=0, pos2:=1, compile_Msg_contents:=""
-        every i:=1 to *dlst do{
-           compile_Msg_contents ||:= dlst[i] || "^n"
-           }
-	session.Write("\\CETLCompile " || index ||" "||compile_Msg_contents)
-	session.Write("\\SHLResize " || index ||" ")
-	session.Write("\\SHLHighlight " || index ||" "||\highlightline)
+     every i:=1 to *dlst do
+        compile_Msg_contents ||:= dlst[i] || "^n"
+           
+     session.Write("\\CETLCompile " || index ||" "||compile_Msg_contents)
+     session.Write("\\SHLResize " || index ||" ")
+     session.Write("\\SHLHighlight " || index ||" "||\highlightline)
   end
 
   #
@@ -1085,13 +1088,13 @@ $endif
      icodename[find(".icp", map(icodename)) : 0] := ""
      if f := open(project) then {
         while s := trim(read(f), '\^m') do {
-	   foo := TextMenuItem()
-	   foo.set_label(s)
-	    menu_1.add(foo)
-	    self.resize()     # recalc with new components in place
-	}
+           foo := TextMenuItem()
+           foo.set_label(s)
+           menu_1.add(foo)
+           self.resize()     # recalc with new components in place
+           }
         close(f)
-      }
+        }
   end
   #
   # Current Working FIle
@@ -1101,7 +1104,7 @@ $endif
      ti := CurrentTabItem() | stop("no current tab item")
      every i := 1 to *(ti.children) do {
         if find("SCETL", type(ti.children[i])) then
-	   return ti.children[i]
+           return ti.children[i]
         }
   end
   #
@@ -1252,18 +1255,18 @@ $endif
            s := menu_1.menus[i].get_label()
            s[find(".icn", map(s)) : 0] := ".u"
            if s[1] ~== "-" & (not find(".", s)) & find(".icn", map(s)) then
-	      s ||:= ".u"
+              s ||:= ".u"
            if s[1] ~== "-" & (not find(".", s)) & find(".c", map(s)) then
-	      s ||:= ".o"
+              s ||:= ".o"
            if s[1] ~== "-" & (not find(".", s)) & find(".cpp", map(s)) then
-	      s ||:= ".o"
+              s ||:= ".o"
            if s[1] ~== "-" & (not find(".", s)) & find(".java", map(s)) then
-	      s ||:= ".class"
+              s ||:= ".class"
            arglist ||:= s
            arglist ||:= " "
            i +:= 1
           }
-     }
+        }
 
 $ifdef _UNIX
      fname:= CurrentTabItem().label
@@ -1379,7 +1382,7 @@ $endif
                MsgBox.refresh()
             every s := !lst do s ? {
                if (fn := ((tab(any(&letters))||=":")|"") ||
-		  tab(many(&letters++&digits++' .\\/-'))) &
+                  tab(many(&letters++&digits++' .\\/-'))) &
                   =":" &
                   ln := integer(tab(many(&digits))) &
                   = ":" then {
@@ -1396,7 +1399,7 @@ $endif
             put(lst, "Can't open logfile " || \fn || ": " || \i)
             CurrentMsgBox().set_contents(lst)
             \MsgBox.set_contents(lst)
-          }
+            }
   end
   #
   # GotoErrorLine Method
@@ -1412,12 +1415,12 @@ $endif
         \MsgBox.refresh()
      \curLine ? {
         if ((fn:=((tab(any(&letters))||=":")|"")||
-	   tab(many(&letters++&digits++' .\\/-')))& 
+           tab(many(&letters++&digits++' .\\/-')))& 
            = ":" & ln := integer(tab(many(&digits))) &= ":") then {
               errLine := "TRUE"
               if map(fn) ~== map(\tab_label) then {
-		 handle_openfile( , fn)
-		 view.set_focus(CurrentEditBox())
+                 handle_openfile( , fn)
+                 view.set_focus(CurrentEditBox())
                  }
            goto_line(ln,1)
            }
@@ -1557,10 +1560,9 @@ $endif
         }
      else {
         s := "system(" || icodename || " " || xargs ||
-	     ") failed.  Is the PATH setup to run this?"
+             ") failed.  Is the PATH setup to run this?"
         showanyerror(s, [], 0)
         }
-    
      show_compile_message_to_collaboration(L)
   end
   #
@@ -1597,11 +1599,11 @@ $ifdef _UNIX
         }
      else if find(".icn",fname) then {
         system("unicon -c " || " " || targs || " " ||comp1file(fname)||
-	       " > "||wiconlog||" 2>&1", lst, 1)
+               " > "||wiconlog||" 2>&1", lst, 1)
         }
      else {
         system("g++ -c "||quotes(fname)||" "||targs||" "||arglist||
-	       " > "||wiconlog||" 2>&1",lst,1)
+               " > "||wiconlog||" 2>&1",lst,1)
         }
 $else
      fname:= CurrentTabItem().label
@@ -1611,11 +1613,11 @@ $else
         }
      else if find(".icn",fname) then {
         system("wunicon -c -quiet -log " ||quotes(wiconlog)||" "||targs||
-	       " "||comp1file(fname), lst, 1)
+               " "||comp1file(fname), lst, 1)
         }
      else {
         system("g++ -c "||quotes(fname)||" "||targs||" "||arglist||
-	       " > "||wiconlog||" 2>&1",lst,1)
+               " > "||wiconlog||" 2>&1",lst,1)
         }
 $endif
      fileCompiled :="TRUE"
@@ -1658,9 +1660,9 @@ $endif
      &window := view.win
         CurrentEditBox().cursor_x := CurrentEditBox().cursor_y := 1
         if TextDialog("Enter string to seek: ",,findstr,60)=="Okay" then {
-	   view.resize()
-	   findstr := dialog_value[1]
-	   findstring(findstr)
+           view.resize()
+           findstr := dialog_value[1]
+           findstring(findstr)
            }
         first_x := (CurrentEditBox().cursor_x-*dialog_value[1])
         second_x := CurrentEditBox().cursor_x
@@ -1829,7 +1831,7 @@ $ifdef _UNIX
      fd.set_attribs("label=Save file As:")
      filename := fd.get_result() | fail
      filedirectory := fd.get_directory()
-     if numfiles>1 then fd.set_directory(filedirectory)
+     if numfiles>1 then fd.set_directory(uproj_filedirectory)
 $else
      filename := WinSaveDialog(&window, "Save file As:", "", 50) | fail
      if filename[-2:0] == ".*" then filename[-2:0] := ".icn"
@@ -1860,7 +1862,6 @@ $endif
   #
   method debuggIt()
      local p, which
-
      chdir(filedirectory)
      tab_label := ide.CurrentTabItem().label
 
@@ -1871,16 +1872,17 @@ $endif
            args2 := tab_label[1:(*tab_label-3)]
         system("g++ -o "||args2||" -g "||tab_label)
         }
-     if find(".icn",tab_label) then {
+     else if find(".icn",tab_label) then {
         args1 := "udb"
         args2 := tab_label[1:(*tab_label-3)]
         system("unicon "||tab_label)
         }
-     if find(".java",tab_label) then {
+     else if find(".java",tab_label) then {
         args1 := "jdb"
         args2 := tab_label[1:(*tab_label-4)]
         system("javac -g "||tab_label)
         }
+
      if p := open("which "||args1,"p") then {
         if not (which := read(p)) then
 	   stop("can't read from 'which ", image(args1),"'")
@@ -1888,7 +1890,7 @@ $endif
         }
      else stop("which ", image(args1), " failed")
 
-     which ||:= " "||filedirectory||args2
+     which ||:= " "||filedirectory||args2 #args2 #
      (pty := open(which,"prw")) | stop("open failed")
 
      debugger := 1
@@ -1903,29 +1905,29 @@ $endif
      dcounter := 1
      /ptybuffer := ""
      while ptybuffer ||:= sysread(pty,1) do {
-        if ptybuffer[-1] == "\n" then{
-           put(dlst,ptybuffer[1:(*ptybuffer-1)])
+        if ptybuffer[-1] == "\n" then {
+           put(dlst, ptybuffer[1:(*ptybuffer-1)])
            ptybuffer := ""
            }
-        if ptybuffer[-6:0] == "(gdb) " then{
+        if ptybuffer[-6:0] == "(gdb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if find("quit",cmd) then{
+           if find("quit", cmd) then {
               debugger := 0
               break
               }
            ptybuffer := ""
            }
-        if ptybuffer[-6:0] == "(jdb) " then{
+        if ptybuffer[-6:0] == "(jdb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if find("quit",cmd) then{
+           if find("quit", cmd) then {
               debugger := 0
               break
               }
            ptybuffer := ""
            }
-        if ptybuffer[-6:0] == "(udb) " then{
+        if ptybuffer[-6:0] == "(udb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if find("quit",cmd) then{
+           if find("quit", cmd) then {
               debugger := 0
               break
               }

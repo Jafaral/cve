@@ -173,10 +173,11 @@ class ShellETL : EditableTextList (
    end
 
    method create_msg()
+      local cpos
       result:=Search_IDESession_Table()
-      pos:=find(" ",result)
-      found:=integer(result[1:pos])
-      counter:=integer(result[pos+1:0])
+      cpos:=find(" ",result)
+      found:=integer(result[1:cpos])
+      counter:=integer(result[cpos+1:0])
    end
 
    method handle_shell_messages(case_name, e, key, shortcut, shell_cmd, msg)
@@ -454,7 +455,7 @@ class ShellETL : EditableTextList (
       # insert the return into the buffer.
       # might need to NOT do this if we do not own the lock, unless
       # that is caught before we ever get here.
-      self.EditableTextList.handle_return(e)
+      #self.EditableTextList.handle_return(e)
       /highlightline := 1
 
       # grab the command line that was most recently typed.
@@ -463,7 +464,7 @@ class ShellETL : EditableTextList (
       # probably should not be trying to execute anything.
       if cursor_y < *contents - 2 then
 	 write(&errout, "missing end-of-buffer check before writing to shell")
-      cmdln := contents[cursor_y-1]
+      cmdln := contents[cursor_y]
 
       if \cmdln then {
       if \debugger = 1 then {
@@ -475,7 +476,6 @@ class ShellETL : EditableTextList (
          cmdln ? {
             if cmdstr := tab(upto(' ')) then move(1)
             else cmdstr := cmdln
-
             case map(\cmdstr) of {
                "b" | "break" : {
                   highlightline := integer(tab(many(&digits)))
@@ -562,12 +562,11 @@ class ShellETL : EditableTextList (
    method showanyresult(fn, dlst)
       local log1, i, s, ln, nerrors := 0
       delay(800)
-       if log1 := open(fn, "rw") then {
+      if log1 := open(fn, "rw") then {
          while ln := read(log1) do {
-             if *ln > 0 & (ln ~== "   ") then
+            if *ln > 0 & (ln ~== "   ") then
                put(\dlst, ln)
             }
-
          s := dlst[*dlst]
          \s ? { \highlightline := tab(many(&digits))}
          ide.CurrentEditBox().highlight_line(\highlightline)
@@ -578,15 +577,20 @@ class ShellETL : EditableTextList (
          self.refresh()
          if ( \ (self.vsb)).set_value(*dlst - self.vsb.page_size) then
             self.refresh()
-            }
-         else {
-            put(dlst, "Can't open logfile " || \fn || ": " || \i)
-            set_contents(dlst)
-           }
+         }
+      else {
+         put(dlst, "Can't open logfile " || \fn || ": " || \i)
+         set_contents(dlst)
+         }
 
-         set_cursor_y(*dlst)
-         goto_line(*dlst,1)
-         handle_delete_line()
+      set_cursor_y(*dlst)
+      goto_line(*dlst,1)
+      handle_delete_line()
+
+      msgboxSize := *(MsgBox.get_contents())
+      MsgBox.set_cursor_y(msgboxSize)
+      MsgBox.goto_line(msgboxSize, 1)
+      MsgBox.handle_delete_line()
    end
    #
    #
