@@ -17,7 +17,7 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    ProjEditor_TabSet, Makefile_name_txt, ProjEditor, compiler_txt,
    compilerflags_txt, libraryfiles_list, linker_txt, linkerflags_txt,
    sourcefiles_list, targetFile_name_txt, files_tab, libraries_tab, names_tab,
-   fileslist, fileslist1, libslist, optslist, incpathslist, libpathslist,
+   fileslist, libslist, optslist, incpathslist, libpathslist,
    filesloclist, userMakefilelist, userTargetlist, ruleslist, UIDE_VERS,
    projectname, Compiler, TypeOfBuild, isBorland, makeName, cc, ld, cFlags,
    ObjDir, BinDir, SrcDir, pname
@@ -33,11 +33,10 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    method init_dialog()
    local cmp, lnk, cmpOpts, lnkOpts  #To identifiey the compiler and 
 				     #linker respectivelly and their options
-      cmp :="g++"
-      lnk :="g++"
+      cmp := lnk := "g++"
       cmpOpts :="-O"
       lnkOpts :="-s"
-      pname :=file_name(projectname)
+      pname := file_name(projectname)
 
       $ifdef _UNIX
          targetFile_name_txt.set_contents(pname)
@@ -51,29 +50,16 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
       linkerflags_txt.set_contents(lnkOpts)
 
       if TypeOfBuild === "Console" then {
-	 if Compiler === "MinGW" then {
-	    cmp :="g++"
-	    lnk :="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-s"
-          }
-         else if Compiler === "Cygwin" then {
-	    cmp :="g++"
-	    lnk :="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-s"
-	  }
-         else if Compiler === "Borland C" then {
-	    cmp :="BCC32"
-	    lnk :="g++"
-	    cmpOpts :="-q -O1 -v-"
-	    lnkOpts :="-v- -Tpe -ap -c"
+         if Compiler === "Borland C" then {
+	    cmp  := "BCC32"
+	    lnk  := "g++"
+	    cmpOpts  := "-q -O1 -v-"
+	    lnkOpts  := "-v- -Tpe -ap -c"
 	  }
          else {
-	    cmp :="g++"
-	    lnk :="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-s"
+	    cmp := lnk := "g++"
+	    cmpOpts  := "-O"
+	    lnkOpts  := "-s"
 	  }
       $ifdef _UNIX
          targetFile_name_txt.set_contents(pname)
@@ -85,95 +71,81 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
          compilerflags_txt.set_contents(cmpOpts)
          linker_txt.set_contents(lnk)
          linkerflags_txt.set_contents(lnkOpts)
-         needConsole :="TRUE"
+         needConsole  := "TRUE"
        }
       else if TypeOfBuild === "GUI" then {
-	 if Compiler === "MinGW" then {
-	    cmp :="g++"
-	    lnk :="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-s -mwindows"
-          }
-         else if Compiler === "Cygwin" then {
-	    cmp :="g++"
-	    lnk :="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-e _mainCRTStartup"
+         if Compiler === "Cygwin" then {
+	    cmp := lnk := "g++"
+	    cmpOpts  := "-O"
+	    lnkOpts  := "-e _mainCRTStartup"
 	  }
          else if Compiler === "Borland C" then {
-	    cmp :="BCC32"
-	    lnk :="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-v- -Tpe -aa -c"
+	    cmp  := "BCC32"
+	    lnk  := "g++"
+	    cmpOpts  := "-O"
+	    lnkOpts  := "-v- -Tpe -aa -c"
 	  }
          else {
-	    cmp:="g++"
-	    lnk:="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-s -mwindows"
+	    cmp:= lnk := "g++"
+	    cmpOpts  := "-O"
+	    lnkOpts  := "-s -mwindows"
 	  }
 	 #file_name(projectname[1:*projectname-3])
-         targetFile_name_txt.set_contents(projectname||".exe")
-         Makefile_name_txt.set_contents(pname||"_uprjMakefile")
+         targetFile_name_txt.set_contents(projectname || ".exe")
+         Makefile_name_txt.set_contents(pname || "_uprjMakefile")
          compiler_txt.set_contents(cmp)
          compilerflags_txt.set_contents(cmpOpts)
          linker_txt.set_contents(lnk)
          linkerflags_txt.set_contents(lnkOpts)
-         needConsole :="FALSE"
+         needConsole  := "FALSE"
        }
       else if TypeOfBuild === "Dynamic" then {
 	 if Compiler === "MinGW" then {
-	    cmp:="g++"
-	    lnk:="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-s"
+	    cmp := lnk := "g++"
+	    cmpOpts  := "-O"
+	    lnkOpts  := "-s"
           }
          else if Compiler === "Cygwin" then {
-	    cmp:="g++"
-	    lnk:="g++"
-	    cmp:="g++"
-	    lnk:="g++"
-	    cmpOpts :="-O"
-	    lnkOpts :="-s"
+	    cmp := lnk := "g++"
+	    cmpOpts  := "-O"
+	    lnkOpts  := "-s"
 	  }
          else if Compiler === "Borland C" then {
-	    cmp :="BCC32"
-	    lnk :="g++"
-	    cmpOpts :="-q -O1 -v-"
-	    lnkOpts :="-v- -Tpe -aa -c"
+	    cmp  := "BCC32"
+	    lnk  := "g++"
+	    cmpOpts := "-q -O1 -v-"
+	    lnkOpts := "-v- -Tpe -aa -c"
 	  }
          else {
-	    cmp:="g++"
-	    lnk:="g++"
+	    cmp := lnk := "g++"
 	  }
 
 	 #file_name(projectname[1:*projectname-3])
-         targetFile_name_txt.set_contents(projectname||".dll")
-         Makefile_name_txt.set_contents(pname||"_uprjMakefile")
+         targetFile_name_txt.set_contents(projectname || ".dll")
+         Makefile_name_txt.set_contents(pname || "_uprjMakefile")
          compiler_txt.set_contents(cmp)
          compilerflags_txt.set_contents(cmpOpts)
          linker_txt.set_contents(lnk)
          linkerflags_txt.set_contents(lnkOpts)
-         needConsole :="FALSE"
+         needConsole  := "FALSE"
        }
-      fileslist:=[]
-      fileslist1:=[]
-      filesloclist:=[]
-      libslist:=[]
-      optslist:=[]
-      incpathslist:=[]
-      libpathslist:=[]
-      userMakefilelist:=[]
-      userTargetlist:=[]
-      ruleslist:=[]
-      UIDE_VERS:="0.1"
-      makeName := pname||"_uprjMakefile"
+      fileslist := []
+      filesloclist := []
+      libslist := []
+      optslist := []
+      incpathslist := []
+      libpathslist := []
+      userMakefilelist := []
+      userTargetlist := []
+      ruleslist := []
+      UIDE_VERS := "0.1"
+      makeName  :=  pname || "_uprjMakefile"
    end
 
    method on_ok_btn(ev)
       createMakefile(pname)
       chdir(filedirectory)
-      if /find(".uprj",projectname) then
+      if not find(".uprj",projectname) then
          view.uide.handle_openproject(ev,file_name(projectname)||".uprj")
       view.FileBrowser.addreplace(file_name(projectname), "Editor", 0)
      self.dispose()
@@ -184,17 +156,17 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    # informations stored in project
    #
    method createMakefile(pname)
-      local l:=""
-      local resName
-      resName:= ""
-      f := open(pname||"_uprjMakefile", "w") #where to write uprjMakefile
+      local l := "", resName := "",
+        tfn := targetFile_name_txt.get_contents(),
+        compilerName := compiler_txt.get_contents()
+      if f := open(pname||"_uprjMakefile", "w") then {#where to write uprjMakefile
 
-      if cc== "BCC32" then
-         isBorland="TRUE"
+      if cc == "BCC32" then
+         isBorland := "TRUE"
 
       write(f,"#=======================================================")
       writes(f,"#@V@:Note: File automatically generated by Unicron IDE ")
-      write(f,UIDE_VERS, " (",compiler_txt.get_contents(),").")
+      write(f,UIDE_VERS, " (",compilerName,").")
       write(f,"# Generated ",&clock," ",&date)
       write(f,"#=======================================================")
       write(f,"# Standard defines:")
@@ -209,27 +181,24 @@ $ifdef _MS_WINDOWS #implies Windows for now
 	write(f,"BRC32\t= $(BCCROOT)\\bin\\Brc32")
 	write(f,"TASM32\t= $(BCROOT)\\bin\\Tasm32")
 	write(f,"CC  \t= $(BCCROOT)\\bin\\") 
-	writes(f,cc)
-	write(f)
-	write(f)
+	write(f,cc,"\n")
 $endif
         }
      else {		#gnu stuff
-        write(f,"CC  \t=\t",compiler_txt.get_contents())
+        write(f,"CC  \t=\t",compilerName)
         write(f,"LD  \t=\t",linker_txt.get_contents())
         write(f,"WRES\t=\twindres")
-        if (compiler_txt.get_contents() == "g++") then
+        if compilerName == "g++" then
 	   write(f,"CCOMP\t=\tgcc")
         }
 
-     ObjDir :=objpath_txt.get_contents()
+     ObjDir := objpath_txt.get_contents()
      if ObjDir == "" then
         ObjDir := "."
-     else ObjDir := objpath_txt.get_contents()
-     BinDir :=binpath_txt.get_contents()
+
+     BinDir := binpath_txt.get_contents()
      if BinDir == "" then
         BinDir := "."
-     else BinDir := objpath_txt.get_contents()
 
      write(f,"oDir\t=\t",ObjDir) # Obj Dir
      write(f,"Bin\t=\t",BinDir) # Bin Dir
@@ -239,16 +208,14 @@ $endif
      if isBorland == "TRUE" & *libpathslist > 0 then
 	writes(f,"\t-L")
 
-     every i:=1 to *libpathslist do {
+     every i := 1 to *libpathslist do {
         if isBorland == "TRUE" then {
-	   file:=map(libpathslist[i])
-	   writes(f,file)
-           if i<*libpathslist then
+	   writes(f, map(libpathslist[i]))
+           if i < *libpathslist then
 	      writes(f,";")
 	   }
         else {
-	   file:=map(libpathslist[i])
-	   writes(f,"\t-L",file)
+	   writes(f,"\t-L", map(libpathslist[i]))
  	   if i < *libpathslist then
 	      writes(f,"\\")
 	   }
@@ -263,16 +230,14 @@ $endif
      if isBorland == "TRUE" & *libpathslist > 0 then
 	writes(f,"\t-I")
 
-     every i:=1 to *incpathslist do {
+     every i := 1 to *incpathslist do {
         if isBorland == "TRUE" then {
-	   file:=map(incpathslist[i])
-	   writes(f,file)
-           if i<*incpathslist then
+	   writes(f, map(incpathslist[i]))
+           if i < *incpathslist then
 	      writes(f,";")
 	   }
         else {
-           file:=map(incpathslist[i])
-	   writes(f,"\t-L",file)
+	   writes(f,"\t-L", map(incpathslist[i]))
  	   if i < *incpathslist then
 	      writes(f,"\\")
 	   }
@@ -284,43 +249,38 @@ $endif
       #ld flags
       write(f,"LD_FLAGS =\t",linkerflags_txt.get_contents())
       #LIBS switch
-      if (isBorland == "FALSE") then {
+      if isBorland == "FALSE" then {
 	 writes(f,"LIBS\t=\t")
-	 l:=getLibFiles(f)
+	 l := getLibFiles(f)
 	 write(f,l)
          }
 
       #C_FLAGS & paths to includes
       writes(f,"C_FLAGS\t=\t", compilerflags_txt.get_contents())
-      every i:=1 to *optslist do {
- 	 writes(f,"\\")
-	 file:=map(optslist[i])
-	 write(f)
-	 writes(f,"\t",file)
+      every i := 1 to *optslist do {
+ 	 write(f,"\\")
+	 writes(f,"\t", map(optslist[i]))
 	 }
-      write(f)
-      write(f)
+      write(f,"\n")
 
       #sources
       writes(f,"SRCS\t=")
-      l:=getSourceFiles(f)
+      l := getSourceFiles(f)
       write(f,l)
 
       #objects
       writes(f,"EXOBJS\t=")
-      every i:=1 to *fileslist do {
+      every i := 1 to *fileslist do {
          if find(".cpp", fileslist[i]) then
-         if (isBorland == "TRUE") then {
-            objn :=srcN2ObjN(fileslist[i],".obj")
+         if isBorland == "TRUE" then {
+            objn := srcN2ObjN(fileslist[i],".obj")
             write("objn : ",objn)
 	    writes(f,"\\\n\t$(oDir)\\",objn)
-            if \strstr(objn,".res") then {
-	       resName := "$(oDir)\\"
-               resName := resName||objn
+            if find(".res",objn) then {
+	       resName := "$(oDir)\\" || objn
 	       }
 	    else {
-	       resName := resName||"+$(oDir)\\"
-               resName := resName||objn
+	       resName ||:= "+$(oDir)\\" || objn
 	       }
             }
          else {
@@ -330,23 +290,22 @@ $endif
 	    writes(f,"\t$(oDir)/",objn) #file[1:*projectname-3]||".o")
             }
 	 }
-      write(f)
-      write(f)
-      write(f,"ALLOBJS\t=\t$(EXOBJS)")
-      if (isBorland == "TRUE")then {
+      write(f,"\n\nALLOBJS\t=\t$(EXOBJS)")
+      targetfile := tfn
+      if isBorland == "TRUE" then {
 	 write(f,"BCCJUNK\t=\t*.il* *.csm *.tds")
-	 write(f,"ALLBIN\t=\t$(Bin)\\",file_name(targetFile_name_txt.get_contents()))
-	 write(f,"ALLTGT\t=\t$(Bin)\\",file_name(targetFile_name_txt.get_contents()))
+	 write(f,"ALLBIN\t=\t$(Bin)\\", file_name(targetfile))
+	 write(f,"ALLTGT\t=\t$(Bin)\\", file_name(targetfile))
          }
       else {
-	if find(".dll",file_name(targetFile_name_txt.get_contents())) then {
-	    writes(f,"ALLBIN\t=\t$(Bin)/",file_name(targetFile_name_txt.get_contents()))
-	    writes(f," $(Bin)/",file_name(targetFile_name_txt.get_contents(),".a"))
+	 if find(".dll",file_name(targetfile)) then {
+	    writes(f,"ALLBIN\t=\t$(Bin)/", file_name(targetfile))
+	    writes(f," $(Bin)/", file_name(targetfile,".a"))
 	    }
-	else
-	    write(f,"ALLBIN\t=\t$(Bin)/",file_name(targetFile_name_txt.get_contents()))
-	write(f,"ALLTGT\t=\t$(Bin)/",file_name(targetFile_name_txt.get_contents()))
-        }
+	 else
+	    write(f,"ALLBIN\t=\t$(Bin)/", file_name(targetfile))
+	 write(f,"ALLTGT\t=\t$(Bin)/", file_name(targetfile))
+	 }
 
       #Options
       write(f,"# User defines:")
@@ -360,7 +319,7 @@ $endif
       #cleanobjs:
          write(f,"cleanobjs:\n\trm -f $(ALLOBJS)\n\n")
       #cleanbin
-      if (isBorland == "TRUE") then
+      if isBorland == "TRUE" then
 	 write(f,"cleanbin:\n\trm -f $(ALLBIN) $(BCCJUNK)\n\n")
       else
 	 write(f,"cleanbin:\n\trm -f $(ALLBIN)\n\n")
@@ -374,38 +333,37 @@ $endif
       write(f,"#@# Dependency rules follow -----------------------------")
       #dependency rules
       #allow user to override the all: target with a #all comment
-      if (not (userTargetlist[1] &
-               strstr(userTargetlist[1],"#all")~== &null)) then {
+      if not (find("#all",userTargetlist[1])) then {
          isDLL := "FALSE"
 $ifdef _MS_WINDOWS #implies Windows for now
-	 if find(".dll",targetFile_name_txt.get_contents()) then
+	 if find(".dll",tfn) then
 	 isDLL := "TRUE"
 $endif
 
-         if (isBorland == "TRUE") then {
-            $ifdef _MS_WINDOWS #implies Windows for now
-	       write(f,"$(Bin)\\",file_name(targetFile_name_txt.get_contents()),
-		       " : $(EXOBJS)")
+         if isBorland == "TRUE" then {
+$ifdef _MS_WINDOWS #implies Windows for now
+	       write(f,"$(Bin)\\",
+		     file_name(tfn),
+		     " : $(EXOBJS)")
 
                #standard linker commands
-	       write(f,"  $(ILINK32) @&&|\n" << " $(LD_FLAGS) $(libDirs) +")
+	       write(f,"  $(ILINK32) @&&|\n $(LD_FLAGS) $(libDirs) +")
 	       write(f,"$(BCC32STARTUP)")
   	       every i := 1 to *fileslist do {
- 	          objn = srcN2ObjN(fileslist[i],".obj")
-		     if find(objn,".res") then {
-		        write(f," +\n$(oDir)\\"||srcN2ObjN(fileslist[i],".obj"))
-		      }
-	        }
+ 	          objn := srcN2ObjN(fileslist[i],".obj")
+		  if find(objn,".res") then {
+		     write(f," +\n$(oDir)\\",srcN2ObjN(fileslist[i],".obj"))
+		     }
+		  }
 	       write(f,"\n$<,$*\n")
 
-               #OK, scan the libs list to output BCC lib files
-		  every i:=1 to *libslist do {
-  		     write(f," +")
-		     if find(libslist[i],".lib") |
-		        find(libslist[i],".LIB") then
-		           write(f,libslist[i])  #already has .lib
-		     else
-			   write(f,libslist[i])||".lib"
+	       #OK, scan the libs list to output BCC lib files
+	       every i := 1 to *libslist do {
+		  write(f," +")
+		  if find(libslist[i],(".lib"|".LIB")) then
+		     write(f,libslist[i])  #already has .lib
+		  else
+		     write(f,libslist[i], ".lib")
 		  }
 		write(f)
 		write(f,"$(BCC32DEF)")  #allow DEF files!
@@ -418,25 +376,26 @@ $endif
          }
         else {   #gnu compatible
           $ifdef _MS_WINDOWS #implies Windows for now
-           if (isDLL == "TRUE")then {
-	      write(f,"$(Bin)/",file_name(targetFile_name_txt.get_contents()),
+           if isDLL == "TRUE" then {
+	      write(f,"$(Bin)/",file_name(tfn),
 		    ": $(EXOBJS)")
 	      write(f,"\t$(CC) -shared -o $(Bin)/",
-		    file_name(targetFile_name_txt.get_contents())," \\")
+		    file_name(tfn)," \\")
 	      write(f,"\t-Wl,--out-implib=$(Bin)/",
-		    file_name(targetFile_name_txt.get_contents()),".a \\")
-	      write(f,"\t-Wl,--export-all-symbols -Wl,--enable-auto-import -Wl,--strip-all \\")
+		    file_name(tfn),".a \\")
+	      write(f,"\t-Wl,--export-all-symbols " ||
+		    "-Wl,--enable-auto-import -Wl,--strip-all \\")
 	      write(f,"\t-Wl,--whole-archive $(EXOBJS) \\")
 	      write(f,"\t-Wl,--no-whole-archive $(LIBS)")
 	    }
            else 
 	  $endif
 	    {
-	      write(f,"$(Bin)/",file_name(targetFile_name_txt.get_contents()),
+	      write(f,"$(Bin)/",file_name(tfn),
 		    ": $(EXOBJS)")
 	      writes(f,"\t$(LD) -o $(Bin)/",
-		     file_name(targetFile_name_txt.get_contents()))
-	      writes(f," $(EXOBJS) $(incDirs) $(libDirs) $(LD_FLAGS) $(LIBS)\n")
+		     file_name(tfn))
+	      write(f," $(EXOBJS) $(incDirs) $(libDirs) $(LD_FLAGS) $(LIBS)")
 	    }
 	 }
 
@@ -444,14 +403,14 @@ $endif
 
     #now the src Files
 
-    if (isBorland == "TRUE") then {
+    if isBorland == "TRUE" then {
        #now count on autodependency for borland
-       every i:=1 to *fileslist do {
+       every i := 1 to *fileslist do {
 	    writes(f,"$(oDir)\\",srcN2ObjN(fileslist[i],".obj"))
 	    write(f," : ",catSrc("$(Src)\\", fileslist[i]))
 
 	    # check for .rc files
-	    if \(find(".rc",fileslist[i]) | \find(".RC",fileslist[i])) then {
+	    if find(".rc"|".RC",fileslist[i]) then {
 	        write(f,"  $(BRC32) -r $(incDirs) -fo$@ ",catSrc("$(Src)\\",
 		      fileslist[i]))
 	      }
@@ -462,28 +421,28 @@ $endif
 	}
       }
     else {  #NOT Borland
-	every i:=1 to *fileslist do {
+	every i := 1 to *fileslist do {
 	   # make GUI more responsive here
 	   $ifdef _MS_WINDOWS
-	    if (\ strstr(fileslist[i],".rc"|".RC")) then {
+	    if find(".rc"|".RC",fileslist[i]) then {
 		write(f,"\n$(oDir)/",srcN2ObjN(fileslist[i],".o"))
-		write(f," : " << catSrc("$(Src)/",fileslist[i]))
-		write(f,"\t$(WRES) " << catSrc("$(Src)/",fileslist[i]))
-		write(f," $(oDir)/" << srcN2ObjN(fileslist[i],".o"))
+		write(f," : " || catSrc("$(Src)/",fileslist[i]))
+		write(f,"\t$(WRES) " || catSrc("$(Src)/",fileslist[i]))
+		write(f," $(oDir)/" || srcN2ObjN(fileslist[i],".o"))
 		write(f)
 	      }
 	   else
           $endif
-	    if (needCFile(fileslist[i]) == "TRUE") then{ # mix c++/c?
-		findRule(file_name(fileslist[i]),"gcc")
-	      }
+	    if needCFile(fileslist[i]) == "TRUE" then { # mix c++/c?
+	       findRule(file_name(fileslist[i]),"gcc")
+	       }
 	    else {
-		findRule(file_name(fileslist[i]),cc)
-	      }
-	  }
+	       findRule(file_name(fileslist[i]),cc)
+	       }
+	    }
 
-	lim := *ruleslist
-        every i:=1 to lim do {
+	 lim := *ruleslist
+         every i := 1 to lim do {
 	    needc := needCFile(ruleslist[i]) #C++/c mix?
 
 	    write(f,"\n$(oDir)/",ruleslist[i])
@@ -494,23 +453,24 @@ $endif
 #		if (ruleslist[i]) then
 #		    write(f,ruleslist[i])
 #	      }
-	    if (needc == "TRUE") then
-		write(f,"\t$(CCOMP) $(C_FLAGS) $(incDirs) -c -o $@ $<\n")
+	    if needc == "TRUE" then
+	       write(f,"\t$(CCOMP) $(C_FLAGS) $(incDirs) -c -o $@ $<\n")
 	    else
-		write(f,"\t$(CC) $(C_FLAGS) $(incDirs) -c -o $@ $<\n")
+	       write(f,"\t$(CC) $(C_FLAGS) $(incDirs) -c -o $@ $<\n")
 	  }
         }
 
-    buffer := makeName||" ("||&clock||" "||&date||") - Makefile saved."
+    buffer := makeName || " ("||&clock||" "||&date||") - Makefile saved."
 #    view.uideMsgBox.set_contents(buffer)
     close(f)
+    }
 
     chdir(filedirectory)
-    f := open(pname||".uprj", "w") #where to write project file info.
+    if f := open(pname||".uprj", "w") then {#where to write project file info.
 
     write(f,"#=======================================================")
     writes(f,"#@V@:Note: C/C++ Project File generated by Unicron IDE ")
-    write(f,UIDE_VERS, " (",\compiler_txt.get_contents(),").")
+    write(f,UIDE_VERS, " (",\compilerName,").")
     write(f,"# Generated ",&clock," ",&date)
     write(f,"#=======================================================")
     write(f)
@@ -518,97 +478,58 @@ $endif
     write(f,"Files Directory : ",filedirectory)
     write(f)
     write(f,"Project Files List:")
-       every i:=1 to *fileslist do 
-          write(f, "\t - "||fileslist[i])
+      every i := 1 to *fileslist do 
+	 write(f, "\t - "||fileslist[i])
     write(f,"#=======================================================")
     close(f)
+    }
 
    end
    #
    # needCFile
    #
    method needCFile(cF)
-      local cp := strstr(cF,".c")
-      if (cc ~=="g++") then     #can't need if not g++
+      if cc ~== "g++" then     #can't "need" if not g++
 	 return "FALSE"
-      if (/cp)	then  #find a a ".C"
-	 cp := strstr(cF,".C")
-      if (/cp) then	#no .c's
-	 return "FALSE"
-      if (cp[3] == " " | /cp[3]) then #must be .c only
+      if map(cF[-2:0]) == ".c" then #must be .c only
 	 return "TRUE"
       return "FALSE"
-   end
-  #
-  # strstr
-  # This method works as strstr in c++
-  #
-  method strstr(str1,str2)  
-     local str
-     if \find(str2,str1) then {
-        if *str2 == 2 then {
-	   every i:=1 to *str1 do {
-	      if str1[i] == str2[1] &
-	         str1[i+1] == str2[2] then
-	      str:=str1[i:*str1]
-            }
-         }
-        else {
-	   every i:=1 to *str1 do {
-	      if str1[i] == str2[1] &
-	         str1[i+1] == str2[2] &
-                 str1[i+2] == str2[3] then
-	         str:=str1[i:*str1]
-            }
-        }
-      }
-     return str
-  end
-  #
-  # findRule
-  #
-  method findRule(name,comp)  
-     local command, hvbuff		# command line & buffer
-
-     # finds the rules to build object file pointed by name
-
-     # Increased buffer size substantially!
-     local currlineMaxLength := 4096
-     local hvp,currlin:=[]
-
-     command := comp
-     # add include directories
-     every i:=1 to *incpathslist do {
-	incdir := incpathslist[i]
-	command := command || " -I"
-	command := command || incdir
-        }
-     command := command ||" "
-     command := command || cFlags # include any command-line defines
-     command := command || " -MM "
-
-     hvbuff := name
-     command ||:= fileQuote (hvbuff)
    end
 
    #
    # findRule
    #
+   method findRule(name,comp)  
+     local command # command line & buffer
+
+     # finds the rules to build object file pointed by name
+
+     # Increased buffer size substantially!
+     local currlineMaxLength := 4096
+     local hvp, currlin:=[]
+
+     command := comp
+     # add include directories
+     every i:=1 to *incpathslist do {
+        incdir := incpathslist[i]
+        command ||:= " -I" || incdir
+        }
+     # include any command-line defines
+     command ||:= " " || cFlags || " -MM " || fileQuote (name)
+   end
+
+   #
+   # fileQuote
+   #
    method fileQuote(fname)
       # adds quotes to file name on windows
-      local temp:=[]
 $ifdef _MS_WINDOWS
-      if (\strstr(fname," ") ~== &null) then {
-         temp:="\""
-         temp ||:=fname
-         temp ||:="\""
-         return temp
+      if find(" ", fname) then {
+         return "\"" || fname || "\""
          }
       else
-         return fname
-$else
-      return fname
 $endif
+      return fname
    end
    
    #
@@ -620,14 +541,13 @@ $endif
       local srcfile
 
 $ifdef USE_SRC_INMAKE
-      if (file[1] & file[1] == "=") then
-	 return file+:=1
-      srcfile := src
-      srcfile := srcfile || file
+      if file[1] == "=" then
+	 return file[2:0]
+      srcfile := src || file
       return srcfile
 $else
-      if (file[1] & file[1] == "=") then
-	 return file+:=1
+      if file[1] == "=" then
+	 return file[2:0]
       return file
 $endif
    end
@@ -639,39 +559,34 @@ $endif
       #replace .cpp with .o
       local curExt
       objn := file_name(name[1:*name-3])  #||".o"
-      every i:=1 to *name do {
+      every i := 1 to *name do {
 	 if name[i] == "." then {
-	    curExt := name[i+1:*name]
-	  }
-       }
+	    curExt := name[i+1 : *name]
+	    }
+	 }
 $ifdef _MS_WINDOWS #implies Windows for now
-         if (curExt == "rc") then {
-	   if (cc == "BCC32") then objn:=objn ||".res"	 #borland uses .res
-           else objn:=objn ||".res"  #gcc uses .o
-          }
-         else 
+      if curExt == "rc" then {
+	 if cc == "BCC32" then objn ||:= ".res"	 #borland uses .res
+         else objn ||:= ".res"  #gcc uses .o
+         }
+      else 
 $endif
-	  objn := objn||ext
-     return objn
+	 objn ||:= ext
+      return objn
    end
    #
    # getLibFiles
    #
    method getLibFiles(f)
-      local libs
-      libs := ""
+      #
       # This will take the list of libraries in the libFiles list and
       # convert them to a string of -l's with the lib part strip suitable
       # for gnu ld input.
-      every i:=1 to *libslist do {
-         if i>=1 then
-            libs ||:= " -l"
-         else libs ||:= "-l"
-	 file:=map(libslist[i])
-	 writes(f,libs,file)
-	}
-      write(f)
-      write(f)
+      #
+      every i := 1 to *libslist do {
+	 writes(f," -l", map(libslist[i]))
+	 }
+      write(f, "\n")
    end
    #
    # getSourceFiles
@@ -680,20 +595,9 @@ $endif
       # This will take the list of files in the SourceFiles list and
       # convert them to a string with the SRC part strip suitable
       # for gnu ld input.
-      every i:=1 to *fileslist do {
-         if isBorland == "TRUE" then {
-	    writes(f,"\\\n\t")
-            writes(f,"$(Src)")
-	    file:=map(fileslist[i])
-	    writes(f,"\t",file)
-	    }
-         else {
-	    writes(f,"\\\n\t")
-	    writes(f,"$(Src)")
-	    file:=map(fileslist[i])
-	    writes(f,"\t",file)
-            }
-	}
+      every i := 1 to *fileslist do {
+	 writes(f, "\\\n\t$(Src)\t", map(fileslist[i]))
+	 }
    end
    #
    # txtDialog
@@ -713,87 +617,86 @@ $endif
    method on_filesAdd_btn(ev)
       write(" filedirectory : ",filedirectory)
       prjPath := chdir(filedirectory)
-      selectedfile := (view.uide.ProjectSave())
-      put(fileslist,\file_name(selectedfile))
-      put(fileslist1,\selectedfile)
+      selectedfile := view.uide.ProjectSave()
+      put(fileslist, \file_name(selectedfile))
       sourcefiles_list.set_contents(\fileslist)
    end
 
    method on_filesDel_btn(ev)
-      delete(fileslist,sourcefiles_list.get_cursor())
-      delete(fileslist1,sourcefiles_list.get_cursor())
+      local sfl_c := sourcefiles_list.get_cursor()
+      delete(fileslist, sfl_c)
       sourcefiles_list.set_contents(fileslist)
    end
 
    method on_libsAddByBrowsing_btn(ev)
       selectedfile := file_name(view.uide.ProjectSave())
-      put(libslist,\selectedfile)
+      put(libslist, \selectedfile)
       libraryfiles_list.set_contents(\libslist)
    end
 
    method on_libsAdd_btn(ev)
       selectedfile := txtDialog("Add Library Files: ")
-      put(libslist,\selectedfile)
+      put(libslist, \selectedfile)
       libraryfiles_list.set_contents(\libslist) 
    end
 
    method on_libsDel_btn(ev)
-      delete(libslist,libraryfiles_list.get_cursor())
+      delete(libslist, libraryfiles_list.get_cursor())
       libraryfiles_list.set_contents(libslist)
    end
 
    method on_options_Add(ev)
       selectedfile := txtDialog("Add Defines: ")
-      put(optslist,\selectedfile)
+      put(optslist, \selectedfile)
       options_list.set_contents(\optslist)
    end
 
    method on_options_Del(ev)
-      delete(optslist,libraryfiles_list.get_cursor())
+      delete(optslist, libraryfiles_list.get_cursor())
       options_list.set_contents(optslist)
    end
 
    method on_addincpath_btn(ev)
       selectedfile := txtDialog("Add Include Path: ")
-      put(incpathslist,\selectedfile)
+      put(incpathslist, \selectedfile)
       incpaths_list.set_contents(\incpathslist)
    end
 
    method on_addlibpath_btn(ev)
       selectedfile := txtDialog("Add Library Path: ")
-      put(libpathslist,\selectedfile)
+      put(libpathslist, \selectedfile)
       libpaths_list.set_contents(\libpathslist)
    end
 
    method on_delincpath_btn(ev)
-      delete(incpathslist,incpaths_list.get_cursor())
+      delete(incpathslist, incpaths_list.get_cursor())
       incpaths_list.set_contents(incpathslist)
    end
 
    method on_dellibpath_btn(ev)
-      delete(libpathslist,libpaths_list.get_cursor())
+      delete(libpathslist, libpaths_list.get_cursor())
       libpaths_list.set_contents(libpathslist)
    end
 
    method on_userMakfileOptAdd_btn(ev)
       selectedfile := txtDialog("Add User Makefile Options: ")
-      put(userMakefilelist,\selectedfile)
+      put(userMakefilelist, \selectedfile)
       userMakefileOpts_list.set_contents(\userMakefilelist)
    end
 
    method on_userMakfileOptDel_btn(ev)
-      delete(userMakefilelist,userMakefileOpts_list.get_cursor())
+      delete(userMakefilelist, userMakefileOpts_list.get_cursor())
       userMakefileOpts_list.set_contents(userMakefilelist)
    end
 
    method on_userTargetOptAdd_btn(ev)
       selectedfile := txtDialog("Add User Target Options: ")
-      put(userTargetlist,\selectedfile)
+      put(userTargetlist, \selectedfile)
       userTargetOpts_list.set_contents(\userTargetlist)
    end
 
    method on_userTargetOptDel_btn(ev)
-      delete(userTargetlist,userTargetOpts_list.get_cursor())
+      delete(userTargetlist, userTargetOpts_list.get_cursor())
       userTargetOpts_list.set_contents(userTargetlist)
    end
 
@@ -1158,15 +1061,12 @@ $endif
    initially(isb,isd,btype,cmp,pname)
       isBorland := isb
       isDLL := isd
-      TypeOfBuild :=btype
-      Compiler :=cmp
-      projectname :=pname
-      cc := "g++"
-      ld := "g++"
+      TypeOfBuild := btype
+      Compiler := cmp
+      projectname := pname
+      cc := ld := "g++"
       cFlags := "-O"
-      ObjDir := "."
-      BinDir := "."
-      SrcDir := "."
+      ObjDir := BinDir := SrcDir := "."
 
       self.Dialog.initially()
 end

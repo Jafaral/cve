@@ -93,15 +93,15 @@ class JProject : Dialog(JProjectTabSet, comp_tab, debug_tab, files_tab,
    # saveJProject
    #
    method saveJProject(pname)
-      local i,index:=0
+      local i,index := 0
       projectCreated :="TRUE"
-      every i:= *pname-1 to 0 do
-	 if (pname[i] == "." | pname[i] == "/" | pname[i] == "\\") then {
-	    index:=i
+      every i := *pname-1 to 0 do
+	 if pname[i] == ("." | "/" | "\\") then {
+	    index := i
 	    break
 	  }
-      if pname[index] ~== '.' then	# user didn't supply extension
-	 pname := pname||".uprj"
+      if pname[index] ~== "." then	# user didn't supply extension
+	 pname ||:= ".uprj"
 
       f := open(filedirectory||file_name(pname)||".uprj","w")#where to write
                                                              #project file info.
@@ -121,52 +121,52 @@ class JProject : Dialog(JProjectTabSet, comp_tab, debug_tab, files_tab,
       write(f,compilerName.get_contents(),"\n")
 
       write(f,"//% Section 2 - COMPILER OPTIONS")
-      every i:=1 to *compOptsPoolList do
+      every i := 1 to *compOptsPoolList do
 	 write(f,compOptsPoolList[i])
 
       write(f,"//%compiler-opts-pool-end")
-      every i:=1 to *compOpts do
+      every i := 1 to *compOpts do
 	 write(f,compOpts[i])
 
       write(f,"//%compiler-opts-end")
 
       write(f,"//% Section 3 - INTERPRETER")
-      if (/interpName.get_contents()) then
+      if /interpName.get_contents() then
          write(f,"<none>\n")
       write(f,interpName.get_contents(),"\n")
 
       write(f,"//% Section 4 - INTERPRETER OPTIONS")
-      every i:=1 to *interpOptsPoolList do
+      every i := 1 to *interpOptsPoolList do
 	 write(f,interpOptsPoolList[i])
       write(f,"//%interp-opts-pool-end")
 
-      every i:=1 to *interpOpts do
+      every i := 1 to *interpOpts do
 	 write(f,interpOpts[i])
 
        write(f,"//%interp-opts-end\n")
 
        write(f,"//% Section 5 - DEBUGGER")
-       if (\debugName.get_contents()) then
+       if \debugName.get_contents() then
 	  write(f,"<none>\n")
        write(f,debugName.get_contents(),"\n")
 
        write(f,"//% Section 6 - CLASSPATH")
-       if (\classpath.get_contents()) then
+       if \classpath.get_contents() then
           write(f,"<none>\n")
        write(f,classpath.get_contents(),"\n")
 
        write(f,"//% Section 7 - APPLET HTML SORUCE")
-       if (\appletHTML.get_contents()) then
+       if \appletHTML.get_contents() then
           write(f,"<none>\n")
        write(f,appletHTML.get_contents(),"\n")
 
        write(f,"//% Section 8 - TOP LEVEL JAVA FILE")
-       if (\mainFile.get_contents()) then
+       if \mainFile.get_contents() then
           write(f,"<none>\n")
        write(f,mainFile.get_contents(),"\n")
 
        write(f,"//% Section 9 - SOURCE DIRECTORY")
-       if (\srcDir.get_contents()) then
+       if \srcDir.get_contents() then
           write(f,"<none>\n")
        write(f,srcDir.get_contents(),"\n")
 
@@ -176,7 +176,7 @@ class JProject : Dialog(JProjectTabSet, comp_tab, debug_tab, files_tab,
        write(f,"//%src-files-end")
 
        write(f,"//% Section 11 - SOURCE DIRECTORY")
-       if (\ObjDir.get_contents()) then
+       if \ObjDir.get_contents() then
           write(f,"<none>\n")
        write(f,ObjDir.get_contents(),"\n")
        close(f)
@@ -191,7 +191,7 @@ class JProject : Dialog(JProjectTabSet, comp_tab, debug_tab, files_tab,
       # We will either be running off a Java file specified only as
       # a Makefile, or via the attributes in the project file.
 
-      if (/mkpath) then {
+      if /mkpath then {
 	 nullfilename := &window
       	 &window  := &null
       	    Notice("No Java File specified.")
@@ -199,20 +199,20 @@ class JProject : Dialog(JProjectTabSet, comp_tab, debug_tab, files_tab,
          self.dispose()
          }
 
-     if (/find(".java",mkpath)) then  #no .java
+     if /find(".java",mkpath) then  #no .java
         mkpath := mkpath ||".java"
 
      # Now, change directory
      cmd := mkpath
      n := *cmd
-     every ix:=1 to n do{
-        if (cmd[ix] == "\\" | cmd[ix] == "/") then {
+     every ix := 1 to n do {
+        if cmd[ix] == ("\\" | "/") then {
            cmd[ix] := "/"
            index :=ix
            break
            }
         }
-     if (index > 1) then {
+     if index > 1 then {
         makeFile := cmd[index+1:*cmd+1]	  # copy the makefile name
         chdir(cmd)      # change dir
         }
@@ -228,15 +228,10 @@ class JProject : Dialog(JProjectTabSet, comp_tab, debug_tab, files_tab,
      cmd :="rm "
      if (\obj_dir & (obj_dir ~=="<none>")) |
         ((*src_dir >1) & (src_dir ~=="<none>")) then {
-        cmd ||:= "-r "
-        cmd ||:= obj_dir
-        cmd ||:= "/*.class "
+        cmd ||:= "-r " || obj_dir || "/*.class "
         }
-     else if (*src_dir > 1 & 
-        src_dir ~=="<none>") then {
-        cmd ||:= "-r "
-        cmd ||:= obj_dir
-        cmd ||:= "/*.class"
+     else if *src_dir > 1 & src_dir ~=="<none>" then {
+        cmd ||:= "-r " || obj_dir || "/*.class"
         }
      else cmd ||:= "*.class"
 
@@ -246,34 +241,25 @@ class JProject : Dialog(JProjectTabSet, comp_tab, debug_tab, files_tab,
 
      if (\cpath &
         (cpath ~=="<none>")) then {
-        cmd ||:= " -classpath "
-        cmd ||:= cpath
+        cmd ||:= " -classpath " || cpath
         }
 
      every i:=1 to *compOpts do {	# add switches
-        cmd ||:= " "
-        cmd ||:= compOpts[i]
+        cmd ||:= " " || compOpts[i]
         }
      cmd ||:= " "
 
-     if (\obj_dir & 
-        (obj_dir ~=="<none>")) then {
-        cmd ||:= "-d "
-        cmd ||:= "/" #obj_dir
+     if (\obj_dir & (obj_dir ~=="<none>")) then {
+        cmd ||:= "-d " || "/" #obj_dir
         cmd ||:= " "
         }
 
      # Check for src dir
 
      sdLen := *src_dir
-     if (sdLen > 0 & src_dir ~==".")&
-        (src_dir ~== "<none>") then {
-        cmd ||:= "-sourcepath "
-        cmd ||:= src_dir
-        cmd ||:= " "
-        cmd ||:= src_dir
-        if (src_dir[sdLen-1] ~== "/" &
-           src_dir[sdLen-1] ~== "\\") then
+     if (sdLen > 0 & src_dir ~==".") & (src_dir ~== "<none>") then {
+        cmd ||:= "-sourcepath " || src_dir || " " || src_dir
+        if src_dir[sdLen-1] ~== "/" & src_dir[sdLen-1] ~== "\\" then
 	   cmd ||:= "/"
         }
 
@@ -319,7 +305,7 @@ $endif
         }
 
      every ix:= *javaprog-1 to 1 do {
-        if (javaprog[ix] == '\\' | javaprog[ix] == '/') then {
+        if javaprog[ix] == ("\\" | "/") then {
 	   path := javaprog
 	   prog := path[ix+1 : *javaprog]		# this will be the prog
 	   path[ix] := 0			# and zap the prog
@@ -327,23 +313,19 @@ $endif
 	   }
         }
 
-     if (\class_path &
-        \((class_path) =="<none>") &
+     if (\class_path & \((class_path) =="<none>") &
         \(runit == "appletviewer")) then {
-        runit ||:= " -cp "
-	runit ||:= class_path
+        runit ||:= " -cp " || class_path
         }
 
      if \interpOpts then {
         every ixb:=1 to *interpOpts do { # add switches
-	   runit ||:=" "
-	   runit ||:=interpOpts[ixb]
+	   runit ||:=" " || interpOpts[ixb]
            }
         }
 
-     prog :=prog[1:*prog-4]
-     runit ||:= " "
-     runit ||:= file_name(prog)
+     prog := prog[1:*prog-4]
+     runit ||:= " " || file_name(prog)
    
      if (\obj_dir & (obj_dir ~=="<none>")) then {
 	chdir(obj_dir)	# change dir
@@ -353,45 +335,44 @@ $endif
         }
 
      UideShell :="xterm" # depends on the OS
-     if (needConsole == "TRUE") then {
+     if needConsole == "TRUE" then {
 $ifdef _UNIX
-        buff := UideShell
-        buff ||:= " -e \""
-        buff ||:= runit
-        buff ||:= "\""
+        buff := UideShell || " -e \"" || runit || "\""
  $else
         # Windows version
 $endif
      }
-     write("runit :",runit,"======"||"javaprog :"||javaprog)
-     system(runit||" &> "||"output.txt"||" 2>&1")
+     write("runit :", runit, "======" || "javaprog :" || javaprog)
+     system(runit || " &> " || "output.txt" || " 2>&1")
      view.uide.showanyerror("output.txt", lst)
   end
 
 
 
   method on_addToCompList(ev)
-     L := compOptsPool.get_contents()
-     if L[compOptsPool.get_cursor()] == "-g (Full Debugging Info)" then
+     local L := compOptsPool.get_contents(),
+         cop := compOptsPool.get_cursor()
+     if L[cop] == "-g (Full Debugging Info)" then
         put(compOpts,"-g")
-     else if L[compOptsPool.get_cursor()] == "-g:none (No Debugging Info)" then
+     else if L[cop] == "-g:none (No Debugging Info)" then
 	put(compOpts,"-g:none")
-     else if L[compOptsPool.get_cursor()] == "-O (Optimize compiled code)" then
+     else if L[cop] == "-O (Optimize compiled code)" then
 	put(compOpts,"-O")
-     else if L[compOptsPool.get_cursor()] == "-nowarn (No warnings)" then
+     else if L[cop] == "-nowarn (No warnings)" then
 	put(compOpts,"-nowarn")
-     else if L[compOptsPool.get_cursor()] == "-verbose (more messages)" then
+     else if L[cop] == "-verbose (more messages)" then
 	put(compOpts,"-verbose")
-     else if L[compOptsPool.get_cursor()] =="-deprecation (Deprecated API)" then
+     else if L[cop] =="-deprecation (Deprecated API)" then
 	put(compOpts,"-deprecation")
      usedcompOptsPool.set_contents(compOpts)
    end
 
    method on_addToInterpList(ev)
-      L := interpOptsPool.get_contents()
-      if L[interpOptsPool.get_cursor()] == "-verbose (more output)" then
+      local L := interpOptsPool.get_contents(),
+         iop := interpOptsPool.get_cursor()
+      if L[iop] == "-verbose (more output)" then
 	 put(interpOpts,"-verbose")
-      else put(interpOpts,L[interpOptsPool.get_cursor()])
+      else put(interpOpts,L[iop])
       usedinterpOptsPool.set_contents(interpOpts)
    end
 
