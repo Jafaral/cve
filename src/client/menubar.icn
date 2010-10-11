@@ -797,13 +797,13 @@ $endif
          }
       else if \projecttype == "CPP" then {
          chdir(filedirectory)
-         system("make -f "||pname2||"_uprjMakefile"||" > "||
+        system("make -f "||pname2||"_uprjMakefile"||" > "||
             wiconlog||" 2>&1",lst,1)
          view.uide.showanyerror(wiconlog, lst)
          }
       else if \projecttype == "Unicon" then {
          chdir(filedirectory)
-         system("make deps")
+         system("make -f "||pname2||"_uprjMakefile deps")
          system("make -f "||pname2||"_uprjMakefile"||" > "||
             wiconlog||" 2>&1",lst,1)
          ide.showanyerror(wiconlog, lst)
@@ -815,12 +815,13 @@ $endif
       local console, cmd, pname, pname2
       lst :=[]
       pname := view.uide.CurrentTabItem().label
-      pname2 := pname[1:*pname-4]||".exe"
 
 $ifdef _UNIX
-      console:="konsole --vt_sz 70x18 " 
+      console:="konsole --vt_sz 70x18 "
+      pname2 := pname[1:*pname-4]
 $else # implies Windows for now
       console:="cmd "
+      pname2 := pname[1:*pname-4]||".exe"
 $endif
       if \projecttype == "Java" then {   #run java projects
          chdir(filedirectory)
@@ -865,7 +866,7 @@ $endif
       local pname, pname2
       lst :=[]
       pname := view.uide.CurrentTabItem().label
-      pname2 := pname[1:*pname-4]||".exe"
+      pname2 := pname[1:*pname-4] #||".exe"
 
       if (projectCreated | projectOpened) == "TRUE" then {
          if \projecttype == "Java" then {
@@ -891,9 +892,9 @@ $endif
       local pname, pname2
       lst :=[]
       pname := view.uide.CurrentTabItem().label
-      pname2 := pname[1:*pname-4] || ".exe"
+      pname2 := pname[1:*pname-4] #|| ".exe"
 
-      if projectCreated == "TRUE" then {
+      if (projectCreated | projectOpened) == "TRUE" then {
          if \projecttype == "Java" then {
             chdir(filedirectory)
             system("rm *.class"|" &> "||"output.txt"||" 2>&1",lst,1)
