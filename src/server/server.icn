@@ -1127,12 +1127,22 @@ class Server(listen_UDP_sock,
                   if userID === getOwner(sigName, "sig") then
                      setPermission(sigName, permission, objType)
                   else 
-                     sendtoOne(userID, "You cannot change this group permissions.", 
+                     sendtoOne(userID, 
+                     "You cannot change this group permissions.", 
                      "tell", userID)
                   }
                else if objType === "profile" then {
                   profileName := params[3]
-                  setPermission(profileName, permission, objType)
+                  if profileName === userID then {
+                     setPermission(profileName, permission, objType)
+                     sendtoOne(userID, 
+                     "Your profile's access permission is changed to "||
+                     permission, "tell", userID)
+                     }
+                  else
+                     sendtoOne(userID, 
+                     "You cannot change this group permissions.", 
+                     "tell", userID)
                   }
                else if objType === "project" then{
                   projName := params[3]
@@ -7596,7 +7606,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.96 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.97 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
