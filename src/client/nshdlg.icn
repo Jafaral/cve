@@ -16,10 +16,11 @@ $include "../common/defaults.icn"
 
 global idesession,ide, maxtime, projectCreated,
        projectOpened, fileOpened, view, mynsh, projMenu, hostuser,
-       onlineusers_lst, onlineusers_set, showonline_checked, is_standalone, 
+       onlineusers_set, showonline_checked, is_standalone, offlineusers_set,
        selected_user, selected_group, ici_groups, ici_newsfeed, new3dTab, 
        initpath, onlineusers_num, allusers_num, groups_num, interestgroups_num,
-       ici_pendings, ici_notifications, ici_profile, fwrddlg, newsfeed, pendings_tbl, n_username,
+       ici_pendings, ici_notifications, ici_profile, fwrddlg, newsfeed, 
+       pendings_tbl, n_username,
        selectedProjFileID, project_access_time, file_access_time,
        projActivitylst, memberActivitylst, sessionActivitylst, projMembersSet,
        active_projName, expertsList, myide_sessions,
@@ -121,7 +122,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method set_label(s)
       /s := (\ (world.curr_room)).name | "nowhere"
       if not (session.isUp()) then s ||:= " (offline)"
-      return WAttrib(\win, "label="||\s)
+      return WAttrib(\win, "label="||\s||" ["||user_me||"]")
    end
 
    method reset_input_bufs()
@@ -191,7 +192,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method init_dialog()
       local dw, dh, ww, wh, xpos, ypos, 
       idesession_lbl, users_lbl, groups_lbl, projects_lbl, newsfeed_lbl,
-      fin, no_reset
+      fin, no_reset, r, friends_lbl, onlineUsers_lbl, offlineUsers_lbl
 
       view_3d := VCSC_tab.children[1]
       view_3d.set_label(MODEL_NAME)
@@ -261,8 +262,17 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 # Initialize Session Tree and Users Tree
       idesession_lbl:=Node("label=IDE Sessions("||0||")")
       ide_session_tree.set_root_node(idesession_lbl)
-      users_lbl := Node("label=Friends")
+
+      users_lbl := Node("label=Users")
       users_tree.set_root_node(users_lbl)
+      r := users_tree.get_root_node()
+      friends_lbl:=Node("label=Friends("||0||")")
+      r.add(friends_lbl)
+      onlineUsers_lbl:=Node("label=Online("||0||")")
+      r.add(onlineUsers_lbl)
+      offlineUsers_lbl:=Node("label=Offline("||0||")")
+      r.add(offlineUsers_lbl)
+
       groups_lbl := Node("label=SCI Groups")
       groups_tree.set_root_node(groups_lbl)
       projects_lbl := Node("label=Software Projects")
@@ -275,8 +285,8 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       ici_newsfeed.on_login_newsfeed_creation()
       groups_num := 0  # number of all available groups
       interestgroups_num := 0  # number of all SIGs
-      onlineusers_lst := []
       onlineusers_set := set()
+      offlineusers_set := set()
       allprojlst := []
       avatar_status_ticker := Ticker()
    end
@@ -1009,7 +1019,8 @@ write_to_chat_win(post_line)
       local found:=0,j:=1
 
       while (j<=*root.subnodes) &(found=0) do{
-         if root.subnodes[j].label == file_name then {
+         if root.subnodes[j].label == file_name |
+            find(file_name, root.subnodes[j].label) then {
             found:=1
             }
          j:=j+1
@@ -1810,9 +1821,12 @@ $endif
    end
 
    method on_users_tree(ev)
-      local snode, loc 
+      local snode, snode_depth, loc
+
       snode := users_tree.object_get_cursor().get_label()
+      snode_depth := (users_tree.object_get_cursor()).depth
       selected_node := "user"
+      if snode_depth = 3 then {
       if \snode then {
          snode ? {
             selected_user := tab(find(" "))
@@ -1820,8 +1834,7 @@ $endif
             loc := tab(0)
             }
 
-         if \selected_user &
-            snode ~== "Friends" then {
+         if \selected_user then {
             if ev.get_param() = -4 then {
                session.Write("\\memberProjectsList "||selected_user||" "||
                view.user_me)
@@ -1833,7 +1846,8 @@ $endif
                   ici_groups.users_popup_menu()
                }
             }
-        }
+         }
+         }
    end
    #
    # This popup menu allows the user to:
@@ -1952,44 +1966,79 @@ $endif
       session.Write("\\history " || (\users_tree.object_get_selections()[1]).get_label() || 
                     " QuestActive")
    end
-
-   method on_user_status_ddl(ev)
-      local ustatus, avat
-      ustatus := user_status_ddl.selection_list[user_status_ddl.get_selection()]
-      users_tree.set_root_node(&null)
-      if \is_standalone = 1 then ustatus := "Offline"
-
-      if \(avat := world.get_avatar()) then
-	  avat.set_activity_status(ustatus)
-	  
-      all_users()
-      users_tree.tree_structure_changed()
-
-   end
    
    method all_users()
-      local usrid, users_lbl, ustat, avat, uloc
+      local usrid, users_lbl, ustat, avat, uloc, r, friends_lbl, 
+         onlineUsers_lbl, offlineUsers_lbl, user_total := 0
+
       users_tree.set_root_node(&null)
-      users_lbl := Node("label=Friends")
+
+      every usrid := key(world.all_other_users) do {
+         if \(avat := world.get_avatar(usrid)) then
+            ustat := avat.get_activity_status()
+         else
+            ustat := "Offline"
+
+         if \ustat ~== "Offline" then 
+            insert(onlineusers_set, usrid)
+         else insert(offlineusers_set, usrid)
+         }
+ 
+      user_total := *world.all_registered_users + 
+                    *onlineusers_set + 
+                    *offlineusers_set
+      users_lbl := Node("label=Users("||user_total||")")
       users_tree.set_root_node(users_lbl)
+      
+      r := users_tree.get_root_node()
+      friends_lbl:=Node("label=Friends("||*world.all_registered_users||")")
+      r.add(friends_lbl)
+
+      onlineUsers_lbl:=Node("label=Online("||*onlineusers_set||")")
+      r.add(onlineUsers_lbl)
+
+      offlineUsers_lbl:=Node("label=Offline("||*offlineusers_set||")")
+      r.add(offlineUsers_lbl)
+
       every usrid := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(usrid)) then
             ustat := avat.get_activity_status()
          else
             ustat := "Offline"
          uloc := world.all_friends_location [usrid]
-         if usrid~==world.userId then
-            if showonline_checked=1 & ustat =="Offline" then next
-         add_user_node(usrid||" ["||uloc||"]", ustat)
+         if usrid ~== world.userId then
+            if showonline_checked = 1 & ustat == "Offline" then next
+         add_user_node(usrid||" ["||uloc||"]", ustat, "friend")
          }
+
+      every usrid := key(world.all_other_users) do {
+         if \(avat := world.get_avatar(usrid)) then
+            ustat := avat.get_activity_status()
+         else
+            ustat := "Offline"
+         uloc := world.all_others_location [usrid]
+         #if usrid ~== world.userId then
+         #    if showonline_checked = 1 & ustat == "Offline" then next
+         add_user_node(usrid||" ["||uloc||"]", ustat, "others")
+         }
+
       users_tree.expand()
    end
 
+   method add_user_node(userid, ustat, relation)
+      local r, r2, node, users_lbl, usrid, usrloc
 
-   method add_user_node(userid, ustat)
-      local r, node, users_lbl
+      r2 := users_tree.get_root_node()
 
-      r := users_tree.get_root_node()
+      if relation == "friend" then
+         r := Search_Tree("Friends", r2)
+      else {
+         if \ustat == ("Busy" | "Away" | "Online") then
+            r := Search_Tree("Online", r2)
+         else if \ustat == "Offline" then
+            r := Search_Tree("Offline", r2)
+         }
+
       node := Node("label="||userid)
 
       if \is_standalone = 1 then {
@@ -1999,27 +2048,35 @@ $endif
          r.add(node)
          }
       else {
-            if \ustat == "Busy" then
-               node.set_bmps([editorimgs("busy"),
-			      editorimgs("busy"),
-                              editorimgs("busy")])
-            else if \ustat == "Away" then
-               node.set_bmps([editorimgs("away"),
-                              editorimgs("away"),
-                              editorimgs("away")])
-            else if \ustat == "Offline" then
-               node.set_bmps([editorimgs("offline"),
-                              editorimgs("offline"),
-                              editorimgs("offline")])
-            else
-               node.set_bmps([editorimgs("online"),
-                              editorimgs("online"),
-                              editorimgs("online")])
-            if \ustat ~== "Offline" then {
-               put(onlineusers_lst, userid)
-               insert(onlineusers_set, userid)
-               }
-            r.add(node)
+         if \ustat == "Busy" then
+            node.set_bmps([editorimgs("busy"),
+                           editorimgs("busy"),
+                           editorimgs("busy")])
+         else if \ustat == "Away" then
+            node.set_bmps([editorimgs("away"),
+                           editorimgs("away"),
+                           editorimgs("away")])
+         else if \ustat == "Offline" then
+            node.set_bmps([editorimgs("offline"),
+                           editorimgs("offline"),
+                           editorimgs("offline")])
+         else
+            node.set_bmps([editorimgs("online"),
+                           editorimgs("online"),
+                           editorimgs("online")])
+
+         userid ? {
+            usrid := tab(find(" "))
+            move(1)
+            usrloc := tab(0)
+            }
+         if usrid == user_me &
+            \ustat == "Online" then
+            node.set_bmps([editorimgs("me"),
+                           editorimgs("me"),
+                           editorimgs("me")])
+
+         r.add(node)
          }
       users_tree.expand()
    end
