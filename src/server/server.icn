@@ -566,7 +566,7 @@ class Server(listen_UDP_sock,
          commited_line_user_table, line_user_table, lineno, updatedlines_str,
          clines_file, line_user_str, memberID, deadline,
          ppriority, new_user, userRequested, pdeadline, pprivacy,
-         f_lbl, c, info_str, usrID, sType, roomName, event_type,
+         f_lbl, c, info_str, usrID, sType, roomName, event_type, usr,
          interactionType, blockedUsersLst, mfound, user_is_allowed, room_coords
 
       local Tsock_user  := table() # A temporary table going from sock -> user objects
@@ -1089,9 +1089,14 @@ class Server(listen_UDP_sock,
                if \isPartner (newfriend, userID, "sig") then
                   update_partner_statics("Friend", "G", "Join")
 
-               sendtoOne(newfriend, all_users(newfriend), "allusers", newfriend)
-               sendtoOne(userID, all_users(userID), "allusers", userID)
+               every u :=!open(USER_GLOBALPATH) do {
+                  if u == ("." | ".." | "CVS" |"cvs"| "system") then next
 
+                  if \(usr := Tusername_user[u]) then {
+                     if (usr.get_activity_status()) ~== "Offline" then
+                        sendtoOne(u, all_users(u), "allusers", u)
+                     }
+                  }
                }
             "makesig"        : { #create special interest group
                params := Cmds.SplitArgs(buffer)
@@ -2857,9 +2862,15 @@ class Server(listen_UDP_sock,
                   }
                update_rooms_changed(username)
                update_3D_interactions(username, "ChangeLocation")
-               every u := !friendsList(username) do
-                  sendtoOne(username, all_users(username), "allusers", u)
-               sendtoOne(username, all_users(username), "allusers", username)
+
+               every u :=!open(USER_GLOBALPATH) do {
+                  if u == ("." | ".." | "CVS" |"cvs"| "system") then next
+
+                  if \(usr := Tusername_user[u]) then {
+                     if (usr.get_activity_status()) ~== "Offline" then
+                        sendtoOne(u, all_users(u), "allusers", u)
+                     }
+                  }
                }
             "interactionsIn3D" :{
                buffer ? {
@@ -2871,7 +2882,15 @@ class Server(listen_UDP_sock,
                   }
                update_rooms_changed(username)
                update_3D_interactions(username, interactionType)
-#               sendtoMany(username, all_users(username), "allusers", 0)
+
+               every u :=!open(USER_GLOBALPATH) do {
+                  if u == ("." | ".." | "CVS" |"cvs"| "system") then next
+
+                  if \(usr := Tusername_user[u]) then {
+                     if (usr.get_activity_status()) ~== "Offline" then
+                        sendtoOne(u, all_users(u), "allusers", u)
+                     }
+                  }
                }
         #############################################
         ## Start pendings management commands
@@ -3559,8 +3578,9 @@ class Server(listen_UDP_sock,
    # Returns a list of all friends and their locations
    #
    method all_users(userID)
-      local allusers_str := "", f, u, new_user,
-         friend_loc_tbl := table()
+      local allfriends_str := "", f, u, new_user,
+         friend_loc_tbl := table(), others_loc_tbl := table(),
+         others_str := ""
 
       if f := open(USER_GLOBALPATH||PS||userID||PS||
          "friends.log", "r") then {
@@ -3576,24 +3596,23 @@ class Server(listen_UDP_sock,
       new_user.updateAvatarTable()
       friend_loc_tbl[userID] := new_user.TAvatarRoom[userID] 
  
-      every u := key(friend_loc_tbl) do {
-          allusers_str ||:=  u||":"||friend_loc_tbl[u]||","
-          }
-$ifdef changedH
+      every u := key(friend_loc_tbl) do
+         allfriends_str ||:=  u||":"||friend_loc_tbl[u]||","
+
       every u :=!open(USER_GLOBALPATH) do{
          if u == ("." | ".." | "CVS" |"cvs"| "system") then next
-         if u === userID then {
+         if u ~== userID &
+            /isFriend(userID, u) then {
             new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
             new_user.updateAvatarTable()
-            friend_loc_tbl[u] := new_user.TAvatarRoom[u] 
-            }
-         if (\isFriend(userID, u) | (u === userID)) then {
-            allusers_str ||:=  u||":"||friend_loc_tbl[u]||","
+            others_loc_tbl[u] := new_user.TAvatarRoom[u]
+            others_str ||:=  u||":"||others_loc_tbl[u]||","
             }
          }
-$endif
-      if allusers_str ~== "" then 
-         return allusers_str
+
+      if allfriends_str ~== "" |
+         others_str ~== "" then 
+         return allfriends_str||"~~"||others_str
    end
 
    method on_projfileOpen(projName, fileName, userID)
@@ -7606,7 +7625,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.98 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.99 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||

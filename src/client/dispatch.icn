@@ -227,7 +227,8 @@ method do_netline(buffer)
       ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
       hr, times_logged, margs, pName, info_lst, 
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
-      rx, ry, rz, rw, rl, rh, room_coords
+      rx, ry, rz, rw, rl, rh, room_coords,
+      friends_str, others_str
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -1381,22 +1382,40 @@ $endif
       # end Collaborative IDE commands
       #
 
-     "allusers"  :{ 
-	   parsed[2] ?{
-	      while (l:= tab(find(","))) do{
-                 l ? {
-                    u := tab(find(":"))
-                    move(1)
-                    loc := tab(0)
-                    }
-		 insert(world.all_registered_users, u, u)
-		 insert(world.all_friends_location, u, loc)
-		 move(1)
-		 }
-	      }
-	   showonline_checked := 1
-	   view.all_users()
-	}
+     "allusers"  :{
+        parsed[2] ? {
+           friends_str := tab(find("~~"))
+           move(2)
+           others_str := tab(0)
+           } 
+        friends_str ? {
+           while (l:= tab(find(","))) do{
+              l ? {
+                 u := tab(find(":"))
+                 move(1)
+                 loc := tab(0)
+                 }
+              insert(world.all_registered_users, u, u)
+              insert(world.all_friends_location, u, loc)
+              move(1)
+              }
+           }
+        others_str ? {
+           while (l:= tab(find(","))) do{
+              l ? {
+                 u := tab(find(":"))
+                 move(1)
+                 loc := tab(0)
+                 }
+              insert(world.all_other_users, u, u)
+              insert(world.all_others_location, u, loc)
+              move(1)
+              }
+           }
+
+        showonline_checked := 1
+        view.all_users()
+        }
 
      "users"  :{ #  write("users : Parsed[2] ="|| parsed[2])
       		    world.nsh_dialog.UpdateUserList( parsed[2] )    }
