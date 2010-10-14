@@ -58,7 +58,8 @@ class ICIGroups (
          view_completed_quests, p, j, g, new_session_name, session_tree_root,
          mysession, session_name, projSet := set(), selected_node_depth,
          permissionsLst := ["Private", "Public", "Friends"],
-         usr, loc, avatloc
+         usr, loc, avatloc, change_status, avat, ustat, status_lst, s, sType
+         
 
       tree_pop := PopupMenu()
       p_menu := Menu()
@@ -68,130 +69,147 @@ class ICIGroups (
 
       selected_node := world.nsh_dialog.users_tree.object_get_cursor().get_label()
       selected_node := trim(selected_node, " ", 0)
-      selected_node ? {
-         usr := tab(find(" "))
-         move(1)
-         loc := tab(0)
-         }
-      selected_node := usr
       selected_node_depth := (world.nsh_dialog.users_tree.object_get_cursor()).depth
-
-   if selected_node_depth == (2) then {
-      invite_to_group := Menu()
-      invite_to_group.set_label("Invite User to Group")
-      grps_tree_root := world.nsh_dialog.groups_tree.get_root_node()
-      invited_user := (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label()
-      invited_user ? {
-         usr := tab(find(" "))
-         move(1)
-         loc := tab(0)
-         }
-      invited_user := usr
-      every g := !(\allgrplst) do {
-         if g ~== "cpp" &
-            g ~== "unicon" &
-            g ~== "java" &
-            g ~== "se&uml" then {
-            sigNode := world.nsh_dialog.Search_Tree(g, grps_tree_root)
-            usrfound := MySearchTree(invited_user, sigNode)
-
-            if /usrfound then
-               if not member(grpSet, g) then insert(grpSet, g)
+      if selected_node_depth == 3 then {
+         selected_node ? {
+            usr := tab(find(" "))
+            move(1)
+            loc := tab(0)
             }
          }
-      every sigName := !grpSet do {
-         group_name := TextMenuItem()
-         group_name.set_label(trim(sigName, " ", 0))
-         group_name.connect(self, "on_invite_to_group_1", ACTION_EVENT)
-         invite_to_group.add(group_name)
+      selected_node := usr
+
+      if selected_node_depth == 3 then {
+         if selected_node === world.nsh_dialog.user_me then {
+            change_status := Menu()
+            change_status.set_label("Change Status")
+
+            if \(avat := world.get_avatar(selected_node)) then
+               ustat := avat.get_activity_status()
+
+            status_lst := ["Away", "Busy", "Offline", "Online"]
+            every s := !status_lst do {
+               if s ~== ustat then {
+                  sType := TextMenuItem()
+                  sType.set_label(trim(s, " ", 0))
+                  sType.connect(self, "on_change_user_status", ACTION_EVENT)
+                  change_status.add(sType)
+                  }
+               }
+            p_menu.add(change_status)
+            }
+         invite_to_group := Menu()
+         invite_to_group.set_label("Invite User to Group")
+         grps_tree_root := world.nsh_dialog.groups_tree.get_root_node()
+         invited_user := (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label()
+         invited_user ? {
+            usr := tab(find(" "))
+            move(1)
+            loc := tab(0)
+            }
+         invited_user := usr
+         every g := !(\allgrplst) do {
+            if g ~== "cpp" &
+               g ~== "unicon" &
+               g ~== "java" &
+               g ~== "se&uml" then {
+               sigNode := world.nsh_dialog.Search_Tree(g, grps_tree_root)
+               usrfound := MySearchTree(invited_user, sigNode)
+
+               if /usrfound then
+                  if not member(grpSet, g) then insert(grpSet, g)
+               }
+            }
+         every sigName := !grpSet do {
+            group_name := TextMenuItem()
+            group_name.set_label(trim(sigName, " ", 0))
+            group_name.connect(self, "on_invite_to_group_1", ACTION_EVENT)
+            invite_to_group.add(group_name)
+            }
+         p_menu.add(invite_to_group)
+
+         invite_to_project := Menu()
+         invite_to_project.set_label("Invite User to Project")
+         projs_tree_root := world.nsh_dialog.projects_tree.get_root_node()
+         p_invited_user := (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label()
+
+         every projName := !myprojectslst do {
+            project_name := TextMenuItem()
+            project_name.set_label(trim(projName, " ", 0))
+            project_name.connect(self, "on_invite_to_project",
+                                 ACTION_EVENT)
+            invite_to_project.add(project_name)
+            }
+         p_menu.add(invite_to_project)
+
+         if selected_node ~== world.nsh_dialog.user_me then
+            if not member(myblocklst, selected_node) then {
+               block_user := TextMenuItem()
+               block_user.set_label("Block")
+               block_user.connect(self, "on_block_user", ACTION_EVENT)
+               p_menu.add(block_user)
+               }
+            else {
+               unblock_user := TextMenuItem()
+               unblock_user.set_label("Unblock")
+               unblock_user.connect(self, "on_unblock_user", ACTION_EVENT)
+               p_menu.add(unblock_user)
+               }
+
+         send_email := TextMenuItem()
+         send_email.set_label("Email")
+         send_email.connect(self, "on_send_email", ACTION_EVENT)
+         p_menu.add(send_email)
+
+         user_view := Menu()
+         user_view.set_label("View")
+         view_profile := TextMenuItem()
+         view_profile.set_label("Profile")
+         view_profile.connect(self, "on_view_profile", ACTION_EVENT)
+         user_view.add(view_profile)
+
+         view_activity_summary := TextMenuItem()
+         view_activity_summary.set_label("Activity Summary")
+         view_activity_summary.connect(self, "on_view_activity", ACTION_EVENT)
+         user_view.add(view_activity_summary)
+
+         view_active_quests := TextMenuItem()
+         view_active_quests.set_label("Active Quests")
+         view_active_quests.connect(self, "on_view_active_quests", ACTION_EVENT)
+         user_view.add(view_active_quests)
+
+         view_completed_quests := TextMenuItem()
+         view_completed_quests.set_label("Completed Quests")
+         view_completed_quests.connect(self, "on_view_completed_quests", ACTION_EVENT)
+         user_view.add(view_completed_quests)
+
+         p_menu.add(user_view)
+
+         set_profile_permission_menu := Menu()
+         set_profile_permission_menu.set_label("Set Profile Permission")
+
+         every p := !permissionsLst do {
+            permissions_type := TextMenuItem()
+            permissions_type.set_label(p)
+            permissions_type.connect(self, "on_set_profile_permission", ACTION_EVENT)
+            set_profile_permission_menu.add(permissions_type)
+            }
+         p_menu.add(set_profile_permission_menu)
+
+         if selected_node === world.nsh_dialog.user_me then {
+            invite_to_group.set_is_shaded()
+            invite_to_project.set_is_shaded()
+            }
+         if selected_node ~== world.nsh_dialog.user_me then {
+            #user_view.set_is_shaded()
+            set_profile_permission_menu.set_is_shaded()
+            }
+
+         world.nsh_dialog.add(tree_pop)
+         tree_pop.init()
+         tree_pop.resize()
+         tree_pop.popup()
          }
-      p_menu.add(invite_to_group)
-
-      invite_to_project := Menu()
-      invite_to_project.set_label("Invite User to Project")
-      projs_tree_root := world.nsh_dialog.projects_tree.get_root_node()
-      p_invited_user := (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label()
-
-      every projName := !myprojectslst do {
-         project_name := TextMenuItem()
-         project_name.set_label(trim(projName, " ", 0))
-         project_name.connect(self, "on_invite_to_project",
-                            ACTION_EVENT)
-         invite_to_project.add(project_name)
-         }
-      p_menu.add(invite_to_project)
-
-      if selected_node ~== world.nsh_dialog.user_me then
-      if not member(myblocklst, selected_node) then {
-         block_user := TextMenuItem()
-         block_user.set_label("Block")
-         block_user.connect(self, "on_block_user", ACTION_EVENT)
-         p_menu.add(block_user)
-         }
-      else {
-         unblock_user := TextMenuItem()
-         unblock_user.set_label("Unblock")
-         unblock_user.connect(self, "on_unblock_user", ACTION_EVENT)
-         p_menu.add(unblock_user)
-         }
-
-      send_email := TextMenuItem()
-      send_email.set_label("Email")
-      send_email.connect(self, "on_send_email", ACTION_EVENT)
-      p_menu.add(send_email)
-
-      user_view := Menu()
-      user_view.set_label("View")
-      view_profile := TextMenuItem()
-      view_profile.set_label("Profile")
-      view_profile.connect(self, "on_view_profile", ACTION_EVENT)
-      user_view.add(view_profile)
-
-      view_activity_summary := TextMenuItem()
-      view_activity_summary.set_label("Activity Summary")
-      view_activity_summary.connect(self, "on_view_activity", ACTION_EVENT)
-      user_view.add(view_activity_summary)
-
-      view_active_quests := TextMenuItem()
-      view_active_quests.set_label("Active Quests")
-      view_active_quests.connect(self, "on_view_active_quests", ACTION_EVENT)
-      user_view.add(view_active_quests)
-
-      view_completed_quests := TextMenuItem()
-      view_completed_quests.set_label("Completed Quests")
-      view_completed_quests.connect(self, "on_view_completed_quests", ACTION_EVENT)
-      user_view.add(view_completed_quests)
-
-      p_menu.add(user_view)
-
-      set_profile_permission_menu := Menu()
-      set_profile_permission_menu.set_label("Set Profile Permission")
-
-      every p := !permissionsLst do {
-         permissions_type := TextMenuItem()
-         permissions_type.set_label(p)
-         permissions_type.connect(self, "on_set_profile_permission", ACTION_EVENT)
-         set_profile_permission_menu.add(permissions_type)
-         }
-      p_menu.add(set_profile_permission_menu)
-
-      if selected_node === world.nsh_dialog.user_me then {
-         invite_to_group.set_is_shaded()
-         invite_to_project.set_is_shaded()
-#         block_user.set_is_shaded()
-#         unblock_user.set_is_shaded()
-         }
-      if selected_node ~== world.nsh_dialog.user_me then {
-         #user_view.set_is_shaded()
-         set_profile_permission_menu.set_is_shaded()
-         }
-
-      world.nsh_dialog.add(tree_pop)
-      tree_pop.init()
-      tree_pop.resize()
-      tree_pop.popup()
-      }
-
    end
    #
    # This popup menu allows the user to do :
@@ -337,6 +355,21 @@ class ICIGroups (
          move(1)
          tab(many(' '))
 	 }
+   end
+   #
+   #
+   #
+   method on_change_user_status(ev)
+      local ustatus, avat
+      ustatus := trim((ev.get_source()).label, " ", 0)
+      world.nsh_dialog.users_tree.set_root_node(&null)
+      if \is_standalone = 1 then ustatus := "Offline"
+
+      if \(avat := world.get_avatar()) then
+         avat.set_activity_status(ustatus)
+
+      world.nsh_dialog.all_users()
+      world.nsh_dialog.users_tree.tree_structure_changed()
    end
    #
    # On invite user to join a group
