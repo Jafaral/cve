@@ -122,7 +122,8 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method set_label(s)
       /s := (\ (world.curr_room)).name | "nowhere"
       if not (session.isUp()) then s ||:= " (offline)"
-      return WAttrib(\win, "label="||\s||" ["||user_me||"]")
+      if \user_me then      
+         return WAttrib(\win, "label="||\s||" ["||user_me||"]")
    end
 
    method reset_input_bufs()
@@ -1806,7 +1807,7 @@ $endif
    end
 
    method on_showonline_chkbx(ev)
-      #if /is_standalone then
+      #
 	 
 	 /showonline_checked := 1
 	 
@@ -1983,21 +1984,28 @@ $endif
             insert(onlineusers_set, usrid)
          else insert(offlineusers_set, usrid)
          }
- 
-      user_total := *world.all_registered_users + 
-                    *onlineusers_set + 
-                    *offlineusers_set
+      if \is_standalone = 0 then {
+         user_total := *world.all_registered_users + 
+                       *onlineusers_set + 
+                       *offlineusers_set
+         }
       users_lbl := Node("label=Users("||user_total||")")
       users_tree.set_root_node(users_lbl)
       
       r := users_tree.get_root_node()
-      friends_lbl:=Node("label=Friends("||*world.all_registered_users||")")
+      if \is_standalone = 0 then
+         friends_lbl:=Node("label=Friends("||*world.all_registered_users||")")
+      else friends_lbl:=Node("label=Friends(0)")
       r.add(friends_lbl)
 
-      onlineUsers_lbl:=Node("label=Online("||*onlineusers_set||")")
+      if \is_standalone = 0 then
+         onlineUsers_lbl:=Node("label=Online("||*onlineusers_set||")")
+      else onlineUsers_lbl:=Node("label=Online(0)")
       r.add(onlineUsers_lbl)
 
-      offlineUsers_lbl:=Node("label=Offline("||*offlineusers_set||")")
+      if \is_standalone = 0 then
+         offlineUsers_lbl:=Node("label=Offline("||*offlineusers_set||")")
+      else offlineUsers_lbl:=Node("label=Offline(0)")
       r.add(offlineUsers_lbl)
 
       every usrid := key(world.all_registered_users) do {
