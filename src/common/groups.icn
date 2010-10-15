@@ -57,7 +57,7 @@ class ICIGroups (
          user_view, view_profile, view_activity_summary, view_active_quests,
          view_completed_quests, p, j, g, new_session_name, session_tree_root,
          mysession, session_name, projSet := set(), selected_node_depth,
-         permissionsLst := ["Private", "Public", "Friends"],
+         permissionsLst := ["Private", "Public", "Friends"], uNode, nodeParent,
          usr, loc, avatloc, change_status, avat, ustat, status_lst, s, sType
          
 
@@ -78,8 +78,17 @@ class ICIGroups (
             }
          }
       selected_node := usr
-
+      uNode :=  world.nsh_dialog.users_tree.object_get_cursor()
+      nodeParent := (uNode.get_parent_node()).get_label()
       if selected_node_depth == 3 then {
+         if find("Online"|"Offline", nodeParent) then {
+            if selected_node ~== world.nsh_dialog.user_me then {
+               add_friend := TextMenuItem()
+               add_friend.set_label("Add as Friend")
+               add_friend.connect(self, "on_friend_add", ACTION_EVENT)
+               p_menu.add(add_friend)
+               }
+            }
          if selected_node === world.nsh_dialog.user_me then {
             change_status := Menu()
             change_status.set_label("Change Status")
@@ -419,12 +428,26 @@ class ICIGroups (
    end
    #
    # On add friend menu item
+   # called from the groups tree
    #
    method on_add_friend()
       local userNode, userID
       userNode := \(world.nsh_dialog.groups_tree.object_get_selections()[1])
       if \userNode then {
          userID := userNode.get_label()
+         session.Write("\\addFriend "||userID||" "||world.nsh_dialog.user_me)
+         }
+   end
+   #
+   # On add friend menu item
+   # called from the users tree
+   #
+   method on_friend_add()
+      local userNode, userID
+      userNode := \(world.nsh_dialog.users_tree.object_get_selections()[1])
+      
+      if \userNode then {
+         userID := get_selected_user()
          session.Write("\\addFriend "||userID||" "||world.nsh_dialog.user_me)
          }
    end
