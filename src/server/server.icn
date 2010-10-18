@@ -1383,9 +1383,9 @@ class Server(listen_UDP_sock,
                   getPermission(profile_id, "profile"), "profile")
                if \user_is_allowed then {
                   #get user's general information
+                  alluserinfo := ""
                   if log1 := open(USER_GLOBALPATH||PS||profile_id||
                      PS||profile_id||".reg", "r") then {
-                     alluserinfo := ""
                      while u := read(log1) do {
                         alluserinfo ||:=  u || "&&"
                         }
@@ -1394,9 +1394,9 @@ class Server(listen_UDP_sock,
                   if \alluserinfo then
                      trim(alluserinfo, "&&", 0)
                   #get user's friend list
+                  allfriendslst := ""
                   if f := open(USER_GLOBALPATH||PS||profile_id||PS||
                      "friends.log", "r") then {
-                     allfriendslst := ""
                      while u := read(f) do {
                         allfriendslst ||:=  u || " "
                         new_user := User(u, 
@@ -1497,10 +1497,10 @@ class Server(listen_UDP_sock,
                      }
                   trim(usrWall, "&&", 0)
 
-                  sendtoOne(userID, profile_id||"$$"||alluserinfo ||
-                            "$$"||((\allfriendslst|"")\1)||"$$"||allgroupslst||"$$"||
-                            allinterestslst||"$$"||allprojectslst||"$$"||usrWall,
-                            "userProfile", userID)
+                  sendtoOne(userID, profile_id||"$$"||((\alluserinfo|"")\1)||
+                     "$$"||((\allfriendslst|"")\1)||"$$"||allgroupslst||"$$"||
+                     allinterestslst||"$$"||allprojectslst||"$$"||usrWall,
+                     "userProfile", userID)
                   }
                else {
                   sendtoOne(userID, "You are not allowed to view "||
@@ -2492,8 +2492,13 @@ class Server(listen_UDP_sock,
                   userRequested := tab(0)
                   }
                info_str := getMemberProgress(userID)
-               sendtoOne(userRequested, userID||" "||info_str,
-                         "userProgress", userRequested)
+
+               user_is_allowed := isAllowed(userID, userRequested, 
+                  getPermission(userID, "profile"), "profile")
+               if \user_is_allowed then {
+                  sendtoOne(userRequested, userID||" "||info_str,
+                  "userProgress", userRequested)
+                  }
                }
             "membersColorList"  : {
                buffer ? {
@@ -7625,7 +7630,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.99 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.100 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
