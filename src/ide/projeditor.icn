@@ -31,12 +31,22 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    end
 
    method init_dialog()
-   local cmp, lnk, cmpOpts, lnkOpts  #To identifiey the compiler and 
+   local cmp, lnk, cmpOpts, lnkOpts  #To identifiey the compiler and
 				     #linker respectivelly and their options
       cmp := lnk := "g++"
       cmpOpts :="-O"
       lnkOpts :="-s"
       pname := file_name(projectname)
+
+      if find(".uprj"|".icn", file_name(pname)) then {
+         pname ? {
+			p_name := tab(find("."))
+			move(1)
+			p_ext := tab(0)
+		    }
+         pname := p_name
+		 }
+
 
       $ifdef _UNIX
          targetFile_name_txt.set_contents(pname)
@@ -145,8 +155,9 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    method on_ok_btn(ev)
       createMakefile(pname)
       chdir(filedirectory)
+
       if not find(".uprj",projectname) then
-         view.uide.handle_openproject(ev,file_name(projectname)||".uprj")
+         view.uide.handle_openproject(ev,projectname||".uprj")
       view.FileBrowser.addreplace(file_name(projectname), "Editor", 0)
      self.dispose()
    end
@@ -180,7 +191,7 @@ $ifdef _MS_WINDOWS #implies Windows for now
 	write(f,"TLIB\t= $(BCCROOT)\\bin\\TLib")
 	write(f,"BRC32\t= $(BCCROOT)\\bin\\Brc32")
 	write(f,"TASM32\t= $(BCROOT)\\bin\\Tasm32")
-	write(f,"CC  \t= $(BCCROOT)\\bin\\") 
+	write(f,"CC  \t= $(BCCROOT)\\bin\\")
 	write(f,cc,"\n")
 $endif
         }
@@ -221,7 +232,7 @@ $endif
 	   }
 	write(f)
         }
-	
+
      write(f)
      if isBorland == "TRUE" then
 	write(f)
@@ -243,7 +254,7 @@ $endif
 	   }
 	write(f)
         }
-	
+
       write(f)
 
       #ld flags
@@ -327,7 +338,7 @@ $endif
       	 write(f,"clean:\tcleanobjs cleanbin\n\n")
       #cleanall
       	 write(f,"cleanall:\tcleanobjs cleanbin\n\n")
-      
+
       write(f,"#@# User Targets follow ---------------------------------\n\n")
 
       write(f,"#@# Dependency rules follow -----------------------------")
@@ -388,7 +399,7 @@ $ifdef _MS_WINDOWS #implies Windows for now
 	      write(f,"\t-Wl,--whole-archive $(EXOBJS) \\")
 	      write(f,"\t-Wl,--no-whole-archive $(LIBS)")
 	    }
-           else 
+           else
 	  $endif
 	    {
 	      write(f,"$(Bin)/",file_name(tfn),
@@ -478,7 +489,7 @@ $ifdef _MS_WINDOWS #implies Windows for now
     write(f,"Files Directory : ",filedirectory)
     write(f)
     write(f,"Project Files List:")
-      every i := 1 to *fileslist do 
+      every i := 1 to *fileslist do
 	 write(f, "\t - "||fileslist[i])
     write(f,"#=======================================================")
     close(f)
@@ -499,7 +510,7 @@ $ifdef _MS_WINDOWS #implies Windows for now
    #
    # findRule
    #
-   method findRule(name,comp)  
+   method findRule(name,comp)
      local command # command line & buffer
 
      # finds the rules to build object file pointed by name
@@ -531,13 +542,13 @@ $ifdef _MS_WINDOWS
 $endif
       return fname
    end
-   
+
    #
    # catSrc
    #
    method catSrc (src,file)
       # this will allow user to use something other that $(Src)
-      # for source files.  
+      # for source files.
       local srcfile
 
 $ifdef USE_SRC_INMAKE
@@ -551,7 +562,7 @@ $else
       return file
 $endif
    end
-   
+
    #
    # srcN2ObjN
    #
@@ -569,7 +580,7 @@ $ifdef _MS_WINDOWS #implies Windows for now
 	 if cc == "BCC32" then objn ||:= ".res"	 #borland uses .res
          else objn ||:= ".res"  #gcc uses .o
          }
-      else 
+      else
 $endif
 	 objn ||:= ext
       return objn
@@ -590,7 +601,7 @@ $endif
    end
    #
    # getSourceFiles
-   #		      
+   #
    method getSourceFiles(f)
       # This will take the list of files in the SourceFiles list and
       # convert them to a string with the SRC part strip suitable
@@ -611,11 +622,10 @@ $endif
          inputstr := dialog_value[1]
       &window := oldwindow
       return inputstr
-   end 
+   end
 
 
    method on_filesAdd_btn(ev)
-      write(" filedirectory : ",filedirectory)
       prjPath := chdir(filedirectory)
       selectedfile := view.uide.ProjectSave()
       put(fileslist, \file_name(selectedfile))
@@ -637,7 +647,7 @@ $endif
    method on_libsAdd_btn(ev)
       selectedfile := txtDialog("Add Library Files: ")
       put(libslist, \selectedfile)
-      libraryfiles_list.set_contents(\libslist) 
+      libraryfiles_list.set_contents(\libslist)
    end
 
    method on_libsDel_btn(ev)
@@ -1131,7 +1141,7 @@ end
 #l|Is Button Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null
 #|Accel|null|Event Handlers|list|0|Class Variable|null|Parent Component
 #|14|Label|string|Linker:|Internal Align|string|l|class|CanvasLabel|27|
-#Parent Canvas|1|Name|string|names_lbl4|Class Name|string|Label|Import 
+#Parent Canvas|1|Name|string|names_lbl4|Class Name|string|Label|Import
 #Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|
 #null|H Default|null|X Spec|string|15|Y Spec|string|135|W Spec|string|1
 #40|H Spec|string|25|X Align|string|l|Y Align|string|t|Is shaded|null|I
@@ -1153,14 +1163,14 @@ end
 #Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Var
 #iable|integer|1|Parent Component|14|Contents|string||Filter String|str
 #ing||class|CanvasTextField|27|Parent Canvas|1|Name|string|Makefile_nam
-#e_txt|Class Name|string|TextField|Import Name|string|gui|X Fix|null|Y 
+#e_txt|Class Name|string|TextField|Import Name|string|gui|X Fix|null|Y
 #Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|st
 #ring|175|Y Spec|string|65|W Spec|string|150|H Spec|string|25|X Align|s
 #tring|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw B
 #order|integer|1|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|
 #list|0|Class Variable|integer|1|Parent Component|14|Contents|string||F
 #ilter String|string||class|CanvasTextField|27|Parent Canvas|1|Name|str
-#ing|compiler_txt|Class Name|string|TextField|Import Name|string|gui|X 
+#ing|compiler_txt|Class Name|string|TextField|Import Name|string|gui|X
 #Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|nul
 #l|X Spec|string|175|Y Spec|string|100|W Spec|string|150|H Spec|string|
 #25|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass
@@ -1191,7 +1201,7 @@ end
 #ing||class|CanvasTabItem|28|Parent Canvas|1|Name|string|files_tab|Clas
 #s Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W F
 #ix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Sp
-#ec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y 
+#ec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y
 #Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|null
 #|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class Vari
 #able|null|Parent Component|10|Label|string|Files|Parent TabSet|10|Chil
@@ -1203,7 +1213,7 @@ end
 #r|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Cl
 #ass Variable|null|Parent Component|53|Label|string|Source Files:|Inter
 #nal Align|string|l|class|CanvasTextList|29|Parent Canvas|1|Name|string
-#|sourcefiles_list|Class Name|string|TextList|Import Name|string|gui|X 
+#|sourcefiles_list|Class Name|string|TextList|Import Name|string|gui|X
 #Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|nul
 #l|X Spec|string|10|Y Spec|string|45|W Spec|string|255|H Spec|string|17
 #0|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|
@@ -1218,11 +1228,11 @@ end
 #ss|integer|1|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|E
 #vent Handlers|list|1|list|2|string|ACTION_EVENT|string|on_filesAdd_btn
 #|Class Variable|integer|1|Parent Component|53|Label|string|Add|No Keyb
-#oard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is 
+#oard|null|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is
 #Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Pare
 #nt Button Group|null|Internal Align|string|c|class|CanvasTextButton|36
 #|Parent Canvas|1|Name|string|filesDel_btn|Class Name|string|TextButton
-#|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W 
+#|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
 #Default|null|H Default|integer|1|X Spec|string|280|Y Spec|string|185|W
 # Spec|string|70|H Spec|integer|25|X Align|string|l|Y Align|string|t|Is
 # shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|lis
@@ -1236,7 +1246,7 @@ end
 #x|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Spe
 #c|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y A
 #lign|string|t|Is shaded|integer|1|Is Button Subclass|null|Draw Border|
-#null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class 
+#null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class
 #Variable|null|Parent Component|10|Label|string|Paths|Parent TabSet|10|
 #Children|list|14|class|CanvasLabel|27|Parent Canvas|1|Name|string|labe
 #l_10|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fix|n
@@ -1253,7 +1263,7 @@ end
 #ull|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class
 # Variable|null|Parent Component|72|Label|string|BinPath:|Internal Alig
 #n|string|l|class|CanvasTextField|27|Parent Canvas|1|Name|string|objpat
-#h_txt|Class Name|string|TextField|Import Name|string|gui|X Fix|null|Y 
+#h_txt|Class Name|string|TextField|Import Name|string|gui|X Fix|null|Y
 #Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|st
 #ring|79|Y Spec|string|18|W Spec|string|202|H Spec|string|22|X Align|st
 #ring|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Bo
@@ -1262,7 +1272,7 @@ end
 #tents|string||Filter String|string||class|CanvasTextField|27|Parent Ca
 #nvas|1|Name|string|binpath_txt|Class Name|string|TextField|Import Name
 #|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null
-#|H Default|null|X Spec|string|79|Y Spec|string|50|W Spec|string|202|H 
+#|H Default|null|X Spec|string|79|Y Spec|string|50|W Spec|string|202|H
 #Spec|string|20|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
 #ton Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=white
 #|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|
@@ -1335,7 +1345,7 @@ end
 #|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button Group|n
 #ull|Internal Align|string|c|class|CanvasTextButton|36|Parent Canvas|1|
 #Name|string|dellibpath_btn|Class Name|string|TextButton|Import Name|st
-#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
+#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
 #Default|integer|1|X Spec|string|237|Y Spec|string|210|W Spec|string|42
 #|H Spec|integer|25|X Align|string|l|Y Align|string|t|Is shaded|null|Is
 # Button Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip|nul
@@ -1361,17 +1371,17 @@ end
 #|class|CanvasTabItem|28|Parent Canvas|1|Name|string|libraries_tab|Clas
 #s Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W F
 #ix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y Sp
-#ec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y 
+#ec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y
 #Align|string|t|Is shaded|integer|1|Is Button Subclass|null|Draw Border
 #|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|null|Class
 # Variable|null|Parent Component|10|Label|string|Libraries|Parent TabSe
 #t|10|Children|list|5|class|CanvasLabel|27|Parent Canvas|1|Name|string|
 #libraryfiles_lbl|Class Name|string|Label|Import Name|string|gui|X Fix|
-#null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X 
+#null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X
 #Spec|string|10|Y Spec|string|10|W Spec|string|120|H Spec|string|25|X A
 #lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|
 #Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers
-#|list|0|Class Variable|null|Parent Component|125|Label|string|Library 
+#|list|0|Class Variable|null|Parent Component|125|Label|string|Library
 #Files:|Internal Align|string|l|class|CanvasTextList|29|Parent Canvas|1
 #|Name|string|libraryfiles_list|Class Name|string|TextList|Import Name|
 #string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|
@@ -1399,7 +1409,7 @@ end
 #s shaded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|li
 #st|0|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTIO
 #N_EVENT|string|on_libsDel_btn|Class Variable|integer|1|Parent Componen
-#t|125|Label|string|Del|No Keyboard|null|Img Up|null|Img Down|null|Img 
+#t|125|Label|string|Del|No Keyboard|null|Img Up|null|Img Down|null|Img
 #Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|
 #Parent CheckBoxGroup|null|Parent Button Group|null|Internal Align|stri
 #ng|c|class|CanvasTextButton|36|Parent Canvas|1|Name|string|libsAdd_btn
@@ -1421,7 +1431,7 @@ end
 #null|Event Handlers|null|Class Variable|null|Parent Component|10|Label
 #|string|Defines|Parent TabSet|10|Children|list|3|class|CanvasTextList|
 #29|Parent Canvas|1|Name|string|options_list|Class Name|string|TextList
-#|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W 
+#|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W
 #Default|null|H Default|null|X Spec|string|14|Y Spec|string|17|W Spec|s
 #tring|249|H Spec|string|208|X Align|string|l|Y Align|string|t|Is shade
 #d|null|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|1|st
@@ -1445,13 +1455,13 @@ end
 #|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Draw Bor
 #der|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|list|1|
 #list|2|string|ACTION_EVENT|string|on_options_Del|Class Variable|null|P
-#arent Component|148|Label|string|Del|No Keyboard|null|Img Up|null|Img 
+#arent Component|148|Label|string|Del|No Keyboard|null|Img Up|null|Img
 #Down|null|Img Width|null|Img Height|null|Is Checked Flag|null|Is Check
 #box Flag|null|Parent CheckBoxGroup|null|Parent Button Group|null|Inter
 #nal Align|string|c|class|CanvasTabItem|28|Parent Canvas|1|Name|string|
 #advanced_tab|Class Name|string|TabItem|Import Name|string|gui|X Fix|nu
 #ll|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Sp
-#ec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X 
+#ec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X
 #Align|string|l|Y Align|string|t|Is shaded|integer|1|Is Button Subclass
 #|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Ha
 #ndlers|null|Class Variable|integer|1|Parent Component|10|Label|string|
@@ -1480,7 +1490,7 @@ end
 #eger|1|Parent Component|164|Label|string|User Target Options:|Internal
 # Align|string|l|class|CanvasTextButton|36|Parent Canvas|1|Name|string|
 #userMakfileOptAdd_btn|Class Name|string|TextButton|Import Name|string|
-#gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|integer|1|H 
+#gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|integer|1|H
 #Default|integer|1|X Spec|integer|7|Y Spec|integer|207|W Spec|integer|4
 #0|H Spec|integer|25|X Align|string|l|Y Align|string|t|Is shaded|null|I
 #s Button Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip|nu
@@ -1490,7 +1500,7 @@ end
 #|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Paren
 #t CheckBoxGroup|null|Parent Button Group|null|Internal Align|string|c|
 #class|CanvasTextButton|36|Parent Canvas|1|Name|string|userTargetOptAdd
-#_btn|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|Y 
+#_btn|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|Y
 #Fix|null|W Fix|null|H Fix|null|W Default|integer|1|H Default|integer|1
 #|X Spec|integer|208|Y Spec|integer|207|W Spec|integer|40|H Spec|intege
 #r|25|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subcla
@@ -1506,7 +1516,7 @@ end
 #|55|Y Spec|integer|207|W Spec|integer|36|H Spec|integer|25|X Align|str
 #ing|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integer|1|Dra
 #w Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Handlers|li
-#st|1|list|2|string|ACTION_EVENT|string|on_userMakfileOptDel_btn|Class 
+#st|1|list|2|string|ACTION_EVENT|string|on_userMakfileOptDel_btn|Class
 #Variable|integer|1|Parent Component|164|Label|string|Del|No Keyboard|n
 #ull|Img Up|null|Img Down|null|Img Width|null|Img Height|null|Is Checke
 #d Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent But
