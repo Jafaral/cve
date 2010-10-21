@@ -114,7 +114,7 @@ class IDE (events,
 	 }
    end
 
-   method on_copy_btn(ev) 
+   method on_copy_btn(ev)
       if view.editor_tab()==="yes" then CurrentEditBox().handle_copy(ev)
    end
 
@@ -127,7 +127,7 @@ class IDE (events,
    end
 
    method on_find_btn(ev)
-      if view.editor_tab()==="yes" then handle_files() 
+      if view.editor_tab()==="yes" then handle_files()
    end
 
    method on_find_next_btn(ev)
@@ -207,7 +207,7 @@ class IDE (events,
          run()
          }
    end
-   
+
    method on_share_btn(ev)
       local fileName, userID, userNode, sdp_flag := 0, fn, projName
 
@@ -215,7 +215,7 @@ class IDE (events,
       fileName := (view.VCSC_tab.get_which_one()).label
 
       if \userID then {
-         if find("(PF)", fileName) then {
+         if \find("(PF)", fileName) then {
             fileName ? {
                fn := tab(find("(PF):"))
                move(5)
@@ -225,16 +225,16 @@ class IDE (events,
             sdp_flag := 1
             }
 
-         world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName, 
+         world.nsh_dialog.on_user_invitation_btn(ev, userID, fileName,
             sdp_flag, 0)
          }
        else world.nsh_dialog.write_to_chat_win("Select a user to invite")
    end
-   
+
    method on_take_turn_btn(ev)
       world.nsh_dialog.on_get_lock_btn()
    end
-   
+
    method on_leave_session_btn(ev)
       world.nsh_dialog.on_exit_session_btn()
    end
@@ -265,7 +265,7 @@ class IDE (events,
             &window := nullfilename
             }
           else{
-             tab_item_new.set_label(filename) 
+             tab_item_new.set_label(filename)
              idesession.ide_new_filename := filename
              }
          }
@@ -282,7 +282,7 @@ class IDE (events,
       EditBox.set_attribs("bg=white","font=serif,13")
       EditBox.set_contents(file_contents)
       EditBox.connect(self, "on_editbox", CONTENT_CHANGED_EVENT)
-      tab_item_new.add(EditBox) 
+      tab_item_new.add(EditBox)
       EditBox1:=EditBox
       MsgBox := ShellETL()
       MsgBox.set_pos("2", "88.5%")
@@ -323,7 +323,7 @@ class IDE (events,
       return tabs_num
    end
    #
-   # New SDP TabItem Method: Insert a New TabItem,  
+   # New SDP TabItem Method: Insert a New TabItem,
    # for a software development file, into the TabSet.
    #
    method new_tabitem_sdp(ev,x,myfilename,file_contents, projName)
@@ -337,7 +337,7 @@ class IDE (events,
       EditBox.set_attribs("bg=white","font=serif,13")
       EditBox.set_contents(file_contents)
       EditBox.connect(self, "on_editbox", CONTENT_CHANGED_EVENT)
-      mtab_item_new.add(EditBox) 
+      mtab_item_new.add(EditBox)
       EditBox1:=EditBox
       MsgBox := ShellETL()
       MsgBox.set_pos("2", "88.5%")
@@ -386,7 +386,7 @@ class IDE (events,
 	 else  tab_item_new.set_label(filename)
 	 }
       else {
-         if filename === "" then 
+         if filename === "" then
       	    tab_item_new.set_label("Untitled")
          else  tab_item_new.set_label(filename)
 	 }
@@ -395,7 +395,7 @@ class IDE (events,
       EditBox.set_size("100%-4", "80%")
       EditBox.set_attribs("bg=white","font=serif,13")
       EditBox.set_contents(file_contents)
-      tab_item_new.add(EditBox) 
+      tab_item_new.add(EditBox)
 
       MsgBox := ShellETL()
       MsgBox.set_pos("2", "88.5%")
@@ -650,8 +650,10 @@ class IDE (events,
      available_header_lbl.set_label("~~Available~~")
      invite_menu_btn.add(available_header_lbl)
 
-     session.Write("\\myFriendsList "||view.user_me)
-     session.Write("\\myPartnersList "||view.user_me)
+     if \view.user_me then {
+        session.Write("\\myFriendsList "||view.user_me)
+        session.Write("\\myPartnersList "||view.user_me)
+	    }
 
      m_sep_1 := MenuSeparator()
      m_sep_1.set_is_shaded()
@@ -713,10 +715,12 @@ class IDE (events,
 
            every userID := !expertsSet do {
               if userID ~== world.nsh_dialog.user_me then {
-                 expert_user_lbl := TextMenuItem()
-                 expert_user_lbl.set_label(userID)
-                 expert_user_lbl.connect(self, "on_share_btn", ACTION_EVENT)
-                 invite_menu_btn.add(expert_user_lbl)
+                 if \invite_menu_btn then {
+                    expert_user_lbl := TextMenuItem()
+                    expert_user_lbl.set_label(userID)
+                    expert_user_lbl.connect(self, "on_share_btn", ACTION_EVENT)
+                    invite_menu_btn.add(expert_user_lbl)
+                    }
                  }
               }
            }
@@ -734,13 +738,13 @@ class IDE (events,
   #
   #
   method create_experts_list(openedFile)
-     if find(".icn", openedFile) then
+     if \find(".icn", openedFile) then
         expert_in := "Unicon"
-     else if find(".java", openedFile) then
+     else if \find(".java", openedFile) then
         expert_in := "Java"
-     else if find(".c", openedFile) then {
+     else if \find(".c", openedFile) then {
         expert_in := "C"
-        if find(".cpp", openedFile) then
+        if \find(".cpp", openedFile) then
            expert_in := "C++"
         }
      if \expert_in then {
@@ -756,18 +760,23 @@ class IDE (events,
      local line, nchars, fd, file, found, which_tab, fin,
         tab_id, c
 
-     session.Write("\\myFriendsList "||view.user_me)
-     session.Write("\\myPartnersList "||view.user_me)
+     if \view.user_me then {
+        session.Write("\\myFriendsList "||view.user_me)
+        session.Write("\\myPartnersList "||view.user_me)
+        }
 
      if /filename then {
         $ifdef _UNIX
            fd := HFileDialog()
            fd.show_modal()
            filename := fd.get_result() | fail
-	   filepath := (filename) -- file_name(fd.get_result())
            filedirectory := fd.get_directory()
         $else
            filename := WinOpenDialog(&window, "Open File ...", "", 50) | fail
+           fname := file_name(filename)
+           filename ? {
+              filedirectory := tab(find(fname))
+              }
         $endif
         }
      create_experts_list(filename)
@@ -780,7 +789,7 @@ class IDE (events,
         updateproject()
         }
 
-     if filename[-2:0] == ".*" then filename := filename[1:-2] 
+     if filename[-2:0] == ".*" then filename := filename[1:-2]
      file := open(filename, "r") | {
 	view.write_to_chat_win("Could not open file: " || filename)
         return
@@ -792,7 +801,7 @@ class IDE (events,
 
      file_contents := []
      nchars := file_stat.size
-     
+
      f := reads(file, nchars)
      f ? {
         while line := tab(upto('\n\r')) do{
@@ -805,13 +814,13 @@ class IDE (events,
         }
      close(file)
 
-     # We don't have a files open with the same name, so 
+     # We don't have a files open with the same name, so
      # add a new tab with the file name
-#     if opened_files_num = 0 then {
+     # if opened_files_num = 0 then {
      if not member(opened_files_set, file_name(filename)) then {
-        if find(".o",filename) then
+        if \find(".o",filename) then
            view.write_to_chat_win("can not open "||filename)
-	else {
+	 else {
            if type === "sdp" then {
               filename := file_name(filename)||"(PF):"||projName
               sdp_flag := 1
@@ -830,7 +839,7 @@ class IDE (events,
            view.VCSC_tab.set_which_one(CurrentTabItem())
 	   handle_update()
 	   }
-        insert(opened_files_set, file_name(filename))
+        #insert(opened_files_set, file_name(filename))
         }
      else {
         c := view.VCSC_tab.get_tabitem(file_name(filename))
@@ -853,24 +862,28 @@ $ifdef _UNIX
        fd := HFileDialog()
        fd.show_modal()
        projectname := fd.get_result() | fail
-       filepath := (projectname) -- file_name(fd.get_result())
        filedirectory := fd.get_directory()
 $else
-       projectname := WinOpenDialog(&window, "Open Project ...", "", 50) |
+       project_name := WinOpenDialog(&window, "Open Project ...", "", 50) |
        fail
+       projectname := project_name
+       fname := file_name(projectname)
+       projectname ? {
+          filedirectory := tab(find(fname))
+          }
 $endif
        }
 
      if /projectname | projectname=="" | projectname[-1]==("\\"|"/") then {
-	view.write_to_chat_win("Enter Project Name")
+        view.write_to_chat_win("Enter Project Name")
         }
      if map(projectname)[-4:0] == ".icp" then { # open project
         project := projectname
         updateproject()
         }
-     if projectname[-2:0] == ".*" then filename := filename[1:-2] 
+     if \projectname[-2:0] == ".*" then filename := filename[1:-2]
      file := open(projectname, "ru") | {
-     	 view.write_to_chat_win("Could not open project: " || projectname)
+        view.write_to_chat_win("Could not open project: " || projectname)
         return
         }
 
@@ -880,7 +893,7 @@ $endif
 
      file_contents := []
      nchars := file_stat.size
-     
+
      f := reads(file, nchars)
      f ? {
         while line := tab(upto('\n\r')) do{
@@ -893,27 +906,25 @@ $endif
         }
      close(file)
 
-     # We don't have a files open with the same name, so 
+     # We don't have a files open with the same name, so
      # add a new tab with the file name
      if not member(opened_files_set, file_name(filename)) then {
-	new_tabitem(,1,file_name(projectname),file_contents) 
-	view.FileBrowser.addreplace(file_contents, tab_label, 0)
+        new_tabitem(,1,file_name(projectname),file_contents)
+        view.FileBrowser.addreplace(file_contents, tab_label, 0)
         \MsgBox.set_contents(["opened " || projectname || ", " ||
-			      *file_contents ||
-                             " lines, " || nchars || " characters"])
+           *file_contents ||" lines, " || nchars || " characters"])
         view.write_to_chat_win("opened " || projectname || ", " ||
-			       *file_contents ||" lines, " || nchars ||
-                               " characters")
+           *file_contents ||" lines, " || nchars ||" characters")
         CurrentTabItem().set_label(tab_label)
         view.VCSC_tab.set_which_one(CurrentTabItem())
-        insert(opened_files_set, file_name(filename))
+        #insert(opened_files_set, file_name(filename))
 
-	handle_update()
-	}
+        handle_update()
+        }
      else {
         c := view.VCSC_tab.get_tabitem(file_name(projectname))
         view.VCSC_tab.set_which_one(\c)
-	}
+        }
 
      view.resize()
      view.is_subwin_hidden()
@@ -939,15 +950,15 @@ $endif
         }
      else if (view.VCSC_tab.get_which_one()).label === "Map" then {
         view.write_to_chat_win("Map can't be closed")
-        } 
+        }
      else {
         view.VCSC_tab.remove(c)
         view.write_to_chat_win("closed " ||
-			       (view.VCSC_tab.get_which_one()).label)
+           (view.VCSC_tab.get_which_one()).label)
         }
 
      tab_label := (view.VCSC_tab.get_which_one()).label
-     if find("(PF)", tab_label) then {
+     if \find("(PF)", tab_label) then {
         every u := !sdprojfilesSet do {
            u ? {
               projName := tab(find(":"))
@@ -974,7 +985,7 @@ $endif
         view.VCSC_tab.get_which_one().get_children()[1].attribs
      attrib:=edit_box_attribute[1]
 
-     if find("light yellow",attrib) then{#send events only to the blue
+     if \find("light yellow",attrib) then{#send events only to the blue
         file_name:=view.VCSC_tab.get_which_one().label
         while (found=1)&(counter <= idesession.Table_Index) do{
            if \idesession.Tidesession[counter] then {
@@ -990,20 +1001,18 @@ $endif
            user_me := view.user_me
            idesession.Delete_File_IDESession(counter-1,user_me)
            session.Write("\\CETLDeletefile " || user_me || " " ||
-	                 file_name || " " || counter-1)
+              file_name || " " || counter-1)
            }
         }
-$ifdef later
      t := (view.VCSC_tab.get_which_one()).label
      if t === ("Science Hall"|"Voice" | "Map") then {
         view.write_to_chat_win(t || " can't be closed")
-        } 
+        }
      else if member(opened_files_set, c.label) then {
         delete(opened_files_set, c.label)
         delete(opened_files_locs,c.label)
         tabs_num -:= 1
         }
-$endif
   end
   #
   # Receive_Compile_message Method
@@ -1022,11 +1031,11 @@ $endif
      MsgBox.goto_line(*ide_msgbox_contents,1)
      MsgBox.handle_delete_line()
   end
-  # 
+  #
   # Check_shared_file_contents()
-  #  Check if the new file has contents before 
+  #  Check if the new file has contents before
   #  sending it to the other user
-  #  Convert file contents into string with added 
+  #  Convert file contents into string with added
   #  special character that represents end of line
   #
   method Check_shared_file_contents(EditBox, MsgBox)
@@ -1052,14 +1061,14 @@ $endif
   #
   # Error List: Contains compilation message taken from MsgBox (TextList)
   # Change_Compile_Msg_contents(Error_List)
-  # Convert compile message into string with added 
+  # Convert compile message into string with added
   # special character "^n" that represents end of line
   #
   method Change_Compile_Msg_contents(dlst, index)
      local pos1 := 0, pos2 := 1, compile_Msg_contents := ""
      every i := 1 to *dlst do
         compile_Msg_contents ||:= dlst[i] || "^n"
-           
+
      session.Write("\\CETLCompile " || index ||" "||compile_Msg_contents)
      session.Write("\\SHLResize " || index ||" ")
      session.Write("\\SHLHighlight " || index ||" "||\highlightline)
@@ -1102,7 +1111,7 @@ $endif
      local ti,i
      ti := CurrentTabItem() | stop("no current tab item")
      every i := 1 to *ti.children do {
-        if find("SCETL", type(ti.children[i])) then
+        if \find("SCETL", type(ti.children[i])) then
            return ti.children[i]
         }
   end
@@ -1113,7 +1122,7 @@ $endif
      local tm,i
      tm := CurrentTabItem() | stop("no current tab item")
      every i := 1 to *tm.children do {
-        if find("ShellETL", type(tm.children[i])) then
+        if \find("ShellETL", type(tm.children[i])) then
            return tm.children[i]
         }
   end
@@ -1138,10 +1147,10 @@ $endif
   method InsertCode(template, definition)
      local l, oldy
 
-     l := CurrentEditBox().get_contents() 
+     l := CurrentEditBox().get_contents()
      oldy := CurrentEditBox().cursor_y
      l := l[1: oldy] ||| template ||| l[oldy:0]
-     CurrentEditBox().set_contents(l) 
+     CurrentEditBox().set_contents(l)
      goto_line(oldy,1)
      MsgBox.set_contents(definition)
   end
@@ -1171,7 +1180,7 @@ $endif
      lst := []
      lab := CurrentTabItem().label
 
-     if find(".",lab) then {
+     if \find(".",lab) then {
         if \modified == 1 then
            save_file(lab)
         if member(opened_files_set, lab) then
@@ -1182,20 +1191,20 @@ $endif
         }
 
 $ifdef _UNIX
-     if find(".icn", lab) then
+     if \find(".icn", lab) then
         compile_cmd_txt := "unicon"
-     else if find(".cpp"|".c", lab) then
+     else if \find(".cpp"|".c", lab) then
         compile_cmd_txt := "g++"
-     else if find(".java", lab) then
+     else if \find(".java", lab) then
         compile_cmd_txt := "javac"
-     else if find(".u", lab) then
+     else if \find(".u", lab) then
         compile_cmd_txt := "unicon -o"
 $else
-     if find(".icn", lab) then
+     if \find(".icn", lab) then
         compile_cmd_txt := "wunicon -quiet -log "
-     else if find(".cpp"|".c", lab) then
+     else if \find(".cpp"|".c", lab) then
         compile_cmd_txt := "g++"
-     else if find(".java", lab) then
+     else if \find(".java", lab) then
         compile_cmd_txt := "javac"
 $endif
 
@@ -1203,19 +1212,19 @@ $endif
      if /project then {
         if not (arglist := comp1file(\CurrentTabItem().label)) then {
            s := \CurrentTabItem().label #tab_label
-           if find(".icn", map(s))then {
+           if \find(".icn", map(s))then {
               s[find(".icn", map(s)) : 0] := ".u"
               if s[1] ~== "-" & (not find(".", s))then s ||:= ".u"
               }
-           if find(".c", map(s))then { 
+           if \find(".c", map(s))then {
               s[find(".c", map(s)) : 0] := ".o"
               if s[1] ~== "-" & (not find(".", s))then s ||:= ".o"
               }
-           if find(".cpp", map(s))then { 
+           if \find(".cpp", map(s))then {
               s[find(".cpp", map(s)) : 0] := "."
               if s[1] ~== "-" & (not find(".", s))then s ||:= ".o"
               }
-           if find(".java", map(s))then { 
+           if \find(".java", map(s))then {
               s[find(".java", map(s)) : 0] := "."
               if s[1] ~== "-" & (not find(".", s))then s ||:= ".class"
               }
@@ -1223,13 +1232,13 @@ $endif
            }
 
      icodename := CurrentTabItem().label
-     if find(".icn", map(icodename)) then 
+     if \find(".icn", map(icodename)) then
         icodename[find(".icn", map(icodename)) : 0] := ""
-     if find(".c", map(icodename)) then 
+     if \find(".c", map(icodename)) then
         icodename[find(".c", map(icodename)) : 0] := ""
-     if find(".cpp", map(icodename)) then 
+     if \find(".cpp", map(icodename)) then
         icodename[find(".cpp", map(icodename)) : 0] := ""
-     if find(".java", map(icodename)) then 
+     if \find(".java", map(icodename)) then
         icodename[find(".java", map(icodename)) : 0] := ""
      }
      else {
@@ -1269,26 +1278,26 @@ $endif
 $ifdef _UNIX
      fname:= CurrentTabItem().label
      fdir := chdir(filedirectory)
-     if find(".java",fname) then {
+     if \find(".java",fname) then {
         system(\compile_cmd_txt||" "||fname||
 	       " &> "||"output.txt"||" 2>&1",lst,1)
         wiconlog :="output.txt"
         }
-     else if find(".icn",fname) then {
+     else if \find(".icn",fname) then {
         system(\compile_cmd_txt||" "|| targs || " " ||
                comp1file(fname)||" > "||wiconlog||" 2>&1", lst, 1)
         }
-     else if find(".u",fname) then {
+     else if \find(".u",fname) then {
         system("unicon " || " -o " || quotes(icodename) ||
                " " || targs ||" > "|| wiconlog || " 2>&1", lst, 1)
        }
-     else if find(".c",fname) then {
+     else if \find(".c",fname) then {
         system(\compile_cmd_txt||" -c "||targs||" "||
                arglist||" > "||wiconlog||" 2>&1",lst,1)
         system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
                " -o "||quotes(icodename)||".exe")
         }
-     else if find(".cpp",fname) then {
+     else if \find(".cpp",fname) then {
         system(\compile_cmd_txt||" -c "||targs||" "||
                arglist||" > "||wiconlog||" 2>&1",lst,1)
         system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
@@ -1297,22 +1306,22 @@ $ifdef _UNIX
 $else
      fname:= CurrentTabItem().label
      fdir := chdir(filedirectory)
-     if find(".java",fname) then {
+     if \find(".java",fname) then {
         system(\compile_cmd_txt||" "||fname||" > "||"output.txt"||" 2>&1",
 	       lst,1)
         wiconlog :="output.txt"
         }
-     else if find(".icn",fname) then {
+     else if \find(".icn",fname) then {
         system(compile_cmd_txt || quotes(wiconlog) ||
                " -c " || targs || " " || arglist, lst, 1)
         }
-     else if find(".c",fname) then {
+     else if \find(".c",fname) then {
         system(\compile_cmd_txt||" -c "||targs||" "||
                arglist||" > "||wiconlog||" 2>&1",lst,1)
         system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
                " -o "||quotes(icodename)||".exe")
         }
-     else if find(".cpp",fname) then {
+     else if \find(".cpp",fname) then {
         system(\compile_cmd_txt||" -c "||targs||" "||
                arglist||" > "||wiconlog||" 2>&1",lst,1)
         system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
@@ -1333,8 +1342,8 @@ $endif
      msg_box_attribute:=kids[2].attribs
      attrib := edit_box_attribute[1]
      attrib1:= msg_box_attribute[1]
-     if find("light yellow",attrib) & 
-        find("light yellow",attrib1) then { #send events only to the yellow
+     if \find("light yellow",attrib) &
+        \find("light yellow",attrib1) then { #send events only to the yellow
 
         file_name:=view.VCSC_tab.get_which_one().label
         while (found=1) & (counter <= idesession.Table_Index) do {
@@ -1357,6 +1366,7 @@ $endif
   #
   method showanyerror(fn, lst)
      local log1, i, s, ln, nerrors := 0
+
      delay(800)
      last_compile_has_errors := &null
      if log1 := open(fn, "r") then {
@@ -1366,10 +1376,10 @@ $endif
            put(\lst, "   ")
 
            every i := 1 to *lst do {
-              if find(CurrentTabItem().label||":",lst[i]) then
+              if \find(CurrentTabItem().label||":",lst[i]) then
                  nerrors +:= 1
               }
-           if find(".icn",CurrentTabItem().label) then
+           if \find(".icn",CurrentTabItem().label) then
               nerrors -:= 1
            if /find(".java",CurrentTabItem().label) then {
               every i:=1 to *lst-1 do
@@ -1415,7 +1425,7 @@ $endif
         \MsgBox.refresh()
      \curLine ? {
         if ((fn:=((tab(any(&letters))||=":")|"")||
-           tab(many(&letters++&digits++' .\\/-')))& 
+           tab(many(&letters++&digits++' .\\/-')))&
            = ":" & ln := integer(tab(many(&digits))) &= ":") then {
               errLine := "TRUE"
               if map(fn) ~== map(\tab_label) then {
@@ -1442,20 +1452,20 @@ $endif
   #
   method comp1file(s)
      local extended, lab
-     lab := CurrenTabItem().label
-     if find(".icn", lab) then{
+     lab := CurrentTabItem().label
+     if \find(".icn", lab) then {
         s[find(".icn", map(s)) : 0] := "" # truncate extension
         extended := s || ".icn"
         }
-     if find(".c", lab) then{
+     if \find(".c", lab) then{
         s[find(".c", map(s)) : 0] := "" # truncate extension
         extended := s ||".c"
         }
-     if find(".cpp", lab) then{
+     if \find(".cpp", lab) then{
         s[find(".cpp", map(s)) : 0] := "" # truncate extension
         extended := s ||".cpp"
         }
-     if find(".java", lab) then{
+     if \find(".java", lab) then{
         s[find(".java", map(s)) : 0] := "" # truncate extension
         extended := s ||".java"
         }
@@ -1465,7 +1475,7 @@ $endif
   #  quotes Method
   #
   method quotes(s)
-     if find(" ", s) then s := "\"" || s || "\""
+     if \find(" ", s) then s := "\"" || s || "\""
         return s
   end
   #
@@ -1489,7 +1499,7 @@ $endif
   method run(noconsole)
      local L, cmd, s, fdir, which
 $ifdef _UNIX
-     console:="konsole --vt_sz 70x18 " 
+     console:="konsole --vt_sz 70x18 "
 $else # implies Windows for now
      console:="cmd "
 $endif
@@ -1503,35 +1513,35 @@ $ifndef _UNIX
      if not(any(&letters,icodename) & (icodename[2]==":"))then
 $endif
 
-     if find(".java", CurrentTabItem().label) then
+     if \find(".java", CurrentTabItem().label) then
         if icodename[1] ~== PATHSEP then icodename := icodename
      else
         if icodename[1] ~== PATHSEP then icodename := "." || PATHSEP ||
                                                       icodename
 $ifdef _UNIX
-     if find(".icn", CurrentTabItem().label) then{
+     if \find(".icn", CurrentTabItem().label) then{
         cmd := "./"||quotes(icodename) || " " || xargs
         }
-     else if find(".c", CurrentTabItem().label) then{
+     else if \find(".c", CurrentTabItem().label) then{
         cmd := "./"||quotes(icodename) || ".exe " || xargs
         }
-     else if find(".cpp", CurrentTabItem().label) then{
+     else if \find(".cpp", CurrentTabItem().label) then{
         cmd := "./"||quotes(icodename) || ".exe " || xargs
         }
-     else if find(".java", CurrentTabItem().label) then{
+     else if \find(".java", CurrentTabItem().label) then{
         cmd := "java "||quotes(icodename) || " " || xargs
         }
 $else
-     if find(".icn", CurrentTabItem().label) then{
+     if \find(".icn", CurrentTabItem().label) then{
         cmd := quotes(icodename) || " " || xargs
         }
-     else if find(".c", CurrentTabItem().label) then{
+     else if \find(".c", CurrentTabItem().label) then{
         cmd := quotes(icodename) || ".exe " || xargs
         }
-     else if find(".cpp", CurrentTabItem().label) then{
+     else if \find(".cpp", CurrentTabItem().label) then{
         cmd := quotes(icodename) || ".exe " || xargs
         }
-     else if find(".java", CurrentTabItem().label) then{
+     else if \find(".java", CurrentTabItem().label) then{
         cmd := "java "||quotes(icodename) || " " || xargs
         }
 $endif
@@ -1577,15 +1587,15 @@ $endif
      fdir := chdir(filedirectory)
      MsgBox.set_contents([""])
      lst := []
-     if find(".icn",tab_label) then
+     if \find(".icn",tab_label) then
 $ifdef _UNIX
      compile_cmd_txt := "unicon"
 $else
      compile_cmd_txt := "wunicon"
 $endif
-     else if find(".cpp",tab_label) then
+     else if \find(".cpp",tab_label) then
         compile_cmd_txt := "g++"
-     else if find(".java",tab_label) then
+     else if \find(".java",tab_label) then
         compile_cmd_txt := "javac"
 
      if CurrentTabItem().label ==="Untitled" then {
@@ -1595,11 +1605,11 @@ $endif
 
 $ifdef _UNIX
      fname:= CurrentTabItem().label
-     if find(".java",fname) then {
+     if \find(".java",fname) then {
         system("javac "||fname||" &> "||"output.txt"||" 2>&1",lst,1)
         wiconlog :="output.txt"
         }
-     else if find(".icn",fname) then {
+     else if \find(".icn",fname) then {
         system("unicon -c " || " " || targs || " " ||comp1file(fname)||
                " > "||wiconlog||" 2>&1", lst, 1)
         }
@@ -1609,11 +1619,11 @@ $ifdef _UNIX
         }
 $else
      fname:= CurrentTabItem().label
-     if find(".java",fname) then {
+     if \find(".java",fname) then {
         system("javac "||fname||" &> "||"output.txt"||" 2>&1",lst,1)
         wiconlog :="output.txt"
         }
-     else if find(".icn",fname) then {
+     else if \find(".icn",fname) then {
         system("wunicon -c -quiet -log " ||quotes(wiconlog)||" "||targs||
                " "||comp1file(fname), lst, 1)
         }
@@ -1636,7 +1646,7 @@ $endif
 			["Yes", "Save As", "No", "Cancel"]) of {
 	"Yes":{
 	    if CurrentTabItem().label ~=="Untitled" then {
-	       save_file(filename) #CurrentTabItem().label)		
+	       save_file(filename) #CurrentTabItem().label)
                }
 	    else {
 	       saveas()
@@ -1671,7 +1681,7 @@ $endif
         CurrentEditBox().handle_select_str(e, first_x, second_x,
 					   CurrentEditBox().cursor_y)
      &window := oldwindow
-  end 
+  end
   #
   #
   #
@@ -1708,7 +1718,7 @@ $endif
   #
   #
   #
-  method save_file(filename)  
+  method save_file(filename)
      local file, l, line
      l := CurrentEditBox().get_contents() | []
      file := open(filename, "cu") | {
@@ -1735,7 +1745,7 @@ $endif
   #
   method save()
    local lab := CurrentTabItem().label
-     if find("Untitled"|".icn"|".cpp"|".java"|".c"|".h"|".uprj",lab) then
+     if \find("Untitled"|".icn"|".cpp"|".java"|".c"|".h"|".uprj",lab) then
         save_file(lab)
      else
         saveas()
@@ -1790,7 +1800,7 @@ $endif
               # Resolve absolute versus relative paths and not add absolute
               # if relative is already in the project.  Brute force version in
 	      # place.
-              if (not find(map(filename), map(("" | (chdir() || PATHSEP)) || 
+              if (not find(map(filename), map(("" | (chdir() || PATHSEP)) ||
                  (!menu_1.menus).get_label()))) & find(".icn"|".u",filename)
 	      then {
                  foo := TextMenuItem()
@@ -1800,19 +1810,19 @@ $endif
                  }
               }
            CurrentTabItem().set_label(file_name(filename))
-           
+
            save_file(filename)
 
-           if find(".icp", map(filename)) then { # open project
+           if \find(".icp", map(filename)) then { # open project
               project := filename
               updateproject()
               }
 
            handle_update()
            # This code to check the name of the saved file
-           # and replace it with another 
+           # and replace it with another
            # This code to check the name of the saved file
-           # and replace it with another 
+           # and replace it with another
            if member(opened_files_set, CurrentTabItem().label) then {
               insert(opened_files_set,file_name(filename))
               insert(opened_files_locs, file_name(filename), \filedirectory)
@@ -1854,7 +1864,7 @@ $endif
      if \project then {
         # Resolve absolute versus relative paths and not add absolute
         # if relative is already in the project.  Brute force version in place.
-        if (not find(map(filename), map(("" | (chdir() || PATHSEP)) || 
+        if (not find(map(filename), map(("" | (chdir() || PATHSEP)) ||
            (!menu_1.menus).get_label()))) & find(".icn"|".u",filename) then {
            foo := TextMenuItem()
            foo.set_label(filename)
@@ -1872,19 +1882,19 @@ $endif
      chdir(filedirectory)
      tab_label := ide.CurrentTabItem().label
 
-     if find(".c",tab_label) then {
+     if \find(".c",tab_label) then {
         args1 := "gdb"
         args2 := tab_label[1:(*tab_label-1)]
-        if find(".cpp",tab_label) then
+        if \find(".cpp",tab_label) then
            args2 := tab_label[1:(*tab_label-3)]
         system("g++ -o "||args2||" -g "||tab_label)
         }
-     else if find(".icn",tab_label) then {
+     else if \find(".icn",tab_label) then {
         args1 := "udb"
         args2 := tab_label[1:(*tab_label-3)]
         system("unicon "||tab_label)
         }
-     else if find(".java",tab_label) then {
+     else if \find(".java",tab_label) then {
         args1 := "jdb"
         args2 := tab_label[1:(*tab_label-4)]
         system("javac -g "||tab_label)
@@ -1918,7 +1928,7 @@ $endif
            }
         if ptybuffer[-6:0] == "(gdb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if find("quit", cmd) then {
+           if \find("quit", cmd) then {
               debugger := 0
               break
               }
@@ -1926,7 +1936,7 @@ $endif
            }
         if ptybuffer[-6:0] == "(jdb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if find("quit", cmd) then {
+           if \find("quit", cmd) then {
               debugger := 0
               break
               }
@@ -1934,7 +1944,7 @@ $endif
            }
         if ptybuffer[-6:0] == "(udb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if find("quit", cmd) then {
+           if \find("quit", cmd) then {
               debugger := 0
               break
               }
@@ -1983,7 +1993,7 @@ class UpdatedTextDialog : Dialog(caption,message)
       add(bn1)
       add(bn2)
       attrib("label="||caption,"size=460,150", "bg=light gray",
-	     "font=serif", "resize=on")
+         "font=serif", "resize=on")
    end
 
    method on_ok()
