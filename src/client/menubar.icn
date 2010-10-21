@@ -651,17 +651,24 @@ $endif
    end
 
    method on_new_CProject(ev)
-      local newProject, pname
+      local newProject, pname, p_name
+
       projectname := view.uide.ProjectSave()
       if \projectname then {
          newProject := CProject(projectname)
          newProject.show_modal()
-         pname := file_name(projectname)
+         p_name := file_name(projectname)
          chdir(filedirectory)
-         view.uide.handle_openfile(ev,filedirectory||pname||".uprj")
+         if find(".icn"|".uprj", p_name) then {
+            p_name ? {
+               pname := tab(find("."))
+               }
+            }
+         else pname := p_name
+         view.uide.handle_openfile(ev,filedirectory||PS||pname||".uprj")
          }
       projecttype :="CPP"
-      makeCPP_compileJava.set_label("Make C++") 
+      makeCPP_compileJava.set_label("Make C++")
    end
 
    method on_new_Applet(ev)
@@ -707,14 +714,20 @@ $endif
    end
 
    method on_new_UniconProject(ev)
-      local newUPro, pname
+      local newUPro, pname, p_name,
       projectname := view.uide.ProjectSave()
 
       if \projectname then {
          newUPro := UProject(projectname)
          newUPro.show_modal()
-         pname:=file_name(projectname)
-         view.uide.handle_openfile(ev,filedirectory||pname||".uprj")
+         p_name:=file_name(projectname)
+         if find(".icn", p_name) then {
+            p_name ? {
+               pname := tab(find("."))
+               }
+            }
+         else pname := p_name
+         view.uide.handle_openfile(ev,filedirectory||PS||pname||".uprj")
          }
       projecttype :="Unicon"
       makeCPP_compileJava.set_label("Make Unicon")
@@ -786,37 +799,54 @@ $endif
    # Java or Unicon)
    #
    method on_make_compile_Project()
-      local console, pname, pname2
+      local console, pname, pname2, fdir,
+         scmd #shell command
       lst :=[]
       pname := view.uide.CurrentTabItem().label
       pname2 := pname[1:*pname-4]
 
 $ifdef _UNIX
-      console:="konsole --vt_sz 70x18 " 
+      console:="konsole --vt_sz 70x18 "
 $else # implies Windows for now
       console:="cmd "
 $endif
 
       if \projecttype == "Java" then {
-         chdir(filedirectory)
+         fdir := chdir(filedirectory)
          javaProject.CompileJava()
          }
       else if \projecttype == "CPP" then {
-         chdir(filedirectory)
-        system("make -f "||pname2||"_uprjMakefile"||" > "||
-            wiconlog||" 2>&1",lst,1)
-         view.uide.showanyerror(wiconlog, lst)
+         fdir := chdir(filedirectory)
+$ifdef _UNIX
+        scmd := "make -f "||pname2||"_uprjMakefile"||" > "||wiconlog||" 2>&1"
+        system(scmd, lst, 1)
+         ide.showanyerror(wiconlog, lst)
+$else # implies Windows for now
+
+        scmd := "make -f "||pname2||"_uprjMakefile > output.txt 2>&1"
+
+        system(scmd, lst, 1)
+        ide.showanyerror(fdir||PS||"output.txt", lst)
+$endif
          }
       else if \projecttype == "Unicon" then {
-         chdir(filedirectory)
-         system("make -f "||pname2||"_uprjMakefile deps")
-         system("make -f "||pname2||"_uprjMakefile"||" > "||
-            wiconlog||" 2>&1",lst,1)
+         fdir := chdir(filedirectory)
+$ifdef _UNIX
+         scmd := "make -f "||pname2||"_uprjMakefile"
+         system(scmd||" deps")
+         system(scmd||" > "||wiconlog||" 2>&1", lst, 1)
+$else # implies Windows for now
+         scmd := "make -f "||pname2||"_uprjMakefile"
+         #||" > "||wiconlog||" 2>&1"
+         system(scmd, lst, 1)
+$endif
          ide.showanyerror(wiconlog, lst)
          }
       fileCompiled := "TRUE"
    end
-
+   #
+   # Running a project and showing the output
+   #
    method on_run_project()
       local console, cmd, pname, pname2
       lst :=[]
@@ -837,37 +867,40 @@ $endif
          chdir(filedirectory)
          if \needConsole == "TRUE" then {
 $ifdef _UNIX
-	    # path search, see if xterm exists on path, use it
+            # path search, see if xterm exists on path, use it
             if pathfind("xterm", getenv("PATH")) then {
                console :="xterm -hold -e "
-               system(console||pname2)
+               system(console||"./"||pname2)
                }
-	    else #just run without "console || ..."
-               system(pname2)
+            else #just run without "console || ..."
+               system("./"||pname2)
 $else
-            system(console||pname2)
+            system("./"||pname2)
 $endif
-	    }
+            }
          else
             system(pname2||" > "||wiconlog||" 2>&1",lst,1)
          }
       else if \projecttype == "Unicon" then { #run unicon projects
          chdir(filedirectory)
 $ifdef _UNIX
-	 # path search, see if xterm exists on path, use it
+         # path search, see if xterm exists on path, use it
          if pathfind("xterm", getenv("PATH")) then {
             console :="xterm -hold -e "
             system(console||" ./"||"UProject")
-          }
-	 else #just run without "console || ..."
-            system(pname2)
+            }
+         else #just run without "console || ..."
+            system("./UProject")
 $else
-         system("UProject.exe >& cmd"||" > "||wiconlog||" 2>&1",lst,1)
-         view.uide.showanyerror(wiconlog, lst)
+         #system("UProject.exe > "||"output.txt 2>&1",lst,1)
+         system("./UProject.exe")
+         ide.showanyerror(filedirectory||"output.txt", lst)
 $endif
       }
    end
-
+   #
+   #
+   #
    method on_make_clean()
       local pname, pname2
       lst :=[]
@@ -887,9 +920,10 @@ $endif
             }
          else if \projecttype == "Unicon" then {
             chdir(filedirectory)
-            system("make clean"||" > "||wiconlog||" 2>&1",lst,1)
+            system("make -f "||pname2||"_uprjMakefile clean"||" > "||
+                   wiconlog||" 2>&1",lst,1)
             }
-         view.uide.showanyerror(wiconlog, lst)
+         ide.showanyerror(wiconlog, lst)
          }
       else on_project_check()
    end
@@ -913,9 +947,10 @@ $endif
             }
          else if \projecttype == "Unicon" then {
             chdir(filedirectory)
-            system("make clean"||" > "||wiconlog||" 2>&1",lst,1)
+            system("make -f "||pname2||"_uprjMakefile clean"||" > "||
+                    wiconlog||" 2>&1",lst,1)
             }
-         view.uide.showanyerror(wiconlog, lst)
+         ide.showanyerror(wiconlog, lst)
          }
       else on_project_check()
    end
