@@ -20,7 +20,7 @@ global sendto_grp_menu, invited_user, allusrlst, allgrplst, initpath,
        fileslst,
        grpusrsList,
        profile_tab_item,
-       allprojlst, 
+       allprojlst,
        member_proj_set,   # set to store the selected member projects' names
        projectdlg, grpSet,
        myprojectslst, myblocklst, myfriendsslst, mypartnersslst
@@ -59,7 +59,7 @@ class ICIGroups (
          mysession, session_name, projSet := set(), selected_node_depth,
          permissionsLst := ["Private", "Public", "Friends"], uNode, nodeParent,
          usr, loc, avatloc, change_status, avat, ustat, status_lst, s, sType
-         
+
 
       tree_pop := PopupMenu()
       p_menu := Menu()
@@ -111,17 +111,16 @@ class ICIGroups (
          invite_to_group.set_label("Invite User to Group")
          grps_tree_root := world.nsh_dialog.groups_tree.get_root_node()
          invited_user := (\world.nsh_dialog.users_tree.object_get_selections()[1]).get_label()
-         invited_user ? {
-            usr := tab(find(" "))
-            move(1)
-            loc := tab(0)
-            }
-         invited_user := usr
+         if \invited_user then {
+            invited_user ? {
+               usr := tab(find(" "))
+               move(1)
+               loc := tab(0)
+               }
+            invited_user := usr
+		    }
          every g := !(\allgrplst) do {
-            if g ~== "cpp" &
-               g ~== "unicon" &
-               g ~== "java" &
-               g ~== "se&uml" then {
+            if not (g == ("cpp" | "unicon" | "java" | "se&uml")) then {
                sigNode := world.nsh_dialog.Search_Tree(g, grps_tree_root)
                usrfound := MySearchTree(invited_user, sigNode)
 
@@ -445,7 +444,7 @@ class ICIGroups (
    method on_friend_add()
       local userNode, userID
       userNode := \(world.nsh_dialog.users_tree.object_get_selections()[1])
-      
+
       if \userNode then {
          userID := get_selected_user()
          session.Write("\\addFriend "||userID||" "||world.nsh_dialog.user_me)
@@ -472,7 +471,8 @@ class ICIGroups (
       if \userNode then {
          userID := get_selected_user()
          delete(myblocklst, userID)
-         session.Write("\\unblockUser "||userID||" "||world.nsh_dialog.user_me) }
+         session.Write("\\unblockUser "||userID||" "||world.nsh_dialog.user_me)
+	 }
    end
    #
    # On add friend invitation
@@ -487,12 +487,12 @@ class ICIGroups (
          }
       if flag == 1 then {
          session.Write("\\tell "||hostuser ||" "||newfriend||
-                       " has accepted to be your friend")
-         session.Write("\\addFriendAccept "||newfriend||" "||hostuser)
-         session.Write("\\addFeed "||newfriend||
-            " and "||hostuser||" are now friends."||"@@"||0||"ALL:ALL")
-         session.Write("\\writeToWall "||newfriend||
-            " and "||hostuser||" are now friends.")
+                       " is now your friend.\n_
+		        \\addFriendAccept "||newfriend||" "||hostuser||"\n_
+		        \\addFeed "||newfriend|| " and "||hostuser||
+			" are now friends."||"@@"||0||"ALL:ALL\n_
+		        \\writeToWall "||newfriend||
+		        " and "||hostuser||" are now friends.")
          }
       else {
          session.Write("\\tell "||hostuser ||" "||newfriend||
@@ -551,9 +551,9 @@ class ICIGroups (
 
       openedprofile := usr
       curr_user := world.nsh_dialog.user_me
-      session.Write("\\userAvailability "||usr||" "||curr_user)
-      session.Write("\\userProfile "||usr||" "||curr_user)
-      session.Write("\\userProgress "||usr||" "||curr_user)
+      session.Write("\\userAvailability "||usr||" "||curr_user||"\n_
+		     \\userProfile "||usr||" "||curr_user||"\n_
+		     \\userProgress "||usr||" "||curr_user)
    end
    #
    # On group's member profile view
@@ -629,7 +629,7 @@ class ICIGroups (
             }
          }
 
-      world.nsh_dialog.on_user_invitation_btn(ev, userID, 
+      world.nsh_dialog.on_user_invitation_btn(ev, userID,
          fileName, sdp_flag, 1)
    end
    #
@@ -653,10 +653,10 @@ class ICIGroups (
             fileName := fn
             sdp_flag := 1
             }
-         world.nsh_dialog.on_user_invitation_btn(ev, userID, 
+         world.nsh_dialog.on_user_invitation_btn(ev, userID,
             fileName, sdp_flag, 1)
          }
-       else 
+       else
           world.nsh_dialog.write_to_chat_win("Select a user to invite")
    end
    #
@@ -817,15 +817,14 @@ class ICIGroups (
          }
 
       if flag == 1 then {
-         session.Write("\\say "||userID||" has accepted to join "||
-                       sigName||" group")
-         session.Write("\\sciAdduser "||"sig"||" "||userID||" "||
-                       sigName||" "||sigOwner)
-         session.Write("\\addFeed "||world.nsh_dialog.user_me||
-            " joined group "||sigName||"."||"@@"||0||
-            " "||"Group:"||sigName)
-         session.Write("\\writeToWall "||world.nsh_dialog.user_me||
-            " joined group "||sigName||".")
+	 session.Write(
+	    "\\say "||userID||" has joined "|| sigName||" group\n_
+	     \\sciAdduser "||"sig"||" "||userID||" "||
+                       sigName||" "||sigOwner || "\n_
+	     \\addFeed "||world.nsh_dialog.user_me||
+	            " joined group "||sigName||".@@0 Group:"||sigName || "\n_
+	     \\writeToWall "||world.nsh_dialog.user_me||
+	            " joined group "||sigName||".")
          }
       else {
          session.Write("\\say "||userID ||" has rejected to join "||
@@ -847,13 +846,12 @@ class ICIGroups (
          sigOwner:= tab(0)
          }
 
-      session.Write("\\sciAdduser "||"sig"||" "||userID||" "||
-         sigName||" "||sigOwner)
-      session.Write("\\addFeed "||userID ||
-         " joined group "||sigName||"."||"@@"||0||
-         " "||"Group:"||sigName)
-      session.Write("\\writeToWall "||world.nsh_dialog.user_me||
-         " joined group "||sigName||".")
+      session.Write(
+	 "\\sciAdduser "||"sig"||" "||userID||" "||sigName||" "||sigOwner||"\n_
+	  \\addFeed "||userID ||" joined group "||sigName||"."||"@@"||0||
+		  " "||"Group:"||sigName || "\n_
+	  \\writeToWall "||world.nsh_dialog.user_me||
+		  " joined group "||sigName||".")
    end
    #
    # On leave group
@@ -1123,7 +1121,7 @@ class ReadEmail : Dialog(
    end
 
    method on_form_msg()
-      local msg_txt := [], lbl_title, lbl_sender 
+      local msg_txt := [], lbl_title, lbl_sender
       every put(msg_txt, !sendto_msg_box.get_contents())
       sendto_msg_box.set_contents(msg_txt)
    end
