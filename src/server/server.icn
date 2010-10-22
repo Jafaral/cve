@@ -1957,7 +1957,7 @@ class Server(listen_UDP_sock,
                      PS||"files"||PS||fileName, "w") then {
                      fcontents ? {
                         while not(pos(0)) do {
-                           l := tab(upto("\x1e"))
+                           l := tab(upto('\x1e'))
                            write(f, l)
                            move(1)
                            }
@@ -1965,8 +1965,8 @@ class Server(listen_UDP_sock,
                      close(f)
                      }
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                     "members_activity"||PS||"currently_working.log",
-                     "w") then {
+			       "members_activity"||PS||"currently_working.log",
+			       "w") then {
                      if find("(PF)", fileName) then {
                         fileName ? {
                            fn := tab(find("(PF)")) #fileName
@@ -2149,11 +2149,11 @@ class Server(listen_UDP_sock,
                allfilesstr := ""
                every u :=("."~==(".."~==("CVS"~==("cvs"~==(!open(
                   PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do {
-                 if find(fileName[1:find('.', fileName)]||"_", u) then {
+                 if find(fileName[1:find(".", fileName)]||"_", u) then {
                     allfilesstr ||:=  u || " "
                     }
                  }
-               trim(allfilesstr, " ", 0)
+               allfilesstr := trim(allfilesstr, ' ', 0)
                sendtoOne(userID, fileName || " " || projName || 
                   " " || currentlyworkingrecords || "^^^" || 
                   previuoslychangedrecords || "^^^" || allfilesstr,
@@ -2172,18 +2172,18 @@ class Server(listen_UDP_sock,
                   fcontents := tab(0)
                   }
 
-               if /find('.', fileName) then
-                  old_ver := fileName||"_"||userID
+               if dot := find(".", fileName) then
+                  old_ver := fileName[1:dot)]||"_"||userID||
+                     "."||fileName[dot+1:0]
                else
-                  old_ver := fileName[1:find('.', fileName)]||"_"||userID||
-                     "."||fileName[find('.', fileName)+1:0]
+                  old_ver := fileName||"_"||userID
 
                if \old_ver then
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                   "files"||PS||old_ver, "w") then {
                   fcontents ? {
                     while not(pos(0)) do {
-                       l := tab(upto("\x1e"))
+                       l := tab(upto('\x1e'))
                        move(1)
                        write(f, l)
                        }
@@ -7630,7 +7630,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.100 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.101 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -7652,18 +7652,18 @@ $endif
       local temp, pos0, pos1, pos2, net
 
       if /credentials then {
-          logHandler.logit("getIP(): no credentials")
-          return "undef"; fail
+         logHandler.logit("getIP(): no credentials")
+         return "undef"; fail
       }
 
       case type(credentials) of {
-         "string": { net := Tuser_sock[getUser(credentials)]  }
-         "file":   { net := credentials                       }
+         "string": { net := Tuser_sock[getUser(credentials)] }
+         "file":   { net := credentials                      }
       }
 
       if /(temp := image(net)) then {
-          logHandler.logit("getIP(): no net")
-          return "undef"; fail
+         logHandler.logit("getIP(): no net")
+         return "undef"; fail
       }
 
       #logHandler.logit("getIP(): image is " || temp)
