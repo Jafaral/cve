@@ -195,25 +195,17 @@ class Server(listen_UDP_sock,
          else {
             driver.type := \user_type | "user"
             if not stat(USER_GLOBALPATH||PS||user_id||PS||"statics.log") then {
-	       if fd := open(USER_GLOBALPATH||PS||user_id||PS||"statics.log", "w") then {
-		  write(fd, "Project/Add 0")
-		  write(fd, "Project/Access 0")
-		  write(fd, "Project/Delete 0")
-		  write(fd, "Project/Join 0")
-		  write(fd, "Group/Add 0")
-		  write(fd, "Group/Delete 0")
-		  write(fd, "Group/Join 0")
-		  write(fd, "Friend/Add 0")
-		  write(fd, "Profile/View 0")
-		  write(fd, "Profile/Update 0")
-		  write(fd, "Session/Edit 0")
-		  write(fd, "Session/Debug 0")
-		  write(fd, "File/Compile 0")
-		  write(fd, "File/Open 0")
-		  write(fd, "File/Run 0")
-		  write(fd, "Feed/Add 0")	
-		  write(fd, "Feed/Delete 0")
-		  write(fd, "Feed/View 0")
+	       if fd := open(USER_GLOBALPATH||PS||user_id||PS||"statics.log","w")
+	       then {
+		  write(fd,
+			"Project/Add 0\nProject/Access 0\n_
+			 Project/Delete 0\nProject/Join 0\n_
+			 Group/Add 0\nGroup/Delete 0\nGroup/Join 0\n_
+			 Friend/Add 0\n_
+			 Profile/View 0\nProfile/Update 0\n_
+			 Session/Edit 0\nSession/Debug 0\n_
+			 File/Compile 0\nFile/Open 0\nFile/Run 0\n_
+			 Feed/Add 0\nFeed/Delete 0\nFeed/View 0")
 		  close(fd)
 		  }
                }
@@ -255,8 +247,7 @@ class Server(listen_UDP_sock,
          isP2P := p2pHandshake(getIP(driver.socket),P2P_LISTEN_PORT)
          sendtoOne(driver.user.name, "You "||
                    (if(isP2P=="YES") then "" else "don't ")||
-                   "have P2P Capability.","inform",
-                   driver.user.name)
+                   "have P2P Capability.","inform", driver.user.name)
 
          #
          # Create the new user's avatar on everyone's client
@@ -268,8 +259,8 @@ class Server(listen_UDP_sock,
             savedPosition[4] := 1.5
 
          message := " " || user_id || " " ||
-             savedPosition[1] || " " || savedPosition[2] ||
-             " " || savedPosition[3] || " " || savedPosition[4] || " " || driver.type
+             savedPosition[1] || " " || savedPosition[2] || " " ||
+             savedPosition[3] || " " || savedPosition[4] || " " || driver.type
 
 
          # need to calculate who should receive the avatar creation message
@@ -308,32 +299,29 @@ class Server(listen_UDP_sock,
 	 #
 	 # Tell the user about all registered users
 	 #
-	 if \(message := all_users(driver.user.name)) then{
+	 if \(message := all_users(driver.user.name)) then {
 	     sendtoOne(driver.user.name, message, "allusers", driver.user.name)
 	    }
          #
          # Tell the user about all newsfeeds
          #
-	 if \(message := get_all_newsfeeds(user_id)) then{
+	 if \(message := get_all_newsfeeds(user_id)) then {
 	    message:= "NEWSFEED " || message
-	    sendtoMany(driver.user.name, message,
-	    "inform", 1)
+	    sendtoMany(driver.user.name, message, "inform", 1)
             }
          #
          # Tell the user about all groups and their members
          #
 	 if \(message := get_all_groups_and_members()) then{
 	    message:= "GROUPS " || message
-	    sendtoMany(driver.user.name, message,
-	    "inform", 1)
+	    sendtoMany(driver.user.name, message, "inform", 1)
             }
          #
          # Tell the user about projects and project files
          #
 	 if \(message := get_all_projects()) then{
 	    message:= "PROJECTS " || message
-         sendtoMany(driver.user.name, message,
-         "inform", 1)
+	    sendtoMany(driver.user.name, message, "inform", 1)
             }
          #
          # Tell the user about his own projects list
@@ -342,16 +330,14 @@ class Server(listen_UDP_sock,
             message:= "MYPROJECTS " || message
             #sendtoMany(driver.user.name, message,
             #"inform", 1)
-	    sendtoOne(driver.user.name, message,
-	    "inform", driver.user.name)
+	    sendtoOne(driver.user.name, message, "inform", driver.user.name)
             }
          #
          # Tell the user about his block list
          #
          if \(message := get_my_blocklist(driver.user.name)) then{
             message:= "MYBLOCKLIST " || message
-	    sendtoOne(driver.user.name, message,
-	    "inform", driver.user.name)
+	    sendtoOne(driver.user.name, message, "inform", driver.user.name)
             }
          #
          # Create everyone else's avatar on new user's client
@@ -2173,14 +2159,13 @@ class Server(listen_UDP_sock,
                   }
 
                if dot := find(".", fileName) then
-                  old_ver := fileName[1:dot)]||"_"||userID||
-                     "."||fileName[dot+1:0]
+                  old_ver := fileName[1:dot]||"_"||userID||"."||fileName[dot+1:0]
                else
                   old_ver := fileName||"_"||userID
 
                if \old_ver then
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                  "files"||PS||old_ver, "w") then {
+			    "files"||PS||old_ver, "w") then {
                   fcontents ? {
                     while not(pos(0)) do {
                        l := tab(upto('\x1e'))
@@ -7630,7 +7615,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.101 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.102 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
