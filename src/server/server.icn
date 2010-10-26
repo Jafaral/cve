@@ -68,64 +68,12 @@ class Server(listen_UDP_sock,
                fileHandler.xm_ports.getAvatarPort())
    end
 
-   #
-   # This is P2P handshake method.
-   #
-   method p2pHandshake(p2p_client, p2pPort)
-      local  p2p_sock, isP2P, buffer, initTime
-
-      return "NO"
-
-      #
-      # if we were to try this it would be with a 500ms or less timeout.
-      # probably a bad idea for server to do this inline; separate process?
-      # no point in pursuing unless/until we really need P2P
-      #
-      p2p_sock := open( p2p_client || ":" || p2pPort, "n", 500 )
-
-      write(image(p2p_sock))
-
-      if \(p2p_sock) then {
-         write("Client ",p2p_client," P2P capable: ", (isP2P := "YES") )
-         #write(p2p_sock,"P2PON")
-         #p2p_sock := &null
-         #return isP2P
-         #write(p2p_sock,"SYNCP2P")
-         #initTime := gettimeofday().sec
-         #repeat {
-            # P2P Handshake timeout code
-            #if ((gettimeofday().sec - initTime) > P2P_HS_TIMEOUT) then {
-            #   write("P2P Handshake timeout after: ",
-            #   (gettimeofday().sec - initTime), " ms")
-            #   break
-            #}
-
-         #   if not (buffer := read(p2p_sock)) then ()#next
-         #   write(buffer)
-         #   if buffer == "ACKP2P" then {
-         #      write(p2p_sock,"CONFP2P")
-         #      isP2P := "YES"
-         #      #break
-         #   } else {
-         #      isP2P := "NO"
-               #break
-         #   }
-         #}
-         #write("Client ",p2p_client," P2P capable: ", isP2P )
-      } else {
-         write(p2p_client,":",p2pPort, " P2P Open failed: ",sys_errstr(&errno))
-         write("Client ",p2p_client," P2P capable: ", (isP2P := "NO") )
-      }
-
-      return isP2P
-   end
-
    method login(driver)
       local parsed, params, user_id, password
       local buffer, x, new_user, q, user_type
       local savedPosition,u
 
-      local temp1, isP2P, message     # Used for VoIP initialization
+      local temp1, message     # Used for VoIP initialization
       local currNodeName, fd
 
       local avatar   # To deal with agent avatars
@@ -243,14 +191,6 @@ class Server(listen_UDP_sock,
          sendtoOne(driver.user.name, DAT, "dat", driver.user.name)
 
          #
-         # CHECK P2P CAPABILITY
-         #
-         isP2P := p2pHandshake(getIP(driver.socket),P2P_LISTEN_PORT)
-         sendtoOne(driver.user.name, "You "||
-                   (if(isP2P=="YES") then "" else "don't ")||
-                   "have P2P Capability.","inform", driver.user.name)
-
-         #
          # Create the new user's avatar on everyone's client
          #
          savedPosition := dynStHandler.loadAvatarState(driver.socket,
@@ -348,8 +288,8 @@ class Server(listen_UDP_sock,
 
             savedPosition := u.getPosition()
             message := u.name || " " || savedPosition[1] ||
-                " " || savedPosition[2] || " " ||
-                savedPosition[3] || " " || savedPosition[4] || " " || u.user_type
+                " " || savedPosition[2] || " " ||savedPosition[3] ||
+                " " || savedPosition[4] || " " || u.user_type
 
             sendtoOne(driver.user.name, message, "avatar", u.name)
          }
@@ -468,7 +408,8 @@ class Server(listen_UDP_sock,
                   }
                }
 
-               "admin" | "user" | "npc" : { # Read from connected, logged-in Users
+               # Read from connected, logged-in Users
+               "admin" | "user" | "npc" : {
                   if buffer2 := Tsocket_drivers[sock].pending_input ||
                       ready( sock ) then {
                      Tsocket_drivers[sock].pending_input := ""
@@ -535,19 +476,18 @@ class Server(listen_UDP_sock,
    method ExecuteCommand( username, buffer )
       static Tcmds
       local UserCmd, parsed, message, params, TrecpUser_sock := table()
-      local userToLoad,  avtName
-      local oldNodeName, newNodeName
-      local room, actor, x
-      local sigName, sigOwner, userid
-      local newfriend, hostuser, u
+      local userToLoad,  avtName, oldNodeName, newNodeName
+      local room, actor, x, sigName, sigOwner, userid
+      local newfriend, hostuser, u, o_m, dot
 
       local user := getUser(username)
       local sock := Tuser_sock[user]
 
-      local breakPoint, saveDatFileName, saveDatFileData, includeListDat, saveDatFile,
+      local breakPoint,
+	     saveDatFileName, saveDatFileData, includeListDat, saveDatFile,
          fone, roomStats, tmpWord, tmpLetter, serverUpdateFile, listUpdateFiles,
-         checkUpdate, tmpSplit, matched, checking, saveDatPath, readingData, fileData,
-         tmpRoom, checkTime, checkFile
+         checkUpdate, tmpSplit, matched, checking, saveDatPath,
+         readingData, fileData, tmpRoom, checkTime, checkFile
 
       local command, userID, pcontents, flag, f, line, feed_lbl, reply_lbl,
          feed_contents, fcontents, ln, fowner, usrid, rcontents, grphost,
@@ -560,7 +500,7 @@ class Server(listen_UDP_sock,
          newsfeed_privacy, status_privacy, a_settings, p_settings, projOwner,
          pname, powner, pmembers, pfiles, pdate, fileName, ismember,
          project_access_time, file_access_time, fd, fbuffer, l, removedFile,
-         currentlyworkingrecords, previuoslychangedrecords, closedfileinfo,
+         currentlyworkingrecords, previouslychangedrecords, closedfileinfo,
          old_ver, allfilesstr, compare_file, with_file, diff_results_str,
          projhost, profName, mypartners_str,
          mpart_1, mpart_2, userID_1, userID_2, who_is_allowed, fcontents_lst,
@@ -574,8 +514,8 @@ class Server(listen_UDP_sock,
          clines_file, line_user_str, memberID, deadline,
          ppriority, new_user, userRequested, pdeadline, pprivacy,
          f_lbl, c, info_str, usrID, sType, roomName, event_type, usr,
-         interactionType, blockedUsersLst, mfound, user_is_allowed,
-         room_coords, seconds_time
+         interactionType, blockedUsersLst, mfound, user_is_allowed, room_coords,
+         seconds_time
 
       local Tsock_user
 
@@ -589,7 +529,8 @@ class Server(listen_UDP_sock,
 	     Tcmds["agents"] := [self, self.__m.do_agents]
 	     }
 
-      # A temporary table going from sock -> user objects. This is only necessary
+      # A temporary table going from sock -> user objects. This is only
+      # necessary
       # while CVESceneGraph/ServerCVESceneGraph expect this table -- it looks
       # like they really only want a list of the active users.
       Tsock_user  := table()
@@ -597,8 +538,6 @@ class Server(listen_UDP_sock,
       every x := key(Tsocket_drivers)  do {
          Tsock_user[x] := \ (Tsocket_drivers[x]).user
       }
-
-      # zzzbap write("in Executecommand with args " || image(username) || " and " || image(buffer))
 
       every parsed := Cmds.newParseCommand(buffer) do {
          # zzzbap every write("Parsed includes " || !parsed)
@@ -661,29 +600,30 @@ class Server(listen_UDP_sock,
             "allusers"  : { sendtoOne(username, all_users(username),
 				      "allusers", username)}
             "WEBopen" :{ Url_Send(sock, buffer) }
-            "createroom":
-            {
+            "createroom":{
                roomStats := []
                tmpWord := ""
-               every tmpLetter := !parsed[2] do
-               {
-                  if tmpLetter == " " then
-                  {
+               every tmpLetter := !parsed[2] do {
+                  if tmpLetter == " " then {
                      put(roomStats, tmpWord)
                      tmpWord := ""
                   }
                   else tmpWord ||:= tmpLetter
                }
                put(roomStats, tmpWord)
-               tmpRoom := Room(dynStHandler.srvSceneGraph.cveBuilder.opMode, dynStHandler.srvSceneGraph.cveBuilder.world,
-                               dynStHandler.srvSceneGraph.cveBuilder.dispatcher, roomStats[1], roomStats[2], roomStats[3],
-                               roomStats[4], roomStats[5], roomStats[6], roomStats[7], roomStats[8])
+               tmpRoom := Room(dynStHandler.srvSceneGraph.cveBuilder.opMode,
+			       dynStHandler.srvSceneGraph.cveBuilder.world,
+                               dynStHandler.srvSceneGraph.cveBuilder.dispatcher,
+			       roomStats[1], roomStats[2], roomStats[3],
+                               roomStats[4], roomStats[5], roomStats[6],
+			       roomStats[7], roomStats[8])
                tmpRoom.make_default_left_wall(roomStats[8])
                tmpRoom.make_default_right_wall(roomStats[8])
                tmpRoom.make_default_front_wall(roomStats[8])
                tmpRoom.make_default_back_wall(roomStats[8])
                /tmpRoom.actors := []
-               dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmpRoom
+               dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.
+     		   nodesTable[roomStats[1]] := tmpRoom
 
                if log1 := open(PROJECT_GLOBALPATH||PS||
                   "rooms_info.log", "a") then {
@@ -714,7 +654,8 @@ class Server(listen_UDP_sock,
                   {
                      matched := 0
 #Pretty sure I can use the member function to make this more elegant
-                     every checking := !listUpdateFiles do if checkFile === checking then matched := 1
+                     every checking := !listUpdateFiles do
+                        if checkFile === checking then matched := 1
                      if matched = 0 then put(listUpdateFiles, checkFile)
                   }
                }
@@ -732,8 +673,11 @@ class Server(listen_UDP_sock,
                }
                sendtoOne(username, "BREAK", "createDatFile", username)
             }
-            "saveroom": #might need to add a send to many to keep online users up to date with saves...
-            {
+	    #
+	    # might need to add a "send to many" to keep online users
+	    # up to date with saves.
+	    #
+            "saveroom":{
                breakPoint := find("&", parsed[2])
                saveDatFileName := parsed[2][1:breakPoint]
                saveDatFileData := parsed[2][breakPoint + 2:0]
@@ -741,7 +685,8 @@ class Server(listen_UDP_sock,
                saveDatFileData := map(saveDatFileData, "@", "\n")
                saveDatFileData := map(saveDatFileData, "#", "\t")
                saveDatFileData := map(saveDatFileData, "~", " ")
-               saveDatFile := open(DAT||PS||"roomdat"||PS||saveDatFileName||".dat", "w")
+               saveDatFile := open(DAT||PS||"roomdat"||PS||
+                  saveDatFileName||".dat", "w")
                write(saveDatFile, saveDatFileData)
                close(saveDatFile)
                if includeListDat = 1 then {
@@ -751,8 +696,10 @@ class Server(listen_UDP_sock,
                }
                if fone := open(DAT || PS || "ServerUpdate.tim", "wa") then {
                   if includeListDat = 1 then
-                     write(fone, &now || "\t" || DAT || PS || "roomdat" || PS || "roomlist.dat")
-                  write(fone, &now || "\t" || DAT || PS || "roomdat" || PS || saveDatFileName || ".dat")
+                     write(fone, &now || "\t" || DAT || PS ||
+                     "roomdat" || PS || "roomlist.dat")
+                  write(fone, &now || "\t" || DAT || PS ||
+                  "roomdat" || PS || saveDatFileName || ".dat")
                   close(fone)
                }
             }
@@ -763,9 +710,9 @@ class Server(listen_UDP_sock,
 #	       write("parsed ", image(parsed))
 #	       write("parsed[2] ", image(parsed[2]))
 #	       }
-        #############################################
+        ##
         ## Start NewsFeed commands
-        #############################################
+        ##
             "writeToWall" :{
                buffer ? {
                   command := tab(find(" "))
@@ -792,16 +739,16 @@ class Server(listen_UDP_sock,
 					 move(1)
 					 mpart_2 := tab(0)
 				     }
-                  if f := open(USER_GLOBALPATH||PS||userID||PS||
-                     "wall.log", "a") then {
+                  if f := open(USER_GLOBALPATH||PS||userID||PS||"wall.log",
+                     "a") then {
                      write(f, userID || " " || msg)
                      write(f, &dateline)
                      write(f, "-------------------------")
                      write()
                      close(f)
                      }
-                  if f := open(USER_GLOBALPATH||PS||userID_2||PS||
-                     "wall.log", "a") then {
+                  if f := open(USER_GLOBALPATH||PS||userID_2||PS||"wall.log",
+                     "a") then {
                      write(f, userID || " " || mpart_1 || " " || userID_2 ||
                         " " ||mpart_2)
                      write(f, &dateline)
@@ -810,7 +757,7 @@ class Server(listen_UDP_sock,
                      close(f)
                      }
                   }
-	       }
+	           }
             "addFeed" :{
                buffer ? {
                   command := tab(find(" "))
@@ -837,7 +784,8 @@ class Server(listen_UDP_sock,
 
                if \flag = 0 then {
                   f := open(NEWSFEED_GLOBALPATH||PS||
-                     userID||" "||feed_lbl||"["||who_is_allowed||"].log", "w") | {
+                     userID||" "||feed_lbl||"["||who_is_allowed||"].log", "w") |
+                     {
                      write("can not add feed")
                      fail
                      }
@@ -857,7 +805,8 @@ class Server(listen_UDP_sock,
                   }
 
                ## Check this later
-               addFeed_nodes(sock, userID, feed_lbl, ppriority, who_is_allowed, objName)
+               addFeed_nodes(sock, userID, feed_lbl, ppriority,
+                             who_is_allowed, objName)
                ##
                }
             "removeFeed" :{
@@ -965,7 +914,8 @@ class Server(listen_UDP_sock,
                  }
                update_statics("Feed/View")
                update_user_statics("Feed/View", userID)
-               sendtoOne(userID, feed_lbl[1:-4]||"@@"||fcontents, "viewFeed", userID)
+               sendtoOne(userID, feed_lbl[1:-4]||"@@"||fcontents, "viewFeed",
+                  userID)
                }
             "replytoFeed" :{
                buffer ? {
@@ -1003,9 +953,9 @@ class Server(listen_UDP_sock,
                sendtoMany(userID, userID||" "||feed_lbl[1:-4]||
                   "@@"||reply_lbl, "replytoFeed", 1)
                }
-        #############################################
+        ##
         ## Start Groups commands
-        #############################################
+        ##
             "groupInvite"    : { #invite user to join group
                buffer ? {
                   command := tab(find(" "))
@@ -1179,7 +1129,8 @@ class Server(listen_UDP_sock,
                   if userID === getOwner(projName, "project") then
                      setPermission(projName, permission, objType)
                   else
-                     sendtoOne(userID, "You cannot change this project permissions.",
+                     sendtoOne(userID,
+                     "You cannot change this project permissions.",
                      "tell", userID)
                   }
                }
@@ -1223,7 +1174,8 @@ class Server(listen_UDP_sock,
                               ", It is private", "tell", new_member)
                            }
                         else if getPermission(sigName, "sig") === "Public" then {
-                           join_request(sock, new_member, sigName, sigOwner, "sig")
+                           join_request(sock, new_member, sigName, sigOwner,
+                              "sig")
                            }
                         }
                      }
@@ -1314,7 +1266,8 @@ class Server(listen_UDP_sock,
                         }
                      set_Member_Color(objName, new_member, "red")
                      }
-                  update_notification_record("Project/Join", new_member, objOwner)
+                  update_notification_record("Project/Join", new_member,
+                     objOwner)
                   update_statics("Project/Join")
                   update_user_statics("Project/Join", new_member)
                   update_user_statics("Project/Join", objOwner)
@@ -1344,7 +1297,8 @@ class Server(listen_UDP_sock,
                   }
                else
                   sendtoOne(userID, "Only the owner "||
-                      getOwner(sigName, "sig")||" can remove users", "tell", userID)
+                      getOwner(sigName, "sig")||" can remove users", "tell",
+                         userID)
                }
             "changeStatus"        : {#change status away, busy, offline, online
                params := Cmds.SplitArgs(buffer)
@@ -1391,9 +1345,9 @@ class Server(listen_UDP_sock,
                sendtoMany(params[3], roomName, "avatlocation", 0)
                }
 
-        #############################################
-        ## Start user's profile tab commands       ##
-        #############################################
+        ##
+        ## Start user's profile tab commands
+        ##
             "userAvailability"   : {
                params := Cmds.SplitArgs(buffer)
                userID := trim(params[2], " ", 0)
@@ -1489,17 +1443,18 @@ class Server(listen_UDP_sock,
                         projName ~== "lastroom.log" then {
                         if \isMember(projName, profile_id, "project") |
                            \isOwner(profile_id, projName, "project") |
-                           \getPermission(projName, "project") === "Public" then {
+                           \getPermission(projName, "project") === "Public"
+                           then {
                            #if projName ~== "appropriate_partner.log" then
                            allprojectslst ||:=  projName || "("
-                           if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                              "members.log","r") then {
+                           if log1 := open(PROJECT_GLOBALPATH||PS||projName||
+                              PS||"members.log","r") then {
                               while u := read(log1) do
                                  allprojectslst ||:=  u ||","
                               close(log1)
                               }
-                           if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                              "owner.log","r") then {
+                           if log1 := open(PROJECT_GLOBALPATH||PS||projName||
+                              PS||"owner.log","r") then {
                               while u := read(log1) do
                                  allprojectslst ||:=  u ||","
                               close(log1)
@@ -1688,9 +1643,9 @@ class Server(listen_UDP_sock,
                   }
                sendtoOne(userID, p_settings, "getPrivacySettings", userID)
                }
-        #############################################
-        ## Start projects commands                 ##
-        #############################################
+        ##
+        ## Start projects commands
+        ##
             "makeProject"        : { #create special interest group
                params := Cmds.SplitArgs(buffer)
                projName := params[2]
@@ -1704,21 +1659,21 @@ class Server(listen_UDP_sock,
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"buffer_files")
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"members_activity")
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"files_activity")
-               log1 := PROJECT_GLOBALPATH||PS||projName||PS||"members_activity"||
-                    PS||"currently_working.log"
-               open(log1, "w")
-               log1 := PROJECT_GLOBALPATH||PS||projName||PS||"members_activity"||
-                    PS||"previously_changed.log"
-               open(log1, "w")
+               log1 := PROJECT_GLOBALPATH||PS||projName||PS||
+                  "members_activity"||PS||"currently_working.log"
+               close(open(log1, "w"))
+               log1 := PROJECT_GLOBALPATH||PS||projName||PS||
+                  "members_activity"||PS||"previously_changed.log"
+               close(open(log1, "w"))
                log1 := PROJECT_GLOBALPATH||PS||projName||PS||"files_activity"||
-                    PS||"files_activities.log"
-               open(log1, "w")
+                  PS||"files_activities.log"
+               close(open(log1, "w"))
 
-               log1 := PROJECT_GLOBALPATH||PS||projName||
-                    PS||"member_color.log"
-               open(log1, "w")
-               write(log1, projOwner||":"||ownerColor)
-               #close(log1)
+               if log1 := open(PROJECT_GLOBALPATH||PS||projName||
+                  PS||"member_color.log", "w") then {
+                  write(log1, projOwner||":"||ownerColor)
+                  close(log1)
+			      }
 
                if log1 := open(PROJECT_GLOBALPATH||PS||projName||
                   PS||"proj_info.log", "w") then {
@@ -1782,9 +1737,9 @@ class Server(listen_UDP_sock,
                if pname ~== ("appropriate_partner.log") then {
                   if pname ~== "rooms_info.log" &
                      pname ~== "lastroom.log" then {
-                     sendtoOne(userID, pname||"&&"||powner||"&&"||pmembers||"&&"||
-                         pfiles||"&&"||pdate||"&&"||pdeadline||"&&"||pprivacy,
-                         "getProjectInfo", userID)
+                     sendtoOne(userID, pname||"&&"||powner||"&&"||pmembers||
+                     "&&"||pfiles||"&&"||pdate||"&&"||pdeadline||"&&"||
+                     pprivacy, "getProjectInfo", userID)
                      }
                   }
                }
@@ -1827,7 +1782,8 @@ class Server(listen_UDP_sock,
                   "r") then {
                    while l := read(f) do {
                       if find(fileName || " " || userID, l) then
-                         closedfileinfo := l #(fileName||" "||userID||" "||access_time)
+                         closedfileinfo := l
+                         #(fileName||" "||userID||" "||access_time)
                       else put(lst, l)
                       }
                   close(f)
@@ -1860,7 +1816,8 @@ class Server(listen_UDP_sock,
                             }
                           if time_spent == 0 then
                              time_spent := seconds_time - faccess_time
-                          l := fname||" "||uId||" "||faccess_time||" "||time_spent
+                          l := fname||" "||uId||" "||faccess_time||" "||
+                             time_spent
                           }
                       put(lst, l)
                       }
@@ -1926,9 +1883,11 @@ class Server(listen_UDP_sock,
                   }
 
                # store the previously changed files records in a list
-               # (file name, project name, date and time opened, date and time closed)
-               # Then add the closed file record to the previously changed files
-               # (file name, project name, date and time opened, date and time closed)
+               # (file name, project name, date and time opened, date and time
+               # closed)
+               # Then add the closed file record to the previously changed
+               # files (file name, project name, date and time opened, date and
+               # time closed)
 
                lst := []
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
@@ -1984,7 +1943,7 @@ class Server(listen_UDP_sock,
                      PS||"files"||PS||fileName, "w") then {
                      fcontents ? {
                         while not(pos(0)) do {
-                           l := tab(upto('\x1e'))
+                           l := tab(upto("\x1e"))
                            write(f, l)
                            move(1)
                            }
@@ -2077,7 +2036,7 @@ class Server(listen_UDP_sock,
 
             "readytoCommit"       : {
                currentlyworkingrecords := ""
-               previuoslychangedrecords := ""
+               previouslychangedrecords := ""
                buffer ? {
                   command := tab(find(" "))
                   move(1)
@@ -2125,9 +2084,11 @@ class Server(listen_UDP_sock,
                   }
 
                # store the previously changed files records in a list
-               # (file name, project name, date and time opened, date and time closed)
-               # Then add the closed file record to the previously changed files
-               # (file name, project name, date and time opened, date and time closed)
+               # (file name, project name, date and time opened, date and time
+               # closed)
+               # Then add the closed file record to the previously changed
+               # files (file name, project name, date and time opened, date and
+               # time closed)
 
                lst := []
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
@@ -2141,7 +2102,7 @@ class Server(listen_UDP_sock,
                            move(1)
                            userID := tab(find(" "))
                            move(1)
-                           stime := tab(find(" "))  #star time
+                           stime := tab(find(" "))  #start time
                            move(1)
                            etime := tab(find(" "))  #end time
                            move(1)
@@ -2168,7 +2129,7 @@ class Server(listen_UDP_sock,
                   "files_activity"||PS||"files_activities.log") then {
                   while l := read(f) do {
                      if find(fileName, l) then
-                        previuoslychangedrecords ||:= l || "\x1e"
+                        previouslychangedrecords ||:= l || "\x1e"
                      }
                   close(f)
                   }
@@ -2183,7 +2144,7 @@ class Server(listen_UDP_sock,
                allfilesstr := trim(allfilesstr, ' ', 0)
                sendtoOne(userID, fileName || " " || projName ||
                   " " || currentlyworkingrecords || "^^^" ||
-                  previuoslychangedrecords || "^^^" || allfilesstr,
+                  previouslychangedrecords || "^^^" || allfilesstr,
                   "readytoCommit", userID)
                }
            "commitChanges"       : {
@@ -2209,7 +2170,7 @@ class Server(listen_UDP_sock,
 			    "files"||PS||old_ver, "w") then {
                   fcontents ? {
                     while not(pos(0)) do {
-                       l := tab(upto('\x1e'))
+                       l := tab(upto("\x1e"))
                        move(1)
                        write(f, l)
                        }
@@ -2360,9 +2321,9 @@ class Server(listen_UDP_sock,
                #
                if lang_name === ("C++" | "C") then
                   sigName := "cpp"
-               else if lang_name === "java" | "Java" then
+               else if lang_name === ("java" | "Java") then
                   sigName := "Java"
-               else if lang_name === "unicon" | "Unicon" then
+               else if lang_name === ("unicon" | "Unicon") then
                   sigName := "unicon"
 
                if log1 := open(GROUP_GLOBALPATH||PS||sigName||
@@ -2400,9 +2361,9 @@ class Server(listen_UDP_sock,
                   if projhost === projOwner then
                      Invite_to_join(sock, buffer, "project")
                   else
-                     sendtoOne(projhost, "you are not the project owner, only "||
-                     projOwner ||" can invite users to the group", "tell",
-                     projhost)
+                     sendtoOne(projhost,
+                     "you are not the project owner, only "||projOwner ||
+                     " can invite users to the group", "tell", projhost)
                   }
                else
                   sendtoOne(projhost, "You cannot send invitation to user "||
@@ -2418,13 +2379,15 @@ class Server(listen_UDP_sock,
                if /isBlocked(new_member, projOwner) then {
                   if /isOwner(new_member, projName, "project") then {
                      if /isMember(projName, new_member, "project") then {
-                        if getPermission(projName, "project") === "Friends" then {
+                        if getPermission(projName, "project") === "Friends"
+                        then {
                            if \isFriend(projOwner, new_member) then {
                               join_request(sock, new_member, projName,
                               projOwner, "project")
                               }
                            else
-                              sendtoOne(new_member, "Only project owner friends"||
+                              sendtoOne(new_member,
+                              "Only project owner friends"||
                               " can join the project", "tell", new_member)
                            }
                         else if getPermission(projName, "project") ===
@@ -2544,13 +2507,14 @@ class Server(listen_UDP_sock,
                   if getPermission(projName, "project") === "Friends" then {
                      projOwner := getOwner(projName, "project")
                      if \isFriend(projOwner, userID) then {
-                        sendtoOne(userID, projName||" "||getMemberColorList(projName),
-                           "membersColorList", userID)
+                        sendtoOne(userID, projName||" "||
+                        getMemberColorList(projName), "membersColorList",
+                        userID)
                         }
                      }
                   else if getPermission(projName, "project") === "Public" then {
-                     sendtoOne(userID, projName||" "||getMemberColorList(projName),
-                     "membersColorList", userID)
+                     sendtoOne(userID, projName||" "||
+                     getMemberColorList(projName), "membersColorList", userID)
                      }
                   }
                }
@@ -2923,14 +2887,14 @@ class Server(listen_UDP_sock,
                      }
                   }
                }
-        #############################################
+        ##
         ## Start pendings management commands
-        #############################################
+        ##
             "DELPending"      :{ del_pending_invitation(sock, buffer)}
             "FWDPendingSuggest": {fwd_pending_invitation(sock, buffer)}
-        #############################################
+        ##
         ## Start Collaborative IDE commands
-        #############################################
+        ##
             "RejectIDE"       :{ Decrement_IDE(buffer)               }
             "CETLaccept"      :{ CETL_New(sock, buffer,1)            }
             "CETLOpen"        :{ CETL_New(sock, buffer,2)            }
@@ -2951,9 +2915,9 @@ class Server(listen_UDP_sock,
             "SHLHighlight"    :{ handle_CETL_Event(sock, buffer,6,)  }
             "CETLPaste"       :{ handle_CETL_Event(sock, buffer,7,)  }
             "setIDESession"   :{ handle_session_creation(buffer)}
-        #############################################
+        ##
         ## End Collaborative IDE commands
-        #############################################
+        ##
 
             #---- Start VoIP commands
             "vrequest":{   VoiceRequest(sock, buffer)      }
@@ -2980,8 +2944,8 @@ class Server(listen_UDP_sock,
             "vrtalk"  :{  VoiceRequestDirectTalk(sock, buffer)  } # -- new voip
             "vtalk"   :{  VoiceDirectTalk(sock,buffer)  }
             "vend"    :{  VoiceEnd(sock, buffer,"vend")}
-            "setip"   :{  Tsocket_drivers[sock].user.IP := parsed[2] }    # -- new IP
-            "vgetip"  :{  sendtoOne(username, user.IP, "say", username) } # -- new IP
+            "setip"   :{  Tsocket_drivers[sock].user.IP := parsed[2] }
+            "vgetip"  :{  sendtoOne(username, user.IP, "say", username) }
             #---- End VoIP commands
             "inform": { sendtoMany( sock, parsed[2], UserCmd, 0 )   }
             "logout": { removeUser( sock )                          }
@@ -3004,8 +2968,8 @@ class Server(listen_UDP_sock,
                 #logHandler.logit("Sending nodechange dyn state: "||message)
                 sendtoOne(username, message, "dynstate", username)
                 #---- For VoIP
-                sendtoOne(username, dynStHandler.getMyRoom(Tsock_user[sock].name),
-                          "vchroom", username)
+                sendtoOne(username, dynStHandler.getMyRoom(Tsock_user[sock].
+                name),"vchroom", username)
                 }
             "possess":{
                write("server parsed",image(sock),UserCmd)
@@ -3041,8 +3005,9 @@ class Server(listen_UDP_sock,
             }
 
             "afk":    {
-	       if Tsock_user[sock].set_afk() & Tsock_user[sock].is_status("Online") then
-		     sendtoMany( sock, parsed[2], "afk", 1 )
+	       if Tsock_user[sock].set_afk() &
+	          Tsock_user[sock].is_status("Online") then
+		      sendtoMany( sock, parsed[2], "afk", 1 )
 	       }
             "back":   {
 	       if Tsock_user[sock].set_back(parsed[2]) then {
@@ -3144,14 +3109,11 @@ class Server(listen_UDP_sock,
               "does not match.", "failure")
       fail
    end
-
-
-
- #
-   # changereg: invoked by \changereg (UNIX style) and expects a list of
-   #                 arguments of length 2 (username passwd fn ln emailId aff). It then
-   #                 proceeds to change the user's password only if the old
-   #                 one matched.
+   #
+   # changereg: invoked by \changereg (UNIX style) and expects a list
+   #    of arguments of length 2 (username passwd fn ln emailId aff).
+   #    It then proceeds to change the user's password only if the old
+   #    one matched.
    #
    method regChange(sock, args)
       local params, username,pass,fn,ln,emailid,affiliation, new_user, reguser
@@ -3208,16 +3170,10 @@ class Server(listen_UDP_sock,
          }
       return
    end
-
-#-----------------------------------------------------------------------#
-#---------------------# Begin Collabortive IDE#-----------------------#
-#----------------------------------------------------------------------#
-#----------------------       IDE      -------------------------------#
-
-#
-#
-#
-  method Swap_IDE_Owner(user,index)
+   #
+   #---------------------# Begin Collaborative IDE
+   #
+   method Swap_IDE_Owner(user,index)
        local Temp,j,found
 
        if \Tide[index] then{
@@ -3230,8 +3186,8 @@ class Server(listen_UDP_sock,
                 if Tide[index].Lusers[j]==user then{
                         found:=1
                         }
-                j:=j+1
-            } #end while
+                j +:= 1
+                }
             if (found=1) then{
                 delete(Tide[index].Lusers,j-1)
                 }
@@ -3257,14 +3213,15 @@ class Server(listen_UDP_sock,
                return
                }
             if rec_obj := getUser(recipient) then {
-               sendtoOne(recipient,table_index||" "||user, "CETLLockTransfer", client)
+               sendtoOne(recipient,table_index||" "||user,
+               "CETLLockTransfer", client)
                }
             else
-               sendtoOne(client, "no such user is online: " || recipient, "say", client)
+               sendtoOne(client, "no such user is online: " ||
+               recipient, "say", client)
             }
          Swap_IDE_Owner(user,table_index)
-         if f := open(SESSION_GLOBALPATH||PS||
-            "activities.log", "w") then {
+         if f := open(SESSION_GLOBALPATH||PS||"activities.log", "w") then {
             write(f, Tide[table_index].IDEFile||" --- "||user||" --- "||
                ClockToSec(&clock)||" --- "||"Present"||" --- "||"Take Turn"||
                " --- "||0)
@@ -3301,7 +3258,8 @@ class Server(listen_UDP_sock,
            sendtoOne(recipient, user||" "||index, "CETLLock", client)
            return
         }
-        sendtoOne(client, "no such user is online: " || recipient, "say", client)
+        sendtoOne(client, "no such user is online: " || recipient, "say",
+           client)
    end
    #
    #
@@ -3313,8 +3271,7 @@ class Server(listen_UDP_sock,
       #
       # Code to update the "activities.log"
       #
-      if f := open(SESSION_GLOBALPATH||PS||
-         "activities.log", "r") then {
+      if f := open(SESSION_GLOBALPATH||PS||"activities.log", "r") then {
          while l := read(f) do {
             if find(fileName||" --- ", l) &
                find("Present", l) then {
@@ -3338,8 +3295,7 @@ class Server(listen_UDP_sock,
             }
          close(f)
          }
-      if f := open(SESSION_GLOBALPATH||PS||
-         "activities.log", "w") then {
+      if f := open(SESSION_GLOBALPATH||PS||"activities.log", "w") then {
          every write(f, !lst)
          close(f)
          }
@@ -3348,8 +3304,8 @@ class Server(listen_UDP_sock,
       #
       lst := []
       sOwner := getOwner(fileName, "session")
-      if f := open(SESSION_GLOBALPATH||PS||
-         fileName||"_activity_summary.log", "r") then {
+      if f := open(SESSION_GLOBALPATH||PS||fileName||"_activity_summary.log",
+         "r") then {
          while l := read(f) do {
             if find(fileName||" --- ", l) then {
                l ? {
@@ -3372,8 +3328,8 @@ class Server(listen_UDP_sock,
             put(lst, l)
             }
          }
-      if f := open(SESSION_GLOBALPATH||PS||
-         fileName||"_activity_summary.log", "w") then {
+      if f := open(SESSION_GLOBALPATH||PS||fileName||"_activity_summary.log",
+         "w") then {
          every write(f, !lst)
          close(f)
          }
@@ -3396,21 +3352,19 @@ class Server(listen_UDP_sock,
          move(1)
          sWatcher := tab(0)
          }
-      if f := open(SESSION_GLOBALPATH||PS||
-         "owners.log", "a") then {
+      if f := open(SESSION_GLOBALPATH||PS||"owners.log", "a") then {
          write(f, fName||" --- "||sOwner)
          close(f)
          }
-      if f := open(SESSION_GLOBALPATH||PS||
-         "activities.log", "a") then {
+      if f := open(SESSION_GLOBALPATH||PS||"activities.log", "a") then {
          write(f, fName||" --- "||sOwner||" --- "||s_time||" --- "||"Present"||
          " --- "||"Created"||" --- "||0)
          write(f, fName||" --- "||sWatcher||" --- "||s_time||" --- "||"Present"||
          " --- "||"Joined"||" --- "||0)
          close(f)
          }
-      if f := open(SESSION_GLOBALPATH||PS||
-         fName||"_activity_summary.log", "w") then {
+      if f := open(SESSION_GLOBALPATH||PS||fName||"_activity_summary.log",
+         "w") then {
          write(f, "File : "||fName)
          write(f, "Session Created  : "||c_time)
          write(f, "File Access Time : "||c_time)
@@ -3484,50 +3438,58 @@ class Server(listen_UDP_sock,
                         if obj_type = 1 then cetl_type := "CETLmouse"
                         if obj_type = 2 then cetl_type := "SHLmouse"
 
-                        sendtoOne(sock_to, table_index ||" "||myevent||" "||x_mouse||" "||
-                                           y_mouse, cetl_type, sock_from)
+                        sendtoOne(sock_to, table_index ||" "||myevent||" "||
+                           x_mouse||" "||y_mouse, cetl_type, sock_from)
                         }
                     else if event_type = 2 then{ #keypressed
                         if obj_type = 1 then cetl_type := "CETLkey"
                         if obj_type = 2 then cetl_type := "SHLkey"
 
-                        sendtoOne(sock_to, table_index ||" "||myevent||" "||special_key,cetl_type, sock_from)
+                        sendtoOne(sock_to, table_index ||" "||myevent||" "||
+                           special_key,cetl_type, sock_from)
                         }
                     else if event_type = 3 then{ #scroll
                         if obj_type = 1 then cetl_type := "CETLscrol"
                         if obj_type = 2 then cetl_type := "SHLscrol"
 
-                        sendtoOne(sock_to, table_index ||" "||myevent||" "||ev_type||" "||ev_param||
-                                           " "||scrol_type, cetl_type,sock_from)
+                        sendtoOne(sock_to, table_index ||" "||myevent||" "||
+                           ev_type||" "||ev_param||" "||scrol_type,
+                           cetl_type,sock_from)
                         }
                     else if event_type == 4 then{ #compiler
                         update_statics("Session/Debug")
-                        update_user_statics("Session/Debug", owner) #sock_from)
+                        update_user_statics("Session/Debug", owner)
                         if \isPartner (recipient, owner, "project") then
                            update_partner_statics(table_index, "P", "Debug")
                         if \isPartner (recipient, owner, "sig") then
                            update_partner_statics(table_index, "G", "Debug")
-                        sendtoOne(sock_to, table_index ||" "||compile_msg,"CETLCompile", sock_from)
+                        sendtoOne(sock_to, table_index ||" "||compile_msg,
+                           "CETLCompile", sock_from)
                       }
                     else if event_type == 5 then{ #resize
-                        sendtoOne(sock_to, table_index ||" ","SHLResize", sock_from)
+                        sendtoOne(sock_to, table_index ||" ","SHLResize",
+                           sock_from)
                       }
                     else if event_type == 6 then{ #highlight
-                        sendtoOne(sock_to, table_index ||" "||highlightline,"SHLHighlight", sock_from)
+                        sendtoOne(sock_to, table_index ||" "||highlightline,
+                           "SHLHighlight", sock_from)
                       }
                     else if event_type == 7 then{ #clipboard contents
-                        sendtoOne(sock_to, table_index ||" "||clipboard_contents,"CETLPaste", sock_from)
+                        sendtoOne(sock_to, table_index ||" "||
+                           clipboard_contents,"CETLPaste", sock_from)
                       }
                     else{#event
                         if obj_type = 1 then cetl_type := "CETLevent"
                         if obj_type = 2 then cetl_type := "SHLevent"
 
                         #must send {to_user(user name),table_index,event)
-                        sendtoOne(sock_to, table_index||" "||\myevent,cetl_type, sock_from)
+                        sendtoOne(sock_to, table_index||" "||
+                           \myevent,cetl_type, sock_from)
                         }
                     }
                 else
-                   sendtoOne(sock_from, "no such user is online: " || recipient,"say", sock_from)
+                   sendtoOne(sock_from, "no such user is online: " ||
+                      recipient,"say", sock_from)
              }#end every
           }
    end
@@ -3618,8 +3580,7 @@ class Server(listen_UDP_sock,
          friend_loc_tbl := table(), others_loc_tbl := table(),
          others_str := ""
 
-      if f := open(USER_GLOBALPATH||PS||userID||PS||
-         "friends.log", "r") then {
+      if f := open(USER_GLOBALPATH||PS||userID||PS||"friends.log", "r") then {
          while u := read(f) do {
             new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
             new_user.updateAvatarTable()
@@ -3725,15 +3686,13 @@ class Server(listen_UDP_sock,
    #
    method update_user_statics(etype, userID)
       local f, l, event_type, count, lst := []
-      if f := open(USER_GLOBALPATH||PS||userID||PS||
-         "statics.log", "r") then {
+      if f := open(USER_GLOBALPATH||PS||userID||PS||"statics.log", "r") then {
          while l := read(f) do {
             put(lst, l)
             }
          close(f)
          }
-      if f := open(USER_GLOBALPATH||PS||userID||PS||
-         "statics.log", "w") then {
+      if f := open(USER_GLOBALPATH||PS||userID||PS||"statics.log", "w") then {
          every l := !lst do {
             if find(etype, l) then {
                l ? {
@@ -3820,8 +3779,7 @@ class Server(listen_UDP_sock,
             }
          close(f)
          }
-      if f := open("dat"||PS||
-         "notification_response.log", "w") then {
+      if f := open("dat"||PS||"notification_response.log", "w") then {
          every write(f, !lst)
          close(f)
          }
@@ -3919,8 +3877,8 @@ class Server(listen_UDP_sock,
 
    method get_my_blocklist(userID)
       local f, blst := "", u
-      if f := open(USER_GLOBALPATH||PS||userID||PS||
-         "blocklist.log", "r") then {
+      if f := open(USER_GLOBALPATH||PS||userID||PS||"blocklist.log",
+         "r") then {
          while u := trim(read(f)) do
             blst := u ||","
          close(f)
@@ -4008,7 +3966,8 @@ class Server(listen_UDP_sock,
    method get_all_groups_and_members()
       local allgroupslst, grp, log1, usr, u
       allgroupslst := ""
-      every grp :=("."~==(".."~==("CVS"~==("cvs"~==(!open(GROUP_GLOBALPATH)))))) do {
+      every grp :=("."~==(".."~==("CVS"~==("cvs"~==(
+		 !open(GROUP_GLOBALPATH)))))) do {
          allgroupslst ||:=  grp || "("
          if log1 := open(GROUP_GLOBALPATH||PS||grp||PS||
                          "members.log","r") then {
@@ -4164,8 +4123,8 @@ class Server(listen_UDP_sock,
 
    method isFriend(userID, newfriend)
       local log1, u, isfriend := &null
-      if log1 := open(USER_GLOBALPATH||PS||userID||PS||
-                      "friends.log", "r") then {
+      if log1 := open(USER_GLOBALPATH||PS||userID||PS||"friends.log", "r")
+      then {
          while u := trim(read(log1)) do {
             if u == newfriend then isfriend := 1
             }
@@ -4211,12 +4170,14 @@ class Server(listen_UDP_sock,
          !open(GROUP_GLOBALPATH)))))) do {
          if \isMember(objName, userID, "sig") |
             \isOwner(userID, objName, "sig") then {
-            if f := open(GROUP_GLOBALPATH||PS||objName||PS||"members.log", "r") then {
+            if f := open(GROUP_GLOBALPATH||PS||objName||PS||"members.log", "r")
+         then {
                while u := read(f) do {
                   insert(partnerslst, u)
                   }
                }
-            if f := open(GROUP_GLOBALPATH||PS||objName||PS||"owner.log", "r") then {
+            if f := open(GROUP_GLOBALPATH||PS||objName||PS||"owner.log", "r")
+         then {
                insert(partnerslst, u := read(f))
                }
             }
@@ -4226,12 +4187,14 @@ class Server(listen_UDP_sock,
          !open(PROJECT_GLOBALPATH)))))) do {
          if \isMember(objName, userID, "project") |
             \isOwner(userID, objName, "project") then {
-            if f := open(PROJECT_GLOBALPATH||PS||objName||PS||"members.log", "r") then {
+            if f := open(PROJECT_GLOBALPATH||PS||objName||PS||"members.log",
+               "r") then {
                while u := read(f) do {
                   insert(partnerslst, u)
                   }
                }
-            if f := open(PROJECT_GLOBALPATH||PS||objName||PS||"owner.log", "r") then {
+            if f := open(PROJECT_GLOBALPATH||PS||objName||PS||"owner.log",
+               "r") then {
                insert(partnerslst, u:= read(f))
                }
             }
@@ -4705,7 +4668,8 @@ class Server(listen_UDP_sock,
                            ((amin_end - amin_start) * 60) +
                            (asec_end - asec_start)
                 if (ahour_start < ahour_end) then {
-                   if (60 - amin_start > amin_end) then #& ((amin_start > 5) & (amin_end < 5))
+                   if (60 - amin_start > amin_end) then
+                      #& ((amin_start > 5) & (amin_end < 5))
                       Tdh_counter [aday||":"||ahour_start] +:= 1
                    else Tdh_counter [aday||":"||ahour_end] +:= 1
                    }
@@ -4914,7 +4878,7 @@ $endif
       sname := Tsocket_drivers[sock_from].user.name #pending_from
 
       if /Tsocket_drivers[sock_to] then {
-         if (pinv.psubject == "Group Message") then {
+         if pinv.psubject == "Group Message" then {
             pinv.pcomment ? {
                str := tab(find("Group("))
                move(6)
@@ -4925,14 +4889,14 @@ $endif
             #get the members list
 
             }
-         else if (pinv.psubject == "Message(Email)") then {
+         else if pinv.psubject == "Message(Email)" then {
             pinv.pcomment ? {
                str := tab(find("User("))
                move(5)
                uname := tab(find(")"))
                }
             }
-         else if (pinv.psubject == "Join Group") then {
+         else if pinv.psubject == "Join Group" then {
             pinv.pcomment ? {
                str := tab(find("~group:"))
                move(7)
@@ -4940,7 +4904,7 @@ $endif
                }
             uname := getOwner(objName, "sig")
             }
-         if (pinv.psubject == "Group Invitation") then {
+         if pinv.psubject == "Group Invitation" then {
             pinv.pcomment ? {
                uname := tab(find(","))
                move(1)
@@ -4949,7 +4913,7 @@ $endif
                objName := tab(0)
                }
             }
-         if (pinv.psubject == "Project Invitation") then {
+         if pinv.psubject == "Project Invitation" then {
             pinv.pcomment ? {
                uname := tab(find(","))
                move(1)
@@ -4958,7 +4922,7 @@ $endif
                objName := tab(0)
                }
             }
-         else if (pinv.psubject == "Join Project") then {
+         else if pinv.psubject == "Join Project" then {
             pinv.pcomment ? {
                str := tab(find("~project:"))
                move(9)
@@ -4966,7 +4930,7 @@ $endif
                }
             uname := getOwner(objName, "sig")
             }
-         else if (pinv.psubject == "Friendship Request") then {
+         else if pinv.psubject == "Friendship Request" then {
             pinv.pcomment ? {
                uname := tab(find(","))
                move(1)
@@ -5005,8 +4969,8 @@ $endif
             sendtoOne(sock_to, data ||", " ||
             pinv.pcomment,"ADDPending",sock_from)
 
-         if f := open(USER_GLOBALPATH||PS||uname||PS||
-            "pending_inv.log", "a") then{
+         if f := open(USER_GLOBALPATH||PS||uname||PS||"pending_inv.log", "a")
+            then{
             write(f, "INVPENDING_BEGIN")
             write(f, data)
             write(f, pinv.pcomment)
@@ -5101,7 +5065,8 @@ $endif
                    (?224 + 31)) || ch
    end
 
-   method addFeed_nodes(sock_from, userID, feed_lbl, ppriority, who_is_allowed, objName)
+   method addFeed_nodes(sock_from, userID, feed_lbl, ppriority,
+      who_is_allowed, objName)
       local ulst, objType, rec_obj, sock_to, u, x
       if who_is_allowed == "Group" then {
          ulst := getMembers(objName, "sig")
@@ -5213,7 +5178,8 @@ $endif
          if which_command = 2 then {
             Check_Session(client,file_name)
             if Addcounter=0 then { #Session already exist
-               str_users:=IDE_Session_User_List(Tide[IDE_Checked_Counter].Lusers)
+               str_users:=IDE_Session_User_List(
+				   Tide[IDE_Checked_Counter].Lusers)
                }
             else {
                str_users:="No"
@@ -5234,8 +5200,7 @@ $endif
             sendtoOne(sock_to, recipient||" "||index_counter||" "||file_name||
                         " "||slave||" "||sdp_flag , "CETLaccept", sock_from)
             Add_IDE(recipient,index_counter,file_name ,slave)
-            if f := open(SESSION_GLOBALPATH||PS||
-               "members.log", "a") then {
+            if f := open(SESSION_GLOBALPATH||PS||"members.log", "a") then {
                write(f, file_name||" --- "||slave)
                close(f)
                }
@@ -5397,9 +5362,8 @@ end
          if (found=1) then{
             delete(Tide[index].Lusers,j-1)
             if  (*Tide[index].Lusers =0) then{ # if list is empty
-               if (IDECounter>1)&(IDECounter~=index) then{ #No need to do swap if
-                                                #IDECounter==1 or
-                                                #if it the last element
+               if (IDECounter>1)&(IDECounter~=index) then{
+				  #No need to do swap if IDECounter==1 or its the last element
                    Swap(index)
                 }
              #remove Owner and whiten background
@@ -5415,7 +5379,9 @@ end
                delete(Tide,IDECounter)
                IDECounter:=IDECounter-1
                  }# end of if empty user list
-            else{#Lusers is not empty,we will send to all other users to remove the user
+            else{
+			   #Lusers is not empty,we will send to all other users
+			   #to remove the user
                Send_To_Delete_IDE_User(index,user,sock_from,2)
                 }
                }# end if user found
@@ -5448,15 +5414,14 @@ method Send_To_Delete_IDE_User(i,user,sock_from,logout_or_fileclosed)
                 Str, "say", sock_from)
              sendtoOne(sock_to, i||" "||user, "CETLDeletefile", sock_from)
               }
-         k:=k+1
+          k +:= 1
           } #end while
        U:=Tide[i].IDEOwner
        if rec_obj := getUser(U) then {
         client := Tsocket_drivers[sock_from].user.name
         sock_to := Tuser_sock[rec_obj]
-        sendtoOne(sock_to, "User "||user||
-           " of the collaborative IDE file "||Tide[i].IDEFile||Str,
-           "say", sock_from)
+        sendtoOne(sock_to, "User "||user||" of the collaborative IDE file "||
+           Tide[i].IDEFile||Str, "say", sock_from)
         sendtoOne(sock_to, i||" "||user, "CETLDeletefile", sock_from)
         }
      }
@@ -5480,7 +5445,9 @@ method Send_To_Delete_IDE_Entry(i,user,sock_from,logout_or_fileclosed,not_owner)
          if rec_obj := getUser(U) then {
              client := Tsocket_drivers[sock_from].user.name
              sock_to := Tuser_sock[rec_obj]
-             sendtoOne(sock_to, "Owner "||user||                                                   " of the collaborative IDE file "||Tide[i].IDEFile||Str,                    "say", sock_from)
+             sendtoOne(sock_to, "Owner "||user||
+             " of the collaborative IDE file "||Tide[i].IDEFile||Str,
+             "say", sock_from)
              sendtoOne(sock_to, i, "CETLDeleteEntry", sock_from)
            }
          k:=k+1
@@ -5488,13 +5455,15 @@ method Send_To_Delete_IDE_Entry(i,user,sock_from,logout_or_fileclosed,not_owner)
        }
        else{
            U:=Tide[i].IDEOwner
-                if rec_obj := getUser(U) then {
-                        client := Tsocket_drivers[sock_from].user.name
-                        sock_to := Tuser_sock[rec_obj]
-                        sendtoOne(sock_to, "User "||user||                                                         " of the collaborative IDE file "||Tide[i].IDEFile||Str,                         "say", sock_from)
-                        sendtoOne(sock_to, i||" "||user, "CETLDeleteEntry", sock_from)
-                }
-        }
+           if rec_obj := getUser(U) then {
+              client := Tsocket_drivers[sock_from].user.name
+              sock_to := Tuser_sock[rec_obj]
+              sendtoOne(sock_to, "User "||user||
+                 " of the collaborative IDE file "||Tide[i].IDEFile||
+                 Str,"say", sock_from)
+              sendtoOne(sock_to, i||" "||user, "CETLDeleteEntry", sock_from)
+              }
+         }
       }
 end
 
@@ -5567,7 +5536,7 @@ end
 ##   if user logged out delete him from IDE session
 ##
    method Delete_User_From_IDE(user,sock_from)
-        local i:=1,found,j,owner,k,U,Temp,client,rec_obj,sock_to,target#,table_length
+        local i:=1,found,j,owner,k,U,Temp,client,rec_obj,sock_to,target
 
         Lusers_to_send:=[]
         #table_length:=IDECounter
@@ -5591,11 +5560,12 @@ end
                     Add_Users_To_List(i,j-1)
                     delete(Tide[i].Lusers,j-1)
                     if  (*Tide[i].Lusers = 0) then{ # if it's empty make
-                        if (IDECounter>1)&(IDECounter~=i) then{ #No need to do swap if
-                                                #IDECounter==1 or if it the last element
-                             Swap(i)
-                             target:=1
-                                }
+                        if (IDECounter>1)&(IDECounter~=i) then{
+						   #No need to do swap if IDECounter==1
+						   #or its the last element
+                           Swap(i)
+                           target:=1
+                           }
                         delete(Tide,IDECounter)
                         IDECounter:=IDECounter-1
                       }# end of if empty user list
@@ -5763,73 +5733,6 @@ end
             sendtoOne(Tuser_sock[new_member], message,"say",Tuser_sock[sender])
    end
 
-   #
-   # disbandGroup: removes user from the group passes in
-   #               if user is the only user in there then it
-   #               dissolves the who group
-   #method disbandGroup(net, sockets_t, groups_t, args)
-   #   local user, owner_conn, message, newgroup, new_member, found, i
-
-   # grab a reference to the user
-   #   user := sockets_t[net]
-
-   # there must be a group here
-   #  if(*args = 0) then {
-   #    sendtoOne(net,sockets_t,"Enter the group you want to be removed from!",
-   #              net)
-   #    return;
-   # }
-
-   # connection to the owner
-   #owner_conn := getConnFromName(sockets_t, args, "G")
-
-   # check to see if group exists
-   #every i := key(groups_t) do
-   #   if(i == args) then
-   #   {
-   #      found := 1
-   #      break;
-   #   }
-
-   #if(found ~= 1) then{
-   #   sendtoOne(net,sockets_t,"The group "|| args || " does not exist!", net)
-   #   return;
-   #}
-
-   # make sure the user belongs to this group to begin with
-   #if not \user.GroupMember(args) then {
-   #   sendtoOne(net, sockets_t,
-   #            "Can not remove because you are not a member of group: "||args,
-   #             net)
-   #   return
-   #}
-
-   # Remove the group from the socket list owner user object
-   #sockets_t[owner_conn].owns[args].removeMember(user.name)
-
-   # remove the user
-   #user.remove_from_group(args)
-   #groups_t[args].membership := groups_t[args].membership - 1
-
-   # see if there is anybody else in that group
-   # and possibly dissolve the group if empty
-   #if groups_t[args].membership = 0 then {
-   #   delete(groups_t, args)
-   #}
-   #else
-   #   {
-   #      newgroup := groups_t[args]
-
-   # if this is not the last user in there
-   # notify everybody else that the user left
-   #      message := user.name || " has left group " || newgroup.name || "."
-   #      sendtoGroup(newgroup.name, groups_t, sockets_t, message, user.name)
-   #   }
-
-   # notify user of user's departure
-   #sendtoOne(net, sockets_t, "You have been removed from group: " || args,net)
-
-   #end
 
    #
    # UpdateIgnoreList: this manipulates each user's ingore list
@@ -5963,7 +5866,7 @@ end
       if rec_obj1 := getUser(client1) then {
 	 sock1 := Tuser_sock[rec_obj1]
 	 message1 := client2|| ":" || getIP(client2) || ":5000"
-    if find("undef", message1) then #--------------------------------new voip
+    if find("undef", message1) then
         message1:= GetVoIPUserIP(client2)
     sendtoOne(sock1, message1, "vaccept", sock1)
          }
@@ -5971,7 +5874,7 @@ end
       if rec_obj2 := getUser(client2) then {
     sock2 := Tuser_sock[rec_obj2]
     message2:=client1|| ":" || getIP(client1) || ":5000"
-    if find("undef", message2) then     #--------------------------------new voip
+    if find("undef", message2) then
         message2:= GetVoIPUserIP(client1)
     sendtoOne(sock2, message2, "vaccept", sock2)
          }
@@ -6016,7 +5919,7 @@ end
       if rec_obj1 := getUser(client1) then {
          sock1 := Tuser_sock[rec_obj1]
          message1:=client2|| ":" || getIP(client2) || ":5000"
-         if find("undef", message1) then            #--------------------------------new voip
+         if find("undef", message1) then
                 message1:= GetVoIPUserIP(client2)
          sendtoOne(sock1, message1, "vtalk", sock1)
          }
@@ -6024,7 +5927,7 @@ end
       if rec_obj2 := getUser(client2) then {
          sock2 := Tuser_sock[rec_obj2]
          message2:=client1|| ":" || getIP(client1) || ":5000"
-         if find("undef", message2) then         #--------------------------------new voip
+         if find("undef", message2) then
                 message2:= GetVoIPUserIP(client1)
          sendtoOne(sock2, message2, "vtalk", sock2)
          }
@@ -6086,7 +5989,7 @@ end
       if rec_obj1 := getUser(client1) then {
     sock1 := Tuser_sock[rec_obj1]
     message1:=client2|| ":" || getIP(client2) || ":5000"
-     if find("undef", message1) then       #--------------------------------new voip
+     if find("undef", message1) then
         message1:= GetVoIPUserIP(client2)
      sendtoOne(sock1, message1 , "vuhold", sock1)
          }
@@ -6094,7 +5997,7 @@ end
       if rec_obj2 := getUser(client2) then {
     sock2 := Tuser_sock[rec_obj2]
     message2:=client1|| ":" || getIP(client1) || ":5000"
-    if find("undef", message2) then        #--------------------------------new voip
+    if find("undef", message2) then
         message2:= GetVoIPUserIP(client1)
     sendtoOne(sock2, message2, "vuhold", sock2)
          }
@@ -6163,7 +6066,7 @@ end
                sock_to := Tuser_sock[rec_obj]
                if Tsocket_drivers[sock_to].user.VoiceState === "Local" then {
                   user_ip := getIP(x)
-                  if find("undef", user_ip) then{      #--------------------------------------- new voip
+                  if find("undef", user_ip) then{
                      dest:= GetVoIPUserIP(x)
                      sendtoOne(sock_from, dest , "vlocal", sock_from)
                      dest:=""
@@ -6197,7 +6100,8 @@ end
           every x := key(Tuser_sock) do {
              if x.name ~=== client & x.VoiceState === "Private" then {
                 user_list := user_list || x.name
-                user_list ||:= " \n" # Remove the comma????????
+                user_list ||:= " \n"
+                # Remove the comma????????
              }
           }
 
@@ -6222,11 +6126,12 @@ end
    #
    #
    method session_history(userID, fileName)
-      local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg, fa_msgs, f, fn, l2,
-         max_time_spent, min_time_spent, user_time_tbl, most_active_member := userID,
+      local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg, fa_msgs, f, fn,
+         l2, max_time_spent, min_time_spent, user_time_tbl,
+         most_active_member := userID,
          user_active_percent_tbl, sUser, startTime, endTime, action, t_spent,
-         active_percent, u, total_time_members_spent, user_active_str, a_percent,
-         active_t, fName,
+         active_percent, u, total_time_members_spent, user_active_str,
+         a_percent, active_t, fName,
          s_time := ClockToSec(&clock) #current time in seconds
 
       rec_obj := getUser(userID)
@@ -6362,8 +6267,7 @@ end
       cw_msg := ""
       fa_msg := ""
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-         "members_activity"||PS||"currently_working.log",
-         "r") then {
+         "members_activity"||PS||"currently_working.log", "r") then {
          while l := read(f) do
             if find(fileName, l) then {
                if \fileName then {
@@ -6385,8 +6289,7 @@ end
          close(f)
          }
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-         "files_activity"||PS||"files_activities.log",
-         "r") then {
+         "files_activity"||PS||"files_activities.log", "r") then {
          while l := read(f) do
             if find(fileName, l) then {
                if \fileName then {
@@ -6546,8 +6449,7 @@ end
          lst := [], fName,
          s_time := ClockToSec(&clock) # time in seconds
 
-      if f := open(SESSION_GLOBALPATH||PS||
-         "activities.log", "r") then {
+      if f := open(SESSION_GLOBALPATH||PS||"activities.log", "r") then {
          while l := read(f) do {
             l ? {
                fName  := tab(find(" --- "))
@@ -6604,8 +6506,7 @@ end
          close(f)
          }
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-         "files_activity"||PS||"files_activities.log",
-         "r") then {
+         "files_activity"||PS||"files_activities.log", "r") then {
          while l := read(f) do
             if find(fileName, l) then {
                if \fileName then {
@@ -6730,8 +6631,7 @@ end
          }
 $ifdef later
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-         "files_activity"||PS||"files_activities.log",
-         "r") then {
+         "files_activity"||PS||"files_activities.log", "r") then {
          while l := read(f) do
             if find(s_name, l) then {
                l ? {
@@ -7016,7 +6916,8 @@ $endif
       } else if rec_obj := getAgent(recipient) then {
          rec_obj.told(source, message)
       } else {
-         sendtoOne(source, "no such user is online: " || recipient, "say", source)
+         sendtoOne(source, "no such user is online: " || recipient, "say",
+         source)
       }
       return
    end
@@ -7025,8 +6926,8 @@ $endif
    # npcmsg: finds out which user you want to talk to and sends the message
    #
    method npcmsg(source, args)
-      local recipient, message, params, rec_obj, sock_to, i, quest_title, qscore
-      local reason_cant_take_quest
+      local recipient, message, params, rec_obj, sock_to, i, quest_title
+      local reason_cant_take_quest, qscore
 
       if find("Quest Clear", args) then{
 	 \(Tusername_user[source]).clear_all_quests()
@@ -7038,7 +6939,8 @@ $endif
       recipient := params[2]
 
       if /recipient then {
-         sendtoOne(source, "No recipient provided. Usage: "|| "\\npcmsg user message", "say", source)
+         sendtoOne(source, "No recipient provided. Usage: "||
+            "\\npcmsg user message", "say", source)
          return
       }
 
@@ -7062,7 +6964,8 @@ $endif
 	       move(2)				# skip ") " after the quest title
 	       if ="URL" then{
 		  if reason_cant_take_quest :=
-		     Tusername_user[recipient].can_not_take_quest(source, quest_title)
+		     Tusername_user[recipient].can_not_take_quest(source,
+		        quest_title)
 		     then{
 			message := "Quest Title(" || quest_title ||
 				    ") Info " || reason_cant_take_quest
@@ -7075,7 +6978,8 @@ $endif
 	       else if ="Done" then{
 		  =" Score="
 		  qscore := tab(many(&letters)) | 0
-		  Tusername_user[source].complete_quest(recipient, quest_title, qscore)
+		  Tusername_user[source].complete_quest(recipient, quest_title,
+		     qscore)
 		  }
 	       else if ="Cancel" then
 		  Tusername_user[source].cancel_quest(recipient, quest_title)
@@ -7087,7 +6991,8 @@ $endif
          sendtoOne(recipient, message, "npcmsg", source)
          }
       else {
-         sendtoOne(source, "no such user is online: " || recipient, "say", source)
+         sendtoOne(source, "no such user is online: " || recipient, "say",
+            source)
       }
       return
    end
@@ -7190,10 +7095,11 @@ $endif
       to_user := getUser(target)
       from_user := getUser(source)
       every i := key(Tsocket_drivers) do {
-         if \(Tsocket_drivers[i].user) & Tsocket_drivers[i].user.name == source then {
-             from_driver := Tsocket_drivers[i]
-             break
-          }
+         if \(Tsocket_drivers[i].user) & Tsocket_drivers[i].user.name == source
+            then {
+            from_driver := Tsocket_drivers[i]
+            break
+            }
       }
 
       every i := key(Tsocket_drivers) do {
@@ -7224,7 +7130,8 @@ $endif
             if command=="tell" then {
 	       if to_user.is_status("Busy") | to_user.is_status("Offline") then
 		  (\from_driver).pending_output ||:= formulate_chat(target ||
-		  " is "||to_user.get_activity_status(), "inform", from_user) || "\n"
+		  " is "||to_user.get_activity_status(), "inform", from_user) ||
+		  "\n"
 	       else if to_user.is_afk() | to_user.is_status("Away") then
 		  (\from_driver).pending_output ||:= formulate_chat(target ||
 		     " is away from the keyboard (afk)",
@@ -7322,7 +7229,8 @@ $endif
 		     user_type := "user"
 		  else{
 		     user_type := trim(tab(0), ' \n', 0)
-		     if not member(user_types, user_type) then user_type := "user"
+		     if not member(user_types, user_type) then
+		        user_type := "user"
 		     }
 		  }
 	       } # data ?
@@ -7338,7 +7246,8 @@ $endif
          }
       else {
          write(&errout, "can't open pwfile ", image(pwfile))
-	 sendRaw(sock, "Error: Can't access authentication data. Please contact system administrator" , "failure")
+	 sendRaw(sock, "Error: Can't access authentication data. _
+	                Please contact system administrator" , "failure")
          }
       fail
    end
@@ -7377,7 +7286,8 @@ $endif
 
       new_user.init_login()
 
-      driver.user := new_user         #Tsocket_user[ net ]      := new_user        #Put user in socket table
+      driver.user := new_user
+      #Tsocket_user[ net ] := new_user        #Put user in socket table
       Tuser_sock[ new_user ] := driver.socket
       dynStHandler.TonlineUsers[uid] := uid
       logHandler.logit("addUser(): Added " || new_user.name)
@@ -7393,9 +7303,11 @@ $endif
       local user_to_go, this_group, message, i, position,
          llst, plst, indxlst, indxset, f, l, k
 
-      local Tsock_user  := table() # A temporary table going from sock -> user objects
-                                   # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect this
-                                   # table -- it looks like they really only want a list of the active users. -- brian
+      local Tsock_user  := table()
+      # A temporary table going from sock -> user objects
+      # This is only necessary while CVESceneGraph/ServerCVESceneGraph expect
+      # this table -- it looks like they really only want a list of the
+      # active users.
       local x
 
       every x := key(Tsocket_drivers) do {
@@ -7429,11 +7341,11 @@ $endif
 
 	    if IDECounter>0 then {
 	       Delete_User_From_IDE(user_to_go.name,net)
-	       #if user logged out it will be deleted from all sessions,
-               #also if it is the owner it's entry from the table has to be removed
+	       #if user logged out it will be deleted from all sessions, also
+           #if it is the owner it's entry from the table has to be removed
 	       }
-
-	    message := " " || user_to_go.name # delete remote copies of Xuser avatars
+        # delete remote copies of Xuser avatars
+	    message := " " || user_to_go.name
 	    sendtoMany( net, message, "delavatar", 1)
 
 	    if /noconfirmflag then {
@@ -7523,7 +7435,8 @@ $endif
          }
       }
       logHandler.logit("Users: " || count_users || "  NPCs: " ||count_npcs ||
-		     " Sockets: " ||  *Tsocket_drivers || " System Logins: " || count_admins)
+		 " Sockets: " ||  *Tsocket_drivers || " System Logins: " ||
+		 count_admins)
    end
 
    #
@@ -7673,7 +7586,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.105 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.106 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
@@ -7734,7 +7647,8 @@ $endif
 
       temp := temp[pos1:pos2]
       if \ (Tsocket_drivers[net].user) then
-         logHandler.logit("getIP(): ip for user " || Tsocket_drivers[net].user.name || ", is " || temp)
+         logHandler.logit("getIP(): ip for user " ||
+            Tsocket_drivers[net].user.name || ", is " || temp)
       else
          logHandler.logit("getIP(): ip for this connection is " || temp)
       return temp
@@ -7806,12 +7720,17 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\tBox {")
       every tempWall := !tot.walls do {
          write(ftwo, "\t\t\tWall {")
-         if \tempWall.texture then write(ftwo, "\t\t\t\ttexture ", tempWall.texture)
+         if \tempWall.texture then
+	     write(ftwo, "\t\t\t\ttexture ", tempWall.texture)
          write(ftwo, "\t\t\t\tcoords [")
-         write(ftwo, "\t\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
-         write(ftwo, "\t\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
-         write(ftwo, "\t\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
-         write(ftwo, "\t\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
+         write(ftwo, "\t\t\t\t\t", tempWall.coords[1], ", ",
+	       tempWall.coords[2], ", ", tempWall.coords[3], ",")
+         write(ftwo, "\t\t\t\t\t", tempWall.coords[4], ", ",
+	       tempWall.coords[5], ", ", tempWall.coords[6], ",")
+         write(ftwo, "\t\t\t\t\t", tempWall.coords[7], ", ",
+	       tempWall.coords[8], ", ", tempWall.coords[9], ",")
+         write(ftwo, "\t\t\t\t\t", tempWall.coords[10], ", ",
+	       tempWall.coords[11], ", ", tempWall.coords[12])
          write(ftwo, "\t\t\t\t]")
          write(ftwo, "\t\t\t}")
      }
@@ -7821,10 +7740,14 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\tWall {")
       write(ftwo, "\t\t\ttexture ", tot.texture)
       write(ftwo, "\t\t\tcoords [")
-      write(ftwo, "\t\t\t\t", tot.coords[1], ", ", tot.coords[2], ", ", tot.coords[3], ",")
-      write(ftwo, "\t\t\t\t", tot.coords[4], ", ", tot.coords[5], ", ", tot.coords[6], ",")
-      write(ftwo, "\t\t\t\t", tot.coords[7], ", ", tot.coords[8], ", ", tot.coords[9], ",")
-      write(ftwo, "\t\t\t\t", tot.coords[10], ", ", tot.coords[11], ", ", tot.coords[12])
+      write(ftwo, "\t\t\t\t", tot.coords[1], ", ", tot.coords[2], ", ",
+	    tot.coords[3], ",")
+      write(ftwo, "\t\t\t\t", tot.coords[4], ", ", tot.coords[5], ", ",
+	    tot.coords[6], ",")
+      write(ftwo, "\t\t\t\t", tot.coords[7], ", ", tot.coords[8], ", ",
+	    tot.coords[9], ",")
+      write(ftwo, "\t\t\t\t", tot.coords[10], ", ", tot.coords[11], ", ",
+	    tot.coords[12])
       write(ftwo, "\t\t\t]")
       write(ftwo, "\t\t}")
   }
@@ -7874,9 +7797,12 @@ procedure ConvertTwo(tot, ftwo)
   }
    if find("Computer", type(tot)) then {
       write(ftwo, "\t\tComputer {")
-      write(ftwo, "\t\t\tcoords_mntr [", tot.x_mntr, ", ", tot.y_mntr, ", ", tot.z_mntr, "]")
-      write(ftwo, "\t\t\tcoords_cpu [", tot.x_cpu, ", ", tot.y_cpu, ", ", tot.z_cpu, "]")
-      write(ftwo, "\t\t\tcoords_kb [", tot.x_kb, ", ", tot.y_kb, ", ", tot.z_kb, "]")
+      write(ftwo, "\t\t\tcoords_mntr [", tot.x_mntr, ", ", tot.y_mntr, ", ",
+	    tot.z_mntr, "]")
+      write(ftwo, "\t\t\tcoords_cpu [", tot.x_cpu, ", ", tot.y_cpu, ", ",
+	    tot.z_cpu, "]")
+      write(ftwo, "\t\t\tcoords_kb [", tot.x_kb, ", ", tot.y_kb, ", ",
+	    tot.z_kb, "]")
       write(ftwo, "\t\t\tcolor ", tot.color)
       write(ftwo, "\t\t\tangle ", tot.angle)
       write(ftwo, "\t\t}")
@@ -7905,7 +7831,8 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\tObject3D {")
       write(ftwo, "\t\t\tcoords [", tot.x, ", ", tot.y, ", ", tot.z, "]")
       write(ftwo, "\t\t\tposition ", tot.angle)
-      write(ftwo, "\t\t\tscale [", tot.scalex, ", ", tot.scaley, ", ", tot.scalez, "]")
+      write(ftwo, "\t\t\tscale [", tot.scalex, ", ", tot.scaley, ", ",
+	    tot.scalez, "]")
       write(ftwo, "\t\t\tmodel3d ", tot.model3d_filename)
       write(ftwo, "\t\t}")
   }
