@@ -81,17 +81,25 @@ class umMesh (
    )
 
    method renderOffline()  # returns display list item 
-      local face, L, uv
+      local face, L, uv, A, i
+      
       L := []
-
+      
       every face := !lsFace do {
 	 every put(L, lsVertex[ !face.lsVertexIndex ]["x"|"y"|"z"])
 	 }
 
+      A:= array(*L, 0.0)
+      every i:=1 to *A do
+         A[i]:=L[i]
       # construct a display list entry 
-      push(L, 176)         # redraw code for FillPolygon
-      push(L,"FillPolygon")
+      #push(L, 176)         # redraw code for FillPolygon
+      L := ["FillPolygon", 176, A]
       display_list_item := L
+      
+      # if real arrays are enabled
+      #display_list_item := ["FillPolygon", 176,  L]
+      
       return L
    end
 
@@ -101,6 +109,8 @@ class umMesh (
    faceMaterial,  uv, meshmod, i, texmod, cm, diffuse, specular, emission, shininess
 
       meshmod :=  WAttrib("meshmode")
+      
+      #write("meshmod=", image(meshmod))
       
       texmod := WAttrib("texmode")
       WAttrib("meshmode=triangles")
@@ -144,7 +154,7 @@ class umMesh (
 	    }
 
 	 if *Ltex > 1 then
-	    Texcoord ! Ltex
+	    Texcoord (Ltex)
 
         if *lsMaterial > 0 & oldMaterial~=currentMaterial then{
             cm := lsMaterial[currentMaterial]
@@ -187,7 +197,7 @@ class umMesh (
            }
 
 
-	 FillPolygon ! L
+	 FillPolygon (L)
 	 } # while
 
       display_list_index := *(WindowContents())
