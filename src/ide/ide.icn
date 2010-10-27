@@ -1883,31 +1883,43 @@ $endif
      tab_label := ide.CurrentTabItem().label
 
      if \find(".c",tab_label) then {
+$ifdef _UNIX
         args1 := "gdb"
+$else
+        args1 := "gdb.exe"
+$endif
         args2 := tab_label[1:(*tab_label-1)]
         if \find(".cpp",tab_label) then
            args2 := tab_label[1:(*tab_label-3)]
         system("g++ -o "||args2||" -g "||tab_label)
         }
      else if \find(".icn",tab_label) then {
+$ifdef _UNIX
         args1 := "udb"
+$else
+        args1 := "udb.exe"
+$endif
         args2 := tab_label[1:(*tab_label-3)]
         system("unicon "||tab_label)
         }
      else if \find(".java",tab_label) then {
+$ifdef _UNIX
         args1 := "jdb"
+$else
+        args1 := "jdb.exe"
+$endif
         args2 := tab_label[1:(*tab_label-4)]
         system("javac -g "||tab_label)
         }
 
      if p := open("which "||args1,"p") then {
         if not (which := read(p)) then
-	   stop("can't read from 'which ", image(args1),"'")
+	       stop("can't read from 'which ", image(args1),"'")
         close(p)
         }
      else stop("which ", image(args1), " failed")
 
-     which ||:= " "||filedirectory||args2 #args2 #
+     which ||:= " "||filedirectory||args2
      (pty := open(which,"prw")) | stop("open failed")
 
      debugger := 1
@@ -1953,6 +1965,7 @@ $endif
         } #while
      showanyerror(wiconlog, dlst)
      show_compile_message_to_collaboration(dlst)
+     MsgBox.goto_line(*dlst,1)
   end
   #
   #
