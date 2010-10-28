@@ -141,25 +141,25 @@ method get_quest(npc_name, pagelink, is_active_quest)
 
    fname := USER_GLOBALPATH || PS || npc_name || PS ||
 	    "quests" || PS ||file_name(pagelink)
-   
+
    if not stat(fname) then
       fname := pagelink
-   
+
    quest := Quest()
    quest.title := "Quest" # Until we parse the real title
-   
+
    quest.import_html_file(fname) | fail
-   
+
    quest.page_link := fname
    quest.npc_name := npc_name
 
 
    # already in my inventory, just got it from the server
-   if \is_active_quest then{       
+   if \is_active_quest then{
       world.user_inventory.add_new_quest(npc_name, quest)
       return quest
       }
-    
+
    questinvdialog := QuestInvitationDialog(quest)
    questinvdialog.show_modal()
 
@@ -172,7 +172,7 @@ method get_quest(npc_name, pagelink, is_active_quest)
          questdialog.show_modal()
          if quest.is_completed() & questdialog.user_choice=="ok" then{
             world.user_inventory.finish_quest(npc_name, quest)
-	    session.Write("\\npcmsg " || npc_name || 
+	    session.Write("\\npcmsg " || npc_name ||
 			" Quest Title(" || quest.title  || ") Done" ||
 			" Score=" || string(quest.get_user_score()))
             }
@@ -184,11 +184,11 @@ method get_quest(npc_name, pagelink, is_active_quest)
       session.Write("\\npcmsg "|| npc_name ||" Quest Title(" || quest.title ||
 		    ") Cancel")
       }
-      
+
    return quest
 end
 
-# 
+#
 # assumes a string scanning environment
 # string of the form   " user: pla pla pla "
 # returns "user" and leaves the pos at p right after :
@@ -211,21 +211,21 @@ method do_netline(buffer)
    local shape, avtname, onn, nnn, msg_from, msg_in, quest_web_page, s
    local quest_title, is_active_quest, word
 
-   local feedlst, replylst, feed_contents, reply_contents,rcontents, flag, 
-      fileName, sigName, sigOwner, objName, objType, projName, projOwner, 
-      project_access_time, file_access_time, currentlyworkingrecords, 
+   local feedlst, replylst, feed_contents, reply_contents,rcontents, flag,
+      fileName, sigName, sigOwner, objName, objType, projName, projOwner,
+      project_access_time, file_access_time, currentlyworkingrecords,
       previuoslychangedrecords, allfilesstr, difflst, pinv, userID, command,
       objOwner, ustatus, openedFile_contents, removedFile, removedUser
 
-   local feed_lbl, reply_lbl, mem_color_lst, ucolor, colorfound, 
-      updatedlines_str, cwfiles_msg, accessedfiles_msg, addedfiles_msg, 
+   local feed_lbl, reply_lbl, mem_color_lst, ucolor, colorfound,
+      updatedlines_str, cwfiles_msg, accessedfiles_msg, addedfiles_msg,
       f, sav
 
    local roomStats, tmpWord, tmpLetter, tmpRoom
-   local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent, 
+   local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent,
       active_percent, sessionName, lineno, users_str, projDeadline,
       ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
-      hr, times_logged, margs, pName, info_lst, 
+      hr, times_logged, margs, pName, info_lst,
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
       friends_str, others_str
@@ -279,7 +279,7 @@ method do_netline(buffer)
 	 }
          # should this use world.avatar_create????
          if /avat  then {
-            if not stat( USER_GLOBALPATH || PS || 
+            if not stat( USER_GLOBALPATH || PS ||
 			u[1] || PS || u[1] || ".avt" ) then {
                if \createavatarfile(u[1]) then {
 		  msg := " creating avatar " ||u[1]|| " from remote user."
@@ -382,7 +382,7 @@ $endif
 	 }
       "delavatar": {
          if *parsed[2] > 0 then  {
-	    world.avatar_delete( parsed[2] ) 
+	    world.avatar_delete( parsed[2] )
 	    view.all_users()
 	    }
          }
@@ -407,7 +407,7 @@ $endif
 		  tab(upto(&letters)) # move(1)
 		  msg_in := tab(0)
 		  # if the user is not afk but he wants others to think so
-		  if msg_in=="Away" then 
+		  if msg_in=="Away" then
 		     avat.set_afk()
 		  else
 		     avat.set_activity_status(msg_in)
@@ -461,20 +461,20 @@ $endif
 			 return
 			 }
 		      "Accept" : {
-			 world.nsh_dialog.write_to_chat_win( msg_from || 
+			 world.nsh_dialog.write_to_chat_win( msg_from ||
 			    " accepted the quest (" || quest_title || ")" )
 			 }
 		      "Cancel" : {
-			 world.nsh_dialog.write_to_chat_win( msg_from || 
+			 world.nsh_dialog.write_to_chat_win( msg_from ||
 			    " declined the quest (" || quest_title || ")" )
 			 }
 		      "Done" : {
-			 world.nsh_dialog.write_to_chat_win( msg_from || 
+			 world.nsh_dialog.write_to_chat_win( msg_from ||
 			    " completed the quest (" || quest_title || ")" )
 			 }
 		      default:{	# no need for this step, error checking for now
-			 
-			 #msg_in := msg_from ||" whispers: "|| msg_in  
+
+			 #msg_in := msg_from ||" whispers: "|| msg_in
 			 #world.nsh_dialog.write_to_chat_win(" error :" ||
 			#				    msg_in )
 			 }
@@ -630,7 +630,7 @@ $endif
 	       world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
 	    }
 	 else
-	    if chat_filter_flag =="low" then 
+	    if chat_filter_flag =="low" then
 	       world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
 	 }
       "vroom" :{ world.nsh_dialog.write_to_chat_win( parsed[2] )  }
@@ -799,7 +799,7 @@ $endif
 	   str2 := tab(0)
 	   }
 	str ? {
-	   while not pos(0) do { #& not(="~") 
+	   while not pos(0) do { #& not(="~")
 	      aday := tab(find(":"))
 	      move(1)
 	      a_start_hr := tab(find(":"))
@@ -811,7 +811,7 @@ $endif
 	      }
 	   }
 	str2 ? {
-	   while not pos(0) do { #& not(="~") 
+	   while not pos(0) do { #& not(="~")
 	      aday := tab(find(":"))
 	      move(1)
 	      hr := tab(find(":"))
@@ -893,15 +893,16 @@ $endif
         projectdlg.create_project(projName, projOwner, 0)
 
         if projOwner === view.user_me then {
-           #world.nsh_dialog.chat_input.set_contents("\\createroom "||projName||
-           #" "||rx||" "||ry||" "||rz||" "||rw||" "||rl||" "||rh||" wall.gif")
-           #world.nsh_dialog.on_chat(ev)
-           #world.nsh_dialog.chat_input.set_contents("\\teleport " ||projName)
-           #world.nsh_dialog.on_chat(ev)
-           #world.nsh_dialog.chat_input.set_contents("\\saveroom "||projName)
-           #world.nsh_dialog.on_chat(ev)
-           session.Write("\\say "||projOwner|| " is teleported to room "||projName)
-           world.nsh_dialog.on_chat()
+           world.nsh_dialog.chat_input.set_contents("\\createroom "||projName||
+           " "||rx||" "||ry||" "||rz||" "||rw||" "||rl||" "||rh||" wall.gif")
+           world.nsh_dialog.on_chat(ev)
+           world.nsh_dialog.chat_input.set_contents("\\teleport "||projName)
+           world.nsh_dialog.on_chat(ev)
+           world.nsh_dialog.chat_input.set_contents("\\saveroom "||projName)
+           world.nsh_dialog.on_chat(ev)
+           world.nsh_dialog.chat_input.set_contents("\\say "||projOwner||
+              " is teleported to room "||projName)
+           world.nsh_dialog.on_chat(ev)
            }
 	}
      "projTeleport" : {
@@ -911,9 +912,12 @@ $endif
 	   move(1)
 	   projName := tab(0)
 	   }
-        #world.nsh_dialog.chat_input.set_contents("\\teleport " ||projName)
-        #world.nsh_dialog.on_chat(ev)
-        }
+       world.nsh_dialog.chat_input.set_contents("\\teleport "||projName)
+       world.nsh_dialog.on_chat(ev)
+       world.nsh_dialog.chat_input.set_contents("\\say "||userID||
+          " is teleported to room "||projName)
+       world.nsh_dialog.on_chat(ev)
+       }
      "projectDelete"    : {
 	projectdlg.delete_node_from_project_tree(parsed[2], "", 1)
 	}
@@ -1069,7 +1073,7 @@ $endif
 	   move(1)
 	   info_lst := tab(0)
 	  }
-        #commited out till we figure out a solution 
+        #commited out till we figure out a solution
         #for the 2D subwindow.
 	#if \userID then
 	#   ici_profile.progress_chart(parsed[2])
@@ -1187,21 +1191,21 @@ $endif
 	         f := tab(find(" "))
 	         insert(cwfiles_set, f)
 	         move(1)
-	         } 
+	         }
 	      }
 	   accessedfiles_msg ? {
 	      while not(pos(0)) do {
 	         f := tab(find(" "))
 	         insert(accessedfiles_set, f)
 	         move(1)
-	         } 
+	         }
 	      }
 	   addedfiles_msg ? {
 	      while not(pos(0)) do {
 	         f := tab(find(" "))
 	         insert(addedfiles_set, f)
 	         move(1)
-	         } 
+	         }
 	      }
 	   }
 	on_selected_project_pop3D()
@@ -1286,7 +1290,7 @@ $endif
 	   } # line
         world.user_inventory.add_new_pinv(pinv)
 $ifdef chech_later
-	if find("IDE Session" | "IDE: Take Turn" | 
+	if find("IDE Session" | "IDE: Take Turn" |
 	        "Forwad IDE Session" , pinv.psubject) then {
 	   if \member(onlineusers_set, pinv.uname) then
 	      world.user_inventory.add_new_pinv(pinv)
@@ -1372,7 +1376,7 @@ $endif
 	      l := tab(find("\\n" )|-1)
 	      move(2)
 	      if not(pos(-1)) then clipboard_list ||:= l || "\n"
-	      else clipboard_list ||:= l 
+	      else clipboard_list ||:= l
 	      }
 	  }
 	get_clipboard().set_content(clipboard_list)
@@ -1388,7 +1392,7 @@ $endif
            move(2)
            others_str := tab(0)
            }
-        if \friends_str then 
+        if \friends_str then
         friends_str ? {
            while (l:= tab(find(","))) do{
               l ? {
@@ -1466,14 +1470,14 @@ $endif
 	 # things can occur.
 
 	 TupdatedNodes[world.curr_room.name] := world.curr_room
-	 if chat_filter_flag =="low" then 
+	 if chat_filter_flag =="low" then
 	    world.write_chat("Rendering and loading textures...")
 	 t1 := &time
          if \view.user_me then
             session.Write("\\updatelocations " || view.user_me)
          view.all_users()
 	 please(world.nsh_dialog.subwin.cwin,TupdatedNodes,TupdatedAvatars)
-	 if chat_filter_flag =="low" then 
+	 if chat_filter_flag =="low" then
 	    world.write_chat("Rendering done, ", &time-t1, "ms")
 	 / (world.cam.avatar) := \ (world.TAvatars) [\ (world.userId)]
 	 if \ (world.cam.avatar) then {
@@ -1605,9 +1609,9 @@ local av, cam
 end
 
    method moveDoor(door)
-      if \door then 
+      if \door then
       {
-	 if 1.0 > door.delt > 0.0 then 
+	 if 1.0 > door.delt > 0.0 then
 	 {
 	    #
 	    # If the openness is 0.03 this will not close the door but
@@ -1615,24 +1619,24 @@ end
 	    #
 	    door.delt := 0.0
 	 }
-	 if \(door.delt) = 0 then 
+	 if \(door.delt) = 0 then
 	 {
-	    if door.openness <1 then 
+	    if door.openness <1 then
 	    {
 	       world.nsh_dialog.write_to_chat_win("Door ", door.id, " is opening")
-	       if find_Audio() then 
+	       if find_Audio() then
 	          PlayAudio(SOUNDPATH ||PS||"opendoor.ogg")
 	       door.start_opening()
 	    }
-	    else 
+	    else
 	    {
 	       world.nsh_dialog.write_to_chat_win("Door ", door.id, " is closing")
-	       if find_Audio() then 
+	       if find_Audio() then
 	          PlayAudio(SOUNDPATH ||PS||"doorsqueak.ogg")
 	       door.start_closing()
 	    }
 	 }
-	 else 
+	 else
 	 {
 	    door.done_opening()
 	 }
@@ -1830,8 +1834,8 @@ end
 	    Refresh()
 	    }
 	 }
-     # This code is commented to avoid sending 
-     # "currently you don't possess any objects to switch" 
+     # This code is commented to avoid sending
+     # "currently you don't possess any objects to switch"
      # to the server each time a user press return key while
      # working on the 3D "focus on the 3D"
 $ifdef For_Later
@@ -1928,18 +1932,18 @@ $endif
 	   #subwin_in3D := SubWin_in3D()
 	   #subwin_in3D.set_size(100, 100)
 	   #subwin_in3D.popup_and_stay()
-	   
+
 	   }
-	
+
 	if \pop3D then{
 	   if \(pop3D.is_open) then  pop3D.dispose()
 	   pop3D := &null
 	}
-       
+
 	if (not &pick) | /&pick then fail
 	picked_object := &pick
 
-	picked_object ? {                
+	picked_object ? {
 	         if tab(find("door")+4) then
 	            picked_door_id := integer(tab(many(&digits)))
 	         }
@@ -1974,7 +1978,7 @@ $endif
 	   if \(pop3D.is_open) then  pop3D.dispose()
 	   pop3D := &null
 	}
-	
+
 	if \pop3D then{
 	   pop3D.is_ready := &null
 	   pop3D.popup()
@@ -1987,7 +1991,7 @@ $endif
 	   pop3DF.is_ready := &null
 	   pop3DF.popup()
 	   }
-	
+
 	}
      -12: next # skip CVE update on plain-old mouse move events
 
@@ -2010,15 +2014,15 @@ $endif
       world.cam.eye()
       }
    end
-   
-	   
+
+
    method message_loop(r)
    local L, dialogwins, x, av_user
       connections := []
       dialogwins := set()
       every insert(dialogwins, (!dialogs).win)
 
-      every put(connections, !dialogwins | !subwins | !subwins_2d | 
+      every put(connections, !dialogwins | !subwins | !subwins_2d |
 	 !nets | !ptys) #| key(whiteboards))
 
       while \r.is_open do {
@@ -2067,14 +2071,14 @@ $endif
 	 world.Refresh()
 	 }
    end
-   
+
    method activity_tabset_setup()
       local i, j, L, L1, firststop, secondstop, thirdstop, fourthstop,
 	    firststop2, secondstop2, thirdstop2,
 	    active_proj, user_id, color_lbl, name_lbl, k
       local firstlst := [], secondlst := [], thirdlst := [],
 	 fourthlst := [],  fifthlst := []
-      local firstlst2 := [], secondlst2 := [], 
+      local firstlst2 := [], secondlst2 := [],
 	 thirdlst2 := [], fourthlst2 := []
 
       view.VCSC_tab.set_pos("1%", "1%")
