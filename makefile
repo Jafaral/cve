@@ -68,6 +68,9 @@ distro:
 	cp -r dat/nmsu/texsmall/* uni-cve/cve/dat/nmsu/texsmall
 	cd uni-cve/cve/dat/nmsu/texsmall;cat removal.txt | xargs rm -rf
 	cd uni-cve;find * -type d -name CVS | xargs rm -rf
+	cd uni-cve/cve;rm -f *.log;cd dat/users;rm -r *
+	cd dat/users;cp -r dog guest sid system tux ../../uni-cve/cve/dat/users
+	rm uni-cve/cve/dat/images/cve_128.png
 	zip -r uni-cve.zip uni-cve
 	-$(DEL) uni-cve
 
