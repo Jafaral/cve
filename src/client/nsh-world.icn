@@ -59,10 +59,24 @@ class World(
    end
 
    method Refresh()
-   local w
-   static real_Refresh
-   initial real_Refresh := proc("Refresh",0)
+   local w, t2, fps
+   static real_Refresh, t, fr
+   initial{
+      real_Refresh := proc("Refresh",0)
+      t:=0
+      fr:=0
+      }
       if \refresh_flag then {
+         fr+:=1
+         if fr=30 then{
+            t2:=&time
+            fps := integer(30.0 / ((t2-t)/1000.0))
+            #write("fps=", fps)
+            view.fps_label.set_label(string(fps)||fps)
+            fr:=0
+            t:=t2
+            }
+          
 	 every w := !gui::dispatcher.subwins do{
 	    if WAttrib(w,"canvas") ~== "hidden" then{
 	       real_Refresh(w)
