@@ -14,7 +14,7 @@ link "../common/groups"
 record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
 
 global openedprojfileTable,  #stores the opened files associated with their projects
-       msgfrom, fwdrply_action, avatloc
+       msgfrom, fwdrply_action, avatloc, latency, latency_timestamp
 class N3Dispatcher : Dispatcher(ptys, subwins, subwins_2d, nets, connections,
 				whiteboards, xdelta, ydelta, lookdelta)
    method add_subwin(sw)
@@ -386,7 +386,10 @@ $endif
 	    view.all_users()
 	    }
          }
-
+      "latency" : {
+         latency:=&time-latency_timestamp
+         view.latency_label.set_label(string(latency)||" ms")
+	 }
       "afk" : {
 	 parsed[2] ? {
 	    if \(msg_from := parse_username()) then{
@@ -2017,7 +2020,10 @@ $endif
 
 
    method message_loop(r)
-   local L, dialogwins, x, av_user
+   local L, dialogwins, x, av_user, latency_i
+
+      latency_i:=0
+      latency := 1
       connections := []
       dialogwins := set()
       every insert(dialogwins, (!dialogs).win)
@@ -2067,7 +2073,13 @@ $endif
 	 else {
 	    do_validate() | do_ticker() | do_nullstep() | delay(idle_sleep)
 	    }
-	 world.update()
+         latency_i+:=1
+         if latency_i=80 then{
+           latency_i:=0
+       	   session.Write("\\latency " || latency  )
+           latency_timestamp:=&time
+           }
+ 	 world.update()
 	 world.Refresh()
 	 }
    end
