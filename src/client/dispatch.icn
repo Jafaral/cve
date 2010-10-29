@@ -197,7 +197,7 @@ method parse_username()
    local username
 
    tab(many(' '))
-   if \(username := tab(find(":"))) then{
+   if \(username := tab(find(":"))) then {
       move(1)
       tab(many(' '))
       return username
@@ -1763,7 +1763,7 @@ end
 	   if not find("Door", type(dor)) then next
 	   dist := sqrt((world.cam.x-dor.x)^2+(world.cam.z-dor.z)^2)
 	   if /closest_door | (dist < closest_dist) then {
-	  closest_door := dor; closest_dist := dist
+	       closest_door := dor; closest_dist := dist
 	      }
 	   }
 	    moveDoor(closest_door)
@@ -1933,12 +1933,15 @@ $endif
 	ydelta := 0
 	}
      -215 | -211 :  lookdelta := 0
+     # for Macs, &control or &shift simulates an rpress
+     (&control | &shift) & &lpress : {
+	 do_rpress()
+     }
      &lpress:{
 	if /subwin_in3D then{
 	   #subwin_in3D := SubWin_in3D()
 	   #subwin_in3D.set_size(100, 100)
 	   #subwin_in3D.popup_and_stay()
-
 	   }
 
 	if \pop3D then{
@@ -1980,24 +1983,7 @@ $endif
      &ldrag: next # drag in 3D window skipped for now
      &lrelease: next # release in 3D window skipped for now
      &rpress:{
-	if \pop3D & /pop3D.is_ready then{
-	   if \(pop3D.is_open) then  pop3D.dispose()
-	   pop3D := &null
-	}
-
-	if \pop3D then{
-	   pop3D.is_ready := &null
-	   pop3D.popup()
-	   }
-	if \pop3DP then{
-	   pop3DP.is_ready := &null
-	   pop3DP.popup()
-	   }
-	if \pop3DF then{
-	   pop3DF.is_ready := &null
-	   pop3DF.popup()
-	   }
-
+	do_rpress()
 	}
      -12: next # skip CVE update on plain-old mouse move events
 
@@ -2021,6 +2007,24 @@ $endif
       }
    end
 
+   method do_rpress()
+      if \pop3D & /pop3D.is_ready then {
+	 if \(pop3D.is_open) then  pop3D.dispose()
+	 pop3D := &null
+	 }
+      if \pop3D then{
+	 pop3D.is_ready := &null
+	 pop3D.popup()
+	 }
+      if \pop3DP then{
+	 pop3DP.is_ready := &null
+	 pop3DP.popup()
+	 }
+      if \pop3DF then{
+	 pop3DF.is_ready := &null
+	 pop3DF.popup()
+	 }
+   end
 
    method message_loop(r)
    local L, dialogwins, x, av_user, latency_i
