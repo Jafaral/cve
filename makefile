@@ -71,6 +71,7 @@ distro:
 	cd uni-cve/cve;rm -f *.log;cd dat/users;rm -r *
 	cd dat/users;cp -r dog guest sid system tux ../../uni-cve/cve/dat/users
 	rm uni-cve/cve/dat/images/cve_128.png
+	mkdir uni-cve/cve/bin
 	zip -r uni-cve.zip uni-cve
 	-$(DEL) uni-cve
 
