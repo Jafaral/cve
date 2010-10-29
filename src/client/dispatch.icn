@@ -387,8 +387,11 @@ $endif
 	    }
          }
       "latency" : {
-         latency:=&time-latency_timestamp
-         view.latency_label.set_label(string(latency)||" ms")
+         if \latency_timestamp then{
+            latency := &time - latency_timestamp
+            view.latency_label.set_label(string(latency)||" ms")
+            latency_timestamp:=&null
+	    }
 	 }
       "afk" : {
 	 parsed[2] ? {
@@ -2074,10 +2077,10 @@ $endif
 	    do_validate() | do_ticker() | do_nullstep() | delay(idle_sleep)
 	    }
          latency_i+:=1
-         if latency_i=80 then{
+         if latency_i>=FPS*2 & /latency_timestamp then{
            latency_i:=0
+	   latency_timestamp:=&time
        	   session.Write("\\latency " || latency  )
-           latency_timestamp:=&time
            }
  	 world.update()
 	 world.Refresh()
