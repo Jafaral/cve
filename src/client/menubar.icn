@@ -6,7 +6,7 @@
 #
 # Description: Class ProjectMenubar is where the overall main
 # menubar GUI and its functionality are implemented and added into
-# the CVE. It contains a call to all of the ide commands; such as 
+# the CVE. It contains a call to all of the ide commands; such as
 # new/existing files/projects editing and creation.
 #
 ################################################################
@@ -27,7 +27,7 @@ $endif
 $define lpr "enscript -b \" \" -1 -Plexnormal"
 
 global tablabel, lst
-global chat_filter_flag, voipdlg
+global chat_filter_flag, voipdlg, JavaType
 
 #
 # Class ProjectMenubar needs description.
@@ -38,6 +38,7 @@ class ProjectMenubar(new_Project,
 		     new_CProject, new_JavaProject, new_UniconProject,
 		     open_Project, openCProj, openJProj, openUProj,
 		     menu_1, exit_menu_item,
+		     openAppletHtml, openWinApp, openConsoleApp,
 		     classbrowser_100, classbrowser_50, classbrowser_normal,
 		     classbrowser_submenu, close_file, compile_only,
 		     compile_options, copy, cut, findv, font, gotoline,
@@ -59,11 +60,11 @@ class ProjectMenubar(new_Project,
 		     ConsoleApp, makeClean, makeCleanAll, menu_separator,
 		     menu_separator2, connect_menu, disconnect_menu,
 		     menu_act, pswd_menu, avt_menu, face_menu, reg_menu,
-                     cppProjectEditor, first_x, second_x, replacestr, 
+                     cppProjectEditor, first_x, second_x, replacestr,
 		     findnext, ui_programming_envi, tutorial_overview,
-		     ivib_interface_builder, debugging, debuggIt, 
+		     ivib_interface_builder, debugging, debuggIt,
                      activity_summary_menu, chat_submenu, chat_low, chat_high,
-                     VoiceDisabled_menu, VoiceLocal_menu, VoicePhone_menu, 
+                     VoiceDisabled_menu, VoiceLocal_menu, VoicePhone_menu,
                      Voice_End_menu, Voice_Talk_menu, Voice_Dial_menu)
 
    method on_close_file(ev)
@@ -88,7 +89,7 @@ class ProjectMenubar(new_Project,
          }
       else {
          chdir(filedirectory)
-         system("ivib " ||view.uide.CurrentTabItem().label, L) | 
+         system("ivib " ||view.uide.CurrentTabItem().label, L) |
 	        view.write_to_chat_win("system failed")
        }
      }
@@ -111,7 +112,7 @@ class ProjectMenubar(new_Project,
       projMenu.clear_isShaded()
       if \ici_profile.profile_subwin2d then
          ici_profile.profile_subwin2d.set_size("1", "1")
-      view.uide.new_tabitem(,0,"","") 
+      view.uide.new_tabitem(,0,"","")
    end
 
    method on_open_file(ev)
@@ -140,27 +141,27 @@ class ProjectMenubar(new_Project,
    end
 
    method on_save_file(ev)
-      if view.editor_tab()==="yes" then 
+      if view.editor_tab()==="yes" then
 	 view.uide.save()
    end
 
    method on_saveas_file(ev)
-      if view.editor_tab()==="yes" then 
+      if view.editor_tab()==="yes" then
 	 view.uide.saveas()
    end
 
    method on_copy(ev)
-      if view.editor_tab()==="yes" then 
+      if view.editor_tab()==="yes" then
 	 view.uide.CurrentEditBox().handle_copy(ev)
    end
 
    method on_cut(ev)
-      if view.editor_tab()==="yes" then 
+      if view.editor_tab()==="yes" then
 	 view.uide.CurrentEditBox().handle_cut(ev)
    end
 
    method on_find(ev)
-      if view.editor_tab()==="yes" then 
+      if view.editor_tab()==="yes" then
 	 view.uide.handle_files()
    end
 
@@ -181,7 +182,7 @@ class ProjectMenubar(new_Project,
 	if TextDialog("Go to line: ",,"",6)=="Okay" then {
 	   view.uide.goto_line(integer(dialog_value[1]),1)
 	}
-      &window := oldwindow 
+      &window := oldwindow
       }
    end
 
@@ -238,7 +239,7 @@ class ProjectMenubar(new_Project,
 
    method InsertString(first_x, second_x, replace_str)
       local l, oldy , m, e, p1, p2, wchar
-      l := view.uide.CurrentEditBox().get_contents() 
+      l := view.uide.CurrentEditBox().get_contents()
       oldy := view.uide.CurrentEditBox().cursor_y
       wchar := &letters
 
@@ -249,7 +250,7 @@ class ProjectMenubar(new_Project,
       m := [p1 || replace_str || " " ||\p2]
 
       l := l[1: oldy] ||| m ||| l[oldy+1:0]
-      view.uide.CurrentEditBox().set_contents(l) 
+      view.uide.CurrentEditBox().set_contents(l)
       view.uide.goto_line(oldy,1)
   end
 
@@ -290,19 +291,19 @@ class ProjectMenubar(new_Project,
    end
 
    method on_view_window_all(ev)
-      if view.editor_tab()==="yes" & 
+      if view.editor_tab()==="yes" &
          fileOpened ==="TRUE" then
          view.uide.on_viewall_btn(ev)
    end
 
    method on_view_window_files(ev)
-      if view.editor_tab()==="yes" & 
+      if view.editor_tab()==="yes" &
          fileOpened ==="TRUE" then
          view.uide.on_viewfiles_btn(ev)
    end
 
    method on_view_window_filesmsgs(ev)
-      if view.editor_tab()==="yes" & 
+      if view.editor_tab()==="yes" &
          fileOpened ==="TRUE" then
          view.uide.on_viewfilesmsgs_btn(ev)
    end
@@ -315,7 +316,7 @@ class ProjectMenubar(new_Project,
          EditBox.set_size("100%-4", "88%")
          }
       else {
-         hide_toolbar.set_label("Hide Toolbar") 
+         hide_toolbar.set_label("Hide Toolbar")
 	 view.uide.htoolbar.set_pos("1%","1%")
 	 EditBox.set_pos("2", "8.5%")
 	 EditBox.set_size("100%-4", "80%")
@@ -357,7 +358,7 @@ class ProjectMenubar(new_Project,
    end
 
    method on_view_window_filesclassbrowser(ev)
-      if view.editor_tab()==="yes" & 
+      if view.editor_tab()==="yes" &
          fileOpened ==="TRUE" then {
          view.editarea.set_pos("23%", "4%")
          view.editarea.set_size("77%", "71%")
@@ -373,7 +374,7 @@ class ProjectMenubar(new_Project,
 
    method on_classbrowser_100(ev)
       local m := 100
-      if view.editor_tab()==="yes" & 
+      if view.editor_tab()==="yes" &
          fileOpened ==="TRUE" then {
          view.editarea.set_pos("23%"||m, "4%")
          view.editarea.set_size("77%"||m, "71%")
@@ -385,7 +386,7 @@ class ProjectMenubar(new_Project,
 
    method on_classbrowser_50(ev)
       local m := 50
-      if view.editor_tab()==="yes" & 
+      if view.editor_tab()==="yes" &
          fileOpened ==="TRUE" then {
          view.editarea.set_pos("23%"||m, "4%")
          view.editarea.set_size("77%"||m, "71%")
@@ -396,7 +397,7 @@ class ProjectMenubar(new_Project,
    end
 
    method on_classbrowser_normal(ev)
-      if view.editor_tab()==="yes" & 
+      if view.editor_tab()==="yes" &
          fileOpened ==="TRUE" then {
          view.editarea.set_pos("23%", "4%")
          view.editarea.set_size("77%", "71%")
@@ -443,14 +444,14 @@ class ProjectMenubar(new_Project,
          &window := view.win
          if TextDialog("Enter command line arguments: ",,xargs,60)=="Okay" then
             xargs := dialog_value[1]
-         &window :=oldwindow   
+         &window :=oldwindow
          view.uide.run()
 	 }
       on_msgs_100()
    end
 
    method on_run_program(ev)
-      if view.editor_tab()==="yes" & fileOpened ==="TRUE" then 
+      if view.editor_tab()==="yes" & fileOpened ==="TRUE" then
 	 view.uide.run()
       on_msgs_100()
    end
@@ -532,7 +533,7 @@ $endif
               session.Write("\\projfileClose "||projName||" "||fileName||
                                " "||view.user_me)
                  }
-              } 
+              }
            }
         }
 
@@ -550,17 +551,17 @@ $endif
 	    s1 := row1.id
 	    }
 	 sqlstmt := "insert into mdl_log(userid,course,ip,time,action) " ||
-                    " values(" || s1 || "," || s2 || ",'" || 
+                    " values(" || s1 || "," || s2 || ",'" ||
 		    view.clientIP ||"'," || &now || ",'Logged Out')"
 	 world.moodle.WritetoDB(sqlstmt)
 	 }
-	 
-      if fout := datopen("dat"||PS||"last_session.ini", "w") then{ 	 
-	 write(fout, WAttrib(view.win, "posx")) 	 
-	 write(fout, WAttrib(view.win, "posy")) 	 
-	 write(fout, WAttrib(view.win, "width")) 	 
-	 write(fout, WAttrib(view.win, "height")) 	 
-	 close(fout) 	 
+
+      if fout := datopen("dat"||PS||"last_session.ini", "w") then{
+	 write(fout, WAttrib(view.win, "posx"))
+	 write(fout, WAttrib(view.win, "posy"))
+	 write(fout, WAttrib(view.win, "width"))
+	 write(fout, WAttrib(view.win, "height"))
+	 close(fout)
       }
       exit(0)
    end
@@ -671,6 +672,49 @@ $endif
       makeCPP_compileJava.set_label("Make C++")
    end
 
+   method on_open_Applet(ev)
+      local pname
+      projectname := view.uide.ProjectSave()
+      projectOpened := "TRUE"
+      if \projectname then {
+         pname:=file_name(projectname)
+         #view.uide.new_project_tabitem(,0,pname,"")
+         view.uide.handle_openfile(ev, projectname)
+         }
+      projecttype :="Java"
+      makeCPP_compileJava.set_label("Compile Java")
+      JavaType := "Applet"
+   end
+
+   method on_open_WinApp(ev)
+      local pname
+      projectname := view.uide.ProjectSave()
+      projectOpened := "TRUE"
+      if \projectname then {
+         pname:=file_name(projectname)
+         #view.uide.new_project_tabitem(,0,pname,"")
+         view.uide.handle_openfile(ev, projectname)
+         }
+      projecttype :="Java"
+      makeCPP_compileJava.set_label("Compile Java")
+      JavaType := "WinApp"
+   end
+
+   method on_open_ConsoleApp(ev)
+      local pname
+      projectname := view.uide.ProjectSave()
+      projectOpened := "TRUE"
+      if \projectname then {
+         pname:=file_name(projectname)
+         #view.uide.new_project_tabitem(,0,pname,"")
+         view.uide.handle_openfile(ev, projectname)
+         }
+      projecttype :="Java"
+      makeCPP_compileJava.set_label("Compile Java")
+      JavaType := "ConsoleApp"
+   end
+
+
    method on_new_Applet(ev)
       local newJPro, pname
       projectname := view.uide.ProjectSave()
@@ -707,7 +751,7 @@ $endif
          newJPro.show_modal()
          pname:=file_name(projectname)
          chdir(filedirectory)
-         view.uide.handle_openfile(ev, filedirectory||pname||".uprj")
+         #view.uide.handle_openfile(ev, filedirectory||pname||".uprj")
          }
       projecttype :="Java"
       makeCPP_compileJava.set_label("Compile Java")
@@ -740,20 +784,7 @@ $endif
          pname := file_name(pname)
          }
       projecttype :="CPP"
-      makeCPP_compileJava.set_label("Make C++") 
-   end
-
-   method on_open_javaProject(ev)
-      local pname
-      projectname := view.uide.ProjectSave()
-      projectOpened := "TRUE"
-      if \projectname then {
-         pname:=file_name(projectname)
-         #view.uide.new_project_tabitem(,0,pname,"")
-         view.uide.handle_openfile(ev,filedirectory||pname) #||".uprj"
-         }
-      projecttype :="Java"
-      makeCPP_compileJava.set_label("Compile Java")
+      makeCPP_compileJava.set_label("Make C++")
    end
 
    method on_open_uniconProject(ev)
@@ -794,7 +825,7 @@ $endif
       session.Write("\\history " || view.user_me)
    end
    #
-   # Method on_make_compile_Project; it allows making 
+   # Method on_make_compile_Project; it allows making
    # or compiling the project depending of its type(C/C++,
    # Java or Unicon)
    #
@@ -958,7 +989,7 @@ $endif
    ########## Avatar Creation Methods ##########
 
    #this is the place to edit avatar information.
-   #It will be done soon 
+   #It will be done soon
    method on_pswd_change()
       local pc
       pc := passchange()
@@ -1062,9 +1093,21 @@ $endif
       openCProj.connect(self, "on_open_cppProject", ACTION_EVENT)
       open_Project.add(openCProj)
 
-      openJProj := TextMenuItem()
+      openJProj := Menu()
       openJProj.set_label("Java Project")
-      openJProj.connect(self, "on_open_javaProject", ACTION_EVENT)
+
+      openAppletHtml := TextMenuItem()
+	  openAppletHtml.set_label("Applet")
+	  openAppletHtml.connect(self, "on_open_Applet", ACTION_EVENT)
+	  openJProj.add(openAppletHtml)
+	  openWinApp := TextMenuItem()
+	  openWinApp.set_label("Windows App.")
+	  openWinApp.connect(self, "on_open_WinApp", ACTION_EVENT)
+	  openJProj.add(openWinApp)
+	  openConsoleApp := TextMenuItem()
+	  openConsoleApp.set_label("Console App.")
+	  openConsoleApp.connect(self, "on_open_ConsoleApp", ACTION_EVENT)
+	  openJProj.add(openConsoleApp)
       open_Project.add(openJProj)
 
       openUProj := TextMenuItem()
