@@ -24,16 +24,14 @@ Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "A
 
 [Files]
 Source: "\cve\bin\*.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
-;Source: "\cve\bin\*.dll"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "\cve\bin\*.dll"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "\cve\bin\*.cmd"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "\cve\README"; DestDir: "{app}"; Flags: ignoreversion
+Source: "\cve\wicont.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "\cve\wiconx.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "\cve\libjpeg.6.dll"; DestDir: "{app}"; Flags: ignoreversion
-;Source: "C:\cve\libpng3.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\cve\README"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\cve\wicont.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\cve\wiconx.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\cve\zlib1.dll"; DestDir: "{app}"; Flags: ignoreversion
-
+;Source: "\cve\bin\zlib1.dll"; DestDir: "{app}"; Flags: ignoreversion
+;Source: "\cve\bin\libjpeg.6.dll"; DestDir: "{app}"; Flags: ignoreversion
+;Source: "\cve\bin\libpng3.dll"; DestDir: "{app}"; Flags: ignoreversion
 
 Source: "\cve\dat\*.*"; DestDir: "{app}\dat"; Flags: ignoreversion
 Source: "\cve\dat\3dmodels\*.*"; DestDir: "{app}\dat\3dmodels"; Flags: ignoreversion
@@ -44,7 +42,7 @@ Source: "\cve\dat\scratch\*.*"; DestDir: "{app}\dat\scratch"; Flags: ignoreversi
 Source: "\cve\dat\textures\*.*"; DestDir: "{app}\dat\textures"; Flags: ignoreversion
 
 ;Source: "\cve\dat\users\tux\*.*"; DestDir: "{app}\dat\users\tux"; Flags: ignoreversion
-;;Source: "\cve\dat\users\tux\quests\*.*"; DestDir: "{app}\dat\users\tux\quests"; Flags: ignoreversion
+Source: "\cve\dat\users\tux\quests\*.*"; DestDir: "{app}\dat\users\tux\quests"; Flags: ignoreversion
 Source: "\cve\dat\users\dog\*.*"; DestDir: "{app}\dat\users\dog"; Flags: ignoreversion
 Source: "\cve\dat\users\sid\*.*"; DestDir: "{app}\dat\users\sid"; Flags: ignoreversion
 ;Source: "\cve\dat\users\tausha\*.*"; DestDir: "{app}\dat\users\tausha"; Flags: ignoreversion
@@ -70,25 +68,25 @@ Source: "\cve\dat\uidaho\*.*"; DestDir: "{app}\dat\uidaho"; Flags: ignoreversion
 Source: "\cve\dat\uidaho\images\*.*"; DestDir: "{app}\dat\uidaho\images"; Flags: ignoreversion
 Source: "\cve\dat\uidaho\roomdat\*.*"; DestDir: "{app}\dat\uidaho\roomdat"; Flags: ignoreversion
 Source: "\cve\dat\uidaho\edgedat\*.*"; DestDir: "{app}\dat\uidaho\edgedat"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\basement\*.*"; DestDir: "{app}\dat\uidaho\room\basement"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\brent\*.*"; DestDir: "{app}\dat\uidaho\room\brent"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\corridor1\*.*"; DestDir: "{app}\dat\uidaho\room\corridor1"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\corridor2\*.*"; DestDir: "{app}\dat\uidaho\room\corridor2"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\corridor3\*.*"; DestDir: "{app}\dat\uidaho\room\corridor3"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\csac\*.*"; DestDir: "{app}\dat\uidaho\room\csac"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\elevator\*.*"; DestDir: "{app}\dat\uidaho\room\elevator"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\ground\*.*"; DestDir: "{app}\dat\uidaho\room\ground"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb013\*.*"; DestDir: "{app}\dat\uidaho\room\jeb013"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb025\*.*"; DestDir: "{app}\dat\uidaho\room\jeb025"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb104\*.*"; DestDir: "{app}\dat\uidaho\room\jeb104"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb221\*.*"; DestDir: "{app}\dat\uidaho\room\jeb221"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb222\*.*"; DestDir: "{app}\dat\uidaho\room\jeb222"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb230\*.*"; DestDir: "{app}\dat\uidaho\room\jeb230"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb236\*.*"; DestDir: "{app}\dat\uidaho\room\jeb236"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb237\*.*"; DestDir: "{app}\dat\uidaho\room\jeb237"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb328\*.*"; DestDir: "{app}\dat\uidaho\room\jeb328"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jeb331\*.*"; DestDir: "{app}\dat\uidaho\room\jeb331"; Flags: ignoreversion
-Source: "\cve\dat\uidaho\room\jebstair\*.*"; DestDir: "{app}\dat\uidaho\room\jebstair"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\basement\*.*"; DestDir: "{app}\dat\uidaho\room\basement"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\brent\*.*"; DestDir: "{app}\dat\uidaho\room\brent"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\corridor1\*.*"; DestDir: "{app}\dat\uidaho\room\corridor1"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\corridor2\*.*"; DestDir: "{app}\dat\uidaho\room\corridor2"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\corridor3\*.*"; DestDir: "{app}\dat\uidaho\room\corridor3"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\csac\*.*"; DestDir: "{app}\dat\uidaho\room\csac"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\elevator\*.*"; DestDir: "{app}\dat\uidaho\room\elevator"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\ground\*.*"; DestDir: "{app}\dat\uidaho\room\ground"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb013\*.*"; DestDir: "{app}\dat\uidaho\room\jeb013"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb025\*.*"; DestDir: "{app}\dat\uidaho\room\jeb025"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb104\*.*"; DestDir: "{app}\dat\uidaho\room\jeb104"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb221\*.*"; DestDir: "{app}\dat\uidaho\room\jeb221"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb222\*.*"; DestDir: "{app}\dat\uidaho\room\jeb222"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb230\*.*"; DestDir: "{app}\dat\uidaho\room\jeb230"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb236\*.*"; DestDir: "{app}\dat\uidaho\room\jeb236"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb237\*.*"; DestDir: "{app}\dat\uidaho\room\jeb237"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb328\*.*"; DestDir: "{app}\dat\uidaho\room\jeb328"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jeb331\*.*"; DestDir: "{app}\dat\uidaho\room\jeb331"; Flags: ignoreversion
+;Source: "\cve\dat\uidaho\room\jebstair\*.*"; DestDir: "{app}\dat\uidaho\room\jebstair"; Flags: ignoreversion
 Source: "\cve\dat\uidaho\textures\*.*"; DestDir: "{app}\dat\uidaho\textures"; Flags: ignoreversion
 Source: "\cve\dat\uidaho\texsmall\*.*"; DestDir: "{app}\dat\uidaho\texsmall"; Flags: ignoreversion
 
