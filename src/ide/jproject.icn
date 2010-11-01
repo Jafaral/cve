@@ -208,6 +208,14 @@ $endif
          write(f,ObjDir.get_contents(),"\n")
          close(f)
          }
+      if projecttype == "applet" then {
+         if f := open(filedirectory||PS||
+            file_name(pname)||".html","w") then {
+            write(f, "<applet width=300 height=300 code="||
+                      file_name(pname)||".class"||"> </applet>")
+            close(f)
+            }
+         }
    end
    #
    # CompileJava
@@ -220,33 +228,33 @@ $endif
 
        if /mkpath then {
           tab_label ? {
-		     nmakeFile := tab(find("."))
-			 move(1)
-		   	 n_ext := tab(0)
-		   	 }
+             nmakeFile := tab(find("."))
+             move(1)
+             n_ext := tab(0)
+             }
 
-		  cmd := "javac "||nmakeFile ||".java" # javac + FILENAME.java
+          cmd := "javac "||nmakeFile ||".java" # javac + FILENAME.java
 
-		  pdir := chdir()
+          pdir := chdir()
 
-		  chdir(pdir)
+          chdir(pdir)
 
 $ifdef _UNIX
-		  system(cmd ||:= " > "||"output.txt"||" 2>&1")
-		  view.uide.showanyerror("output.txt", lst)
+          system(cmd ||:= " > "||"output.txt"||" 2>&1")
+          view.uide.showanyerror("output.txt", lst)
 $else
-		  system(cmd) #"cmd /C "||cmd||" > "||"output.txt"||" 2>&1")
- 	      view.uide.showanyerror("output.txt", lst)
+          system(cmd) #"cmd /C "||cmd||" > "||"output.txt"||" 2>&1")
+          #view.uide.showanyerror("output.txt", lst)
 $endif
-	      }
+          }
       else {
          # We will either be running off a Java file specified only as
          # a Makefile, or via the attributes in the project file.
 
          if /mkpath then {
-	        nullfilename := &window
+            nullfilename := &window
             &window  := &null
-      	       Notice("No Java File specified.")
+               Notice("No Java File specified.")
             &window := nullfilename
             self.dispose()
             }
@@ -337,7 +345,7 @@ $ifdef _UNIX
         view.uide.showanyerror("output.txt", lst)
 $else
         system(cmd) #"cmd /C "||cmd||" > "||"output.txt"||" 2>&1")
-        view.uide.showanyerror("output.txt", lst)
+        #view.uide.showanyerror("output.txt", lst)
 $endif
         }
   end
@@ -354,26 +362,26 @@ $endif
            javaprog := tab_label[1:*tab_label-4]
            runit := "java"
            openrunit := "java"||" "||javaprog
-	       }
+           }
         else if JavaType == "WinApp" then {
            javaprog := tab_label[1:*tab_label-4]
            runit := "javaw"
            openrunit := "javaw"||" "||javaprog
-	       }
-        else if JavaType == "Applet" then {\
+           }
+        else if JavaType == "Applet" then {
            applet_html := tab_label[1:*tab_label-4]||".html"
            runit := "appletviewer"
            openrunit := "appletviewer"||" "||applet_html
-	       }
+           }
 
 $ifdef _UNIX
         if find("javaw",runit) then    # GUI - assume no console
            runit :="java"              # Unix only has java, no javaw
         else
-	       needConsole := "TRUE"
+           needConsole := "TRUE"
 $else
         if runit == "java" then   # console app?
-	       needConsole := "TRUE"
+           needConsole := "TRUE"
 $endif
 
         UideShell :="xterm" # depends on the OS
@@ -383,21 +391,21 @@ $ifdef _UNIX
            system(openrunit || " &> " || "output.txt" || " 2>&1")
            view.uide.showanyerror("output.txt", lst)
 $else
-           system(openrunit) #"cmd /K "||openrunit|| " &> " || "output.txt" || " 2>&1")
-           view.uide.showanyerror("output.txt", lst)
+           system(openrunit) #"cmd /C "||openrunit|| " &> " || "output.txt" || " 2>&1")
+           #view.uide.showanyerror("output.txt", lst)
 $endif
-	       }
+           }
         }
      else {
-	    runit:= interp_name   # use interp provided
+        runit:= interp_name   # use interp provided
 $ifdef _UNIX
         if find("javaw",runit) then    # GUI - assume no console
            runit :="java"              # Unix only has java, no javaw
         else
-	       needConsole := "TRUE"
+           needConsole := "TRUE"
 $else
         if runit == "java" then   # console app?
-	       needConsole := "TRUE"
+           needConsole := "TRUE"
 $endif
 
         #@@ Probably need to do something completely different
@@ -408,17 +416,17 @@ $endif
         if (/applet_html) | (applet_html == "<none>") then
             prog := javaprog	# a Java app
         else {
-           runit := "appletviewer" 	# use interp provided
-    	   prog := applet_html	# an applet .html file
+           runit := "appletviewer"  # use interp provided
+           prog := applet_html # an applet .html file
            }
 
         every ix:= *javaprog-1 to 1 do {
            if javaprog[ix] == ("\\" | "/") then {
               path := javaprog
-    	      prog := path[ix+1 : *javaprog]		# this will be the prog
-     	      path[ix] := 0			# and zap the prog
-    	      break
-    	      }
+              prog := path[ix+1 : *javaprog] # this will be the prog
+              path[ix] := 0			# and zap the prog
+              break
+              }
            }
 
         if (\class_path & \((class_path) =="<none>") &
@@ -434,10 +442,10 @@ $endif
         runit ||:= " " || file_name(prog)
 
         if (\obj_dir & (obj_dir ~=="<none>")) then {
-	       chdir(obj_dir)	# change dir
+           chdir(obj_dir)	# change dir
            }
         else if (*(src_dir) > 1 & src_dir ~=="<none>") then {
-	       chdir(src_dir)	# change dir
+           chdir(src_dir)	# change dir
            }
 
         UideShell :="xterm" # depends on the OS
@@ -447,8 +455,8 @@ $ifdef _UNIX
            system(runit || " &> " || "output.txt" || " 2>&1")
            view.uide.showanyerror("output.txt", lst)
 $else
-           system(openrunit) #"cmd /K "||runit|| " &> " || "output.txt" || " 2>&1")
-           view.uide.showanyerror("output.txt", lst)
+           system(openrunit) #"cmd /C "||runit|| " &> " || "output.txt" || " 2>&1")
+           #view.uide.showanyerror("output.txt", lst)
 $endif
            }
         }
