@@ -31,7 +31,7 @@ global targs,browser,
    lst, dlst, web_mode, commands_file, ide,
    file_contents, pty, debugger, MsgBox1, dfound, dcounter,
    session_menu_btn, invite_menu_btn,
-   uproj_filedirectory
+   uproj_filedirectory, eStatus, eRun
 
 #
 # Class IDE
@@ -938,7 +938,7 @@ $endif
   #
   method handle_closefile(ev, c)
      local file_name, counter := 1, found := 1, t, u, projName, fileName, fn,
-           edit_box_attribute := [], attrib := "", user_me, ix := 1
+           edit_box_attribute := [], attrib := "", ix := 1
 
      if /c then c :=  CurrentTabItem()
      if (view.VCSC_tab.get_which_one()).label === "Science Hall" then {
@@ -1173,8 +1173,10 @@ $endif
   #
   method complink()
      local x, arglist, logf, i, s, fname, compile_cmd_txt, lab,
-           file_name,edit_box_attribute:=[],
-     msg_box_attribute:=[],attrib:="",attrib1:="",user_me
+        file_name, edit_box_attribute := [], msg_box_attribute := [],
+        attrib := "", attrib1 := ""
+
+     eRun := 1 # the program is not excuted yet
 
      /targs := ""
      lst := []
@@ -1197,8 +1199,6 @@ $ifdef _UNIX
         compile_cmd_txt := "g++"
      else if \find(".java", lab) then
         compile_cmd_txt := "javac"
-     else if \find(".u", lab) then
-        compile_cmd_txt := "unicon -o"
 $else
      if \find(".icn", lab) then
         compile_cmd_txt := "wunicon -quiet -log "
@@ -1242,65 +1242,69 @@ $endif
         icodename[find(".java", map(icodename)) : 0] := ""
      }
 
-$ifdef _UNIX
      fname:= CurrentTabItem().label
      fdir := chdir(filedirectory)
+
+$ifdef _UNIX
+
      if \find(".java",fname) then {
-        system(\compile_cmd_txt||" "||fname||
-	       " &> "||"output.txt"||" 2>&1",lst,1)
+        eStatus := system(\compile_cmd_txt||" "||fname||
+               " &> "||"output.txt"||" 2>&1",lst,1)
         wiconlog :="output.txt"
         }
      else if \find(".icn",fname) then {
-        system(\compile_cmd_txt||" "|| targs || " " ||
+        eStatus := system(\compile_cmd_txt||" "|| targs || " " ||
                comp1file(fname)||" > "||wiconlog||" 2>&1", lst, 1)
         }
      else if \find(".u",fname) then {
-        system("unicon " || " -o " || quotes(icodename) ||
+        eStatus := system("unicon " || " -o " || quotes(icodename) ||
                " " || targs ||" > "|| wiconlog || " 2>&1", lst, 1)
        }
      else if \find(".c",fname) then {
 
         if \find(".cpp",fname) then {
-           system(\compile_cmd_txt||" -c "||targs||" "||
+           eStatus := system(\compile_cmd_txt||" -c "||targs||" "||
                arglist||" > "||wiconlog||" 2>&1",lst,1)
            system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
                " -o "||quotes(icodename))
            }
         else  {
-           system(\compile_cmd_txt||" -c "||targs||" "||
+           eStatus := system(\compile_cmd_txt||" -c "||targs||" "||
                arglist||" > "||wiconlog||" 2>&1",lst,1)
            system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
                " -o "||quotes(icodename))
            }
         }
 $else
-     fname:= CurrentTabItem().label
-     fdir := chdir(filedirectory)
      if \find(".java",fname) then {
-        system(\compile_cmd_txt||" "||fname||" > "||"output.txt"||" 2>&1",
-	       lst,1)
-        wiconlog :="output.txt"
+        eStatus := system(\compile_cmd_txt||" "||arglist||
+           " > output.txt 2>&1", lst,1)
         }
      else if \find(".icn",fname) then {
-        system(compile_cmd_txt || quotes(wiconlog) ||
-               " -c " || targs || " " || arglist, lst, 1)
+        eStatus := system(compile_cmd_txt || quotes(wiconlog) ||
+           targs || " " || arglist, lst, 1)
         }
      else if \find(".c",fname) then {
         if \find(".cpp",fname) then {
-           system(\compile_cmd_txt||" -c "||targs||" "||
-               arglist||" > "||wiconlog||" 2>&1",lst,1)
-           system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
-               " -o "||quotes(icodename)||".exe")
+           eStatus := system(\compile_cmd_txt||" "||targs||" "||
+              arglist||" -o "||quotes(icodename)||
+              " > output.txt 2>&1",lst,1)
            }
         else {
-           system(\compile_cmd_txt||" -c "||targs||" "||
-               arglist||" > "||wiconlog||" 2>&1",lst,1)
-           system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
-               " -o "||quotes(icodename)||".exe")
+           eStatus := system(\compile_cmd_txt||" "||arglist||
+              " -o "||quotes(icodename)||" > output.txt 2>&1")
            }
         }
 $endif
+
+$ifdef _UNIX
      showanyerror(wiconlog, lst)
+$else
+     if find(".icn", fname) then
+        showanyerror(wiconlog, lst)
+     else
+        showanyerror("output.txt", lst)
+$endif
      show_compile_message_to_collaboration(lst)
      fileCompiled :="TRUE"
   end
@@ -1345,8 +1349,11 @@ $endif
         while put(\lst, read(log1))
            close(log1)
            remove(fn)
+           if eStatus = 0 then { #if exit status 0 then 0 errors
+              if eRun = 1 then
+                 put(\lst, "The file "||tab_label||" is compiled successfully.")
+              }
            put(\lst, "   ")
-
            every i := 1 to *lst do {
               if \find(CurrentTabItem().label||":",lst[i]) then
                  nerrors +:= 1
@@ -1429,15 +1436,17 @@ $endif
         s[find(".icn", map(s)) : 0] := "" # truncate extension
         extended := s || ".icn"
         }
-     if \find(".c", lab) then{
-        s[find(".c", map(s)) : 0] := "" # truncate extension
-        extended := s ||".c"
+     else if \find(".c", lab) then{
+        if \find(".cpp", lab) then{
+           s[find(".cpp", map(s)) : 0] := "" # truncate extension
+           extended := s ||".cpp"
+           }
+        else {
+           s[find(".c", map(s)) : 0] := "" # truncate extension
+           extended := s ||".c"
+	       }
         }
-     if \find(".cpp", lab) then{
-        s[find(".cpp", map(s)) : 0] := "" # truncate extension
-        extended := s ||".cpp"
-        }
-     if \find(".java", lab) then{
+     else if \find(".java", lab) then{
         s[find(".java", map(s)) : 0] := "" # truncate extension
         extended := s ||".java"
         }
@@ -1469,11 +1478,14 @@ $endif
   # Run Method
   #
   method run(noconsole)
-     local L, cmd, s, fdir, which
+     local L, cmd, s, fdir, which,
+        ctlab := CurrentTabItem().label
+     eRun := 0 # the program is excuted
+
 $ifdef _UNIX
      console:="konsole --vt_sz 70x18 "
 $else # implies Windows for now
-     console:="cmd "
+     console:="cmd /C"
 $endif
      fdir:=chdir(filedirectory)
      if \modified == 1 |
@@ -1485,38 +1497,39 @@ $ifndef _UNIX
      if not(any(&letters,icodename) & (icodename[2]==":"))then
 $endif
 
-     if \find(".java", CurrentTabItem().label) then
+     if \find(".java", ctlab) then
         if icodename[1] ~== PATHSEP then icodename := icodename
      else
         if icodename[1] ~== PATHSEP then icodename := "." || PATHSEP ||
                                                       icodename
 $ifdef _UNIX
-     if \find(".icn", CurrentTabItem().label) then
+     if \find(".icn", ctlab) then
         cmd := "./"||quotes(icodename) || " " || xargs
-     else if \find(".c", CurrentTabItem().label) then {
-        if \find(".cpp", CurrentTabItem().label) then
+     else if \find(".c", ctlab) then {
+        if \find(".cpp", ctlab) then
            cmd := "./"||quotes(icodename) || " " || xargs
         else cmd := "./"||quotes(icodename) || " " || xargs
         }
-     else if \find(".java", CurrentTabItem().label) then
+     else if \find(".java", ctlab) then
         cmd := "java "||quotes(icodename) || " " || xargs
 $else
-     if \find(".icn", CurrentTabItem().label) then
-        cmd := quotes(icodename) || " " || xargs
-     else if \find(".c", CurrentTabItem().label) then {
-        if \find(".cpp", CurrentTabItem().label) then
+     if \find(".icn", ctlab) then
+        cmd := quotes(icodename) || ".exe " || xargs
+     else if \find(".c", ctlab) then {
+        if \find(".cpp", ctlab) then
            cmd := quotes(icodename) || ".exe " || xargs
         else cmd := quotes(icodename) || ".exe " || xargs
         }
-     else if \find(".java", CurrentTabItem().label) then
+     else if \find(".java", ctlab) then
         cmd := "java "||quotes(icodename) || " " || xargs
 $endif
+
 
 $ifdef _UNIX
      # path search, see if xterm exists on path, use it
      if /noconsole & pathfind("xterm", getenv("PATH")) then {
 $ifdef _MACOSX
-        cmd :="xterm -e bin/scriptandpause script " || wiconlog ||
+        cmd :="xterm -e bin/scriptandpause script " || "output.txt 2>&1"
               " " || \cmd || " "
 $else
         console :="xterm -hold -e script -c \""
@@ -1530,15 +1543,20 @@ $else
         fdir := fdir
      else fdir := fdir|| "\\"
 
-     cmd := "wiconx "||cmd
+     cmd := cmd||" > output.txt 2>&1"
 $endif
 
      if system(cmd, L) then { # hope WICONLOG does trick?
+$ifdef _UNIX
         showanyerror(wiconlog, L, 1)
+$else
+        showanyerror("output.txt", L, 1)
+$endif
         }
      else {
         s := "system(" || icodename || " " || xargs ||
              ") failed.  Is the PATH setup to run this?"
+
         showanyerror(s, [], 0)
         }
      show_compile_message_to_collaboration(L)
@@ -1569,8 +1587,9 @@ $endif
         return
         }
 
-$ifdef _UNIX
      fname:= CurrentTabItem().label
+
+$ifdef _UNIX
      if \find(".java",fname) then {
         system("javac "||fname||" &> "||"output.txt"||" 2>&1",lst,1)
         wiconlog :="output.txt"
@@ -1584,7 +1603,6 @@ $ifdef _UNIX
                " > "||wiconlog||" 2>&1",lst,1)
         }
 $else
-     fname:= CurrentTabItem().label
      if \find(".java",fname) then {
         system("javac "||fname||" &> "||"output.txt"||" 2>&1",lst,1)
         wiconlog :="output.txt"
