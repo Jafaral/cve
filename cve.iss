@@ -4,7 +4,7 @@
 [Setup]
 AppId={{BCE9D30E-68DD-419C-8DC0-14B5FED9B8BE}
 AppName=Windows CVE
-AppVerName=Windows CVE Version 0.4
+AppVerName=Windows CVE Version 0.7
 AppPublisher=NMSU/UIDAHO  CVE Project
 AppPublisherURL=http://cve.sf.net/
 AppSupportURL=http://cve.sf.net/
@@ -12,7 +12,7 @@ AppUpdatesURL=http://cve.sf.net/
 DefaultDirName=C:\Program Files\CVE
 DefaultGroupName=CVE
 AllowNoIcons=yes
-OutputBaseFilename=cve-setup
+OutputBaseFilename=setup-cve
 Compression=lzma
 SolidCompression=yes
 ;;;AlwaysCreateUninstallIcon=yes
@@ -23,15 +23,13 @@ SolidCompression=yes
 Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "Additional icons:"; MinVersion: 4,4
 
 [Files]
-Source: "\cve\bin\*.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "\cve\bin\cve.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "\cve\bin\*.dll"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "\cve\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "\cve\bin\*.cmd"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "\cve\README"; DestDir: "{app}"; Flags: ignoreversion
 Source: "\cve\wicont.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "\cve\wiconx.exe"; DestDir: "{app}"; Flags: ignoreversion
-;Source: "\cve\bin\zlib1.dll"; DestDir: "{app}"; Flags: ignoreversion
-;Source: "\cve\bin\libjpeg.6.dll"; DestDir: "{app}"; Flags: ignoreversion
-;Source: "\cve\bin\libpng3.dll"; DestDir: "{app}"; Flags: ignoreversion
 
 Source: "\cve\dat\*.*"; DestDir: "{app}\dat"; Flags: ignoreversion
 Source: "\cve\dat\3dmodels\*.*"; DestDir: "{app}\dat\3dmodels"; Flags: ignoreversion
