@@ -17,6 +17,8 @@ global vmem, WcveBuilder
 procedure main( args )
    local  rc, plink, cwd, tex, w2, dw, dh, fin, modfilename
 
+   trap("SIGINT", sigint_handler)
+
    DAT := "dat" || PS || "nmsu"
    if WDAT := getenv("APPDATA") || PS || "CVE" then {
       if not stat(WDAT) then if not mkdir(WDAT) then
@@ -26,9 +28,10 @@ procedure main( args )
 	  if not mkdir(WDAT || PS || "users") then
 	  stop("Unable to write to APPDATA/CVE/users directory \n",
 	       image(WDAT),", sorry")
-   } else {
+      }
+   else {
       WDAT := "dat"
-   }
+      }
    CONFIG := "dat" || PS || "config.cve"
    if fin := datopen(CONFIG) then {
       DAT := "dat" || PS || (read(fin) ? (="model " & tab(0)))
@@ -77,13 +80,14 @@ procedure main( args )
 #   else write("didn't see where I was to chdir to; staying put in ", cwd)
 
    # open up a splash screen
-   if &window := open("CVE", "g", "canvas=hidden",
-		      "image=" || "dat" ||PS|| "images"||PS||"splash.gif") then {
+   if &window := open("CVE", "g", "image=" || "dat" ||PS|| "images" ||PS||
+		      "splash.gif", "canvas=hidden") then {
       dw := WAttrib("displaywidth")
       dh := WAttrib("displayheight")
       if w2 := open("CVE", "g", "size=100,100", "pos=0,0") then {
 	 WAttrib(w2, "width="||(dw-8), "height="||(dh-80))
          Zoom(&window,w2,0,0,WAttrib("width"),WAttrib("height"),0,0,dw-8,dh-80)
+	 Raise(w2)
 	 close(&window)
 	 &window := w2
 	 }
@@ -140,4 +144,8 @@ $endif
    SH.event_loop() 
    
    SH.close_cve(" closed from proc main" )
+end
+
+procedure sigint_handler(s)
+    stop("sorry, SIGINT(",image(s),"), please report to Dr. J")
 end
