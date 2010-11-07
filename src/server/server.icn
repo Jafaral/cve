@@ -63,7 +63,7 @@ class Server(listen_UDP_sock,
    #
    method open_UDP_listener()
       listen_UDP_sock := open(":"||fileHandler.xm_ports.getAvatarPort(),"nua")|
-      stop("Failed Opening UDP", sys_errstr(&errno))
+	  stop("Failed Opening UDP", sys_errstr(&errno))
       logHandler.logit("open_UDP_listener(): UDP Connection started on port "||
                fileHandler.xm_ports.getAvatarPort())
    end
@@ -118,10 +118,11 @@ class Server(listen_UDP_sock,
          fail
       }
 
-      # handle duplicate logins. since the new one is a
-      # valid login, logout the old session.  might want
-      # more subtlety here.
-      if x := getUser(user_id) then {
+      #
+      # Handle duplicate logins. Since the new one is a valid login, logout the
+      # old session.  Don't do this, however, to user "system".
+      #
+      if (user_id ~=== "system") & (x := getUser(user_id)) then {
          sendtoOne(user_id, "You are logging in on another machine!",
                    "inform", user_id)
          writes(Tuser_sock[x], Tsocket_drivers[Tuser_sock[x]].pending_output)
@@ -132,8 +133,6 @@ class Server(listen_UDP_sock,
                        user_id || " from IP " || getIP(driver.socket))
 
       if user_id == "system" then {
-         # Administrative users are ones who have logged in using the
-         # command line
          write(driver.socket, "Valid")
          addUser(driver, "system")
          driver.type := "admin"
@@ -453,13 +452,9 @@ class Server(listen_UDP_sock,
    #
    # Implementation for "agents" command. To be called by ExecuteCommand().
    #
-   method do_agents(username, sock, cmd, buffer)
-   local room, actor
-       write("this is a test of the do_agents command")
-       write("do_agents(", image(username),",",image(sock),",",
-	     image(cmd),",",image(buffer))
-       fail # remove this and comment-out case branch
-            # after the write() statements look good.
+   method do_agents(user, sock, cmd, rest)
+   local username := user.name, room, actor
+
        sendtoOne(username, "Listing all agents", "say", username)
        every room := !dynStHandler.srvSceneGraph.nodesTable do {
 	   every actor := !room.actors do {
@@ -468,6 +463,24 @@ class Server(listen_UDP_sock,
 	       }
 	   }
        }
+   end
+
+   #
+   # all command handlers get called with username, socket, the
+   # command (often ignored), and the rest
+   #
+   method do_move(user, sock, cmd, rest)
+   local TrecpUser_sock := table()
+      #
+      # save the temporary position in the user object in
+      # <Tsock_user> list and to the Scene Graph
+      #
+      dynStHandler.saveAvatarState(Cmds, sock, user, rest)
+      dynStHandler.getRecipientUsers(Cmds, user,
+                                     Tuser_sock, TrecpUser_sock,
+                                     "AvtMove", rest)
+      sendtoSelected(sock, TrecpUser_sock, rest, "move", 1)
+      return
    end
 
    #
@@ -520,17 +533,17 @@ class Server(listen_UDP_sock,
       local Tsock_user
 
       initial {
-	     #
-	     # Tcmds is a table mapping command names to [object,method] pairs.
-	     # For those commands handled by this table, the method will be called
-	     # as o.m(username, socket, cmd, argv)
-	     #
-	     Tcmds := table()
-	     Tcmds["agents"] := [self, self.__m.do_agents]
-	     }
+	 #
+	 # Tcmds is a table mapping command names to [object,method] pairs.
+	 # For those commands handled by this table, the method will be called
+	 # as o.m(username, socket, cmd, argv)
+	 #
+	 Tcmds := table()
+	 Tcmds["agents"] := [self, self.__m.do_agents]
+	 Tcmds["move"] := [self, self.__m.do_move]
+	 }
 
-      # A temporary table going from sock -> user objects. This is only
-      # necessary
+      # A temporary table going from sock -> user objects. This is only necessary
       # while CVESceneGraph/ServerCVESceneGraph expect this table -- it looks
       # like they really only want a list of the active users.
       Tsock_user  := table()
@@ -540,12 +553,12 @@ class Server(listen_UDP_sock,
       }
 
       every parsed := Cmds.newParseCommand(buffer) do {
-         # zzzbap every write("Parsed includes " || !parsed)
          UserCmd := parsed[1]
-
-    	 if o_m := \ (Tcmds[UserCmd]) then {
-   	        o_m[2](o_m[1], username, sock, UserCmd, buffer)
-         } # else
+	 
+	 if o_m := \ (Tcmds[UserCmd]) then {
+	    o_m[2](o_m[1], user, sock, UserCmd, parsed[2])
+	    }
+	 else
          case UserCmd of {
             "agents": {
                sendtoOne(username, "Listing all agents", "say", username)
@@ -576,12 +589,11 @@ class Server(listen_UDP_sock,
                # save the temporary position in the user object in
                # <Tsock_user> list and to the Scene Graph
                #
-               dynStHandler.saveAvatarState(Cmds,sock,user, parsed[2])
-               dynStHandler.getRecipientUsers(Cmds, Tsock_user[sock],
-                                              Tuser_sock, TrecpUser_sock,
-                                              "AvtMove",parsed[2])
-               sendtoSelected(sock, TrecpUser_sock, parsed[2], "move", 1)
-               #sendtoMany( sock, parsed[2], "move", 1)
+#               dynStHandler.saveAvatarState(Cmds,sock,user, parsed[2])
+#               dynStHandler.getRecipientUsers(Cmds, Tsock_user[sock],
+#                                              Tuser_sock, TrecpUser_sock,
+#                                              "AvtMove",parsed[2])
+#               sendtoSelected(sock, TrecpUser_sock, parsed[2], "move", 1)
                }
             "movedoor": {
                dynStHandler.saveDoorState(Cmds,parsed[2])
@@ -731,15 +743,15 @@ class Server(listen_UDP_sock,
                      write(f,"")
                      close(f)
                      }
-			      }
-			   else {
-				  msg ? {
-					 mpart_1 := tab(find(" "))
-					 move(1)
-					 userID_2 := tab(find(" "))
-					 move(1)
-					 mpart_2 := tab(0)
-				     }
+	          }
+	       else {
+		  msg ? {
+		     mpart_1 := tab(find(" "))
+		     move(1)
+		     userID_2 := tab(find(" "))
+		     move(1)
+		     mpart_2 := tab(0)
+		     }
                   if f := open(USER_GLOBALPATH||PS||userID||PS||"wall.log",
                      "a") then {
                      write(f, userID || " " || msg)
@@ -5449,11 +5461,11 @@ method Send_To_Delete_IDE_Entry(i,user,sock_from,logout_or_fileclosed,not_owner)
              client := Tsocket_drivers[sock_from].user.name
              sock_to := Tuser_sock[rec_obj]
              sendtoOne(sock_to, "Owner "||user||
-             " of the collaborative IDE file "||Tide[i].IDEFile||Str,
-             "say", sock_from)
+		       " of the collaborative IDE file "||Tide[i].IDEFile||Str,
+		       "say", sock_from)
              sendtoOne(sock_to, i, "CETLDeleteEntry", sock_from)
            }
-         k:=k+1
+         k +:= 1
        } #end while
        }
        else{
@@ -5462,8 +5474,8 @@ method Send_To_Delete_IDE_Entry(i,user,sock_from,logout_or_fileclosed,not_owner)
               client := Tsocket_drivers[sock_from].user.name
               sock_to := Tuser_sock[rec_obj]
               sendtoOne(sock_to, "User "||user||
-                 " of the collaborative IDE file "||Tide[i].IDEFile||
-                 Str,"say", sock_from)
+			" of the collaborative IDE file "||Tide[i].IDEFile||
+			Str,"say", sock_from)
               sendtoOne(sock_to, i||" "||user, "CETLDeleteEntry", sock_from)
               }
          }
@@ -7379,6 +7391,8 @@ $endif
       indxlst := []
       indxset := set()
 
+      if \user_to_go then {
+
       if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
          "pending_inv.log", "r") then{
          while l := read(f) do
@@ -7390,7 +7404,7 @@ $endif
          "pending_inv.log", "r") then{
          i := 1
          while l := read(f) do {
-            if (i % 4) == 2 then {
+            if (i % 4) = 2 then {
                if not find("IDE Session"| "IDE: Take Turn" |
                   "Forwad IDE Session", l) then {
                put(plst, llst[i-1])
@@ -7416,6 +7430,7 @@ $endif
 
       logHandler.logit("removeUser(): Deleted " ||
          (if \user_to_go then user_to_go.name else image(net)))
+      }
       net := &null
 
       Status()
@@ -7589,7 +7604,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.108 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.109 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
