@@ -11,6 +11,7 @@ $include "guih.icn"
 $include "keysyms.icn"
 #link "../src/ide/imgs"
 #link "../client/session"
+link datetime
 
 global sendto_grp_menu, invited_user, allusrlst, allgrplst, initpath,
        openedprofile, # opened profile user id
@@ -837,7 +838,7 @@ class ICIGroups (
    method wall_tabitem(objName, objType, postsTbl, number_of_posts)
       local y_val, space, lbl_space, p, owner_lbl, wall_lbl, date_lbl, 
          wall_etl, addPost_btn, pPriority_icn, pOwner, pPriority, postId, 
-         addReply_btn, delPost_btn, p_sizer
+         addReply_btn, delPost_btn, p_sizer, p_user, p_date
 
       num_of_posts := number_of_posts
 
@@ -885,6 +886,11 @@ class ICIGroups (
          pPriority_icn.set_img(editorimgs(map("newsfeed_"||pPriority)))
          wall_border.add(pPriority_icn)
 
+         postsTbl[p][1] ? {
+            p_user := tab(find("Date/Time: "))
+            move(11)
+            p_date := tab(0)
+            }
          owner_lbl := Label()
          owner_lbl.set_pos("5", (y_val+(h_val/3))||"%+"||space)
          owner_lbl.set_size("20%-5", (h_val/3)||"%")
@@ -898,7 +904,7 @@ class ICIGroups (
          date_lbl.set_size("20%-5", (h_val/3)||"%")
          date_lbl.set_attribs("bg=pale yellow")
          date_lbl.set_internal_alignment("l")
-         date_lbl.set_label(&date)
+         date_lbl.set_label(p_date)
          wall_border.add(date_lbl)
 
          wall_etl := SCETL()
@@ -1025,7 +1031,7 @@ class ICIGroups (
          date_lbl.set_size("20%-5", (h_val/3)||"%")
          date_lbl.set_attribs("bg=pale yellow")
          date_lbl.set_internal_alignment("l")
-         date_lbl.set_label(&date)
+         date_lbl.set_label(&dateline)
          wall_border.add(date_lbl)
 
          wall_etl := SCETL()
@@ -1085,7 +1091,6 @@ class ICIGroups (
    end
 
    method on_wall_etl(ev)
-
    end
 
    method on_addPost_btn(ev)
@@ -1135,8 +1140,8 @@ class ICIGroups (
       wall_etl.set_attribs("bg=white")
       wall_etl.connect(self, "on_wall_etl", GOT_FOCUS_EVENT)
       wall_etl.set_contents(post_contents)
-      wall_etl.has_focus := &null
-      wall_etl.clear_accepts_focus()
+      #wall_etl.has_focus := &null
+      #wall_etl.clear_accepts_focus()
       wall_etl.mouse_locked:=1
       wall_etl.invalidate
       wall_border.add(wall_etl)
@@ -1177,6 +1182,14 @@ class ICIGroups (
    #
    method on_addReply_btn(ev)
       dlg_type := "reply"
+
+      wti := view.uide.CurrentTabItem()
+      every i := 1 to *wti.children do {
+         b := wti.get_children()[-1] | fail
+write("b ---> ", image(b))
+         if \b.has_focus then
+            write("has focus b ---> ", image(b))
+         }
 
       replybtn_lbl := (ev.get_source()).label
       obj_post_dlg := obj_postDialog()
@@ -1879,13 +1892,6 @@ class obj_postDialog : Dialog(
             objType||" "||objName||" "||postName||" "||rcontents)
          post_etl.set_contents([""])
          
-#         wti := view.uide.CurrentTabItem()
-#         every i := 1 to *wti.children do {
-#             b := wti.get_children()[-1] | fail
-#             if \b.has_focus then
-#          }
-
-
          view.write_to_chat_win("Your reply is sent to the sever ...")
          }
       self.dispose()
