@@ -24,7 +24,8 @@ global idesession,ide, maxtime, projectCreated,
        selectedProjFileID, project_access_time, file_access_time,
        projActivitylst, memberActivitylst, sessionActivitylst, projMembersSet,
        active_projName, expertsList, myide_sessions,
-       myprojectslst, myblocklst, myfriendsslst, mypartnersslst
+       myprojectslst, myblocklst, myfriendsslst, mypartnersslst, 
+       emails_selected
 
 global sdprojfilesSet,     # Set to store opened software development file
        updatedsdfilelines, # Table to store the changed file lines
@@ -60,7 +61,7 @@ global sdprojfilesSet,     # Set to store opened software development file
        win2d, profile_win2d,
        is_standalone, is_localhost
 
-class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, menu_1, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, floormap, notifications_icn, notifications_menu_icn, emails_icn, emails_menu_icn, notification_item_lbl, menu_19, menu_button_3, chat_border, subwin2d, chart_border, subwin_x_2d, subwin_y_2d, subwin_w_2d, subwin_h_2d, fps_label, latency_label)
+class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, menu_1, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, floormap, notifications_icn, notifications_menu_icn, emails_icn, emails_menu_icn, notification_item_lbl, menu_19, menu_button_3, chat_border, subwin2d, chart_border, subwin_x_2d, subwin_y_2d, subwin_w_2d, subwin_h_2d, fps_label, latency_label, emails_item_lbl)
 
    method eye(i:0)
        world.cam.eye(i)
@@ -194,7 +195,8 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method init_dialog()
       local dw, dh, ww, wh, xpos, ypos, 
       idesession_lbl, users_lbl, groups_lbl, projects_lbl, newsfeed_lbl,
-      fin, no_reset, r, friends_lbl, onlineUsers_lbl, offlineUsers_lbl
+      fin, no_reset, r, friends_lbl, onlineUsers_lbl, offlineUsers_lbl,
+      npcs_lbl
 
       view_3d := VCSC_tab.children[1]
       view_3d.set_label(MODEL_NAME)
@@ -270,6 +272,8 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       r := users_tree.get_root_node()
       friends_lbl:=Node("label=Friends("||0||")")
       r.add(friends_lbl)
+      npcs_lbl:=Node("label=NPCs("||0||")")
+      r.add(npcs_lbl)
       onlineUsers_lbl:=Node("label=Online("||0||")")
       r.add(onlineUsers_lbl)
       offlineUsers_lbl:=Node("label=Offline("||0||")")
@@ -816,7 +820,7 @@ write_to_chat_win(post_line)
          edit_box_attribute:=ftab.get_which_one().get_children()[1].attribs
       	 attrib:=edit_box_attribute[1]
          file_name:=VCSC_tab.get_which_one().label
-         if find("light yellow",attrib) then{
+         if find("light yellow",attrib) then {
             #exit only if it is collaborative file
             while (found=1)&(counter <= idesession.Table_Index) do{
                if \idesession.Tidesession[counter] then {
@@ -1334,7 +1338,8 @@ write_to_chat_win(post_line)
          activity_tab_teardown()
 	 resize_3DView()
 	 }
-      else if find("Profile", (VCSC_tab.get_which_one()).label) then {
+      else if find("Profile"|"Group:"|"Project:", 
+           (VCSC_tab.get_which_one()).label) then {
 	 winflag := 1
          if \ici_profile.profile_subwin2d then {
             #ici_profile.profile_subwin2d.set_pos("34%", "64%")
@@ -1826,6 +1831,39 @@ $endif
       snode := users_tree.object_get_cursor().get_label()
       snode_depth := (users_tree.object_get_cursor()).depth
       selected_node := "user"
+
+      if snode_depth = 2 then {
+      if find("Friends", snode) |
+         find("Online", snode) |
+         find("Offline", snode) then {
+         }
+      else {
+         snode ? {
+            selected_user := tab(find(" "))
+            move(1)
+            loc := tab(0)
+            }
+
+         if \selected_user then {
+            if ev.get_param() = -4 then {
+               session.Write("\\memberProjectsList "||selected_user||" "||
+               view.user_me)
+               }
+            if ev.get_param() = -6 then {
+               session.Write("\\memberProjectsList "||selected_user||" "||
+               view.user_me)
+               if ((VCSC_tab.get_which_one()).label) == MODEL_NAME then {
+                  resize_3DView()
+                  VCSC_tab.set_which_one(view_map)
+                  }
+
+               if \snode then
+                  ici_groups.users_popup_menu()
+               }
+            }
+         }
+         }
+
       if snode_depth = 3 then {
       if \snode then {
          snode ? {
@@ -1968,8 +2006,11 @@ $endif
    end
    
    method all_users()
-      local usrid, users_lbl, ustat, avat, uloc, r, friends_lbl, 
-         onlineUsers_lbl, offlineUsers_lbl, users_total := 0,
+      local usrid, users_lbl, ustat, avat, uloc, r, friends_lbl, npcs_lbl,
+         me_lbl, onlineUsers_lbl, offlineUsers_lbl, users_total := 0, 
+         npcs_total := 0,
+         online_npcs_total := 0,
+         onlinefriends_total := 0,
          onlineusers_total := 0, 
          offlineusers_total := 0,
          friends_total := 0
@@ -1989,19 +2030,51 @@ $endif
          }
 
       if \world.all_registered_users then 
-          friends_total := *world.all_registered_users
+          friends_total := *world.all_registered_users - 1
+      if \world.all_npc_users then 
+          npcs_total := *world.all_npc_users
       if \onlineusers_set then onlineusers_total := *onlineusers_set      
       if \offlineusers_set then offlineusers_total := *offlineusers_set      
       
-      users_total := friends_total + onlineusers_total + offlineusers_total
-
+      users_total := friends_total + onlineusers_total + 
+          offlineusers_total + npcs_total + 1
+   
       users_lbl := Node("label=Users("||users_total||")")
       users_tree.set_root_node(users_lbl)
       r := users_tree.get_root_node()
-  
+
+      every usrid := key(world.all_registered_users) do {
+         if \(avat := world.get_avatar(usrid)) then {
+            ustat := avat.get_activity_status()
+            if usrid ~== user_me then
+               onlinefriends_total +:= 1
+            }
+         else
+            ustat := "Offline"
+         uloc := world.all_friends_location [usrid]
+         if usrid === user_me then
+            add_user_node(usrid||" ["||uloc||"]", ustat, "me")
+         }
+
+      every usrid := key(world.all_npc_users) do {
+         if \(avat := world.get_avatar(usrid)) then {
+            ustat := avat.get_activity_status()
+            online_npcs_total +:= 1
+            }
+         else
+            ustat := "Offline"
+         }
+
       if friends_total > 0 then {
-         friends_lbl := Node("label=Friends("||friends_total||")")
+         friends_lbl := Node("label=Friends("||onlinefriends_total||"/"||
+            friends_total||")")
          r.add(friends_lbl)
+         }
+
+      if npcs_total > 0 then {
+         npcs_lbl := Node("label=NPCs("||online_npcs_total||"/"||
+                          npcs_total||")")
+         r.add(npcs_lbl)
          }
 
       if onlineusers_total > 0 then {
@@ -2013,7 +2086,8 @@ $endif
          offlineUsers_lbl := Node("label=Offline("||offlineusers_total||")")
          r.add(offlineUsers_lbl)
          }
-
+  
+      # add users' nodes (others)
       every usrid := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(usrid)) then
             ustat := avat.get_activity_status()
@@ -2022,7 +2096,9 @@ $endif
          uloc := world.all_friends_location [usrid]
          if usrid ~== world.userId then
             if showonline_checked = 1 & ustat == "Offline" then next
-         add_user_node(usrid||" ["||uloc||"]", ustat, "friend")
+
+         if usrid ~== user_me then
+            add_user_node(usrid||" ["||uloc||"]", ustat, "friend")
          }
 
       every usrid := key(world.all_other_users) do {
@@ -2031,13 +2107,22 @@ $endif
          else
             ustat := "Offline"
          uloc := world.all_others_location [usrid]
-         #if usrid ~== world.userId then
-         #    if showonline_checked = 1 & ustat == "Offline" then next
+
          add_user_node(usrid||" ["||uloc||"]", ustat, "others")
          }
 
-      users_tree.tree_structure_changed()
+      every usrid := key(world.all_npc_users) do {
+         if \(avat := world.get_avatar(usrid)) then
+            ustat := avat.get_activity_status()
+         else
+            ustat := "Offline"
+         uloc := world.all_npc_location[usrid]
+
+         add_user_node(usrid||" ["||uloc||"]", ustat, "npcs")
+         }
+
       users_tree.expand()
+      users_tree.tree_structure_changed()
    end
 
    method add_user_node(userid, ustat, relation)
@@ -2045,9 +2130,29 @@ $endif
 
       r2 := users_tree.get_root_node()
 
-      if relation == "friend" then
+      if relation == "me" then {
+         node := Node("label="||userid)
+         #userid ? {
+         #   usrid := tab(find(" "))
+         #   move(1)
+         #   usrloc := tab(0)
+         #   }
+         if \ustat == "Online" then
+            node.set_bmps([editorimgs("me"),
+                           editorimgs("me"),
+                           editorimgs("me")])
+         else
+            node.set_bmps([editorimgs(map(ustat)),
+                           editorimgs(map(ustat)),
+                           editorimgs(map(ustat))])
+          
+         r2.add(node)
+         }
+      else if relation == "friend" then
          r := Search_Tree("Friends", r2)
-      else {
+      else if relation == "npcs" then
+         r := Search_Tree("NPCs", r2)
+      else if relation == "others" then {
          if \ustat == ("Busy" | "Away" | "Online") then
             r := Search_Tree("Online", r2)
          else if \ustat == "Offline" then
@@ -2085,13 +2190,14 @@ $endif
             move(1)
             usrloc := tab(0)
             }
-         if usrid == user_me &
-            \ustat == "Online" then
-            node.set_bmps([editorimgs("me"),
-                           editorimgs("me"),
-                           editorimgs("me")])
-
-         r.add(node)
+#         if usrid == user_me &
+#            \ustat == "Online" then
+#            node.set_bmps([editorimgs("me"),
+#                           editorimgs("me"),
+#                           editorimgs("me")])
+#
+         if usrid ~== user_me then
+            r.add(node)
          }
       users_tree.expand()
    end
@@ -2128,8 +2234,13 @@ $endif
         selected_node := "group"
         selected_group := groups_tree.object_get_cursor().get_label()
         if \ selected_group then
-           if ev.get_param() = -6 then 
+           if ev.get_param() = -6 then {
+              if ((VCSC_tab.get_which_one()).label) == MODEL_NAME then {
+                 resize_3DView()
+                 VCSC_tab.set_which_one(view_map)
+                 }
               ici_groups.groups_popup_menu()
+              }
         }
   end
 
@@ -2144,6 +2255,11 @@ $endif
         selectedProjFileID := 1
         if ev.get_param() = -6 then {
            session.Write("\\myProjectsList "||view.user_me)
+
+           if ((VCSC_tab.get_which_one()).label) == MODEL_NAME then {
+              resize_3DView()
+              VCSC_tab.set_which_one(view_map)
+              }
            projectdlg.project_popup_menu()
            }
         else {
@@ -2182,14 +2298,15 @@ $endif
         }
   end
 
-  method on_browse_pendings(ev)
+  method on_inbox(ev)
      local menu_lbl, btn_lbl, str1, str2
-
+     
      menu_lbl := (view.notifications_menu_icn).label
      btn_lbl := (ev.get_source()).label
-     if (btn_lbl === "Browse ...") then
-        if (menu_lbl > 0) then
-           ici_pendings.show_modal()
+     if (btn_lbl === "Inbox ...") then {
+        emails_selected := 1
+        ici_pendings.show_modal()
+        }
   end
 
   method on_pendings_btn(ev)
@@ -2631,10 +2748,6 @@ $endif
     notifications_menu_icn := Menu()
     notifications_menu_icn.set_label("0")
     notifications_icn.set_menu(notifications_menu_icn)
-    notification_item_lbl := TextMenuItem()
-    notification_item_lbl.set_label("Browse ...")
-    notification_item_lbl.connect(self, "on_browse_pendings", ACTION_EVENT)
-    notifications_menu_icn.add(notification_item_lbl)
     self.add(notifications_icn)
 
     # Add the emails icon
@@ -2646,6 +2759,11 @@ $endif
     emails_menu_icn := Menu()
     emails_menu_icn.set_label("0")
     emails_icn.set_menu(emails_menu_icn)
+    emails_item_lbl := TextMenuItem()
+    emails_item_lbl.set_label("Inbox ...")
+    emails_item_lbl.connect(self, "on_inbox", ACTION_EVENT)
+    emails_menu_icn.add(emails_item_lbl)
+
     self.add(emails_icn)
 
     projActivityTab_Setup()

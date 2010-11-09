@@ -1973,20 +1973,25 @@ class AvatarInventory(
    )
 
    method add_new_pinv(pinv)
-      local k, p, notifications := 0, emails := 0,
+      local k, p, notifications := 0, emails := 0, old_emails := 0,
          notification_item_lbl, email_item_lbl
 
       pending_inv_table[pinv.pid] := pinv
       k := pinv.pid
       every p := key(pending_inv_table) do {
-         if pending_inv_table[p].psubject === ("Message(Email)" | "Group Message") then
+         if pending_inv_table[p].psubject === ("Message(Email)(New)"|
+            "Group Message(New)") then
             emails +:= 1
+         else if pending_inv_table[p].psubject === ("Message(Email)(Old)"|
+            "Group Message(Old)") then
+            old_emails +:= 1
          else notifications +:= 1
          }
 
       #view.pendings_btn.set_label("Pendings("||*pending_inv_table||")")
 
-      if pending_inv_table[k].psubject === ("Message(Email)" | "Group Message") then {
+      if pending_inv_table[k].psubject === ("Message(Email)(New)" | 
+         "Group Message(New)") then {
          view.emails_menu_icn.set_label(""||emails)
          email_item_lbl := TextMenuItem()
          email_item_lbl.set_label("You got a "||pending_inv_table[k].psubject||
@@ -2003,21 +2008,24 @@ class AvatarInventory(
          world.nsh_dialog.display()
          }
       else {
-         # update the pending label counter to reflect the new added pinv
-         view.notifications_menu_icn.set_label(""||notifications)
-         notification_item_lbl := TextMenuItem()
-         notification_item_lbl.set_label("You got a "||pending_inv_table[k].psubject||
-            " from "||pending_inv_table[k].uname||" ["||k||"]")
-         notification_item_lbl.connect(self, "on_notifications_icon", ACTION_EVENT)
-         world.nsh_dialog.notifications_menu_icn.add(notification_item_lbl)
-         if notifications > 0 then
-            world.nsh_dialog.notifications_icn.set_attribs("bg=red",
-               "fg=white", "font=serif, bold, 12")
-         else
-            world.nsh_dialog.notifications_icn.set_attribs("bg=gray",
-               "fg=white", "font=serif, bold, 12")
-         world.nsh_dialog.resize()
-         world.nsh_dialog.display()
+         if pending_inv_table[k].psubject ~== ("Message(Email)(Old)") &
+            pending_inv_table[k].psubject ~== ("Group Message(old)") then {
+            # update the pending label counter to reflect the new added pinv
+            view.notifications_menu_icn.set_label(""||notifications)
+            notification_item_lbl := TextMenuItem()
+            notification_item_lbl.set_label("You got a "||pending_inv_table[k].psubject||
+               " from "||pending_inv_table[k].uname||" ["||k||"]")
+            notification_item_lbl.connect(self, "on_notifications_icon", ACTION_EVENT)
+            world.nsh_dialog.notifications_menu_icn.add(notification_item_lbl)
+            if notifications > 0 then
+               world.nsh_dialog.notifications_icn.set_attribs("bg=red",
+                  "fg=white", "font=serif, bold, 12")
+            else
+               world.nsh_dialog.notifications_icn.set_attribs("bg=gray",
+                  "fg=white", "font=serif, bold, 12")
+            world.nsh_dialog.resize()
+            world.nsh_dialog.display()
+            }
          }
 
       world.nsh_dialog.write_to_chat_win(
