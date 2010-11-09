@@ -10,7 +10,7 @@ import gui
 $include "guih.icn"
 
 global pendings_tbl, gui_pendings_tbl, myargs, p_args, msg_txt, showEmaildlg, 
-   myaction, n_myaction
+   myaction, n_myaction, gui_emails_tbl
 global p_id, p_name, p_subject, p_date, p_status,  # variables passed 
    p_comment, n_actionsList, btn_lbl               # from the notification
                                                    # dialog
@@ -31,6 +31,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
       recordinfo_lbl.set_wrap_mode(25)
       pendings_tbl := []
       gui_pendings_tbl := []
+      gui_emails_tbl := []
 
       every pinv := !(world.user_inventory.pending_inv_table) do {
          pinv2:=copy(pinv)
@@ -51,10 +52,19 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
             pinv2.pstatus := avat.get_activity_status()
             }
          gui_pinv.pstatus := pinv2.pstatus
-         put(gui_pendings_tbl, gui_pinv)
+         if gui_pinv.psubject === ("Group Message(New)" | 
+            "Message(Email)(New)"|"Group Message(Old)" | 
+            "Message(Email)(Old)") then {
+            put(gui_emails_tbl, gui_pinv)
+            }
+         else put(gui_pendings_tbl, gui_pinv)
          }
 
-      pending_activity_tbl.set_contents(gui_pendings_tbl)
+      if /emails_selected then
+         if *gui_pendings_tbl > 0 then
+            pending_activity_tbl.set_contents(gui_pendings_tbl)
+         else view.write_to_chat_win("Your inbox is empty (0 emails)...")
+      else pending_activity_tbl.set_contents(gui_emails_tbl)
       activity_pid.set_column_width(0)
 
       showEmaildlg := ReadEmail()
@@ -66,8 +76,10 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    end
 
    method on_actions_lst(ev)
+      local indx
       if \actionsList then
          myaction := \actionsList[actions_lst.get_selection()]
+      on_actions(myaction, indx)
    end
 
    method on_actions(myaction, indx)
@@ -284,8 +296,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   fwrddlg.show_modal()
                   }
                }
-
-            if (pendings_tbl[index][3] == "Group Message") then {
+            if (pendings_tbl[index][3] == "Group Message(New)") then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~Group("))
                   move(7)
@@ -293,7 +304,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   }
                showEmail(myargs, pendings_tbl[index][2], 1, "forward", sigName, "sig")
                }
-            if (pendings_tbl[index][3] == "Message(Email)") then {
+            if (pendings_tbl[index][3] == "Message(Email)(New)") then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~User("))
                   move(6)
@@ -306,7 +317,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                #showEmaildlg.forwardto_btn.set_is_unshaded()
             }
          "Reply" : {
-            if (pendings_tbl[index][3] == "Group Message") then {
+            if (pendings_tbl[index][3] == "Group Message(New)") then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~Group("))
                   move(7)
@@ -314,7 +325,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   }
                showEmail(myargs, pendings_tbl[index][2], 1, "reply", sigName, "sig")
                }
-            if (pendings_tbl[index][3] == "Message(Email)") then {
+            if (pendings_tbl[index][3] == "Message(Email)(New)") then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~User("))
                   move(6)
@@ -327,12 +338,8 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                #showEmaildlg.replyto_btn.set_is_unshaded()
  
             }
-         "Chat" : {
-            }
-         "Email" : {
-            }
          "Open" : {
-            if (pendings_tbl[index][3] == "Group Message") then {
+            if (pendings_tbl[index][3] == ("Group Message(New)"|"Group Message(Old)")) then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~Group("))
                   move(7)
@@ -340,7 +347,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   }
                showEmail(myargs, pendings_tbl[index][2], 0, "open", sigName, "sig")
                }
-            if (pendings_tbl[index][3] == "Message(Email)") then {
+            if (pendings_tbl[index][3] == ("Message(Email)(New)"|"Message(Email)(Old)")) then {
                pendings_tbl[index][6] ? {
                   str := tab(find("~User("))
                   move(6)
@@ -349,18 +356,14 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                showEmail(myargs, pendings_tbl[index][2], 0, "open", usrName, "user")
                }
             }
-         "Priorities" : {
-            }
-         default : {
-            }
          }
 
       if \index then {
          # delete a pending invitation record
          session.Write("\\DELPending "||pendings_tbl[index][1] ||", "||
             pendings_tbl[index][2]||", "||view.user_me) 
-         delete(world.user_inventory.pending_inv_table, pendings_tbl[index][1])
-         delete(pendings_tbl, index)
+         #delete(world.user_inventory.pending_inv_table, pendings_tbl[index][1])
+         #delete(pendings_tbl, index)
          }
       pending_activity_tbl.set_contents(pendings_tbl)
       #view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
@@ -371,6 +374,7 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
 
    method showEmail(args, user, flag, action, objName, objType)
       local sav, dt, grpName
+
       ##showEmaildlg.sendto_usrs_lst.set_selection_list([user])
       msg_txt := []
       if flag = 1 then {
@@ -416,7 +420,8 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
             "Join Project") then
             actionsList := ["Accept", "Ignore"]
          else if \pendings_tbl[index][3] == 
-            ("Group Message" | "Message(Email)") then
+            ("Group Message(New)" | "Message(Email)(New)"|
+             "Group Message(Old)" | "Message(Email)(Old)") then
             actionsList := ["Open", "Forward", "Reply"]
 
          actions_lst.set_selection_list(actionsList)
@@ -527,20 +532,12 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
       recordinfo_lbl.set_size("152", "90%-60")
       recordinfo_lbl.set_contents([""])
       self.add(recordinfo_lbl)
-      ok_btn := TextButton()
-      ok_btn.set_pos("75%-5", "90%")
-      ok_btn.set_size("10%", "10%")
-      ok_btn.connect(self, "on_ok_btn", ACTION_EVENT)
-      ok_btn.clear_toggles()
-      ok_btn.set_label("OK")
-      ok_btn.set_internal_alignment("c")
-      self.add(ok_btn)
       cancel_btn := TextButton()
-      cancel_btn.set_pos("85%+5", "90%")
+      cancel_btn.set_pos("369", "188")
       cancel_btn.set_size("10%", "10%")
       cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
       cancel_btn.clear_toggles()
-      cancel_btn.set_label("Cancel")
+      cancel_btn.set_label("Close")
       cancel_btn.set_internal_alignment("c")
       self.add(cancel_btn)
       self.connect(self, "on_close_btn", CLOSE_BUTTON_EVENT)
@@ -561,7 +558,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
    end
 
    method init_dialog()
-      if \p_subject == ("Group Message" | "Message(Email)") then
+      if \p_subject == ("Group Message(New)" | "Message(Email)(New)") then
          n_recordinfo_lbl.set_contents([p_comment|| "You got message from "||
             p_name||"."])
       else n_recordinfo_lbl.set_contents([p_comment|| ". Do you accept?"])
@@ -606,7 +603,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
       else if \p_subject == ("Group Invitation" | "Project Invitation" | 
          "Friendship Request" | "Join Group" | "Join Project") then
          n_actionsList := ["Accept", "Ignore"]
-      else if \p_subject == ("Group Message" | "Message(Email)") then
+      else if \p_subject == ("Group Message(New)" | "Message(Email)(New)") then
          n_actionsList := ["Open", "Forward", "Reply"]
    end
 
@@ -838,7 +835,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   }
                }
 
-            if (p_subject == "Group Message") then {
+            if (p_subject == "Group Message(New)") then {
                p_comment ? {
                   str := tab(find("~Group("))
                   move(7)
@@ -846,7 +843,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   }
                ici_notifications.showEmail(p_name, 1, "forward", sigName, "sig")
                }
-            if (p_subject == "Message(Email)") then {
+            if (p_subject == "Message(Email)(New)") then {
                p_comment ? {
                   str := tab(find("~User("))
                   move(6)
@@ -856,7 +853,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                }
             }
          "Reply" : {
-            if (p_subject == "Group Message") then {
+            if (p_subject == "Group Message(New)") then {
                p_comment ? {
                   str := tab(find("~Group("))
                   move(7)
@@ -864,7 +861,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   }
                ici_notifications.showEmail(p_name, 1, "reply", sigName, "sig")
                }
-            if (p_subject == "Message(Email)") then {
+            if (p_subject == "Message(Email)(New)") then {
                p_comment ? {
                   str := tab(find("~User("))
                   move(6)
@@ -874,7 +871,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                }
             }
          "Open" : {
-            if (p_subject == "Group Message") then {
+            if (p_subject == "Group Message(New)") then {
                p_comment ? {
                   str := tab(find("~Group("))
                   move(7)
@@ -882,7 +879,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                   }
                ici_notifications.showEmail(p_name, 0, "open", sigName, "sig")
                }
-            if (p_subject == "Message(Email)") then {
+            if (p_subject == "Message(Email)(New)") then {
                p_comment ? {
                   str := tab(find("~User("))
                   move(6)
@@ -891,19 +888,15 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                ici_notifications.showEmail(p_name, 0, "open", usrName, "user")
                }
             }
-         default : {
-            }
          }
 
       # delete a pending invitation record
       session.Write("\\DELPending "||p_id ||", "||
          p_name||", "||view.user_me) 
       delete(world.user_inventory.pending_inv_table, p_id)
-      #delete(pendings_tbl, index)
-      #view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
 
-      if p_subject == "Group Message" | 
-         p_subject == "Message(Email)" then {
+      if p_subject == "Group Message(New)" | 
+         p_subject == "Message(Email)(New)" then {
          every m := ! (view.emails_menu_icn.children) do {
             if m.label==btn_lbl then {
                view.emails_menu_icn.remove(m)
@@ -911,7 +904,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
                }
             }
          view.emails_menu_icn.set_label(""||
-            (*view.emails_menu_icn.children))
+            (*view.emails_menu_icn.children - 1))
          view.emails_menu_icn.resize()
          view.emails_menu_icn.display()
          }
@@ -923,7 +916,7 @@ class NotificationsDlg : Dialog(n_action_lbl, n_actions_lst, n_cancel_btn, n_ok_
             }
          }
          view.notifications_menu_icn.set_label(""||
-            (*view.notifications_menu_icn.children - 1))
+            (*view.notifications_menu_icn.children))
          view.notifications_menu_icn.resize()
          view.notifications_menu_icn.display()
          }
@@ -1027,73 +1020,63 @@ end
 #heckBoxGroupSet|2|Parent Canvas|1|Boxes|list|0|Gen Indent|integer|3|Ge
 #n Main|integer|1|Gen Component Setup|integer|1|Gen Init Dialog|integer
 #|1|Gen Initially|integer|1|Dialog Struct|class|CDialog|4|Min Width|nul
-#l|Min Height|null|Ticker Rate|null|Attribs|list|3|string|bg=light gray
-#|string|fg=very dark blue|string|font=serif, 13|Name|string|PendingsDl
-#g|Width|integer|475|Height|integer|208|Items|list|6|class|CanvasTable|
-#28|Parent Canvas|1|Name|string|pending_activity_tbl|Class Name|string|
-#Table|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|nu
-#ll|W Default|null|H Default|null|X Spec|string|1|Y Spec|string|1|W Spe
-#c|string|100%-155|H Spec|string|100%-2|X Align|string|l|Y Align|string
-#|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|lis
-#t|1|string|bg=white|Tooltip|null|Accel|null|Event Handlers|list|1|list
-#|2|string|SELECTION_CHANGED_EVENT|string|on_pending_activity_tbl|Class
-# Variable|integer|1|Parent Component|1|Select One|integer|1|Select Man
-#y|null|Columns|list|5|class|CanvasTableColumn|6|Name|string|activity_p
-#id|Class Variable|integer|1|Label|string|PID|Column Width|integer|0|In
-#ternal Alignment|string|l|Auto width flag|null|class|CanvasTableColumn
-#|6|Name|string|usr_name|Class Variable|integer|1|Label|string|Name|Col
-#umn Width|integer|50|Internal Alignment|string|l|Auto width flag|null|
-#class|CanvasTableColumn|6|Name|string|activity_subject|Class Variable|
-#integer|1|Label|string|Subject|Column Width|integer|130|Internal Align
-#ment|string|l|Auto width flag|null|class|CanvasTableColumn|6|Name|stri
-#ng|activity_age|Class Variable|integer|1|Label|string|Age|Column Width
-#|integer|70|Internal Alignment|string|l|Auto width flag|null|class|Can
-#vasTableColumn|6|Name|string|usr_status|Class Variable|integer|1|Label
-#|string|Status|Column Width|integer|60|Internal Alignment|string|l|Aut
-#o width flag|null|class|CanvasLabel|27|Parent Canvas|1|Name|string|act
-#ion_lbl|Class Name|string|Label|Import Name|string|gui|X Fix|null|Y Fi
-#x|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|stri
-#ng|100%-147|Y Spec|string|1|W Spec|string|147|H Spec|string|25|X Align
-#|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw
-# Border|integer|1|Attribs|list|0|Tooltip|null|Accel|null|Event Handler
-#s|list|0|Class Variable|integer|1|Parent Component|1|Label|string|Acti
-#on|Internal Align|string|c|class|CanvasList|28|Parent Canvas|1|Name|st
-#ring|actions_lst|Class Name|string|List|Import Name|string|gui|X Fix|n
-#ull|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X S
-#pec|string|100%-147|Y Spec|string|27|W Spec|string|147|H Spec|string|2
-#5|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|
+#l|Min Height|null|Ticker Rate|null|Attribs|list|4|string|bg=light gray
+#|string|fg=very dark blue|string|font=serif, 13|string|label=Pending I
+#nvitations|Name|string|PendingsDlg|Width|integer|475|Height|integer|20
+#8|Items|list|5|class|CanvasTable|28|Parent Canvas|1|Name|string|pendin
+#g_activity_tbl|Class Name|string|Table|Import Name|string|gui|X Fix|nu
+#ll|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Sp
+#ec|string|1|Y Spec|string|1|W Spec|string|100%-155|H Spec|string|100%-
+#2|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|
 #null|Draw Border|null|Attribs|list|1|string|bg=white|Tooltip|null|Acce
 #l|null|Event Handlers|list|1|list|2|string|SELECTION_CHANGED_EVENT|str
-#ing|on_actions_lst|Class Variable|integer|1|Parent Component|1|Constan
-#t Label|null|Selection|integer|1|Selection List|list|6|string|Accept|s
-#tring|Ignore|string|Forward|string|Chat|string|Email|string|Priorities
-#|class|CanvasEditableTextList|26|Parent Canvas|1|Name|string|recordinf
-#o_lbl|Class Name|string|EditableTextList|Import Name|string|gui|X Fix|
-#null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X 
-#Spec|string|100%-152|Y Spec|string|54|W Spec|string|152|H Spec|string|
-#90%-60|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subc
-#lass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Even
-#t Handlers|list|0|Class Variable|integer|1|Parent Component|1|Contents
-#|list|1|string||class|CanvasTextButton|36|Parent Canvas|1|Name|string|
-#ok_btn|Class Name|string|TextButton|Import Name|string|gui|X Fix|null|
-#Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|
-#string|75%-5|Y Spec|string|90%|W Spec|string|10%|H Spec|string|10%|X A
-#lign|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|integ
-#er|1|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Event Han
-#dlers|list|1|list|2|string|ACTION_EVENT|string|on_ok_btn|Class Variabl
-#e|integer|1|Parent Component|1|Label|string|OK|No Keyboard|null|Img Up
-#|null|Img Down|null|Img Width|null|Img Height|null|Is Checked Flag|nul
-#l|Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button Group|
-#null|Internal Align|string|c|class|CanvasTextButton|36|Parent Canvas|1
-#|Name|string|cancel_btn|Class Name|string|TextButton|Import Name|strin
-#g|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Def
-#ault|null|X Spec|string|85%+5|Y Spec|string|90%|W Spec|string|10%|H Sp
-#ec|string|10%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Butt
-#on Subclass|integer|1|Draw Border|null|Attribs|list|0|Tooltip|null|Acc
-#el|null|Event Handlers|list|1|list|2|string|ACTION_EVENT|string|on_can
-#cel_btn|Class Variable|integer|1|Parent Component|1|Label|string|Cance
-#l|No Keyboard|null|Img Up|null|Img Down|null|Img Width|null|Img Height
-#|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent CheckBoxGroup|
-#null|Parent Button Group|null|Internal Align|string|c|Initial Focus|nu
-#ll|Event Handlers|list|1|list|2|string|CLOSE_BUTTON_EVENT|string|on_cl
-#ose_btn|
+#ing|on_pending_activity_tbl|Class Variable|integer|1|Parent Component|
+#1|Select One|integer|1|Select Many|null|Columns|list|5|class|CanvasTab
+#leColumn|6|Name|string|activity_pid|Class Variable|integer|1|Label|str
+#ing|PID|Column Width|integer|0|Internal Alignment|string|l|Auto width 
+#flag|null|class|CanvasTableColumn|6|Name|string|usr_name|Class Variabl
+#e|integer|1|Label|string|Name|Column Width|integer|50|Internal Alignme
+#nt|string|l|Auto width flag|null|class|CanvasTableColumn|6|Name|string
+#|activity_subject|Class Variable|integer|1|Label|string|Subject|Column
+# Width|integer|130|Internal Alignment|string|l|Auto width flag|null|cl
+#ass|CanvasTableColumn|6|Name|string|activity_age|Class Variable|intege
+#r|1|Label|string|Age|Column Width|integer|70|Internal Alignment|string
+#|l|Auto width flag|null|class|CanvasTableColumn|6|Name|string|usr_stat
+#us|Class Variable|integer|1|Label|string|Status|Column Width|integer|6
+#0|Internal Alignment|string|l|Auto width flag|null|class|CanvasLabel|2
+#7|Parent Canvas|1|Name|string|action_lbl|Class Name|string|Label|Impor
+#t Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Defaul
+#t|null|H Default|null|X Spec|string|100%-147|Y Spec|string|1|W Spec|st
+#ring|147|H Spec|string|25|X Align|string|l|Y Align|string|t|Is shaded|
+#null|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|0|Tool
+#tip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1|Par
+#ent Component|1|Label|string|Action|Internal Align|string|c|class|Canv
+#asList|28|Parent Canvas|1|Name|string|actions_lst|Class Name|string|Li
+#st|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
+#W Default|null|H Default|null|X Spec|string|100%-147|Y Spec|string|27|
+#W Spec|string|147|H Spec|string|25|X Align|string|l|Y Align|string|t|I
+#s shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|1|
+#string|bg=white|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|s
+#tring|SELECTION_CHANGED_EVENT|string|on_actions_lst|Class Variable|int
+#eger|1|Parent Component|1|Constant Label|null|Selection|integer|1|Sele
+#ction List|list|6|string|Accept|string|Ignore|string|Forward|string|Ch
+#at|string|Email|string|Priorities|class|CanvasEditableTextList|26|Pare
+#nt Canvas|1|Name|string|recordinfo_lbl|Class Name|string|EditableTextL
+#ist|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null
+#|W Default|null|H Default|null|X Spec|string|100%-152|Y Spec|string|54
+#|W Spec|string|152|H Spec|string|90%-60|X Align|string|l|Y Align|strin
+#g|t|Is shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|li
+#st|0|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|inte
+#ger|1|Parent Component|1|Contents|list|1|string||class|CanvasTextButto
+#n|36|Parent Canvas|1|Name|string|cancel_btn|Class Name|string|TextButt
+#on|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|
+#W Default|null|H Default|null|X Spec|string|369|Y Spec|string|188|W Sp
+#ec|string|10%|H Spec|string|10%|X Align|string|l|Y Align|string|t|Is s
+#haded|null|Is Button Subclass|integer|1|Draw Border|null|Attribs|list|
+#0|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACTION_E
+#VENT|string|on_cancel_btn|Class Variable|integer|1|Parent Component|1|
+#Label|string|Close|No Keyboard|null|Img Up|null|Img Down|null|Img Widt
+#h|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Pare
+#nt CheckBoxGroup|null|Parent Button Group|null|Internal Align|string|c
+#|Initial Focus|null|Event Handlers|list|1|list|2|string|CLOSE_BUTTON_E
+#VENT|string|on_close_btn|
