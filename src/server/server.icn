@@ -771,6 +771,98 @@ class Server(listen_UDP_sock,
                      }
                   }
 	           }
+            "addWallPost" : {
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  objType := tab(find(" "))
+                  move(1)
+                  objName := tab(find(" "))
+                  move(1)
+                  addPostId := tab(find(" "))
+                  move(1)
+                  ppriority := tab(find(" "))
+                  move(1)
+                  pcontents := tab(0)
+                  }
+               if objType === "Group" then
+                  datpath := GROUP_GLOBALPATH
+               else
+                  datpath := PROJECT_GLOBALPATH
+
+               if f := open(datpath||PS||objName||PS||"Wall"||PS||
+                  userID||"~"||ppriority||"["||addPostId||"].log", "w")  then {
+                  write(f, "User: ", userID, "     Date/Time: ", &dateline)
+                  write(f, "============================================="||
+                        "==============")
+                  pcontents ? {
+                     while not (pos(0)) do {
+                        line := tab(find("$$"))
+                        move(2)
+                        write(f, line)
+                        }
+                     }
+                  close(f)
+                  }
+               }
+            "delWallPost"   : {
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  objType := tab(find(" "))
+                  move(1)
+                  objName := tab(find(" "))
+                  move(1)
+                  postName := tab(0)
+                  }
+               if objType === "Group" then
+                  datpath := GROUP_GLOBALPATH
+               else
+                  datpath := PROJECT_GLOBALPATH
+               system("rm "||datpath||PS||objName||PS||
+                  "Wall"||PS||postName)
+               }
+            "replyWallPost" : {
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  objType := tab(find(" "))
+                  move(1)
+                  objName := tab(find(" "))
+                  move(1)
+                  postName := tab(find(" "))
+                  move(1)
+                  rcontents := tab(0)
+                  }
+
+               if objType === "Group" then
+                  datpath := GROUP_GLOBALPATH
+               else
+                  datpath := PROJECT_GLOBALPATH
+
+               if f := open(datpath||PS||objName||PS||"Wall"||PS||
+                  postName, "a") then {
+                  write(f,  " ")
+                  write(f, "Replied : "||userID||
+                        " Date/Time: ",&dateline)
+                  write(f, "================================================"||
+                        "==============")
+                  rcontents ? {
+                     while not (pos(0)) do {
+                        line := tab(find("$$"))
+                        move(2)
+                        write(f, "          "||line)
+                        }
+                     }
+                  close(f)
+                  }
+               }
             "addFeed" :{
                buffer ? {
                   command := tab(find(" "))
@@ -1094,7 +1186,7 @@ class Server(listen_UDP_sock,
 
                mkdir(GROUP_GLOBALPATH||PS||sigName)
                mkdir(GROUP_GLOBALPATH||PS||sigName||PS||"msgs")
-
+               mkdir(GROUP_GLOBALPATH||PS||sigName||PS||"Wall")
 
                setOwner(sigName, sigOwner, "sig")
                setPermission(sigName, permission, "sig")
@@ -1160,6 +1252,21 @@ class Server(listen_UDP_sock,
                   }
                else
                   sendtoOne(userID, "You cannot delete this group.",
+                     "tell", userID)
+               }
+            "groupWall"        : {
+               params := Cmds.SplitArgs(buffer)
+               objName := params[2]
+               userID := params[3]
+               objType := params[4]
+               if \isOwner(userID, objName, objType) |
+                  \isMember(objName, userID, objType) then {
+                  wall_str := objName||" "||objType||" "||
+                     getWallInfo(objName, objType)
+                  sendtoOne(userID, wall_str, "groupWall", userID)
+                  }
+               else
+                  sendtoOne(userID, "You cannot access this wall.",
                      "tell", userID)
                }
             "groupJoin"        : { #join a group
@@ -1668,6 +1775,7 @@ class Server(listen_UDP_sock,
                permission := params[6]
 
                mkdir(PROJECT_GLOBALPATH||PS||projName)
+               mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"Wall")
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"files")
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"buffer_files")
                mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"members_activity")
@@ -3591,7 +3699,7 @@ class Server(listen_UDP_sock,
    method all_users(userID)
       local allfriends_str := "", f, u, new_user,
          friend_loc_tbl := table(), others_loc_tbl := table(),
-         others_str := ""
+         others_str := "", npc_str := ""
 
       if f := open(USER_GLOBALPATH||PS||userID||PS||"friends.log", "r") then {
          while u := read(f) do {
@@ -3609,20 +3717,24 @@ class Server(listen_UDP_sock,
       every u := key(friend_loc_tbl) do
          allfriends_str ||:=  u||":"||friend_loc_tbl[u]||","
 
-      every u :=!open(USER_GLOBALPATH) do{
+      every u :=!open(USER_GLOBALPATH) do {
          if u == ("." | ".." | "CVS" |"cvs"| "system") then next
          if u ~== userID &
             /isFriend(userID, u) then {
             new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
             new_user.updateAvatarTable()
             others_loc_tbl[u] := new_user.TAvatarRoom[u]
-            others_str ||:=  u||":"||others_loc_tbl[u]||","
+            if u == ("vertex" | "tux" | "dog" | "tausha" | "sid") then {
+            #if new_user.user_type == "npc" then
+               npc_str ||:=  u||":"||others_loc_tbl[u]||","
+               }
+            else 
+               others_str ||:=  u||":"||others_loc_tbl[u]||","
             }
          }
-
       if allfriends_str ~== "" |
          others_str ~== "" then
-         return allfriends_str||"~~"||others_str
+         return allfriends_str||"~~"||npc_str||"~~"||others_str
    end
 
    method on_projfileOpen(projName, fileName, userID)
@@ -4111,6 +4223,80 @@ class Server(listen_UDP_sock,
          }
       sendtoOne(sock_from, "A group/project request has been sent to "||
          objOwner||".", "tell", sock_from)
+   end
+
+   method getWallInfo(objName, objType)
+      local wall_str := "", number_of_posts := 0,
+         postName, log1, u, datPath, mdate,
+         mdateLst := [], # modified dates list
+         sorted_mdateLst := [], # sorted list
+         sorted_mdateTbl := table(), # sorted table
+         mdate_Lst := [], # list of the most recent modified posts (4 posts)
+         mdate_Set := set # set of the most recent modified posts (4 posts)
+
+      if objType === "sig" then
+         datPath := GROUP_GLOBALPATH
+      else datPath := PROJECT_GLOBALPATH
+      every postName :=("."~==(".."~==("CVS"~==("cvs"~==(
+         !open(datPath||PS||objName||PS||"Wall")))))) do {
+         if log1 := open(datPath||PS||objName||PS||
+            "Wall"||PS||postName, "r") then {
+            mdate := (stat(log1)).mtime # modified date
+            put(mdateLst, mdate)
+            }
+         }
+     
+      sorted_mdateLst := sortf(mdateLst) #sorted list
+      mdate_Lst := sorted_mdateLst[-4|-3|-2|-1:0]
+      mdate_Set := set(mdate_Lst)
+
+      if objType === "sig" then {
+         every postName :=("."~==(".."~==("CVS"~==("cvs"~==(
+            !open(datPath||PS||objName||PS||"Wall")))))) do {
+
+            if log1 := open(datPath||PS||objName||PS||
+               "Wall"||PS||postName, "r") then {
+               mdate := (stat(log1)).mtime
+               close(log1)
+               }
+            if member(mdate_Set, mdate) then {
+               wall_str ||:= postName ||"<<<"
+               number_of_posts +:= 1
+               if log1 := open(datPath||PS||objName||PS||
+                  "Wall"||PS||postName, "r") then {
+                  while u := read(log1) do {
+                     if u ~== "" then
+                        wall_str ||:= u ||"@@@"
+                     }
+                  close(log1)
+                  }
+#               trim(wall_str, "@@@", 0)
+               wall_str ||:= ">>>"
+               }
+            }
+         }
+      else if objType === "project" then {
+         every postName :=("."~==(".."~==("CVS"~==("cvs"~==(
+            !open(datPath||PS||objName||PS||"Wall")))))) do {
+            mdate := (stat(postName)).mtime
+            if member(mdate_Set, mdate) then { 
+               wall_str ||:= postName ||"<<<"
+               number_of_posts +:= 1
+               if log1 := open(datPath||PS||objName||PS||
+                  "Wall"||PS||postName, "r") then {
+                  while u := read(log1) do {
+                     if u ~== "" then
+                        wall_str ||:= u ||"@@@"
+                     }
+                  close(log1)
+                  }
+               wall_str ||:= ">>>"
+               }
+            }
+         }
+
+      wall_str := number_of_posts ||"~"||wall_str
+      return wall_str
    end
 
    method isMember(objName, userID, objType)
@@ -4789,8 +4975,8 @@ $endif
                   sock_to := Tuser_sock[rec_obj]
 
                pinv := pending_invitation(SetUID(client[1]),
-                  client, "Group Message", 1 , ClockToSec(&clock), "("||&date||" : "||
-                  &clock||")~"||"Group("||sigName||")~from:"||u)
+                  client, "Group Message(New)", 1 , ClockToSec(&clock), "("||
+                  &date||" : "||&clock||")~"||"Group("||sigName||")~from:"||u)
                new_pending_invitation(sock_from, pinv, sock_to)
 
                add_notification_record("Group/Message", sender, recipient)
@@ -4804,7 +4990,7 @@ $endif
             client := Tsocket_drivers[sock_from].user.name
 
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Group Message", 1 , ClockToSec(&clock), "("||&date||
+               client, "Group Message(New)", 1 , ClockToSec(&clock), "("||&date||
                " : "||&clock||")~"||"Group("||sigName||")")
             new_pending_invitation(sock_from, pinv, sock_to)
 
@@ -4825,7 +5011,7 @@ $endif
             client := Tsocket_drivers[sock_from].user.name
 
             pinv := pending_invitation(SetUID(client[1]),
-               client, "Message(Email)", 1 , ClockToSec(&clock), "("||&date||
+               client, "Message(Email)(New)", 1 , ClockToSec(&clock), "("||&date||
                " : "||&clock||")~"||"User("||recipient||")")
             new_pending_invitation(sock_from, pinv, sock_to)
 
@@ -4846,7 +5032,7 @@ $endif
 
          client := Tsocket_drivers[sock_from].user.name
          pinv := pending_invitation(SetUID(client[1]),
-            client, "Message(Email)", 1 , ClockToSec(&clock), "("||&date||
+            client, "Message(Email)(New)", 1 , ClockToSec(&clock), "("||&date||
             " : "||&clock||")~"||"User("||recipient||")")
          new_pending_invitation(sock_from, pinv, sock_to)
 
@@ -4893,7 +5079,7 @@ $endif
       sname := Tsocket_drivers[sock_from].user.name #pending_from
 
       if /Tsocket_drivers[sock_to] then {
-         if pinv.psubject == "Group Message" then {
+         if pinv.psubject == "Group Message(New)" then {
             pinv.pcomment ? {
                str := tab(find("Group("))
                move(6)
@@ -4904,7 +5090,7 @@ $endif
             #get the members list
 
             }
-         else if pinv.psubject == "Message(Email)" then {
+         else if pinv.psubject == "Message(Email)(New)" then {
             pinv.pcomment ? {
                str := tab(find("User("))
                move(5)
@@ -5016,7 +5202,7 @@ $endif
          sock_to := Tuser_sock[rec_obj]
 
          pinv := pending_invitation(SetUID(client[1]), client,
-                 "Forwad IDE Session", 1 , ClockToSec(&clock), "Forward To:"||
+                 "Forward IDE Session", 1 , ClockToSec(&clock), "Forward To:"||
                  fwdto_usr)
          new_pending_invitation(sock_from, pinv, sock_to)
 
@@ -5029,7 +5215,8 @@ $endif
       local recipient, rec_obj, sock_to,
          p_pid, p_uname, new_user, pinv,
          fout, l, indx, pendings_lst := [], i,
-         command, p_sender, p_recepient, f
+         command, p_sender, p_recepient, f,
+         is_msg := &null, part1, part2
 
       buffer ? {
          command := tab(find(" ")) # skip the command
@@ -5043,13 +5230,24 @@ $endif
 
       new_user := Tsocket_drivers[sock_from].user
 
-      delete(new_user.pending_inv_table, p_pid)
 
       if f := open(USER_GLOBALPATH||PS||p_recepient||PS||
          "pending_inv.log", "r") then{
          i := 1
          while l := read(f) do {
-            if find(p_pid, l) then indx := i
+            if find(p_pid, l) then {
+               indx := i
+               if find("Message(Email)(New)"|
+                  "Group Message(New)", l) then {
+                  isMsg := 1
+                  l ? {
+                     part1 := tab(find("(New)"))
+                     move(5)
+                     part2 := tab(0)
+                     }
+                  l := part1||"(Old)"||part2
+                  }
+               }
             put(pendings_lst, l)
             i +:= 1
             }
@@ -5058,18 +5256,42 @@ $endif
       else
          write("can't create pending_inv.log")
 
-      i := 1
-      if f := open(USER_GLOBALPATH||PS||p_recepient||PS||
-         "pending_inv.log", "w") then{
-         every l := !pendings_lst do {
-            if i ~== ((indx-1) | (indx) |
-               (indx+1) | (indx+2)) then
-               write(f, l)
-            i +:= 1
-            }
-         close(f)
+      every write("pendings_lst ---> ", image(!pendings_lst))
+
+      if /isMsg then
+         delete(new_user.pending_inv_table, p_pid)
+      else  {
+         rec := new_user.pending_inv_table[p_pid]
+         if find("Message(Email)(New)", rec.psubject) then
+            rec.psubject := "Message(Email)(Old)"
+         else if find("Group Message(New)", rec.psubject) then
+            rec.psubject := "Message(Email)(Old)"
          }
-      new_user.save_pending_inv()
+      i := 1
+      if /isMsg then {
+         if f := open(USER_GLOBALPATH||PS||p_recepient||PS||
+            "pending_inv.log", "w") then{
+            every l := !pendings_lst do {
+               if i ~== (indx-1) &
+                  i ~== (indx) &
+                  i ~== (indx+1) & 
+                  i ~== (indx+2) then {
+                  write(f, l)
+                  }
+               i +:= 1
+               }
+            close(f)
+            }
+         #new_user.save_pending_inv()
+         }
+      else {
+         if f := open(USER_GLOBALPATH||PS||p_recepient||PS||
+            "pending_inv.log", "w") then{
+            every write(f, !pendings_lst)
+            close(f)
+            }
+         #new_user.save_pending_inv()
+         }
    end
 
    method SetUID(ch)
@@ -7316,7 +7538,7 @@ $endif
    #
    method removeUser( net, noconfirmflag)
       local user_to_go, this_group, message, i, position,
-         llst, plst, indxlst, indxset, f, l, k
+         llst, f, l, k, indx := &null
 
       local Tsock_user  := table()
       # A temporary table going from sock -> user objects
@@ -7386,51 +7608,45 @@ $endif
 
       close( net )
 
-      llst := []
-      plst := []
-      indxlst := []
-      indxset := set()
-
-      if \user_to_go then {
-
-      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
-         "pending_inv.log", "r") then{
-         while l := read(f) do
-            put(llst, l)
-         close(f)
-         }
+      llst := [] #list to store all the pendings
 
       if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
          "pending_inv.log", "r") then{
          i := 1
          while l := read(f) do {
-            if (i % 4) = 2 then {
-               if not find("IDE Session"| "IDE: Take Turn" |
-                  "Forwad IDE Session", l) then {
-               put(plst, llst[i-1])
-               put(plst, llst[i])
-               put(plst, llst[i+1])
-               put(plst, llst[i+2])
-
-                  put(indxlst, i)
-                  }
-               }
+            put(llst, l)
+            
+            if find("IDE Session", l) |
+               find("IDE: Take Turn", l) |
+               find("Forward IDE Session", l) then indx := i
             i +:= 1
             }
          close(f)
          }
-      else write("can't create pending_inv.log")
 
+      
       if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
          "pending_inv.log", "w") then{
-         every k := 1 to *plst do
-            write(f, plst[k])
+         if /indx then
+            every write(f, !llst)
+         else {
+            i := 1
+            every l := !llst do {
+               if i ~== (indx-1) &
+                  i ~== (indx) &
+                  i ~== (indx+1) & 
+                  i ~== (indx+2) then {
+                  write(f, l)
+                  }
+               i +:= 1
+               }
+            }
          close(f)
          }
 
+
       logHandler.logit("removeUser(): Deleted " ||
          (if \user_to_go then user_to_go.name else image(net)))
-      }
       net := &null
 
       Status()
@@ -7604,7 +7820,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.109 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.110 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
