@@ -14,7 +14,8 @@ link "../common/groups"
 record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
 
 global openedprojfileTable,  #stores the opened files associated with their projects
-       msgfrom, fwdrply_action, avatloc, latency, latency_timestamp
+       msgfrom, fwdrply_action, avatloc, latency, latency_timestamp, postsTbl
+
 class N3Dispatcher : Dispatcher(ptys, subwins, subwins_2d, nets, connections,
 				whiteboards, xdelta, ydelta, lookdelta)
    method add_subwin(sw)
@@ -228,7 +229,8 @@ method do_netline(buffer)
       hr, times_logged, margs, pName, info_lst,
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
-      friends_str, others_str
+      friends_str, others_str, number_of_posts, wall_contents, postName, 
+      postContents, postsLst, npc_str
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -743,6 +745,43 @@ $endif
      "groupRemove"    : {
 	ici_groups.delete_node_from_group_tree(parsed[2], "", 1)
 	}
+     "groupWall"      : {
+	parsed[2] ? {
+	   objName := tab(find(" "))
+	   move(1)
+	   objType := tab(find(" "))
+	   move(1)
+	   number_of_posts := tab(find("~"))
+	   move(1)
+	   wall_contents := tab(0)
+	   }
+        postsTbl := table()
+        wall_contents ? {
+           while not (pos(0)) do {
+              postName := tab(find("<<<")) | &null
+              if /postName then break
+              move(3)
+              postContents := tab(find(">>>"))
+              move(3)
+              postsLst := []
+              if \postContents then
+              if *postContents > 3 then {
+                 postContents ? {
+                    while not(pos(0)) do {
+                       l := tab(find("@@@")) | &null
+                       if /l then break
+                       move(3)
+                       put(postsLst, l)
+                       }
+                    }
+                  postsTbl[postName] := postsLst
+                 }
+              }
+           }
+        if \number_of_posts then
+           ici_groups.wall_tabitem(objName, objType, 
+              postsTbl, number_of_posts)
+        }
      "groupJoin"      : {
 	parsed[2] ? {
 	   flag := integer(tab(find(" ")))
@@ -1297,7 +1336,7 @@ $endif
         world.user_inventory.add_new_pinv(pinv)
 $ifdef chech_later
 	if find("IDE Session" | "IDE: Take Turn" |
-	        "Forwad IDE Session" , pinv.psubject) then {
+	        "Forward IDE Session" , pinv.psubject) then {
 	   if \member(onlineusers_set, pinv.uname) then
 	      world.user_inventory.add_new_pinv(pinv)
 	   }
@@ -1396,6 +1435,8 @@ $endif
         parsed[2] ? {
            friends_str := tab(find("~~"))
            move(2)
+           npc_str := tab(find("~~"))
+           move(2)
            others_str := tab(0)
            }
         if \friends_str then
@@ -1408,6 +1449,19 @@ $endif
                  }
               insert(world.all_registered_users, u, u)
               insert(world.all_friends_location, u, loc)
+              move(1)
+              }
+           }
+        if \npc_str then
+        npc_str ? {
+           while (l:= tab(find(","))) do{
+              l ? {
+                 u := tab(find(":"))
+                 move(1)
+                 loc := tab(0)
+                 }
+              insert(world.all_npc_users, u, u)
+              insert(world.all_npc_location, u, loc)
               move(1)
               }
            }
