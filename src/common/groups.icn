@@ -23,7 +23,10 @@ global sendto_grp_menu, invited_user, allusrlst, allgrplst, initpath,
        allprojlst,
        member_proj_set,   # set to store the selected member projects' names
        projectdlg, grpSet,
-       myprojectslst, myblocklst, myfriendsslst, mypartnersslst
+       myprojectslst, myblocklst, myfriendsslst, mypartnersslst,
+       num_of_posts, h_val, wall_border, wall_tab_item, dlg_type,
+       post_contents, reply_contents, obj_post_dlg, mypPriority, 
+       my_space, replybtn_lbl, postsTbl, number_of_posts, addPostId
 
 $ifdef _UNIX
    $define PS  "/"
@@ -33,7 +36,7 @@ $endif
 
 class ICIGroups (
    add_grp_menu, invite_usr_menu, del_grp_menu, del_usr_menu, p_menu,
-   add_group, add_user, delete_group, add_friend,
+   add_group, add_user, delete_group, add_friend, grp_wall_menu,
    delete_user, sep_1, sep_2, groups_lbl,
    xpos, ypos,
    set_profile_permission_menu, permissions_type, tree_pop, view_profile_menu,
@@ -70,43 +73,96 @@ class ICIGroups (
       selected_node := world.nsh_dialog.users_tree.object_get_cursor().get_label()
       selected_node := trim(selected_node, " ", 0)
       selected_node_depth := (world.nsh_dialog.users_tree.object_get_cursor()).depth
+
+      uNode :=  world.nsh_dialog.users_tree.object_get_cursor()
+      nodeParent := (uNode.get_parent_node()).get_label()
+
+     if selected_node_depth = 2 then {
+         if /find("Friends"|"Online"|"Offline"|"NPCs", selected_node) then {
+            selected_node ? {
+               usr := tab(find(" "))
+               move(1)
+               loc := tab(0)
+               }
+            }
+         selected_node := usr
+         change_status := Menu()
+         change_status.set_label("Change Status")
+
+         if \(avat := world.get_avatar(selected_node)) then
+           ustat := avat.get_activity_status()
+
+         status_lst := ["Away", "Busy", "Offline", "Online"]
+         every s := !status_lst do {
+            if s ~== ustat then {
+               sType := TextMenuItem()
+               sType.set_label(trim(s, " ", 0))
+               sType.connect(self, "on_change_user_status", ACTION_EVENT)
+               change_status.add(sType)
+               }
+            }
+         p_menu.add(change_status)
+
+         send_email := TextMenuItem()
+         send_email.set_label("Email")
+         send_email.connect(self, "on_send_email", ACTION_EVENT)
+         p_menu.add(send_email)
+
+         user_view := Menu()
+         user_view.set_label("View")
+         view_profile := TextMenuItem()
+         view_profile.set_label("Profile")
+         view_profile.connect(self, "on_view_profile", ACTION_EVENT)
+         user_view.add(view_profile)
+
+         view_activity_summary := TextMenuItem()
+         view_activity_summary.set_label("Activity Summary")
+         view_activity_summary.connect(self, "on_view_activity", ACTION_EVENT)
+         user_view.add(view_activity_summary)
+
+         view_active_quests := TextMenuItem()
+         view_active_quests.set_label("Active Quests")
+         view_active_quests.connect(self, "on_view_active_quests", ACTION_EVENT)
+         user_view.add(view_active_quests)
+
+         view_completed_quests := TextMenuItem()
+         view_completed_quests.set_label("Completed Quests")
+         view_completed_quests.connect(self, "on_view_completed_quests", ACTION_EVENT)
+         user_view.add(view_completed_quests)
+
+         p_menu.add(user_view)
+
+         set_profile_permission_menu := Menu()
+         set_profile_permission_menu.set_label("Set Profile Permission")
+
+         every p := !permissionsLst do {
+            permissions_type := TextMenuItem()
+            permissions_type.set_label(p)
+            permissions_type.connect(self, "on_set_profile_permission", ACTION_EVENT)
+            set_profile_permission_menu.add(permissions_type)
+            }
+         p_menu.add(set_profile_permission_menu)
+
+         world.nsh_dialog.add(tree_pop)
+         tree_pop.init()
+         tree_pop.resize()
+         tree_pop.popup()
+         }
       if selected_node_depth == 3 then {
          selected_node ? {
             usr := tab(find(" "))
             move(1)
             loc := tab(0)
             }
-         }
-      selected_node := usr
-      uNode :=  world.nsh_dialog.users_tree.object_get_cursor()
-      nodeParent := (uNode.get_parent_node()).get_label()
-      if selected_node_depth == 3 then {
+         selected_node := usr
+
          if find("Online"|"Offline", nodeParent) then {
-            if selected_node ~== world.nsh_dialog.user_me then {
-               add_friend := TextMenuItem()
-               add_friend.set_label("Add as Friend")
-               add_friend.connect(self, "on_friend_add", ACTION_EVENT)
-               p_menu.add(add_friend)
-               }
-            }
-         if selected_node === world.nsh_dialog.user_me then {
-            change_status := Menu()
-            change_status.set_label("Change Status")
+            add_friend := TextMenuItem()
+            add_friend.set_label("Add as Friend")
+            add_friend.connect(self, "on_friend_add", ACTION_EVENT)
+            p_menu.add(add_friend)
 
-            if \(avat := world.get_avatar(selected_node)) then
-               ustat := avat.get_activity_status()
 
-            status_lst := ["Away", "Busy", "Offline", "Online"]
-            every s := !status_lst do {
-               if s ~== ustat then {
-                  sType := TextMenuItem()
-                  sType.set_label(trim(s, " ", 0))
-                  sType.connect(self, "on_change_user_status", ACTION_EVENT)
-                  change_status.add(sType)
-                  }
-               }
-            p_menu.add(change_status)
-            }
          invite_to_group := Menu()
          invite_to_group.set_label("Invite User to Group")
          grps_tree_root := world.nsh_dialog.groups_tree.get_root_node()
@@ -150,19 +206,18 @@ class ICIGroups (
             }
          p_menu.add(invite_to_project)
 
-         if selected_node ~== world.nsh_dialog.user_me then
-            if not member(myblocklst, selected_node) then {
-               block_user := TextMenuItem()
-               block_user.set_label("Block")
-               block_user.connect(self, "on_block_user", ACTION_EVENT)
-               p_menu.add(block_user)
-               }
-            else {
-               unblock_user := TextMenuItem()
-               unblock_user.set_label("Unblock")
-               unblock_user.connect(self, "on_unblock_user", ACTION_EVENT)
-               p_menu.add(unblock_user)
-               }
+         if not member(myblocklst, selected_node) then {
+            block_user := TextMenuItem()
+            block_user.set_label("Block")
+            block_user.connect(self, "on_block_user", ACTION_EVENT)
+            p_menu.add(block_user)
+            }
+         else {
+            unblock_user := TextMenuItem()
+            unblock_user.set_label("Unblock")
+            unblock_user.connect(self, "on_unblock_user", ACTION_EVENT)
+            p_menu.add(unblock_user)
+            }
 
          send_email := TextMenuItem()
          send_email.set_label("Email")
@@ -192,31 +247,11 @@ class ICIGroups (
          user_view.add(view_completed_quests)
 
          p_menu.add(user_view)
-
-         set_profile_permission_menu := Menu()
-         set_profile_permission_menu.set_label("Set Profile Permission")
-
-         every p := !permissionsLst do {
-            permissions_type := TextMenuItem()
-            permissions_type.set_label(p)
-            permissions_type.connect(self, "on_set_profile_permission", ACTION_EVENT)
-            set_profile_permission_menu.add(permissions_type)
-            }
-         p_menu.add(set_profile_permission_menu)
-
-         if selected_node === world.nsh_dialog.user_me then {
-            invite_to_group.set_is_shaded()
-            invite_to_project.set_is_shaded()
-            }
-         if selected_node ~== world.nsh_dialog.user_me then {
-            #user_view.set_is_shaded()
-            set_profile_permission_menu.set_is_shaded()
-            }
-
          world.nsh_dialog.add(tree_pop)
          tree_pop.init()
          tree_pop.resize()
          tree_pop.popup()
+         }
          }
    end
    #
@@ -240,7 +275,7 @@ class ICIGroups (
       selected_node := trim(selected_node, " ", 0)
       selected_node_depth := (world.nsh_dialog.groups_tree.object_get_cursor()).depth
 
-   if selected_node_depth == 3 then {
+   if selected_node_depth = 3 then {
       if selected_node ~== world.nsh_dialog.user_me then {
          add_friend := TextMenuItem()
          add_friend.set_label("Add as Friend")
@@ -256,13 +291,13 @@ class ICIGroups (
       view_profile_menu.connect(self, "on_view_group_member_profile", ACTION_EVENT)
       p_menu.add(view_profile_menu)
       }
-   if selected_node_depth == 1 then {
+   if selected_node_depth = 1 then {
       add_grp_menu := TextMenuItem()
       add_grp_menu.set_label("Add Group")
       add_grp_menu.connect(self, "on_add_group", ACTION_EVENT)
       p_menu.add(add_grp_menu)
       }
-   if selected_node_depth == 2 then {
+   if selected_node_depth = 2 then {
       del_grp_menu := TextMenuItem()
       del_grp_menu.set_label("Remove Group")
       del_grp_menu.connect(self, "on_remove_group", ACTION_EVENT)
@@ -281,7 +316,6 @@ class ICIGroups (
 
       inv_node := (\world.nsh_dialog.groups_tree.object_get_selections()[1])
       every userID := !myfriendsslst do {
-      #every userID := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(userID)) then {
             ustat := avat.get_activity_status()
 
@@ -315,7 +349,12 @@ class ICIGroups (
          set_grp_permission_menu.add(permissions_type)
          }
       p_menu.add(set_grp_permission_menu)
+      grp_wall_menu := TextMenuItem()
+      grp_wall_menu.set_label("Wall ...")
+      grp_wall_menu.connect(self, "on_wall", ACTION_EVENT)
+      p_menu.add(grp_wall_menu)
       }
+      
       world.nsh_dialog.add(tree_pop)
       tree_pop.init()
       tree_pop.resize()
@@ -780,6 +819,414 @@ class ICIGroups (
          world.nsh_dialog.groups_tree.tree_structure_changed()
          }
    end
+
+   method on_wall(ev)
+      local sigNode, sigName
+
+      sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
+      if \sigNode then {
+         sigName := sigNode.get_label()
+         session.Write("\\groupWall "|| sigName||" "||
+            world.nsh_dialog.user_me||" sig")
+         world.nsh_dialog.groups_tree.tree_structure_changed()
+         }
+   end
+   #
+   # Wall Tab Item
+   #
+   method wall_tabitem(objName, objType, postsTbl, number_of_posts)
+      local y_val, space, lbl_space, p, owner_lbl, wall_lbl, date_lbl, 
+         wall_etl, addPost_btn, pPriority_icn, pOwner, pPriority, postId, 
+         addReply_btn, delPost_btn, p_sizer
+
+      num_of_posts := number_of_posts
+
+      wall_tab_item := TabItem()
+
+      if objType == "sig" then
+         wall_tab_item.set_label("Group:"||objName)
+      else wall_tab_item.set_label("Project:"||objName)
+
+      wall_border := Border()
+      wall_border.set_pos("2", "2")
+      wall_border.set_size("100%-4", "90%-4")
+      wall_border.set_internal_alignment("l")
+      wall_border.set_attribs("font=serif, 12")
+      wall_lbl := Label()
+      wall_lbl.set_pos("35%", "5")
+      wall_lbl.set_size("30%", "5%")
+      wall_lbl.set_attribs("bg=pale yellow")
+      wall_lbl.set_internal_alignment("c")
+      if objType == "sig" then
+         wall_lbl.set_label("Group's "||objName||" Wall")
+      else wall_lbl.set_label("Project's "||objName||" Wall")
+      wall_border.add(wall_lbl)
+      wall_tab_item.add(wall_border)
+
+      h_val := 100 /(number_of_posts + 2)
+      y_val := 5
+      my_space := space := 10
+      lbl_space := (h_val-10) /2
+
+      every p := key(postsTbl) do {
+         p ? {
+            pOwner := tab(find("~"))
+            move(1)
+            pPriority := tab(find("["))
+            move(1)
+            postId := tab(find("]"))
+            }
+         pPriority_icn := IconButton()
+         pPriority_icn.set_pos(5, y_val||"%+"||space)
+         pPriority_icn.set_size("3%", (h_val/3)||"%")
+         pPriority_icn.set_draw_border()
+         pPriority_icn.set_attribs("resize=on")
+         pPriority_icn.clear_toggles()
+         pPriority_icn.set_img(editorimgs(map("newsfeed_"||pPriority)))
+         wall_border.add(pPriority_icn)
+
+         owner_lbl := Label()
+         owner_lbl.set_pos("5", (y_val+(h_val/3))||"%+"||space)
+         owner_lbl.set_size("20%-5", (h_val/3)||"%")
+         owner_lbl.set_attribs("bg=pale yellow")
+         owner_lbl.set_internal_alignment("l")
+         owner_lbl.set_label("Posted By: "||pOwner)
+         wall_border.add(owner_lbl)
+
+         date_lbl := Label()
+         date_lbl.set_pos("5", (y_val+((h_val/3)*2))||"%+"||space)
+         date_lbl.set_size("20%-5", (h_val/3)||"%")
+         date_lbl.set_attribs("bg=pale yellow")
+         date_lbl.set_internal_alignment("l")
+         date_lbl.set_label(&date)
+         wall_border.add(date_lbl)
+
+         wall_etl := SCETL()
+         wall_etl.set_pos("20%", y_val||"%+"||space)
+         wall_etl.set_size("65%-5", h_val||"%")
+         wall_etl.set_draw_border()
+         wall_etl.set_attribs("bg=white")
+         wall_etl.connect(self, "on_wall_etl", GOT_FOCUS_EVENT)
+         wall_etl.set_contents(postsTbl[p])
+         #wall_etl.has_focus := &null
+         #wall_etl.clear_accepts_focus()
+         wall_etl.mouse_locked:=1
+         wall_etl.invalidate
+         wall_border.add(wall_etl)
+
+         p_sizer := Sizer()
+         p_sizer.set_pos("2", (y_val+h_val)||"%+"||space)
+         p_sizer.set_size("100%-4", "2%")
+         p_sizer.set_attribs("bg=red")
+         p_sizer.set_is_horizontal()
+         wall_border.add(p_sizer)
+
+         addReply_btn := TextButton()
+         addReply_btn.set_pos("85%", y_val||"%+"||space)
+         addReply_btn.connect(self, "on_addReply_btn", ACTION_EVENT)
+         addReply_btn.clear_toggles()
+         addReply_btn.set_label("Reply["||postId||"]")
+         addReply_btn.set_attribs("font=serif, 10")
+         addReply_btn.set_internal_alignment("c")
+         wall_border.add(addReply_btn)
+
+         delPost_btn := TextButton()
+         delPost_btn.set_pos("85%", (y_val+(h_val/2))||"%+"||space)
+         delPost_btn.connect(self, "on_delPost_btn", ACTION_EVENT)
+         delPost_btn.clear_toggles()
+         delPost_btn.set_label("Del["||postId||"]")
+         delPost_btn.set_attribs("font=serif, 10")
+         delPost_btn.set_internal_alignment("c")
+         wall_border.add(delPost_btn)
+
+         y_val +:= h_val
+         space +:= 10
+         }
+
+      addPost_btn := TextButton()
+      addPost_btn.set_pos("50%", "90%")
+      addPost_btn.connect(self, "on_addPost_btn", ACTION_EVENT)
+      addPost_btn.clear_toggles()
+      addPost_btn.set_label("Add Post")
+      addPost_btn.set_internal_alignment("c")
+      wall_tab_item.add(addPost_btn)
+
+      view.VCSC_tab.add(wall_tab_item)
+      wall_tab_item.init()
+      view.resize()
+      view.VCSC_tab.set_which_one(wall_tab_item)
+      view.is_subwin_hidden()
+   end
+
+   #
+   # Wall Tab Item redraw
+   #
+   method wall_tabitem_redraw(objName, objType)
+      local y_val, space, lbl_space, p, owner_lbl, wall_lbl, date_lbl, 
+         wall_etl, addPost_btn, pPriority_icn, pOwner, pPriority, postId, 
+         addReply_btn, delPost_btn, p_sizer
+
+      number_of_posts := num_of_posts
+
+      wall_tab_item := view.uide.CurrentTabItem()
+
+      if objType == "sig" then
+         wall_tab_item.set_label("Group:"||objName)
+      else wall_tab_item.set_label("Project:"||objName)
+
+      wall_border := Border()
+      wall_border.set_pos("2", "2")
+      wall_border.set_size("100%-4", "90%-4")
+      wall_border.set_internal_alignment("l")
+      wall_border.set_attribs("font=serif, 12")
+      wall_lbl := Label()
+      wall_lbl.set_pos("35%", "5")
+      wall_lbl.set_size("30%", "5%")
+      wall_lbl.set_attribs("bg=pale yellow")
+      wall_lbl.set_internal_alignment("c")
+      if objType == "sig" then
+         wall_lbl.set_label("Group's "||objName||" Wall")
+      else wall_lbl.set_label("Project's "||objName||" Wall")
+      wall_border.add(wall_lbl)
+      wall_tab_item.add(wall_border)
+
+      h_val := 100 /(number_of_posts + 2)
+      y_val := 5
+      my_space := space := 10
+      lbl_space := (h_val-10) /2
+
+      every p := key(postsTbl) do {
+         p ? {
+            pOwner := tab(find("~"))
+            move(1)
+            pPriority := tab(find("["))
+            move(1)
+            postId := tab(find("]"))
+            }
+         pPriority_icn := IconButton()
+         pPriority_icn.set_pos(5, y_val||"%+"||space)
+         pPriority_icn.set_size("3%", (h_val/3)||"%")
+         pPriority_icn.set_draw_border()
+         pPriority_icn.set_attribs("resize=on")
+         pPriority_icn.clear_toggles()
+         pPriority_icn.set_img(editorimgs(map("newsfeed_"||pPriority)))
+         wall_border.add(pPriority_icn)
+
+         owner_lbl := Label()
+         owner_lbl.set_pos("5", (y_val+(h_val/3))||"%+"||space)
+         owner_lbl.set_size("20%-5", (h_val/3)||"%")
+         owner_lbl.set_attribs("bg=pale yellow")
+         owner_lbl.set_internal_alignment("l")
+         owner_lbl.set_label("Posted By: "||pOwner)
+         wall_border.add(owner_lbl)
+
+         date_lbl := Label()
+         date_lbl.set_pos("5", (y_val+((h_val/3)*2))||"%+"||space)
+         date_lbl.set_size("20%-5", (h_val/3)||"%")
+         date_lbl.set_attribs("bg=pale yellow")
+         date_lbl.set_internal_alignment("l")
+         date_lbl.set_label(&date)
+         wall_border.add(date_lbl)
+
+         wall_etl := SCETL()
+         wall_etl.set_pos("20%", y_val||"%+"||space)
+         wall_etl.set_size("65%-5", h_val||"%")
+         wall_etl.set_draw_border()
+         wall_etl.set_attribs("bg=white")
+         wall_etl.connect(self, "on_wall_etl", GOT_FOCUS_EVENT)
+         wall_etl.set_contents(postsTbl[p])
+         #wall_etl.has_focus := &null
+         #wall_etl.clear_accepts_focus()
+         wall_etl.mouse_locked:=1
+         wall_etl.invalidate
+         wall_border.add(wall_etl)
+
+         p_sizer := Sizer()
+         p_sizer.set_pos("2", (y_val+h_val)||"%+"||space)
+         p_sizer.set_size("100%-4", "2%")
+         p_sizer.set_attribs("bg=red")
+         p_sizer.set_is_horizontal()
+         wall_border.add(p_sizer)
+
+         addReply_btn := TextButton()
+         addReply_btn.set_pos("85%", y_val||"%+"||space)
+         addReply_btn.connect(self, "on_addReply_btn", ACTION_EVENT)
+         addReply_btn.clear_toggles()
+         addReply_btn.set_label("Reply["||postId||"]")
+         addReply_btn.set_attribs("font=serif, 10")
+         addReply_btn.set_internal_alignment("c")
+         wall_border.add(addReply_btn)
+
+         delPost_btn := TextButton()
+         delPost_btn.set_pos("85%", (y_val+(h_val/2))||"%+"||space)
+         delPost_btn.connect(self, "on_delPost_btn", ACTION_EVENT)
+         delPost_btn.clear_toggles()
+         delPost_btn.set_label("Del["||postId||"]")
+         delPost_btn.set_attribs("font=serif, 10")
+         delPost_btn.set_internal_alignment("c")
+         wall_border.add(delPost_btn)
+
+         y_val +:= h_val
+         space +:= 10
+         }
+
+      addPost_btn := TextButton()
+      addPost_btn.set_pos("50%", "90%")
+      addPost_btn.connect(self, "on_addPost_btn", ACTION_EVENT)
+      addPost_btn.clear_toggles()
+      addPost_btn.set_label("Add Post")
+      addPost_btn.set_internal_alignment("c")
+      wall_tab_item.add(addPost_btn)
+      ####view.VCSC_tab.add(wall_tab_item)
+      wall_tab_item.init()
+      view.resize()
+      view.VCSC_tab.set_which_one(wall_tab_item)
+      view.is_subwin_hidden()
+   end
+
+   method on_wall_etl(ev)
+
+   end
+
+   method on_addPost_btn(ev)
+      local lbl_space, owner_lbl, wall_lbl, date_lbl, wall_etl, 
+         pPriority_icn, addReply_btn, delPost_btn, p_sizer, 
+         my_y_val := ((h_val * num_of_posts) + my_space) - 5
+
+      addPostId := &time
+      /mypPriority := "low"
+      dlg_type := "post"
+      obj_post_dlg := obj_postDialog()
+      obj_post_dlg.show_modal()
+
+      lbl_space := (h_val-10) /2
+      
+      my_y_val +:= (num_of_posts * 2) + 2
+
+      pPriority_icn := IconButton()
+      pPriority_icn.set_pos(5, my_y_val||"%+"||my_space)
+      pPriority_icn.set_size("3%", "4%")
+      pPriority_icn.set_draw_border()
+      pPriority_icn.set_attribs("resize=on")
+      pPriority_icn.clear_toggles()
+      pPriority_icn.set_img(editorimgs(map("newsfeed_"||mypPriority)))
+      wall_border.add(pPriority_icn)
+
+      owner_lbl := Label()
+      owner_lbl.set_pos("5", (my_y_val+(h_val/3))||"%+"||my_space)
+      owner_lbl.set_size("20%-5", "5%")
+      owner_lbl.set_attribs("bg=pale yellow")
+      owner_lbl.set_internal_alignment("l")
+      owner_lbl.set_label("Posted By: "||world.nsh_dialog.user_me)
+      wall_border.add(owner_lbl)
+
+      date_lbl := Label()
+      date_lbl.set_pos("5", (my_y_val+((h_val/3)*2))||"%+"||my_space)
+      date_lbl.set_size("20%-5", "5%")
+      date_lbl.set_attribs("bg=pale yellow")
+      date_lbl.set_internal_alignment("l")
+      date_lbl.set_label(&date)
+      wall_border.add(date_lbl)
+
+      wall_etl := SCETL()
+      wall_etl.set_pos("20%", my_y_val||"%+"||my_space)
+      wall_etl.set_size("65%-5", h_val||"%")
+      wall_etl.set_draw_border()
+      wall_etl.set_attribs("bg=white")
+      wall_etl.connect(self, "on_wall_etl", GOT_FOCUS_EVENT)
+      wall_etl.set_contents(post_contents)
+      wall_etl.has_focus := &null
+      wall_etl.clear_accepts_focus()
+      wall_etl.mouse_locked:=1
+      wall_etl.invalidate
+      wall_border.add(wall_etl)
+
+      p_sizer := Sizer()
+      p_sizer.set_pos("2", (my_y_val+h_val)||"%+"||my_space)
+      p_sizer.set_size("100%-4", )
+      p_sizer.set_attribs("bg=red")
+      p_sizer.set_is_horizontal()
+      wall_border.add(p_sizer)
+
+      addReply_btn := TextButton()
+      addReply_btn.set_pos("85%", my_y_val||"%+"||my_space)
+      addReply_btn.connect(self, "on_addReply_btn", ACTION_EVENT)
+      addReply_btn.clear_toggles()
+      addReply_btn.set_label("Reply["||addPostId||"]")
+      addReply_btn.set_attribs("font=serif, 10")
+      addReply_btn.set_internal_alignment("c")
+      wall_border.add(addReply_btn)
+
+      delPost_btn := TextButton()
+      delPost_btn.set_pos("85%", (my_y_val+(h_val/3))||"%+"||my_space)
+      delPost_btn.connect(self, "on_delPost_btn", ACTION_EVENT)
+      delPost_btn.clear_toggles()
+      delPost_btn.set_label("Del["||addPostId||"]")
+      delPost_btn.set_attribs("font=serif, 10")
+      delPost_btn.set_internal_alignment("c")
+      wall_border.add(delPost_btn)
+
+      my_y_val +:= h_val
+      num_of_posts +:= 1
+      my_space +:= 10
+      wall_tab_item.init()
+      view.resize()
+   end
+   #
+   #
+   #
+   method on_addReply_btn(ev)
+      dlg_type := "reply"
+
+      replybtn_lbl := (ev.get_source()).label
+      obj_post_dlg := obj_postDialog()
+      obj_post_dlg.show_modal()
+   end
+
+   method on_delPost_btn(ev)
+      local deletebtn_lbl, objlbl, postId, p, postName, postContents, 
+         ct_lbl, objType, objName, i, b, wti
+
+      deletebtn_lbl := (ev.get_source()).label
+      deletebtn_lbl ? {
+         objlbl := tab(find("["))
+         move(1)
+         postId := tab(find("]"))
+         }
+      every p := key (postsTbl) do {
+         if find(postId, p) then {
+            postName := p
+            postContents := postsTbl[p]
+            }
+         }
+      if find(world.nsh_dialog.user_me, postName) then {
+         #wall_border := &null
+         ct_lbl := view.uide.CurrentTabItem().label
+         ct_lbl ? {
+            objType := tab(find(":"))
+            move(1)
+            objName := tab(0)
+            }
+         session.Write("\\delWallPost "||world.nsh_dialog.user_me||
+            " "||objType||" "||objName||" "||postName)
+         }
+
+      wti := view.uide.CurrentTabItem()
+      every i := 1 to *wti.children do {
+          b := wti.get_children()[-1] | fail
+          wti.remove(b)
+          }
+      every p := key(postsTbl) do {
+         if find(postId, p) then {
+            delete(postsTbl, p)
+            num_of_posts -:= 1
+            }
+         }
+      wall_tab_item.init()
+      view.resize()
+      view.is_subwin_hidden()
+      wall_tabitem_redraw(objName, objType)
+   end
    #
    # On join group
    #
@@ -953,6 +1400,7 @@ class ICIGroups (
 
    initially
       grpSet := set()
+      obj_post_dlg := obj_postDialog()
 end
 
 
@@ -1347,5 +1795,157 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox,
    end
 
    initially()
+      self.Dialog.initially()
+end
+
+
+class obj_postDialog : Dialog(
+    contents_lbl, post_etl, border_1, border_2, cancel_btn, 
+    ok_btn, priority_lbl, priority_lst, priorityList
+    )
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      priorityList := ["low", "medium", "high"]
+      post_etl.set_contents([""])
+      if dlg_type === "post" then
+         contents_lbl.set_label("Post Contents:")
+      else {
+         contents_lbl.set_label("Reply Contents:")
+         priority_lst.set_is_shaded()
+         }
+   end
+   
+   method on_priority_lst(ev)
+      local post_priority
+
+      post_priority := priorityList[priority_lst.get_selection()]
+   end
+
+   method on_cancel_btn(ev)
+      dispose()
+   end
+
+   method on_ok_btn(ev)
+      local post_priority, rcontents := "", pcontents := "", r, postnode, 
+         post_lbl, reply_lbl, ct_lbl, objType, objName, objlbl, postId, p, 
+         postName, postContents
+
+      ct_lbl := view.uide.CurrentTabItem().label
+      ct_lbl ? {
+         objType := tab(find(":"))
+         move(1)
+         objName := tab(0)
+         }
+
+      post_priority := priorityList[priority_lst.get_selection()]
+      /post_priority := "low"
+      if dlg_type === "post" then {
+         /post_contents := ""
+         post_contents := post_etl.get_contents()
+         
+         every pcontents ||:= !post_contents || "$$"
+
+         mypPriority := post_priority
+ 
+        session.Write("\\addWallPost "||world.nsh_dialog.user_me||" "||
+            objType||" "||objName||" "||addPostId||" "||post_priority||
+            " "||pcontents)
+         post_etl.set_contents([""])
+         }
+      else if dlg_type === "reply" then {
+         /rcontents := "" 
+         reply_contents := post_etl.get_contents()
+
+         every rcontents ||:= !reply_contents || "$$"
+
+         replybtn_lbl ? {
+            objlbl := tab(find("["))
+            move(1)
+            postId := tab(find("]"))
+            }
+         every p := key (postsTbl) do {
+            if find(postId, p) then {
+               postName := p
+               postContents := postsTbl[p]
+               }
+            }
+         session.Write("\\replyWallPost "||world.nsh_dialog.user_me||" "||
+            objType||" "||objName||" "||postName||" "||rcontents)
+         post_etl.set_contents([""])
+         
+#         wti := view.uide.CurrentTabItem()
+#         every i := 1 to *wti.children do {
+#             b := wti.get_children()[-1] | fail
+#             if \b.has_focus then
+#          }
+
+
+         view.write_to_chat_win("Your reply is sent to the sever ...")
+         }
+      self.dispose()
+   end
+
+   method setup()
+      self.set_attribs("size=500,199")
+      border_1 := Border()
+      border_1.set_pos("80%-5", "1")
+      border_1.set_size("20%+5", "80%")
+      border_1.set_internal_alignment("l")
+      priority_lbl := Label()
+      priority_lbl.set_pos("4", "4")
+      priority_lbl.set_size("85%", "10%")
+      priority_lbl.set_internal_alignment("l")
+      priority_lbl.set_label("Priority")
+      border_1.add(priority_lbl)
+      priority_lst := List()
+      priority_lst.set_pos("4", "10%+5")
+      priority_lst.set_size("85%", "15%")
+      priority_lst.connect(self, "on_priority_lst", SELECTION_CHANGED_EVENT)
+      priority_lst.set_selection_list(["low", "medium", "high"])
+      border_1.add(priority_lst)
+      self.add(border_1)
+      border_2 := Border()
+      border_2.set_pos("1", "1")
+      border_2.set_size("80%-6", "80%")
+      border_2.set_internal_alignment("l")
+      post_etl := EditableTextList()
+      post_etl.set_pos("4", "10%+4")
+      post_etl.set_size("100%-8", "90%-8")
+      post_etl.set_draw_border()
+      post_etl.set_wrap_mode(70)
+      post_etl.set_contents([""])
+      border_2.add(post_etl)
+      contents_lbl := Label()
+      contents_lbl.set_pos("4", "4")
+      contents_lbl.set_size("50%", "10%")
+      contents_lbl.set_internal_alignment("l")
+      contents_lbl.set_label("Post Contents:")
+      border_2.add(contents_lbl)
+      self.add(border_2)
+      cancel_btn := TextButton()
+      cancel_btn.set_pos("55%", "85%")
+      cancel_btn.set_size("15%", "10%")
+      cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
+      cancel_btn.clear_toggles()
+      cancel_btn.set_label("Cancel")
+      cancel_btn.set_internal_alignment("c")
+      self.add(cancel_btn)
+      ok_btn := TextButton()
+      ok_btn.set_pos("35%", "85%")
+      ok_btn.set_size("15%", "10%")
+      ok_btn.connect(self, "on_ok_btn", ACTION_EVENT)
+      ok_btn.clear_toggles()
+      ok_btn.set_label("OK")
+      ok_btn.set_internal_alignment("c")
+      self.add(ok_btn)
+   end
+
+   initially
       self.Dialog.initially()
 end
