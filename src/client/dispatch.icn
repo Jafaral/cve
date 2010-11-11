@@ -230,7 +230,7 @@ method do_netline(buffer)
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
       friends_str, others_str, number_of_posts, wall_contents, postName, 
-      postContents, postsLst, npc_str
+      postContents, postsLst, npc_str, objInfo
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -746,15 +746,18 @@ $endif
 	ici_groups.delete_node_from_group_tree(parsed[2], "", 1)
 	}
      "groupWall"      : {
-	parsed[2] ? {
-	   objName := tab(find(" "))
-	   move(1)
-	   objType := tab(find(" "))
-	   move(1)
-	   number_of_posts := tab(find("~"))
-	   move(1)
-	   wall_contents := tab(0)
-	   }
+        parsed[2] ? {
+           objName := tab(find(" "))
+           move(1)
+           objType := tab(find(" "))
+           move(1)
+           number_of_posts := tab(find("{"))
+           move(1)
+           objInfo := tab(find("}"))
+           move(1)
+           wall_contents := tab(0)
+           }
+
         postsTbl := table()
         wall_contents ? {
            while not (pos(0)) do {
@@ -780,7 +783,46 @@ $endif
            }
         if \number_of_posts then
            ici_groups.wall_tabitem(objName, objType, 
-              postsTbl, number_of_posts)
+              postsTbl, number_of_posts, objInfo)
+        }
+     "refreshWall"      : {
+        parsed[2] ? {
+           objName := tab(find(" "))
+           move(1)
+           objType := tab(find(" "))
+           move(1)
+           number_of_posts := tab(find("{"))
+           move(1)
+           objInfo := tab(find("}"))
+           move(1)
+           wall_contents := tab(0)
+           }
+        postsTbl := table()
+        wall_contents ? {
+           while not (pos(0)) do {
+              postName := tab(find("<<<")) | &null
+              if /postName then break
+              move(3)
+              postContents := tab(find(">>>"))
+              move(3)
+              postsLst := []
+              if \postContents then
+              if *postContents > 3 then {
+                 postContents ? {
+                    while not(pos(0)) do {
+                       l := tab(find("@@@")) | &null
+                       if /l then break
+                       move(3)
+                       put(postsLst, l)
+                       }
+                    }
+                  postsTbl[postName] := postsLst
+                 }
+              }
+           }
+        if \number_of_posts then
+           ici_groups.wallRefresh(objName, objType, 
+              postsTbl, number_of_posts, objInfo)
         }
      "groupJoin"      : {
 	parsed[2] ? {
@@ -1065,6 +1107,9 @@ $endif
 	   world.nsh_dialog.write_to_chat_win(parsed[2])
 	   }
 	}
+     "objDescrption": {
+        world.nsh_dialog.write_to_chat_win(parsed[2])
+        }
      "sessionActivity": {
 	if parsed[2] === "SESSION_ACTIVITY" then {
 	   sessionActivitylst := []

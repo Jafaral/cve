@@ -123,15 +123,15 @@ class Projects : Dialog(
 ################################################
 
    method project_popup_menu()
-      local tree_pop, p_menu, project_main, file_main,
-         add_project, delete_project, invite_project, invited_usr,
-         join_project, projName,
-         leave_project, add_project_file, open_project_file, close_project_file,
-         commit_project_file, sep_0, sep_1, sep_2, sep_3,
-         projects_tree_root, changed_project, newfile, new_project_name,
-         file_name, userID, ustat, delete_project_file, project_activity_summary,
-         user_activity_summary, active_usr, ucolor, uc, avat,
-         p, proj_Set := set(), selected_node_depth
+      local tree_pop, p_menu, project_main, file_main, add_project, 
+         delete_project, invite_project, invited_usr, join_project, 
+         projName, leave_project, add_project_file, open_project_file, 
+         close_project_file, commit_project_file, sep_0, sep_1, sep_2, 
+         sep_3, desc_proj_menu, projects_tree_root, changed_project, 
+         newfile, new_project_name, file_name, userID, ustat, active_usr, 
+         delete_project_file, project_activity_summary, ucolor, uc, avat, 
+         user_activity_summary, p, proj_Set := set(), selected_node_depth,
+         proj_wall_menu
 
       selectedProjFileID  := 1
       tree_pop := PopupMenu()
@@ -250,6 +250,17 @@ class Projects : Dialog(
       sep_3 := MenuSeparator()
       sep_3.set_is_shaded()
       p_menu.add(sep_3)
+
+      desc_proj_menu := TextMenuItem()
+      desc_proj_menu.set_label("Description")
+      desc_proj_menu.connect(self, "on_project_description", ACTION_EVENT)
+      p_menu.add(desc_proj_menu)
+
+      proj_wall_menu := TextMenuItem()
+      proj_wall_menu.set_label("Wall ...")
+      proj_wall_menu.connect(self, "on_wall", ACTION_EVENT)
+      p_menu.add(proj_wall_menu)
+
       project_activity_summary := TextMenuItem()
       project_activity_summary.set_label("Project Activity")
       project_activity_summary.connect(self, "on_project_activity", ACTION_EVENT)
@@ -848,6 +859,28 @@ $endif
       projectdlg.show_modal()
    end
 
+   method on_project_description(ev)
+      local projNode, projName
+
+      projNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+      if \projNode then {
+         projName := projNode.get_label()
+         session.Write("\\objDescrption "||projName||" "||
+            "project"||" "||world.nsh_dialog.user_me)
+         }
+   end
+
+   method on_wall(ev)
+      local projNode, projName
+
+      projNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+      if \projNode then {
+         projName := projNode.get_label()
+         session.Write("\\groupWall "|| projName||" "||
+            world.nsh_dialog.user_me||" project")
+         }
+   end
+
    method on_project_activity(ev)
       session.Write("\\projActivity " || view.user_me || " " ||
          (\view.projects_tree.object_get_selections()[1]).get_label()||
@@ -1198,8 +1231,9 @@ class memberColor : Dialog(projName, memColor_txt)
       self.Dialog.initially()
 end
 
-class makeProject : Dialog(friends_chkbox, public_chkbox, 
-      private_chkbox, projName_txt, deadline_txt, memColor_txt, permission)
+class makeProject : Dialog(friends_chkbox, public_chkbox, desc_lbl, desc_etl,
+   desc_border, private_chkbox, projName_txt, deadline_txt, memColor_txt, 
+   permission)
 
    method component_setup()
       self.setup()
@@ -1229,7 +1263,8 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
    end
 
    method on_make_btn(ev)
-      local projName, projOwner, ownerColor, deadline, found := 0, g
+      local projName, projOwner, ownerColor, deadline, 
+         found := 0, g, desc_contents, dcontents := ""
 
       projName := projName_txt.get_contents()
       projOwner := view.user_me
@@ -1242,8 +1277,11 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
       if found = 0 then {
          #get_the_last_room_created_coordinates
 
+         desc_contents := desc_etl.get_contents()  
+         every dcontents ||:= !desc_contents || "$$"
+
          session.Write("\\makeProject "||projName||" "||projOwner||" "||
-            ownerColor||" "||deadline||" "||permission)
+            ownerColor||" "||deadline||" "||permission||" "||dcontents)
          }
       else
          session.Write("\\say "||projName||
@@ -1255,7 +1293,7 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
    method setup()
       local cancel_btn, check_box_group_3, main_border, make_btn, permissions, projName_lbl, title_lbl,
             memColor_lbl, deadline_lbl, deadline_ex_lbl
-      self.set_attribs("size=294,290", "font=serif,bold,13", "label=New Project", "bg=light gray")
+      self.set_attribs("size=294,415", "font=serif,bold,13", "label=New Project", "bg=light gray")
       title_lbl := Label()
       title_lbl.set_pos("10", "1")
       title_lbl.set_size("200", "20")
@@ -1269,19 +1307,13 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
       memColor_lbl.set_internal_alignment("l")
       memColor_lbl.set_label("* Owner color:")
       self.add(memColor_lbl)
-      #memColor_txt := TextField()
-      #memColor_txt.set_pos("100", "26")
-      #memColor_txt.set_size("150", "27")
-      #memColor_txt.set_draw_border()
-      #memColor_txt.set_contents("")
-      #self.add(memColor_txt)
-
 
       memColor_txt := EditList()
-      memColor_txt.set_pos("112", "26")
-      memColor_txt.set_size("150", "27")
-      #memColor_txt.connect(self, "on_edit_fontcolor", SELECTION_CHANGED_EVENT)
-      memColor_txt.set_selection_list(["black", "red", "green", "blue", "cyan", "magenta", "yellow", "white"])
+      memColor_txt.set_pos("112", "25")
+      memColor_txt.set_size("100", "27")
+      memColor_txt.set_attribs("bg=white")
+      memColor_txt.set_selection_list(["black", "red", "green", "blue", 
+         "cyan", "magenta", "yellow", "white"])
       self.add(memColor_txt)
 
       projName_lbl := Label()
@@ -1294,31 +1326,56 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
       projName_txt.set_pos("112", "55")
       projName_txt.set_size("100", "27")
       projName_txt.set_draw_border()
+      projName_txt.set_attribs("bg=white")
       projName_txt.set_contents("")
       self.add(projName_txt)
 
       deadline_lbl := Label()
-      deadline_lbl.set_pos("10", "84")
+      deadline_lbl.set_pos("10", "85")
       deadline_lbl.set_size("100", "20")
       deadline_lbl.set_internal_alignment("l")
       deadline_lbl.set_label("Deadline:")
       self.add(deadline_lbl)
       deadline_txt := TextField()
-      deadline_txt.set_pos("112", "84")
+      deadline_txt.set_pos("112", "85")
       deadline_txt.set_size("100", "27")
       deadline_txt.set_draw_border()
+      deadline_txt.set_attribs("bg=white")
       deadline_txt.set_contents("")
       self.add(deadline_txt)
       deadline_ex_lbl := Label()
-      deadline_ex_lbl.set_pos("112", "113")
+      deadline_ex_lbl.set_pos("112", "115")
       deadline_ex_lbl.set_size("100", "20")
       deadline_ex_lbl.set_internal_alignment("l")
       deadline_ex_lbl.set_label("Ex: 04/12/1977")
       self.add(deadline_ex_lbl)
 
+      desc_lbl := Label()
+      desc_lbl.set_pos("10", "125")
+      desc_lbl.set_size("100", "20")
+      desc_lbl.set_internal_alignment("l")
+      desc_lbl.set_label("Description:")
+      self.add(desc_lbl)
+
+      desc_border := Border()
+      desc_border.set_pos("5", "155")
+      desc_border.set_size(285, 100)
+      desc_border.set_internal_alignment("l")
+
+      desc_etl := EditableTextList()
+      desc_etl.set_pos("2", "2")
+      desc_etl.set_size("100%-4", "100%-4")
+      desc_etl.set_attribs("bg=white")
+      desc_etl.set_wrap_mode(38)
+      desc_etl.set_contents([""])
+      desc_border.add(desc_etl)
+
+      self.add(desc_border)
+
+
       main_border := Border()
-      main_border.set_pos("5", "135")
-      main_border.set_size(285, 114)
+      main_border.set_pos("5", "260")
+      main_border.set_size(285, 115)
       main_border.set_internal_alignment("l")
       permissions := Label()
       permissions.set_pos("10", "10")
@@ -1354,7 +1411,7 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
       main_border.add(friends_chkbox)
       self.add(main_border)
       make_btn := TextButton()
-      make_btn.set_pos("60", "260")
+      make_btn.set_pos("60", "385")
       make_btn.set_size("65", "28")
       make_btn.connect(self, "on_make_btn", ACTION_EVENT)
       make_btn.clear_toggles()
@@ -1362,7 +1419,7 @@ class makeProject : Dialog(friends_chkbox, public_chkbox,
       make_btn.set_internal_alignment("c")
       self.add(make_btn)
       cancel_btn := TextButton()
-      cancel_btn.set_pos("135", "260")
+      cancel_btn.set_pos("135", "385")
       cancel_btn.set_size("65", "28")
       cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
       cancel_btn.clear_toggles()
