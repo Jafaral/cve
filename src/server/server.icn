@@ -527,8 +527,9 @@ class Server(listen_UDP_sock,
          clines_file, line_user_str, memberID, deadline,
          ppriority, new_user, userRequested, pdeadline, pprivacy,
          f_lbl, c, info_str, usrID, sType, roomName, event_type, usr,
-         interactionType, blockedUsersLst, mfound, user_is_allowed, room_coords,
-         seconds_time, datpath, postName
+         interactionType, blockedUsersLst, mfound, user_is_allowed, wall_str,
+         room_coords, sigPath, projPath, objPath, projDesc, sigDesc, datpath,
+         seconds_time, postName 
 
       local Tsock_user
 
@@ -1179,23 +1180,42 @@ class Server(listen_UDP_sock,
                   }
                }
             "makesig"        : { #create special interest group
-               params := Cmds.SplitArgs(buffer)
-               sigName := params[2]
-               sigOwner:= params[3]
-               permission := params[4]
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  sigName := tab(find(" "))
+                  move(1)
+                  sigOwner := tab(find(" "))
+                  move(1)
+                  permission := tab(find(" "))
+                  move(1)
+                  sigDesc := tab(0)
+                  }
 
-               mkdir(GROUP_GLOBALPATH||PS||sigName)
-               mkdir(GROUP_GLOBALPATH||PS||sigName||PS||"msgs")
-               mkdir(GROUP_GLOBALPATH||PS||sigName||PS||"Wall")
+               sigPath := GROUP_GLOBALPATH||PS||sigName
+               mkdir(sigPath)
+               mkdir(sigPath||PS||"msgs")
+               mkdir(sigPath||PS||"Wall")
 
                setOwner(sigName, sigOwner, "sig")
                setPermission(sigName, permission, "sig")
 
-               f := open(GROUP_GLOBALPATH||PS||sigName||PS||
-                         "msgs"||PS||"msgs.log", "w") | {
-                 write("can not create group")
-                 fail
-                 }
+               if log1 := open(sigPath||PS||"desc.log", 
+                  "w") then {
+                  sigDesc ? {
+                     while not (pos(0)) do {
+                        line := tab(find("$$"))
+                        move(2)
+                        write(log1, line)
+                        }
+                     }
+                  close(log1)
+                  }
+               f := open(sigPath||PS||"msgs"||PS||"msgs.log", 
+                  "w") | {
+                  write("can not create group")
+                  fail
+                  }
                close(f)
 
                update_statics("Group/Add")
@@ -1209,8 +1229,12 @@ class Server(listen_UDP_sock,
                userID := params[5]
                if objType === "sig" then {
                   sigName := params[3]
-                  if userID === getOwner(sigName, "sig") then
+                  if userID === getOwner(sigName, "sig") then {
                      setPermission(sigName, permission, objType)
+                     sendtoOne(userID,
+                     "You changed the group("||sigName||") permissions "||
+                     permission||".","tell", userID)
+                     }
                   else
                      sendtoOne(userID,
                      "You cannot change this group permissions.",
@@ -1231,8 +1255,12 @@ class Server(listen_UDP_sock,
                   }
                else if objType === "project" then{
                   projName := params[3]
-                  if userID === getOwner(projName, "project") then
+                  if userID === getOwner(projName, "project") then {
                      setPermission(projName, permission, objType)
+                     sendtoOne(userID,
+                     "You changed the project("||projName||") permissions "||
+                     permission||".","tell", userID)
+                     }
                   else
                      sendtoOne(userID,
                      "You cannot change this project permissions.",
@@ -1254,11 +1282,34 @@ class Server(listen_UDP_sock,
                   sendtoOne(userID, "You cannot delete this group.",
                      "tell", userID)
                }
+            "objDescrption"    : {
+               params := Cmds.SplitArgs(buffer)
+               objName := params[2]
+               objType := params[3]
+               userID := params[4]
+
+               msg := "\n======================================\n"
+               msg ||:= "Descripstion of "||"Group/Project ("||objName||")\n"
+               msg ||:= "--------------------------------------\n"
+               if objType == "sig" then
+                  objPath := GROUP_GLOBALPATH||PS||objName
+               else objPath := PROJECT_GLOBALPATH||PS||objName
+
+               if log1 := open(objPath||PS||"desc.log", "r") then {
+                  while l := read(log1) do
+                     msg ||:= l ||"\n"
+                  close(log1)
+                  }
+               msg ||:= "======================================\n"
+
+               sendtoOne(userID, msg, "objDescrption", userID)
+               }
             "groupWall"        : {
                params := Cmds.SplitArgs(buffer)
                objName := params[2]
                userID := params[3]
                objType := params[4]
+
                if \isOwner(userID, objName, objType) |
                   \isMember(objName, userID, objType) then {
                   wall_str := objName||" "||objType||" "||
@@ -1268,6 +1319,15 @@ class Server(listen_UDP_sock,
                else
                   sendtoOne(userID, "You cannot access this wall.",
                      "tell", userID)
+               }
+            "refreshWall"        : {
+               params := Cmds.SplitArgs(buffer)
+               objName := params[2]
+               userID := params[3]
+               objType := params[4]
+               wall_str := objName||" "||objType||" "||
+                  getWallInfo(objName, objType)
+               sendtoOne(userID, wall_str, "refreshWall", userID)
                }
             "groupJoin"        : { #join a group
                params := Cmds.SplitArgs(buffer)
@@ -1767,37 +1827,58 @@ class Server(listen_UDP_sock,
         ## Start projects commands
         ##
             "makeProject"        : { #create special interest group
-               params := Cmds.SplitArgs(buffer)
-               projName := params[2]
-               projOwner := params[3]
-               ownerColor := params[4]
-               deadline := params[5]
-               permission := params[6]
+               buffer ? {
+                  command   := tab(find(" "))
+                  move(1)
+                  projName  := tab(find(" "))
+                  move(1)
+                  projOwner := tab(find(" "))
+                  move(1)
+                  ownerColor := tab(find(" "))
+                  move(1)
+                  deadline := tab(find(" "))
+                  move(1)
+                  permission := tab(find(" "))
+                  move(1)
+                  projDesc := tab(0)
+                  }
+               projPath := PROJECT_GLOBALPATH||PS||projName
+               mkdir(projPath)
+               mkdir(projPath||PS||"Wall")
+               mkdir(projPath||PS||"files")
+               mkdir(projPath||PS||"buffer_files")
+               mkdir(projPath||PS||"members_activity")
+               mkdir(projPath||PS||"files_activity")
 
-               mkdir(PROJECT_GLOBALPATH||PS||projName)
-               mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"Wall")
-               mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"files")
-               mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"buffer_files")
-               mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"members_activity")
-               mkdir(PROJECT_GLOBALPATH||PS||projName||PS||"files_activity")
-               log1 := PROJECT_GLOBALPATH||PS||projName||PS||
-                  "members_activity"||PS||"currently_working.log"
+               if log1 := open(projPath||PS||"desc.log", "w") then {
+                  projDesc ? {
+                     while not (pos(0)) do {
+                        line := tab(find("$$"))
+                        move(2)
+                        write(log1, line)
+                        }
+                     }                  
+                  close(log1)
+                  }
+
+               log1 := projPath||PS||"members_activity"||PS||
+                  "currently_working.log"
                close(open(log1, "w"))
-               log1 := PROJECT_GLOBALPATH||PS||projName||PS||
-                  "members_activity"||PS||"previously_changed.log"
+               log1 := projPath||PS||"members_activity"||PS||
+                  "previously_changed.log"
                close(open(log1, "w"))
-               log1 := PROJECT_GLOBALPATH||PS||projName||PS||"files_activity"||
-                  PS||"files_activities.log"
+               log1 := projPath||PS||"files_activity"||PS||
+                  "files_activities.log"
                close(open(log1, "w"))
 
-               if log1 := open(PROJECT_GLOBALPATH||PS||projName||
-                  PS||"member_color.log", "w") then {
+               if log1 := open(projPath||PS||"member_color.log", 
+                  "w") then {
                   write(log1, projOwner||":"||ownerColor)
                   close(log1)
-			      }
+	          }
 
-               if log1 := open(PROJECT_GLOBALPATH||PS||projName||
-                  PS||"proj_info.log", "w") then {
+               if log1 := open(projPath||PS||"proj_info.log", 
+                  "w") then {
                   write(log1, "Started (Date): "||&date)
                   write(log1, "Started (Time): "||&clock)
                   write(log1, "Deadline: "||deadline)
@@ -4221,8 +4302,17 @@ class Server(listen_UDP_sock,
          sendtoOne(objOwner, new_member||" "||objName||" "||
             objOwner, cmd, new_member)
          }
-      sendtoOne(sock_from, "A group/project request has been sent to "||
-         objOwner||".", "tell", sock_from)
+      if objName === ("cpp"|"java"|"unicon"|"se&uml") then {
+         if objType === "sig" then
+            sendtoOne(sock_from, "You have joined the "||
+               objName||" interest group.", "tell", sock_from)
+         else
+            sendtoOne(sock_from, "You have joined the "||
+            objName||" project.", "tell", sock_from)
+         }
+      else
+         sendtoOne(sock_from, "A group/project request has been sent to "||
+            objOwner||".", "tell", sock_from)
    end
 
    method getWallInfo(objName, objType)
@@ -4232,7 +4322,9 @@ class Server(listen_UDP_sock,
          sorted_mdateLst := [], # sorted list
          sorted_mdateTbl := table(), # sorted table
          mdate_Lst := [], # list of the most recent modified posts (4 posts)
-         mdate_Set := set # set of the most recent modified posts (4 posts)
+         mdate_Set := set(), # set of the most recent modified posts (4 posts)
+         total_members := 0, online_members := 0, objInfo, 
+         objlst, objDesc, usr
 
       if objType === "sig" then
          datPath := GROUP_GLOBALPATH
@@ -4294,8 +4386,39 @@ class Server(listen_UDP_sock,
                }
             }
          }
-
-      wall_str := number_of_posts ||"~"||wall_str
+         
+         objlst := "{"
+         if log1 := open(datPath||PS||objName||PS||
+                         "members.log","r") then {
+            while usr := read(log1) do {
+               total_members +:= 1
+               if \(u:=Tusername_user[usr]) then {
+                  objlst ||:=  usr || ":" ||u.get_activity_status(0) ||","
+                  online_members +:= 1
+                  }
+               else
+                  objlst ||:=  usr || ":Offline,"
+               }
+            close(log1)
+            }
+         if log1 := open(datPath||PS||objName||PS||
+                         "owner.log","r") then {
+            usr := read(log1)
+            total_members +:= 1
+            if \(u:=Tusername_user[usr]) then {
+               objlst ||:=  usr || ":" ||u.get_activity_status(0) ||","
+               online_members +:= 1
+               }
+            else
+               objlst ||:=  usr || ":Offline,"
+            close(log1)
+            }
+         trim(objlst, ',', 0)
+         objlst ||:=  "}"
+      
+      objDesc := "Description is not added yet."
+      objInfo := "{"||online_members||"/"||total_members||"}"
+      wall_str := number_of_posts||objInfo||wall_str
       return wall_str
    end
 
@@ -5255,8 +5378,6 @@ $endif
          }
       else
          write("can't create pending_inv.log")
-
-      every write("pendings_lst ---> ", image(!pendings_lst))
 
       if /isMsg then
          delete(new_user.pending_inv_table, p_pid)
@@ -7820,7 +7941,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.111 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.112 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
