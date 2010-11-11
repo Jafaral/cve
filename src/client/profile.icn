@@ -14,6 +14,8 @@ import gui
 $include "guih.icn"
 $include "keysyms.icn"
 
+global posts_panel, wallpanel
+
 class Profile(
    calendar, image_1,
    userID, userInfo, friendsLst, groupsLst, interestsLst,
@@ -378,10 +380,14 @@ class Profile(
             }
          }
 
+      #Call to draw_wall() is commented out till we fix the crash
+      #This will replace the wall_etl object
+      #draw_wall(userWall, profile_border)
+
       wall_etl := EditableTextList()
       wall_etl.set_pos("68%-2", "39%+2")
       wall_etl.set_size("32%-4", "60%-2")
-      #wall_etl.set_draw_border()
+      wall_etl.set_draw_border()
       wall_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
       wall_etl.set_contents(wallList)
       wall_etl.set_wrap_mode("width")
@@ -756,6 +762,75 @@ class Profile(
       profile_tab_item.init()
       world.nsh_dialog.VCSC_tab.resize()
       world.nsh_dialog.VCSC_tab.set_which_one(profile_tab_item)
+   end
+
+   method draw_wall(userWall, profile_border)
+      local i, postList := [], wallList := []
+      posts_panel := ComponentScrollArea()
+      posts_panel.set_pos("68%-2", "39%+2")
+      posts_panel.set_size("32%-4", "60%-2")
+ 
+      #posts_panel.set_pos("5", "5")
+      #posts_panel.set_size("100%-10", "90%-10")
+      profile_border.add(posts_panel)
+      wallpanel := Panel("size=0,0")
+      posts_panel.set_inner(wallpanel)
+      
+      userWall ? {
+         while not (pos(0)) do {
+            wline := tab(find("&&"))
+            move(2)
+            put(wallList, wline)
+            }
+         }
+      postList := []
+      every i := 1 to *wallList do {
+         if (i % 3) ~= 0 then
+            put(postList, wallList[i])
+         else {
+            on_add(postList)
+            postList := []
+            }
+         }
+   end
+
+   method on_add(lst)
+      local b, wall_etl
+      b := wallpanel.get_children()[-1]
+      #bn := TextButton("label=Something", "align=l,t")
+      /lst := [""]
+      wall_etl := EditableTextList()
+      wall_etl.set_draw_border()
+      wall_etl.set_wrap_mode(40)
+      wall_etl.set_attribs("bg=white")
+         
+      if /b then {
+         wall_etl.set_pos(0, 0)
+         wall_etl.set_size(50, 60)
+         }
+      else {
+         wall_etl.set_pos(0, b.y + b.h + 10)
+         wall_etl.set_size(50, 60)
+         }
+
+      wallpanel.add(wall_etl)
+      wall_etl.set_contents(lst)
+      wall_etl.init()
+      view.resize()
+
+      change_size()
+   end
+
+
+   method change_size()
+      local b
+      b := wallpanel.get_children()[-1]
+      if /b then 
+         wallpanel.set_size(0,0)
+      else
+         wallpanel.set_size(b.x + b.w, b.y + b.h)
+      wallpanel.resize()
+      posts_panel.inner_resized()
    end
 
    method progress_chart(info_str)
