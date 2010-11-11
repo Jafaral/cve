@@ -1833,58 +1833,63 @@ $endif
       selected_node := "user"
 
       if snode_depth = 2 then {
-      if find("Friends", snode) |
-         find("Online", snode) |
-         find("Offline", snode) then {
-         }
-      else {
-         snode ? {
-            selected_user := tab(find(" "))
-            move(1)
-            loc := tab(0)
+         if find("Friends", snode) |
+            find("Online", snode) |
+            find("Offline", snode) |
+            find("NPCs", snode) then {
             }
-
-         if \selected_user then {
-            if ev.get_param() = -4 then {
-               session.Write("\\memberProjectsList "||selected_user||" "||
-               view.user_me)
+         else {
+            snode ? {
+               selected_user := tab(find(" "))
+               move(1)
+               loc := tab(0)
                }
-            if ev.get_param() = -6 then {
-               session.Write("\\memberProjectsList "||selected_user||" "||
-               view.user_me)
-               if ((VCSC_tab.get_which_one()).label) == MODEL_NAME then {
-                  resize_3DView()
-                  VCSC_tab.set_which_one(view_map)
+
+            if \selected_user then {
+               if ev.get_param() = -4 then {
+                  if (VCSC_tab.get_which_one()).label == "Map" then
+                     view.resize()
+                  session.Write("\\memberProjectsList "||selected_user||" "||
+                  view.user_me)
                   }
+               if ev.get_param() = -6 then {
+                  session.Write("\\memberProjectsList "||selected_user||" "||
+                  view.user_me)
+                  if ((VCSC_tab.get_which_one()).label) == MODEL_NAME then {
+                     resize_3DView()
+                     VCSC_tab.set_which_one(view_map)
+                     }
 
-               if \snode then
-                  ici_groups.users_popup_menu()
+                  if \snode then
+                     ici_groups.users_popup_menu()
+                  }
                }
             }
-         }
          }
 
       if snode_depth = 3 then {
-      if \snode then {
-         snode ? {
-            selected_user := tab(find(" "))
-            move(1)
-            loc := tab(0)
-            }
+         if \snode then {
+            snode ? {
+               selected_user := tab(find(" "))
+               move(1)
+               loc := tab(0)
+               }
 
-         if \selected_user then {
-            if ev.get_param() = -4 then {
-               session.Write("\\memberProjectsList "||selected_user||" "||
-               view.user_me)
-               }
-            if ev.get_param() = -6 then {
-               session.Write("\\memberProjectsList "||selected_user||" "||
-               view.user_me)
-               if \snode then
-                  ici_groups.users_popup_menu()
+            if \selected_user then {
+               if ev.get_param() = -4 then {
+                  if (VCSC_tab.get_which_one()).label == "Map" then
+                     view.resize()
+                  session.Write("\\memberProjectsList "||selected_user||" "||
+                  view.user_me)
+                  }
+               if ev.get_param() = -6 then {
+                  session.Write("\\memberProjectsList "||selected_user||" "||
+                  view.user_me)
+                  if \snode then
+                     ici_groups.users_popup_menu()
+                  }
                }
             }
-         }
          }
    end
    #
@@ -2241,6 +2246,10 @@ $endif
                  }
               ici_groups.groups_popup_menu()
               }
+           else {
+              if (VCSC_tab.get_which_one()).label == "Map" then
+                 view.resize()
+              }
         }
   end
 
@@ -2263,6 +2272,8 @@ $endif
            projectdlg.project_popup_menu()
            }
         else {
+           if (VCSC_tab.get_which_one()).label == "Map" then
+              view.resize()
            pt := \(projects_tree.object_get_selections()[1])
            if \pt then
               active_projName := \(pt.get_label())
