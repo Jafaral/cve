@@ -286,7 +286,7 @@ procedure CheckForUpdates()
    if not stat(DAT || PS || "ClientUpdate.tim") then
    {
       clientFileName := open(DAT || PS || "ClientUpdate.tim", "w")
-      write(clientFileName, 0)
+      write(clientFileName, "0")
       close(clientFileName)
    }
    if clientFileName := open(DAT || PS || "ClientUpdate.tim", "r") then
@@ -305,17 +305,30 @@ procedure ApplyUpdates()
    local rad, saveDatFile, breakPoint, saveDatFileName, saveDatFileData
    rad := session.Read()
    while rad ~=== "BREAK" do {
-      if rad === "" then rad := session.Read()
+      if rad === "" then 
+         rad := session.Read()
       else
       {
          breakPoint := find("\t", rad)
          if /breakPoint | /rad then break
          saveDatFileName := rad[1:breakPoint]
          saveDatFileData := rad[breakPoint+1:0]
-         saveDatFileData := map(saveDatFileData, "@", "\n")
-         saveDatFile := open(saveDatFileName, "w")
-         write(saveDatFile, saveDatFileData)
-         close(saveDatFile)
+         saveDatFileData := map(saveDatFileData, "$", "\n")
+         if saveDatFile := open(saveDatFileName, "w") then {
+            write(saveDatFile, saveDatFileData)
+            close(saveDatFile)
+	 }
+         else {
+            newFileName := file_name(saveDatFileName)
+            newFilePath := saveDatFileName[1:*saveDatFileName - *newFileName]
+            mkdir(newFilePath)
+            if saveDatFile := open(saveDatFileName, "w") then {
+               write(saveDatFile, saveDatFileData)
+               close(saveDatFile)
+            }
+            else
+	       write("cannot update \"" || newFileName || "\"")
+         }
          rad := session.Read()
       }
    }
