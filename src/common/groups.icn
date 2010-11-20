@@ -62,7 +62,7 @@ class ICIGroups (
          mysession, session_name, projSet := set(), selected_node_depth, sa,
          permissionsLst := ["Private", "Public", "Friends"], uNode, nodeParent,
          usr, loc, avatloc, change_status, avat, ustat, status_lst, s, sType,
-         gc
+         gc, view_availability, view_all_availability
 
       tree_pop := PopupMenu()
       p_menu := Menu()
@@ -77,7 +77,18 @@ class ICIGroups (
       uNode :=  world.nsh_dialog.users_tree.object_get_cursor()
       nodeParent := (uNode.get_parent_node()).get_label()
 
-     if selected_node_depth = 2 then {
+      if selected_node_depth = 1 then {
+         view_all_availability := TextMenuItem()
+         view_all_availability.set_label("Users' Availability")
+         view_all_availability.connect(self, "on_view_all_availability", 
+            ACTION_EVENT)
+         p_menu.add(view_all_availability)
+         world.nsh_dialog.add(tree_pop)
+         tree_pop.init()
+         tree_pop.resize()
+         tree_pop.popup()
+         }
+      if selected_node_depth = 2 then {
          if /find("Friends"|"Online"|"Offline"|"NPCs", selected_node) then {
             selected_node ? {
                usr := tab(find(" "))
@@ -114,6 +125,11 @@ class ICIGroups (
          view_profile.set_label("Profile")
          view_profile.connect(self, "on_view_profile", ACTION_EVENT)
          user_view.add(view_profile)
+
+         view_availability := TextMenuItem()
+         view_availability.set_label("User's Availability")
+         view_availability.connect(self, "on_view_availability", ACTION_EVENT)
+         user_view.add(view_availability)
 
          view_activity_summary := TextMenuItem()
          view_activity_summary.set_label("Activity Summary")
@@ -235,6 +251,11 @@ class ICIGroups (
             view_profile.set_label("Profile")
             view_profile.connect(self, "on_view_profile", ACTION_EVENT)
             user_view.add(view_profile)
+
+            view_availability := TextMenuItem()
+            view_availability.set_label("User's Availability")
+            view_availability.connect(self, "on_view_availability", ACTION_EVENT)
+            user_view.add(view_availability)
 
             view_activity_summary := TextMenuItem()
             view_activity_summary.set_label("Activity Summary")
@@ -602,9 +623,26 @@ class ICIGroups (
 
       openedprofile := usr
       curr_user := world.nsh_dialog.user_me
-      session.Write("\\userAvailability "||usr||" "||curr_user||"\n_
-		     \\userProfile "||usr||" "||curr_user||"\n_
-		     \\userProgress "||usr||" "||curr_user)
+      session.Write("\\userProfile "||usr||" "||curr_user)
+      session.Write("\\userProgress "||usr||" "||curr_user)
+      session.Write("\\userAvailability "||usr||" "||curr_user||" profile")
+   end
+   #
+   # On user's availability view
+   #
+   method on_view_availability(ev, userID)
+      local usr, curr_user
+      if /userID then
+         usr := get_selected_user()
+
+      openedprofile := usr
+      curr_user := world.nsh_dialog.user_me
+      session.Write("\\userAvailability "||usr||" "||curr_user||" user")
+      view.resize()
+   end
+
+   method on_view_all_availability(ev)
+      session.Write("\\usersAvailability " || view.user_me)
    end
    #
    # On group's member profile view
