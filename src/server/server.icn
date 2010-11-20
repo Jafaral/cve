@@ -1,8 +1,10 @@
 $include "../common/defaults.icn"
 $include "posix.icn"
 link datetime
+link datecomp
 
-global ici_groups, proj_tooltip_msg, session_tooltip_msg
+global ici_groups, proj_tooltip_msg, session_tooltip_msg,
+       uTDays, uTHours
 
 record SocketDriver(socket,
                     user,    # Associated user object, or &null if none
@@ -68,16 +70,55 @@ class Server(listen_UDP_sock,
                fileHandler.xm_ports.getAvatarPort())
    end
 
+   method usersAvailability()
+      local login_time, login_date, login_hr, login_mnt,
+         login_sec, login_day, f, d, h
+
+      login_date := &dateline
+      login_time := &clock
+
+      login_time ? {
+         login_hr  := integer(tab(find(":")))
+         move(1)
+         login_mnt := integer(tab(find(":")))
+         move(1)
+         login_sec := integer(tab(0))
+         }
+      login_date ? {
+         login_day  := tab(find(","))
+         }
+
+      if login_hr = 0 then
+         login_hr := 24
+
+      TDays[login_day][login_hr] +:= 1
+
+      if f := open("dat"||PS||
+         "availability.log", "w") then {
+         every d := key(TDays) do {
+            writes(f, d[1:4]||" ")
+            every h := key(sort(TDays[d])) do
+               writes(f, (TDays[d])[h]||" ")
+            write(f)
+            }
+         close(f)
+         }
+
+   end
+
    method login(driver)
       local parsed, params, user_id, password
       local buffer, x, new_user, q, user_type
-      local savedPosition,u
+      local savedPosition, u, uLDays, i, d
 
       local temp1, message     # Used for VoIP initialization
       local currNodeName, fd
 
       local avatar   # To deal with agent avatars
       local pinv
+
+      usersAvailability()
+
       buffer := read(driver.socket) | {
          close(driver.socket)
          fail
@@ -142,8 +183,8 @@ class Server(listen_UDP_sock,
             driver.type := "npc"
          else {
             driver.type := \user_type | "user"
-            if not stat(USER_GLOBALPATH||PS||user_id||PS||"statics.log") then {
-	       if fd := open(USER_GLOBALPATH||PS||user_id||PS||"statics.log","w")
+            if not stat(USER_GLOBALPATH||PS||user_id||PS||"stats.log") then {
+	       if fd := open(USER_GLOBALPATH||PS||user_id||PS||"stats.log","w")
 	       then {
 		  write(fd,
 			"Project/Add 0\nProject/Access 0\n_
@@ -158,10 +199,26 @@ class Server(listen_UDP_sock,
 		  }
                }
 
-            if not stat("dat"||PS||"partner_statics.log") then {
-	       if fd := open("dat"||PS||"partner_statics.log", "w") then
+            if not stat("dat"||PS||"partner_stats.log") then {
+	       if fd := open("dat"||PS||"partner_stats.log", "w") then
 		  write(fd, "P:Project Partner ~ G:Group Partner")
 		  close(fd)
+               }
+
+            if not stat(USER_GLOBALPATH||PS||user_id||PS||
+               "avaTable.log") then {
+               if fd := open(USER_GLOBALPATH||PS||user_id||PS||
+                  "avaTable.log", "w") then {
+                   uLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
+                              "Thursday", "Friday", "Saturday"]
+                   every d := !uLDays do {
+                      writes(fd, d[1:4]||" ")
+                      every i := 1 to 24 do
+                         writes(fd, 0||" ")
+                      write(fd)
+                      }
+                  close(fd)
+                  }
                }
             }
 
@@ -360,10 +417,50 @@ class Server(listen_UDP_sock,
       local buffer,buffer2
       local driver
       local listen_sock
+      local backup_time, curr_time, curr_day, curr_mnthday,
+         currDayTime, userID, mylst, f
 
       (\agents).startup()
 
       repeat {
+         backup_time := "Saturday 12:00"
+
+         curr_time := &dateline
+
+         curr_time ? {
+            curr_day := tab(find(", ")) #current day
+            move(2)
+            curr_mnthday := tab(find(", ")) #current day
+            move(2)
+            }
+         currDayTime := curr_day||" "||&clock
+
+         if find(backup_time, currDayTime) then {
+            if (integer(currDayTime[0:-2]) < 5) then {
+               every userID :=("."~==(".."~==("CVS"~==("cvs"~==(
+                  !open(USER_GLOBALPATH)))))) do {
+                  mylst := []
+                  if f := open(USER_GLOBALPATH||PS||userID||PS||
+                     "avaTable.log", "r") then {
+                     while put(mylst, read(f))
+                     close(f)
+                     }
+
+                   if f := open(USER_GLOBALPATH||PS||userID||PS||
+                     "avaTable("||curr_mnthday||").log", "w") then {
+                     every write(f, !mylst)
+                     close(f)
+                     }
+                  system("rm "||USER_GLOBALPATH||PS||userID||PS||
+                     "avaTable.log")
+
+                  getUserAvailability(userID)
+                  system("rm "||USER_GLOBALPATH||PS||userID||PS||
+                     "availability.log")
+                  }
+               }
+            }
+
          L := select( socket_list, SERVER_TIMEOUT*1000)
 
          every sock := !L do {
@@ -524,7 +621,7 @@ class Server(listen_UDP_sock,
          file_contents, experts_str, lang_name, uname, fName, lang_n,
          sessionName, colorfound, mc, memberColor, s_name, l_no, old_userID,
          commited_line_user_table, line_user_table, lineno, updatedlines_str,
-         clines_file, line_user_str, memberID, deadline,
+         clines_file, line_user_str, memberID, deadline, ava_str,
          ppriority, new_user, userRequested, pdeadline, pprivacy,
          f_lbl, c, info_str, usrID, sType, roomName, event_type, usr,
          interactionType, blockedUsersLst, mfound, user_is_allowed, wall_str,
@@ -758,7 +855,7 @@ class Server(listen_UDP_sock,
                      write(f, userID || " " || msg)
                      write(f, &dateline)
                      write(f, "-------------------------")
-                     write()
+                     write(f)
                      close(f)
                      }
                   if f := open(USER_GLOBALPATH||PS||userID_2||PS||"wall.log",
@@ -767,7 +864,7 @@ class Server(listen_UDP_sock,
                         " " ||mpart_2)
                      write(f, &dateline)
                      write(f, "-------------------------")
-                     write()
+                     write(f)
                      close(f)
                      }
                   }
@@ -996,8 +1093,8 @@ class Server(listen_UDP_sock,
                      sendtoMany(userID, feed_name ||"@@"||reply_lbl||"@@"||
                                         flag, "removeFeed", 0)
                      } #else
-                  update_statics("Feed/Delete")
-                  update_user_statics("Feed/Delete", userID)
+                  update_stats("Feed/Delete")
+                  update_user_stats("Feed/Delete", userID)
                   } #if fowner
                }
             "viewFeed" :{
@@ -1018,8 +1115,8 @@ class Server(listen_UDP_sock,
                while line := read(f) do {
                  fcontents ||:= line ||"$$"
                  }
-               update_statics("Feed/View")
-               update_user_statics("Feed/View", userID)
+               update_stats("Feed/View")
+               update_user_stats("Feed/View", userID)
                sendtoOne(userID, feed_lbl[1:-4]||"@@"||fcontents, "viewFeed",
                   userID)
                }
@@ -1163,15 +1260,16 @@ class Server(listen_UDP_sock,
                   close(f)
                   }
                update_notification_record("Friend/Add", userID, newfriend)
-               update_statics("Friend/Add")
-               update_user_statics("Friend/Add", userID)
+               update_stats("Friend/Add")
+               update_user_stats("Friend/Add", userID)
                if \isPartner (newfriend, userID, "project") then
-                  update_partner_statics("Friend", "P", "Join")
+                  update_partner_stats("Friend", "P", "Join")
                if \isPartner (newfriend, userID, "sig") then
-                  update_partner_statics("Friend", "G", "Join")
+                  update_partner_stats("Friend", "G", "Join")
 
                every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | "CVS" |"cvs"| "system") then next
+                  if u == ("." | ".." | "CVS" |"cvs"| "system"|
+                     "availability.log"|".directory") then next
 
                   if \(usr := Tusername_user[u]) then {
                      if (usr.get_activity_status()) ~== "Offline" then
@@ -1218,8 +1316,8 @@ class Server(listen_UDP_sock,
                   }
                close(f)
 
-               update_statics("Group/Add")
-               update_user_statics("Group/Add", sigOwner)
+               update_stats("Group/Add")
+               update_user_stats("Group/Add", sigOwner)
                sendtoMany(sigOwner, sigName||" "||sigOwner, "makesig", 0)
                }
             "setPermissions"     : {
@@ -1274,8 +1372,8 @@ class Server(listen_UDP_sock,
 
                if \isOwner(userID, sigName, "sig") then {
                   system("rm -r "||GROUP_GLOBALPATH||PS||sigName||PS)
-                  update_user_statics("Group/Delete", userID)
-                  update_statics("Group/Delete")
+                  update_user_stats("Group/Delete", userID)
+                  update_stats("Group/Delete")
                   sendtoMany(userID, sigName, "groupRemove", 0)
                   }
                else
@@ -1419,13 +1517,13 @@ class Server(listen_UDP_sock,
                         }
                      }
                   update_notification_record("Group/Join", new_member, objOwner)
-                  update_statics("Group/Join")
-                  update_user_statics("Group/Join", new_member)
-                  update_user_statics("Group/Join", objOwner)
+                  update_stats("Group/Join")
+                  update_user_stats("Group/Join", new_member)
+                  update_user_stats("Group/Join", objOwner)
                   if \isPartner (new_member, objOwner, "sig") then
-                     update_partner_statics(objName, "G", "Join")
+                     update_partner_stats(objName, "G", "Join")
                   if \isPartner (new_member, objOwner, "project") then
-                     update_partner_statics(objName, "P", "Join")
+                     update_partner_stats(objName, "P", "Join")
                   sendtoMany(objOwner, buffer, "sciAdduser", 0)
                   }
                else if objType === "project" then {
@@ -1448,13 +1546,13 @@ class Server(listen_UDP_sock,
                      }
                   update_notification_record("Project/Join", new_member,
                      objOwner)
-                  update_statics("Project/Join")
-                  update_user_statics("Project/Join", new_member)
-                  update_user_statics("Project/Join", objOwner)
+                  update_stats("Project/Join")
+                  update_user_stats("Project/Join", new_member)
+                  update_user_stats("Project/Join", objOwner)
                   if \isPartner (new_member, objOwner, "project") then
-                     update_partner_statics(objName, "P", "Join")
+                     update_partner_stats(objName, "P", "Join")
                   if \isPartner (new_member, objOwner, "sig") then
-                     update_partner_statics(objName, "G", "Join")
+                     update_partner_stats(objName, "G", "Join")
                   sendtoOne(new_member, new_member||" "||objName,
                      "projTeleport", new_member)
                   }
@@ -1528,11 +1626,36 @@ class Server(listen_UDP_sock,
         ##
         ## Start user's profile tab commands
         ##
-            "userAvailability"   : {
+            "userAvailability"   : {  #single user availability
                params := Cmds.SplitArgs(buffer)
                userID := trim(params[2], " ", 0)
                userRequested :=  params[3]  # the user requested the info
-               getUserAvailability(userID, userRequested)
+               objType :=  params[4]  # the user requested the info
+
+               ava_str := ""
+               if log1 := open(USER_GLOBALPATH||PS||userID||
+                  PS||"avaTable.log", "r") then {
+                  while l := read(log1) do
+                     ava_str ||:= l ||"&&"
+                  close(log1)
+                  }
+
+               sendtoOne(userRequested, objType||" "||userID||" "||ava_str,
+                  "userAvailability", userRequested)
+
+               #getUserAvailability(userID, userRequested)
+               }
+            "usersAvailability"  : { #shows all users' availabilty patterns
+               params := Cmds.SplitArgs(buffer)
+               userID := trim(params[2], " ", 0)
+               ava_str := ""
+
+               if log1 := open("dat"||PS||
+                  "availability.log", "r") then {
+                  while ava_str ||:= read(log1)||"&&"
+                  close(log1)
+                  }
+               sendtoOne(userID, ava_str, "usersAvailability", userID)
                }
             "userProfile"        : { #User Profile
                params := Cmds.SplitArgs(buffer)
@@ -1576,8 +1699,7 @@ class Server(listen_UDP_sock,
                   every sigName :=("."~==(".."~==("CVS"~==("cvs"~==(
                      !open(GROUP_GLOBALPATH)))))) do {
                      if \isMember(sigName, profile_id, "sig") |
-                        \isOwner(profile_id, sigName, "sig") |
-                        (\getPermission(sigName, "sig") == "Public") then {
+                        \isOwner(profile_id, sigName, "sig") then {
                         if map(sigName) ==("cpp" | "java" |
                            "unicon" | "se&uml") then {
                            allinterestslst ||:=  sigName || "("
@@ -1666,12 +1788,12 @@ class Server(listen_UDP_sock,
                   sendtoOne(userID, "You are not allowed to view "||
                      "this profile.", "tell", userID)
                   }
-               update_statics("Profile/View")
-               update_user_statics("Profile/View", userID)
+               update_stats("Profile/View")
+               update_user_stats("Profile/View", userID)
                if \isPartner (profile_id, userID, "project") then
-                  update_partner_statics("Profile", "P", "View")
+                  update_partner_stats("Profile", "P", "View")
                if \isPartner (profile_id, userID, "sig") then
-                  update_partner_statics("Profile", "G", "View")
+                  update_partner_stats("Profile", "G", "View")
                }
             "memberProjectsList" : {
                params := Cmds.SplitArgs(buffer)
@@ -1743,8 +1865,8 @@ class Server(listen_UDP_sock,
                   write(fout, "Privacy  = "||privacy)
                   }
                close(fout)
-               update_statics("Profile/Update")
-               update_user_statics("Profile/Update", userID)
+               update_stats("Profile/Update")
+               update_user_stats("Profile/Update", userID)
                }
             "setPrivacySettings" : {
                buffer ? {
@@ -1771,8 +1893,8 @@ class Server(listen_UDP_sock,
                   write(fout, "Status   = "||status_privacy)
                   }
                close(fout)
-               update_statics("Profile/Update")
-               update_user_statics("Profile/Update", userID)
+               update_stats("Profile/Update")
+               update_user_stats("Profile/Update", userID)
                }
 
             "getAccountSettings" : {
@@ -1898,8 +2020,8 @@ class Server(listen_UDP_sock,
                setOwner(projName, projOwner, "project")
                #setPermission(projName, permission, "project")
                set_Member_Color(projName, projOwner, ownerColor)
-               update_statics("Project/Add")
-               update_user_statics("Project/Add", projOwner)
+               update_stats("Project/Add")
+               update_user_stats("Project/Add", projOwner)
                sendtoMany(projOwner, projName||" "||projOwner||" "||
                   room_coords, "makeProject", 0)
                }
@@ -1910,8 +2032,8 @@ class Server(listen_UDP_sock,
 
                if \isOwner(userID, projName, "project") then {
                   system("rm -r "||PROJECT_GLOBALPATH||PS||projName||PS)
-                  update_statics("Project/Delete")
-                  update_user_statics("Project/Delete", userID)
+                  update_stats("Project/Delete")
+                  update_user_stats("Project/Delete", userID)
                   sendtoMany(userID, projName, "projectDelete", 0)
                   }
                else
@@ -2206,8 +2328,8 @@ class Server(listen_UDP_sock,
                      close(f)
                      }
 
-                  update_statics("Project/Add")
-                  update_user_statics("Project/Add", userID)
+                  update_stats("Project/Add")
+                  update_user_stats("Project/Add", userID)
                   sendtoMany(userID, projName||" "||fileName, "projfileAdd",
                              userID)
                   }
@@ -2226,8 +2348,8 @@ class Server(listen_UDP_sock,
                if \isOwner(userID, projName, "project") then {
                   system("rm "||PROJECT_GLOBALPATH||PS||
                           projName||PS||"files"||PS||removedFile)
-                  update_statics("Project/Delete")
-                  update_user_statics("Project/Delete", userID)
+                  update_stats("Project/Delete")
+                  update_user_stats("Project/Delete", userID)
                   sendtoMany(userID,removedFile||" "||
                      projName,"projfileDelete", 0)
                   }
@@ -2431,7 +2553,7 @@ class Server(listen_UDP_sock,
                #
                ma_member := proj_most_active_member(projName, fileName, userID)
                add_expert_record(ma_member, fileName)
-               update_fileupdates_statics(projName, fileName, userID)
+               update_fileupdates_stats(projName, fileName, userID)
                }
            "checkdiff"       : {
                file_contents := []
@@ -3061,7 +3183,8 @@ class Server(listen_UDP_sock,
                update_3D_interactions(username, "ChangeLocation")
 
                every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | "CVS" |"cvs"| "system") then next
+                  if u == ("." | ".." | "CVS" |"cvs"| "system"|
+                     "availability.log"|".directory") then next
 
                   if \(usr := Tusername_user[u]) then {
                      if (usr.get_activity_status()) ~== "Offline" then
@@ -3081,7 +3204,8 @@ class Server(listen_UDP_sock,
                update_3D_interactions(username, interactionType)
 
                every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | "CVS" |"cvs"| "system") then next
+                  if u == ("." | ".." | "CVS" |"cvs"| "system"|
+                     "availability.log"|".directory") then next
 
                   if \(usr := Tusername_user[u]) then {
                      if (usr.get_activity_status()) ~== "Offline" then
@@ -3659,12 +3783,12 @@ class Server(listen_UDP_sock,
                            cetl_type,sock_from)
                         }
                     else if event_type == 4 then{ #compiler
-                        update_statics("Session/Debug")
-                        update_user_statics("Session/Debug", owner)
+                        update_stats("Session/Debug")
+                        update_user_stats("Session/Debug", owner)
                         if \isPartner (recipient, owner, "project") then
-                           update_partner_statics(table_index, "P", "Debug")
+                           update_partner_stats(table_index, "P", "Debug")
                         if \isPartner (recipient, owner, "sig") then
-                           update_partner_statics(table_index, "G", "Debug")
+                           update_partner_stats(table_index, "G", "Debug")
                         sendtoOne(sock_to, table_index ||" "||compile_msg,
                            "CETLCompile", sock_from)
                       }
@@ -3780,7 +3904,7 @@ class Server(listen_UDP_sock,
    method all_users(userID)
       local allfriends_str := "", f, u, new_user,
          friend_loc_tbl := table(), others_loc_tbl := table(),
-         others_str := "", npc_str := ""
+         others_str := "", npc_str := "", p
 
       if f := open(USER_GLOBALPATH||PS||userID||PS||"friends.log", "r") then {
          while u := read(f) do {
@@ -3799,18 +3923,22 @@ class Server(listen_UDP_sock,
          allfriends_str ||:=  u||":"||friend_loc_tbl[u]||","
 
       every u :=!open(USER_GLOBALPATH) do {
-         if u == ("." | ".." | "CVS" |"cvs"| "system") then next
-         if u ~== userID &
-            /isFriend(userID, u) then {
-            new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
-            new_user.updateAvatarTable()
-            others_loc_tbl[u] := new_user.TAvatarRoom[u]
-            if u == ("vertex" | "tux" | "dog" | "tausha" | "sid") then {
-            #if new_user.user_type == "npc" then
-               npc_str ||:=  u||":"||others_loc_tbl[u]||","
+         if u == ("." | ".." | "CVS" |"cvs"| "system"|
+                  "availability.log"|".directory") then next
+         p := stat(USER_GLOBALPATH||PS||u)
+         if (p.mode)[1] == "d" then {
+            if u ~== userID &
+               /isFriend(userID, u) then {
+               new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
+               new_user.updateAvatarTable()
+               others_loc_tbl[u] := new_user.TAvatarRoom[u]
+               if u == ("vertex" | "tux" | "dog" | "tausha" | "sid") then {
+               #if new_user.user_type == "npc" then
+                  npc_str ||:=  u||":"||others_loc_tbl[u]||","
+                  }
+               else
+                  others_str ||:=  u||":"||others_loc_tbl[u]||","
                }
-            else 
-               others_str ||:=  u||":"||others_loc_tbl[u]||","
             }
          }
       if allfriends_str ~== "" |
@@ -3855,24 +3983,24 @@ class Server(listen_UDP_sock,
         "w") then {
         close(f)
         }
-      update_statics("Project/Access")
-      update_statics("File/Open")
-      update_user_statics("Project/Access", userID)
-      update_user_statics("File/Open", userID)
+      update_stats("Project/Access")
+      update_stats("File/Open")
+      update_user_stats("Project/Access", userID)
+      update_user_stats("File/Open", userID)
       sendtoOne(userID, fbuffer, "projfileOpen", userID)
    end
    #
-   # This method updates the statics log file
+   # This method updates the statslog file
    #
-   method update_statics(etype)
+   method update_stats(etype)
       local f, l, event_type, count, lst := []
-      if f := open("dat" || PS || "statics.log", "r") then {
+      if f := open("dat" || PS || "stats.log", "r") then {
         while l := read(f) do {
            put(lst, l)
            }
         close(f)
         }
-      if f := open("dat" || PS || "statics.log", "w") then {
+      if f := open("dat" || PS || "stats.log", "w") then {
          every l := !lst do {
             if find(etype, l) then {
                l ? {
@@ -3888,17 +4016,17 @@ class Server(listen_UDP_sock,
          }
    end
    #
-   # This method updates the userID statics log file
+   # This method updates the userID statslog file
    #
-   method update_user_statics(etype, userID)
+   method update_user_stats(etype, userID)
       local f, l, event_type, count, lst := []
-      if f := open(USER_GLOBALPATH||PS||userID||PS||"statics.log", "r") then {
+      if f := open(USER_GLOBALPATH||PS||userID||PS||"stats.log", "r") then {
          while l := read(f) do {
             put(lst, l)
             }
          close(f)
          }
-      if f := open(USER_GLOBALPATH||PS||userID||PS||"statics.log", "w") then {
+      if f := open(USER_GLOBALPATH||PS||userID||PS||"stats.log", "w") then {
          every l := !lst do {
             if find(etype, l) then {
                l ? {
@@ -3916,7 +4044,7 @@ class Server(listen_UDP_sock,
    #
    # This method updates each file's updates count
    #
-   method update_fileupdates_statics(pname, fname, userID)
+   method update_fileupdates_stats(pname, fname, userID)
       local f, l, f_name, u_id, count, lst := []
       if f := open(PROJECT_GLOBALPATH||PS||pname||PS||
          "updaters.log", "r") then {
@@ -3991,19 +4119,19 @@ class Server(listen_UDP_sock,
          }
    end
    #
-   # This method updates partners' interactions statics
+   # This method updates partners' interactions stats
    #
-   method update_partner_statics(objName, objType, etype)
+   method update_partner_stats(objName, objType, etype)
       local f, l, f_name, u_id, count, event_type,
          lst := [], rec_found := 0
 
-      if f := open("dat"||PS||"partner_statics.log", "r") then {
+      if f := open("dat"||PS||"partner_stats.log", "r") then {
          while l := read(f) do {
             put(lst, l)
             }
          close(f)
          }
-      if f := open("dat"||PS||"partner_statics.log", "w") then {
+      if f := open("dat"||PS||"partner_stats.log", "w") then {
          every l := !lst do {
             if find(objName||" "||objType||" "||etype, l) then {
                l ? {
@@ -4938,106 +5066,145 @@ class Server(listen_UDP_sock,
       return lst
    end
 
-   method getUserAvailability(userID, userRequested)
-      local log1, l, u, aday, ahour_start, ahour_end, lrem,
+   method getUserAvailability(userID)
+      local log1, l, u, in_day, out_day, ahour_start, ahour_end, lrem,
          trem, start_t, end_t, tperiod,amin_start, asec_start,
          amin_end, asec_end,str, str2,
-         Tdays := table(0),      # Table to store time spent
-                                 # (key is "day:shour:ehour")
-         Tdh_counter := table(0),# Table to count avilability
-                                 # (key is "day:hour")
-         Tdh_period  := table(0), # Table to store avilability
-                                 # (key is "day:hour")
-         Tday_count := table(0),
-         Tday_period := table("")
+         Tdays := table(0)      # Table to store time spent
 
+      local munit, uLDays, d, h, lr_lst, m, new_lr_lst, tspent,
+         tspent_1st_hr, tspent_last_hr, hrs_diff, hrs_between,
+         i, ava_str, f
+
+      munit := 10 #meature unit
+
+      uLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
+                 "Thursday", "Friday", "Saturday"]
+      uTDays := table()
+
+      #every i:= 1 to *uLDays do
+      #   uTDays [uLDays[i]] := table()
+
+      every uTDays[!uLDays] := table()
+
+      every d := key(uTDays) do {
+         uTHours := table()
+         every h := 1 to 24 do
+            uTHours[h] := 0
+         uTDays[d] := uTHours
+         }
+
+      lr_lst := list() #list to store all login records
       if log1 := open(USER_GLOBALPATH||PS||userID||
          PS||"availability.log", "r") then {
-          while l := read(log1) do {
-             if find("Logged In", l) then {
-                # parse the Logged In line
-                l ? {
-                   aday := tab(find(" "))
-                   move(1)
-                   start_t := tab(find(" "))
-                   move(1)
-                   lrem := tab(0)
-                   }
-                start_t ? {
-                   ahour_start := integer(tab(find(":")))
-                   move(1)
-                   amin_start  := integer(tab(find(":")))
-                   move(1)
-                   asec_start  := integer(tab(0))
-                   }
-
-                # parse the Logged Out line
-                l := read(log1)
-                l ? {
-                   aday := tab(find(" "))
-                   move(1)
-                   end_t := tab(find(" "))
-                   move(1)
-                   lrem := tab(0)
-                   }
-                end_t ? {
-                   ahour_end := integer(tab(find(":")))
-                   move(1)
-                   amin_end  := integer(tab(find(":")))
-                   move(1)
-                   asec_end  := integer(tab(0))
-                   }
-
-                tperiod := ((ahour_end - ahour_start) * 3600) +
-                           ((amin_end - amin_start) * 60) +
-                           (asec_end - asec_start)
-                if (ahour_start < ahour_end) then {
-                   if (60 - amin_start > amin_end) then
-                      #& ((amin_start > 5) & (amin_end < 5))
-                      Tdh_counter [aday||":"||ahour_start] +:= 1
-                   else Tdh_counter [aday||":"||ahour_end] +:= 1
-                   }
-                Tdh_period [aday||":"||ahour_end] +:= tperiod
-                Tdays [aday||":"||ahour_start||":"||ahour_end] +:= tperiod
-                }
-             }
+         while l := read(log1) do {
+            if find("Logged In", l) |
+               find("Logged Out", l) then
+               put(lr_lst, l)
+            }
          close(log1)
          }
-      str := ""
-      every u := key(Tdays) do {
-         str ||:= u||":"||Tdays[u]||"~"
+
+      m := 1
+      new_lr_lst := []
+      while (m < *lr_lst) do {
+         if find("Logged In", lr_lst[m]) then {
+            if find("Logged Out", lr_lst[m+1]) then {
+               put(new_lr_lst, lr_lst[m])
+               put(new_lr_lst, lr_lst[m+1])
+               m +:= 2
+               }
+            else {
+               m +:= 1
+               }
+            }
+          else if find("Logged Out", lr_lst[m]) then {
+             m +:= 1
+             }
          }
 
-      str2 := ""
-      every u := key(Tdh_counter) do {
-         str2 ||:= u||":"||Tdh_counter[u]||"~"
+      lr_lst := new_lr_lst
+      m := 1
+      while (m < *lr_lst) do {
+         # parse the Logged In line
+         lr_lst[m] ? {
+            in_day := tab(find(" "))
+            move(1)
+            start_t := tab(find(" "))
+            move(1)
+            lrem := tab(0)
+            }
+         start_t ? {
+            ahour_start := integer(tab(find(":")))
+            move(1)
+            amin_start  := integer(tab(find(":")))
+            move(1)
+            asec_start  := integer(tab(0))
+            }
+
+         # parse the Logged Out line
+         lr_lst[m+1] ? {
+            out_day := tab(find(" "))
+            move(1)
+            end_t := tab(find(" "))
+            move(1)
+            lrem := tab(0)
+            }
+         end_t ? {
+            ahour_end := integer(tab(find(":")))
+            move(1)
+            amin_end  := integer(tab(find(":")))
+            move(1)
+            asec_end  := integer(tab(0))
+            }
+         if in_day == out_day then { #in and out in same day
+            if ahour_start = ahour_end then { #in and out in the same hour
+               tspent := (amin_end - amin_start)
+               uTDays[in_day][ahour_start] := tspent
+               }
+            else { #in and out in different hours
+               tspent_1st_hr := 60 - amin_start
+               uTDays[in_day][ahour_start] := tspent_1st_hr
+               tspent_last_hr := 60 - amin_end
+               uTDays[in_day][ahour_end] := tspent_last_hr
+               hrs_diff := ahour_end - ahour_start
+               if hrs_diff > 1 then {
+                  hrs_between := hrs_diff - 1
+                  every i := (ahour_start + 1) to (ahour_start + hrs_diff) do
+                     uTDays[in_day][i] := 60
+                  }
+               }
+            }
+         else { #in and out in different days
+            tspent_1st_hr := 60 - amin_start
+            uTDays[in_day][ahour_start] := tspent_1st_hr
+            every i := (ahour_start + 1) to 24 do
+               uTDays[in_day][i] := 60
+            every i := 1 to (ahour_end - 1) do
+               uTDays[out_day][i] := 60
+
+            tspent_last_hr := 60 - amin_end
+            uTDays[out_day][ahour_end] := tspent_last_hr
+            }
+         m +:= 2
          }
 
-      sendtoOne(userRequested, str||"@"||str2, "userAvailability",
-         userRequested)
-$ifdef later
-      every u := key(Tdh_counter) do {
-         u ? {
-            dname := tab(find(":"))
-            move(1)
-            hr    := tab(0)
+      ava_str := ""
+      if f := open(USER_GLOBALPATH||PS||userID||
+         PS||"avaTable.log", "w") then {
+         every d := key(uTDays) do {
+            ava_str ||:= d[1:4]||" "
+            writes(f, d[1:4]||" ")
+            every h := key(sort(uTDays[d])) do {
+               ava_str ||:= (uTDays[d])[h]||" "
+               writes(f, (uTDays[d])[h]||" ")
+               }
+            ava_str ||:= "&&"
+            write(f)
             }
-         Tday_count [dname] := hr||":"||Tdh_counter[u]
+         close(f)
          }
-      every u := key(Tdays) do {
-         }
-      every u := key(Tdh_period) do {
-         u ? {
-            dname := tab(find(":"))
-            move(1)
-            hr    := tab(0)
-            }
-         Tday_period [dname] ||:= (hr||":"||Tdh_period[u]/60||":"||
-            Tdh_counter [dname||":"||hr])||" ~~ "
-         }
-$endif
    end
-
    #
    # Here objType is either
    #      objType = "sig"
@@ -5461,8 +5628,8 @@ $endif
             who_is_allowed||"]", "addFeed", sock_from)
             }
          }
-      update_statics("Feed/Add")
-      update_user_statics("Feed/Add", userID)
+      update_stats("Feed/Add")
+      update_user_stats("Feed/Add", userID)
    end
 
 ##
@@ -5563,13 +5730,13 @@ $endif
                close(f)
                }
             update_notification_record("Session/Edit", recipient, client)
-            update_statics("Session/Edit")
-            update_user_statics("Session/Edit", slave)
+            update_stats("Session/Edit")
+            update_user_stats("Session/Edit", slave)
 
             if \isPartner (client, slave, "project") then
-               update_partner_statics(file_name, "P", "Edit")
+               update_partner_stats(file_name, "P", "Edit")
             if \isPartner (client, slave, "sif") then
-               update_partner_statics(file_name, "G", "Edit")
+               update_partner_stats(file_name, "G", "Edit")
             }
            return
          }
@@ -7941,7 +8108,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.113 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.114 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
