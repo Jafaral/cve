@@ -4,6 +4,7 @@ link lists
 link getpaths
 link basename  #used for HTTP
 link strings
+link colormap
 
 $include "../common/defaults.icn"
 
@@ -58,8 +59,8 @@ global sdprojfilesSet,     # Set to store opened software development file
        members_accessed_file,        # list to store members accessed
                                     # a specific file
        userhaveColor,
-       win2d, profile_win2d,
-       is_standalone, is_localhost
+       win2d, profile_win2d,profile_ava_win2d, AvWin,
+       is_standalone, is_localhost,ava_win2d, myAva
 
 class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, menu_1, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, floormap, notifications_icn, notifications_menu_icn, emails_icn, emails_menu_icn, notification_item_lbl, menu_19, menu_button_3, chat_border, subwin2d, chart_border, subwin_x_2d, subwin_y_2d, subwin_w_2d, subwin_h_2d, fps_label, latency_label, emails_item_lbl)
 
@@ -1291,61 +1292,54 @@ write_to_chat_win(post_line)
 
 
    method on_tab_selection(ev)
-      if (VCSC_tab.get_which_one()).label === MODEL_NAME then {
+      local vt_lbl := (VCSC_tab.get_which_one()).label
+      if vt_lbl === MODEL_NAME then {
 	 winflag := 0
-         if \ici_profile.profile_subwin2d then {
-            #WAttrib(ici_profile.profile_subwin2d.cwin, "canvas=hidden")
-            #close(ici_profile.profile_subwin2d.cwin)
-            resize2D()
-            }
          projMenu.set_isShaded()
 	 restore_3DView()
+         if \profile_subwin2d then
+            resize2D()
          activity_tab_teardown()
          world.cam.avatar.actions("move_forward", 0.01)
 	 eye(2)
 	 }
-      else if (VCSC_tab.get_which_one()).label === "Map" then {
+      else if vt_lbl === "Map" then {
 	 winflag := 0
-         if \ici_profile.profile_subwin2d then {
-            #WAttrib(ici_profile.profile_subwin2d.cwin, "canvas=hidden")
-            #close(ici_profile.profile_subwin2d.cwin)
+         if \profile_subwin2d then
             resize2D()
-            }
          projMenu.set_isShaded()
 	 resize_3DView()
          activity_tab_teardown()
 	 }
-      else if find("(PF):", (VCSC_tab.get_which_one()).label) then {
+      else if find("(PF):", vt_lbl) then {
 	 winflag := 0
-         if \ici_profile.profile_subwin2d then {
-            #WAttrib(ici_profile.profile_subwin2d.cwin, "canvas=hidden")
-            #close(ici_profile.profile_subwin2d.cwin)
+         if \profile_subwin2d then
             resize2D()
-            }
          projMenu.set_isShaded()
          activity_tab_setup()
 	 resize_3DView()
 	 }
-      else if find(".cpp"|".java"|".icn"|".uprj"|"Untitled", 
-         (VCSC_tab.get_which_one()).label) then {
+      else if find(".c"|".cpp"|".java"|".icn"|".uprj"|
+         "Untitled", vt_lbl) then {
 	 winflag := 0
-         if \ici_profile.profile_subwin2d then {
-            #WAttrib(ici_profile.profile_subwin2d.cwin, "canvas=hidden")
-            #close(ici_profile.profile_subwin2d.cwin)
+         if \profile_subwin2d then
             resize2D()
-            }
          projMenu.clear_isShaded()
          activity_tab_teardown()
 	 resize_3DView()
 	 }
-      else if find("Profile"|"Group:"|"Project:", 
-           (VCSC_tab.get_which_one()).label) then {
+      else if find("Profile", vt_lbl) then {
 	 winflag := 1
-         if \ici_profile.profile_subwin2d then {
-            #ici_profile.profile_subwin2d.set_pos("34%", "64%")
-            #ici_profile.profile_subwin2d.set_size("32%-2", "35%-4")
-            restore2D((VCSC_tab.get_which_one()).label)
-            }
+         if \profile_subwin2d then
+            restore2D()
+         projMenu.clear_isShaded()
+         activity_tab_teardown()
+	 resize_3DView()
+	 }
+      else if find("Group:"|"Project:", vt_lbl) then {
+	 winflag := 1
+         if \profile_subwin2d then
+            resize2D()
          projMenu.clear_isShaded()
          activity_tab_teardown()
 	 resize_3DView()
@@ -1546,6 +1540,7 @@ write_to_chat_win(post_line)
       subwin_h := self.parent_dialog.view_border.h - 10
       WAttrib(subwin.cwin, "pos="||subwin_x||","||subwin_y)
       WAttrib(subwin.cwin, "size="||subwin_w||","||subwin_h)
+      view.resize()
    end
 
    method resize_3DView()
@@ -1556,46 +1551,42 @@ write_to_chat_win(post_line)
       subwin.set_size(1, 1)
    end
 
-   method restore2D(tablbl)
-      local usr, profile_str
-      local prof_border := ici_profile.profile_border
+   method restore2D()
+      profile_subwin2d.set_pos("0", "0")
+      profile_subwin2d.set_size("100%-4", "100%-4")
+      WAttrib(profile_subwin2d.cwin, "pos="||
+         profile_subwin2d.x||","||profile_subwin2d.y)
+      WAttrib(profile_subwin2d.cwin, "size="||
+         profile_subwin2d.w||","||profile_subwin2d.h)
 
-      ici_profile.profile_subwin2d.set_pos("34%", "64%")
-      ici_profile.profile_subwin2d.set_size("32%-2", "35%-4")
-      subwin_x_2d := prof_border.x + 10
-      subwin_y_2d := prof_border.y + 10
-      subwin_w_2d := prof_border.w - 20
-      subwin_h_2d := prof_border.h - 20
-      WAttrib(ici_profile.profile_subwin2d.cwin, "pos="||
-         subwin_x_2d||","||subwin_y_2d)
-      WAttrib(ici_profile.profile_subwin2d.cwin, "size="||
-         subwin_w_2d||","||subwin_h_2d)
-
-$ifdef later
-      tablbl ? {
-         usr := map(tab(find(" ")))
-         move(1)
-         profile_str := tab(0)
-         }
-
-      profile_subwin2d := Subwindow2D()
-      profile_subwin2d.set_pos("34%", "64%")
-      profile_subwin2d.set_size("32%-2", "35%-4")
-      profile_subwin2d.set_attribs("resize=on")
-      ici_profile.profile_border.add(profile_subwin2d)
-
-      profile_win2d := profile_subwin2d.cwin
-      session.Write("\\userProgress "||usr||" "||view.user_me)
-$endif
+      ava_subwin2d.set_pos("0", "0")
+      ava_subwin2d.set_size("100%-4", "100%-4")
+      WAttrib(ava_subwin2d.cwin, "pos="||
+         ava_subwin2d.x||","||ava_subwin2d.y)
+      WAttrib(ava_subwin2d.cwin, "size="||
+         ava_subwin2d.w||","||ava_subwin2d.h)
    end
 
    method resize2D()
-      oldpos := WAttrib(ici_profile.profile_subwin2d.cwin, "pos")
-      oldsize := WAttrib(ici_profile.profile_subwin2d.cwin, "pos=0,0", 
-         "size=1,1")
-      WAttrib(ici_profile.profile_subwin2d.cwin, "pos=0,0", "size=1,1")
-      ici_profile.profile_subwin2d.set_pos(5, 5)
-      ici_profile.profile_subwin2d.set_size(1, 1)
+      local sw_x, sw_y
+
+      sw_x := self.parent_dialog.view_border.x + 1
+      sw_y := self.parent_dialog.view_border.y + 1
+
+      # resizing the progress chart
+      WAttrib(profile_subwin2d.cwin, "pos="||
+         sw_x||","||sw_y, "size=1,1")
+      profile_subwin2d.set_size(sw_x, sw_y)
+      profile_subwin2d.set_size(1, 1)
+
+      # resizing the availability chart
+      WAttrib(ava_subwin2d.cwin, "pos="||
+         sw_x||","||sw_y, "size=1,1")
+      ava_subwin2d.set_size(sw_x, sw_y)
+      ava_subwin2d.set_size(1, 1)
+
+      #close(profile_subwin2d.cwin)
+      #close(ava_subwin2d.cwin)
    end
 
    method activity_tab_setup()
@@ -1832,7 +1823,9 @@ $endif
       snode_depth := (users_tree.object_get_cursor()).depth
       selected_node := "user"
 
-      if snode_depth = 2 then {
+      if snode_depth = 1 then 
+         ici_groups.users_popup_menu()
+      else if snode_depth = 2 then {
          if find("Friends", snode) |
             find("Online", snode) |
             find("Offline", snode) |
@@ -1866,8 +1859,7 @@ $endif
                }
             }
          }
-
-      if snode_depth = 3 then {
+      else if snode_depth = 3 then {
          if \snode then {
             snode ? {
                selected_user := tab(find(" "))
@@ -2447,6 +2439,203 @@ $endif
         CenterString(win2d, 105, 75, "You are not yet a member")
         CenterString(win2d, 105, 90, "of any project.")
         }
+  end
+
+
+  method plot_users_availability(ava_str)
+     local colors, sp, mx, i, s, l, wday, hrs, tminutes, hr
+
+     colors := colormap()
+     AvWin := open("Users' Availability", "g", "height=180",
+        "width=450", "bg=black", "inputmask=c") | stop("can't open window")
+     #rectangle drawing
+     WAttrib(AvWin, "fg=white")
+     DrawRectangle(AvWin, 0, 0, 450, 150)
+     DrawRectangle(AvWin, 0, 150, 450, 30)
+
+     #legend drawing
+     WAttrib(AvWin, "fg=red")
+     FillRectangle(AvWin, 40, 155, 10, 10)
+     DrawString(AvWin, 55, 165, "Never")
+     WAttrib(AvWin, "fg=yellow")
+     FillRectangle(AvWin, 140, 155, 10, 10)
+     DrawString(AvWin, 155, 165, "Low")
+     WAttrib(AvWin, "fg=green")
+     FillRectangle(AvWin, 240, 155, 10, 10)
+     DrawString(AvWin, 255, 165, "High")
+
+     #Draw table header
+     x := 30
+     sp := 0
+     mx := 30
+
+     WAttrib(AvWin, "fg=white")
+     DrawString(AvWin, mx, 10, "AM")
+     every i := 1 to 24 do {
+        s := i
+        WAttrib(AvWin, "fg=white")
+        mx := (x + sp + (i * 15)) - 12
+        if s = 12 then
+           DrawString(AvWin, mx-5, 10, "noon")
+        if s > 12 then {
+           s -:= 12
+           if s = 12 then
+              DrawString(AvWin, mx-5, 10, "midnight")
+           DrawString(AvWin, mx, 20, s)
+           }
+        else DrawString(AvWin, mx, 20, s)
+        sp +:= 1
+        }
+
+     #Draw table contents
+     ava_str ? {
+        y := 25
+        while not(pos(0)) do {
+           l := tab(find("&&"))
+           move(2)
+           x := 30
+           l ? {
+              wday := tab(find(" "))[1:4]
+              move(1)
+              hrs := tab(0)
+              }
+           #drawing the day strings
+           WAttrib(AvWin, "fg=white")
+           DrawString(AvWin, 5, y+15, wday)
+
+           tminutes := 0 #total minutes per day
+           hrs ? {
+              while not(pos(0)) do {
+                 hr := integer(tab(find(" ")))
+                 tminutes +:= hr
+                 if hr = 0 then {
+                    WAttrib(AvWin, "fg=red")
+                    FillRectangle(AvWin, x, y, 15, 15)
+                    }
+                 else if hr <= 20 then {
+                    WAttrib(AvWin, "fg=yellow")
+                    FillRectangle(AvWin, x, y, 15, 15)
+                    }
+                 else if hr > 20 then {
+                    WAttrib(AvWin, "fg=green")
+                    FillRectangle(AvWin, x, y, 15, 15)
+                    }
+                 move(1)
+                 x +:= 16
+                 }
+                 WAttrib(AvWin, "fg=white")
+                 DrawString(AvWin, x, y+10, tminutes||" min")
+                 tminutes := 0
+              }
+           y +:= 16
+           }
+       }
+    WFlush()
+    WSync()
+    view.resize()
+  end
+
+  method plot_availability(objType, userID, ava_str)
+     local colors, sp, mx, i, s, l, wday, hrs, tminutes, hr
+
+     colors := colormap()
+
+     if objType == "user" then {
+        AvWin := open(userID||"'s Availability Table", "g", "height=180",
+        "width=450", "bg=black", "inputmask=c") | stop("can't open window")
+        }
+     else {
+        AvWin := ava_subwin2d.cwin
+        }
+
+     WAttrib(AvWin, "bg=pale blue")
+
+     #rectangle drawing
+     WAttrib(AvWin, "fg=blue")
+     DrawRectangle(AvWin, 0, 0, 470, 140)
+     DrawRectangle(AvWin, 0, 140, 470, 30)
+
+     #legend drawing
+     WAttrib(AvWin, "fg=red")
+     FillRectangle(AvWin, 40, 155, 10, 10)
+     CenterString(AvWin, 70, 160, "Never")
+     WAttrib(AvWin, "fg=yellow")
+     FillRectangle(AvWin, 140, 155, 10, 10)
+     CenterString(AvWin, 170, 160, "Low")
+     WAttrib(AvWin, "fg=green")
+     FillRectangle(AvWin, 240, 155, 10, 10)
+     CenterString(AvWin, 270, 160, "High")
+
+     #Draw table header
+     x := 30
+     sp := 0
+     mx := 30
+
+     WAttrib(AvWin, "fg=black")
+     CenterString(AvWin, mx, 10, "AM")
+     every i := 1 to 24 do {
+        s := i
+        WAttrib(AvWin, "fg=black")
+        mx := (x + sp + (i * 15)) - 12
+        if s = 12 then
+           CenterString(AvWin, mx-5, 10, "noon")
+        if s > 12 then {
+           s -:= 12
+           if s = 12 then
+              CenterString(AvWin, mx-5, 10, "midnight")
+           CenterString(AvWin, mx, 20, s)
+           }
+        else 
+           CenterString(AvWin, mx, 20, s)
+        sp +:= 1
+        }
+
+     #Draw table contents
+     ava_str ? {
+        y := 25
+        while not(pos(0)) do {
+           l := tab(find("&&"))
+           move(2)
+           x := 30
+           l ? {
+              wday := tab(find(" "))[1:4]
+              move(1)
+              hrs := tab(0)
+              }
+           #drawing the day strings
+           WAttrib(AvWin, "fg=black")
+           CenterString(AvWin, 20, y+10, wday)
+
+           tminutes := 0 #total minutes per day
+           hrs ? {
+              while not(pos(0)) do {
+                 hr := integer(tab(find(" ")))
+                 tminutes +:= hr
+                 if hr = 0 then {
+                    WAttrib(AvWin, "fg=red")
+                    FillRectangle(AvWin, x, y, 15, 15)
+                    }
+                 else if hr <= 20 then {
+                    WAttrib(AvWin, "fg=yellow")
+                    FillRectangle(AvWin, x, y, 15, 15)
+                    }
+                 else if hr > 20 then {
+                    WAttrib(AvWin, "fg=green")
+                    FillRectangle(AvWin, x, y, 15, 15)
+                    }
+                 move(1)
+                 x +:= 16
+                 }
+                 WAttrib(AvWin, "fg=black")
+                 CenterString(AvWin, x+20, y+10, tminutes||" min")
+                 tminutes := 0
+              }
+           y +:= 16
+           }
+       }
+    WFlush()
+    WSync()
+    view.resize()
   end
 
   method on_newsfeed_tree(ev)
