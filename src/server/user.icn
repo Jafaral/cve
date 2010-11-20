@@ -24,8 +24,8 @@ class User(name,
 	   position,
 	   filename,
            user_db, state_db,
-	   auth_f,reg_f,statics_f,settings_f, privacy_f,
-           state_f,isLoggedIn,
+	   auth_f, reg_f, stats_f, settings_f, privacy_f,
+           state_f, ava_f, isLoggedIn,
            afk, IgnoreList, groups,
            def_cmd, def_user, def_group,
 	   cveBuilder,
@@ -200,7 +200,7 @@ class User(name,
    #              the necessary records in the db for the user
    #
    method create_user(new_password,firstname,lastname,emailid,affiliation)
-      local db_fd, fd, serverUpdateFile
+      local db_fd, fd, uLDays, d, i, serverUpdateFile
 
       mkdir(USER_GLOBALPATH||PS||name)
       mkdir(USER_LOCALPATH||PS||name)
@@ -230,7 +230,7 @@ class User(name,
          write(fd, "Status   = EveryOne")
          }
 
-      if fd := open(statics_f, "w") then {
+      if fd := open(stats_f, "w") then {
 	 write(fd, "Project/Add 0")
 	 write(fd, "Project/Access 0")
 	 write(fd, "Project/Delete 0")
@@ -251,6 +251,17 @@ class User(name,
 	 write(fd, "Feed/View 0")
 	 close(fd)
 	 }
+
+      if fd := open(ava_f, "w") then {
+         uLDays := ["Sunday", "Monday", "Tuesday", "Wednesday", 
+                    "Thursday", "Friday", "Saturday"]
+         every d := !uLDays do {
+            writes(fd, d[1:4]||" ")
+            every i := 1 to 24 do
+               writes(fd, 0||" ")
+            write(fd)
+            }
+         }
 
       saveState()
       check_quests_dir()		# This will create directories used by quest activities
@@ -696,7 +707,8 @@ class User(name,
 
    method save_pending_inv()
       local fout, pinv
-      if fout := open(USER_GLOBALPATH||PS||name||PS|| "pending_inv.log", "w") then{
+      if fout := open(USER_GLOBALPATH||PS||name||PS||
+         "pending_inv.log", "w") then{
          every pinv := !pending_inv_table do{
             write(fout, "INVPENDING_BEGIN")
             write(fout, pinv.pid,", ",
@@ -782,7 +794,9 @@ class User(name,
       reg_f := USER_GLOBALPATH||PS||name||PS||name||".reg"
       settings_f := USER_GLOBALPATH||PS||name||PS||"account_settings.log"
       privacy_f := USER_GLOBALPATH||PS||name||PS||"privacy_settings.log"
-      statics_f:= USER_GLOBALPATH||PS||name||PS||"statics.log"
+      stats_f:= USER_GLOBALPATH||PS||name||PS||"stats.log"
+      ava_f := USER_GLOBALPATH||PS||name||PS||"avaTable.log" #availability table
+
       loadState()
       load_summary()
       IP:=""
