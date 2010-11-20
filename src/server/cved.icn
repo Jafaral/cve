@@ -12,8 +12,10 @@ global server, DAT, CONFIG,  USER_LOCALPATH, USER_GLOBALPATH,
 global  WB_PATH, NODERPATH, EDGERPATH
 global  FIRST_PORT
 
+global TDays, THours
+
 procedure main(av)
-   local cwd, i, fin, p, s, mod
+   local cwd, i, fin, p, s, mod, LDays, d, h
 
    trap("SIGINT", SIGINT_handler)
 
@@ -74,7 +76,22 @@ procedure main(av)
    else FIRST_PORT := integer(p)
 
    server := Server(p) 
+   LDays := ["Saturday", "Sunday", "Monday", "Tuesday", 
+             "Wednesday", "Thursday", "Friday"]
+   TDays := table()
 
+   every i:= 1 to *LDays do {
+      TDays [LDays[i]] := table()
+      }
+
+   every d := key(TDays) do {
+      THours := table()
+      TDays[d] := THours
+      every h := 1 to 24 do {
+         THours[h] := 0
+         TDays[d][h] := 0
+         }
+      }
 
    server.open_TCP_listener()
    #server.open_UDP_listener()
