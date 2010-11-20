@@ -14,21 +14,22 @@ import gui
 $include "guih.icn"
 $include "keysyms.icn"
 
-global posts_panel, wallpanel
+global posts_panel, wallpanel, mypanel, profile_border, progress_tab, 
+   ava_tab, profile_subwin2d, ava_subwin2d, charts_tabset
 
 class Profile(
    calendar, image_1,
    userID, userInfo, friendsLst, groupsLst, interestsLst,
    projectsLst, line,
    allusers_num, onlineusers_num, onlineuserslst, allsigsLst,
-   allinterestsLst, allprojectsLst, profile_border, sigMembersLst,
+   allinterestsLst, allprojectsLst, sigMembersLst,
    sigName, groups_num, sigMembers, settings_menu_btn, acct_seetings,
    separater_0, projsList, projMembersLst, projName, projMembers,
    proj_info, interestsList, intrMembersLst, intrName, wall_lbl,
    wall_etl, interestgroups_num, intrMembers, intresets_usersTbl,
    status_lbl, privacy_settings_border, userWall, wallList, wline,
 
-   proj_usersTbl, infolst, sigsTable, sigsList, sig_usersTbl, 
+   proj_usersTbl, infolst, sigsTable, sigsList, sig_usersTbl,
    interests_usersTbl,
    friendslst, groupslst, projectslst, interestslst, grplst,
    fddlist, # friends drop-down list
@@ -38,7 +39,7 @@ class Profile(
    info_etl, friends_etl, groups_etl, projects_etl, interests_etl,
    newsfeed_etl,   info_lbl, friends_lbl, groups_lbl, p_groups_lbl,
    projects_lbl, interests_lbl, newsfeed_lbl, projects_tabset, proj_files,
-   exit_menu, 
+   exit_menu,
    acct_settings_lbl,
    profile_overlay, profile_main_overlay, profile_privacy_settings_overlay,
    profile_account_settings_overlay,
@@ -54,8 +55,7 @@ class Profile(
    settings_menu, acct_settings, privacy_settings,
    acct_settings_save_btn, privacy_settings_save_btn,
    privacy_settings_lbl, privacy_settings_save_btn,
-   privacy_lst, projects_lst, groups_lst, newsfeed_lst, status_lst,
-   profile_subwin2d
+   privacy_lst, projects_lst, groups_lst, newsfeed_lst, status_lst
    )
 
    method profile_tab(profile_info)
@@ -100,15 +100,15 @@ class Profile(
       profile_main_overlay := OverlayItem()
 
       profile_border := Border()
-      profile_border.set_pos("1%", "1%")
-      profile_border.set_size("98%", "98%")
-      profile_border.set_attribs("bg=white", "font=serif, bold, 14")
+      profile_border.set_pos("1", "1")
+      profile_border.set_size("100%-2", "100%-2")
+      profile_border.set_attribs("bg=pale blue", "font=serif, bold, 12")
       profile_border.set_internal_alignment("l")
       profile_main_overlay.add(profile_border)
       info_lbl := Label()
       info_lbl.set_pos("4", "4")
       info_lbl.set_size("32%-2", "5%-2")
-      info_lbl.set_attribs("font=serif, bold, 16", "fg=dark gray")
+      info_lbl.set_attribs("fg=black")
       info_lbl.set_internal_alignment("l")
       info_lbl.set_label("Information")
       profile_border.add(info_lbl)
@@ -122,8 +122,8 @@ class Profile(
          }
       info_etl := TextList()
       info_etl.set_pos("4", "5%+2")
-      info_etl.set_size("32%-2", "28%-2")
-      info_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
+      info_etl.set_size("32%-2", "18%-2")
+      info_etl.set_attribs("font=times, bold, 12", "bg=white")
       info_etl.set_contents(infolst)
       profile_border.add(info_etl)
 
@@ -137,25 +137,16 @@ class Profile(
       friends_lbl := Label()
       friends_lbl.set_pos("34%", "4")
       friends_lbl.set_size("32%-2", "5%-2")
-      friends_lbl.set_attribs("font=serif, bold, 16", "fg=dark gray")
+      friends_lbl.set_attribs("fg=black")
       friends_lbl.set_internal_alignment("l")
       friends_lbl.set_label("Friends ("||*friendslst||" total, "||
          onlineusers_num||" online)")
       profile_border.add(friends_lbl)
 
-      fddlist := List()
-      fddlist.set_pos("34%", "5%+2")
-      fddlist.set_size("32%-2", "7%")
-      fddlist.set_attribs("font=times, bold, 12", "bg=pale gray")
-      fddlist.set_selection_list(friendslst)
-      fddlist.connect(self, "on_friends_drop_down_list", 
-         SELECTION_CHANGED_EVENT)
-      profile_border.add(fddlist)
-
       friends_etl := TextList()
-      friends_etl.set_pos("34%", "12%")
-      friends_etl.set_size("32%-2", "21%-2")
-      friends_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
+      friends_etl.set_pos("34%", "5%+2")
+      friends_etl.set_size("32%-2", "18%-2")
+      friends_etl.set_attribs("bg=white")
       friends_etl.set_contents(friendslst)
       profile_border.add(friends_etl)
 
@@ -185,9 +176,11 @@ class Profile(
       p_groups_lbl := Label()
       p_groups_lbl.set_pos("68%-2", "4")
       p_groups_lbl.set_size("32%-4", "5%-2")
-      p_groups_lbl.set_attribs("font=serif, bold, 16", "fg=dark gray")
+      p_groups_lbl.set_attribs("fg=black")
       p_groups_lbl.set_internal_alignment("l")
-      p_groups_lbl.set_label(groups_num-1||" Groups")
+      if groups_num > 0 then
+         p_groups_lbl.set_label("Groups("||groups_num-1||")")
+      else p_groups_lbl.set_label("Groups("||groups_num||")")
       profile_border.add(p_groups_lbl)
 
       u := []
@@ -195,16 +188,16 @@ class Profile(
 
       gddlist := List()
       gddlist.set_pos("68%-2", "5%+2")
-      gddlist.set_size("32%-4", "7%")
-      gddlist.set_attribs("font=times, bold, 12", "bg=pale gray")
+      gddlist.set_size("32%-4", "5%")
+      gddlist.set_attribs("bg=white")
       gddlist.connect(self, "on_groups_drop_down_list",SELECTION_CHANGED_EVENT)
       gddlist.set_selection_list(u)
       profile_border.add(gddlist)
 
       groups_etl := TextList()
-      groups_etl.set_pos("68%-2", "12%")
-      groups_etl.set_size("32%-4", "21%")
-      groups_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
+      groups_etl.set_pos("68%-2", "10%")
+      groups_etl.set_size("32%-4", "13%")
+      groups_etl.set_attribs("bg=white")
       groups_etl.set_contents(u)
       profile_border.add(groups_etl)
 
@@ -226,7 +219,7 @@ class Profile(
          profile_border.add(settings_menu_btn)
          }
       separater_0 := TextButton()
-      separater_0.set_pos("2", "33%-2")
+      separater_0.set_pos("2", "23%")
       separater_0.set_size("100%-4", "8")
       separater_0.set_attribs("bg=red")
       separater_0.clear_toggles()
@@ -251,62 +244,62 @@ class Profile(
                }
             if projName ~== "appropriate_partner.log" then {
                insert(projsList,projName)
-               proj_usersTbl[projName] := projMembersLst 
+               proj_usersTbl[projName] := projMembersLst
                }
             }
          }
 
       projects_lbl := Label()
-      projects_lbl.set_pos("4", "34%+2")
-      projects_lbl.set_size("32%-2", "5%-4")
-      projects_lbl.set_attribs("font=serif, bold, 16", "fg=dark gray")
+      projects_lbl.set_pos("4", "24%+8")
+      projects_lbl.set_size("15%-4", "5%-4")
+      projects_lbl.set_attribs("fg=black")
       projects_lbl.set_internal_alignment("l")
-      projects_lbl.set_label("Projects")
+      projects_lbl.set_label("Projects ("||*projsList||")")
       profile_border.add(projects_lbl)
 
       u := []
       every put(u, !projsList)
 
-      pddlist := List()
-      pddlist.set_pos("4", "39%+2")
-      pddlist.set_size("32%-2", "7%-2")
-      pddlist.set_attribs("font=times, bold, 12", "bg=pale gray")
-      pddlist.connect(self,"on_projects_drop_down_list", 
-         SELECTION_CHANGED_EVENT)
-      pddlist.set_selection_list(u)
-      profile_border.add(pddlist)
+#      if *projsList > 0 then {
+         pddlist := List()
+         pddlist.set_pos("15%", "24%+8")
+         pddlist.set_size("17%", "5%-2")
+         pddlist.set_attribs("bg=white")
+         pddlist.connect(self,"on_projects_drop_down_list",
+            SELECTION_CHANGED_EVENT)
+         pddlist.set_selection_list(u)
+         profile_border.add(pddlist)
 
-      projects_tabset := TabSet()
-      projects_tabset.set_pos("4", "46%+2")
-      projects_tabset.set_size("32%-2", "53%")
+         projects_tabset := TabSet()
+         projects_tabset.set_pos("4", "30%+2")
+         projects_tabset.set_size("32%-2", "24%")
 
-      proj_info := TabItem()
-      proj_info.set_label("Project Info")
-      projects_etl := TextList()
-      projects_etl.set_pos("2", "2")
-      projects_etl.set_size("100%-4", "100%-4")
-      projects_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
-      projects_etl.set_select_one()
-      projects_etl.set_contents(u)
-      proj_info.add(projects_etl)
-      projects_tabset.add(proj_info)
+         proj_info := TabItem()
+         proj_info.set_label("Project Info")
+         projects_etl := TextList()
+         projects_etl.set_pos("2", "2")
+         projects_etl.set_size("100%-4", "100%-4")
+         projects_etl.set_attribs("bg=white")
+         projects_etl.set_select_one()
+         projects_etl.set_contents(u)
+         proj_info.add(projects_etl)
+         projects_tabset.add(proj_info)
 
-      proj_files := TabItem()
-      proj_files.set_label("Files")
-      projfiles_tree := Tree()
-      projfiles_tree.set_pos("2", "2")
-      projfiles_tree.set_size("100%-4", "100%-4")
-      projfiles_tree.set_select_one()
-      projfiles_tree.connect(self, "handle_tree_expansion",
+         proj_files := TabItem()
+         proj_files.set_label("Files")
+         projfiles_tree := Tree()
+         projfiles_tree.set_pos("2", "2")
+         projfiles_tree.set_size("100%-4", "100%-4")
+         projfiles_tree.set_attribs("bg=white")
+         projfiles_tree.set_select_one()
+         projfiles_tree.connect(self, "handle_tree_expansion",
                              TREE_NODE_EXPANSION_EVENT)
-      #projfiles_tree.connect(self, "on_projects_tree",
-      #                       MOUSE_RELEASE_EVENT)
 
-      proj_files.add(projfiles_tree)
-      projects_tabset.add(proj_files)
-      projects_tabset.set_which_one(proj_info)
-      profile_border.add(projects_tabset)
-
+         proj_files.add(projfiles_tree)
+         projects_tabset.add(proj_files)
+         projects_tabset.set_which_one(proj_info)
+         profile_border.add(projects_tabset)
+#	     }
       interestsList := set()
       allinterestsLst ? {
          while not (pos(0)) do {
@@ -331,42 +324,67 @@ class Profile(
          }
 
       interests_lbl := Label()
-      interests_lbl.set_pos("34%", "34%+2")
-      interests_lbl.set_size("32%-2", "5%-4")
-      interests_lbl.set_attribs("font=serif, bold, 16", "fg=dark gray")
+      interests_lbl.set_pos("34%", "24%+8")
+      interests_lbl.set_size("32%", "5%-4")
+      interests_lbl.set_attribs("fg=black")
       interests_lbl.set_internal_alignment("l")
-      interests_lbl.set_label("Interests ("||interestgroups_num-1||" Groups)")
+      if interestgroups_num > 0 then
+         interests_lbl.set_label("Interest Groups ("||interestgroups_num-1||")")
+      else
+         interests_lbl.set_label("Interest Groups ("||interestgroups_num||")")
+
       profile_border.add(interests_lbl)
       u := []
       every put(u, !interestsList)
       iddlist := List()
-      iddlist.set_pos("34%", "39%+2")
-      iddlist.set_size("32%-2", "7%-2")
-      iddlist.set_attribs("font=times, bold, 12", "bg=pale gray")
-      iddlist.connect(self,"on_interests_drop_down_list", 
+      iddlist.set_pos("34%", "29%+4")
+      iddlist.set_size("32%", "5%-2")
+      iddlist.set_attribs("bg=white")
+      iddlist.connect(self,"on_interests_drop_down_list",
          SELECTION_CHANGED_EVENT)
       iddlist.set_selection_list(u)
       profile_border.add(iddlist)
 
       interests_etl := TextList()
-      interests_etl.set_pos("34%", "46%+2")
-      interests_etl.set_size("32%-2", "18%")
-      interests_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
+      interests_etl.set_pos("34%", "34%+2")
+      interests_etl.set_size("32%", "20%")
+      interests_etl.set_attribs("bg=white")
       interests_etl.set_contents(u)
       profile_border.add(interests_etl)
 
-#      profile_subwin2d := Subwindow2D()
-#      profile_subwin2d.set_pos("34%", "64%")
-#      profile_subwin2d.set_size("32%-2", "35%-4")
-#      profile_subwin2d.set_attribs("resize=on")
-#      profile_border.add(profile_subwin2d)
+      charts_tabset := TabSet()
+      charts_tabset.set_pos("2", "54%+2")
+      charts_tabset.set_size("66%", "44%")
+      charts_tabset.connect(self, "on_tab_switch", 
+         SELECTION_CHANGED_EVENT)
 
-#      profile_win2d := profile_subwin2d.cwin
+      progress_tab := TabItem()
+      progress_tab.set_label("Progress")
+      profile_subwin2d := Subwindow2D()
+      profile_subwin2d.set_pos("0", "0")
+      profile_subwin2d.set_size("100%-4", "100%-4")
+      profile_subwin2d.set_attribs("resize=on")
+      progress_tab.add(profile_subwin2d)
+      profile_win2d := profile_subwin2d.cwin
+      charts_tabset.add(progress_tab)
+
+      ava_tab := TabItem()
+      ava_tab.set_label("Availability")
+      ava_subwin2d := Subwindow2D()
+      ava_subwin2d.set_pos("0", "0")
+      ava_subwin2d.set_size("100%-4", "100%-4")
+      ava_subwin2d.set_attribs("resize=on")
+      ava_tab.add(ava_subwin2d)
+      profile_ava_win2d := ava_subwin2d.cwin
+      charts_tabset.add(ava_tab)
+
+      charts_tabset.set_which_one(ava_tab)
+      profile_border.add(charts_tabset)
 
       wall_lbl := Label()
-      wall_lbl.set_pos("68%-2", "34%+2")
+      wall_lbl.set_pos("68%-2", "24%+8")
       wall_lbl.set_size("32%-4", "5%-4")
-      wall_lbl.set_attribs("font=serif, bold, 16", "fg=dark gray")
+      wall_lbl.set_attribs("fg=black")
       wall_lbl.set_internal_alignment("l")
       wall_lbl.set_label("Wall")
       profile_border.add(wall_lbl)
@@ -382,13 +400,19 @@ class Profile(
 
       #Call to draw_wall() is commented out till we fix the crash
       #This will replace the wall_etl object
-      #draw_wall(userWall, profile_border)
+      #posts_panel := ComponentScrollArea()
+      #posts_panel.set_pos("68%-2", "39%+2")
+      #posts_panel.set_size("32%-4", "60%-2")
+      #wallpanel := Panel("size=0,0")
+      #posts_panel.set_inner(wallpanel)
+      #profile_border.add(posts_panel)
+      #draw_wall(userWall)
 
       wall_etl := EditableTextList()
-      wall_etl.set_pos("68%-2", "39%+2")
-      wall_etl.set_size("32%-4", "60%-2")
+      wall_etl.set_pos("68%-2", "30%+2")
+      wall_etl.set_size("32%-4", "69%-2")
       wall_etl.set_draw_border()
-      wall_etl.set_attribs("font=times, bold, 12", "bg=pale gray")
+      wall_etl.set_attribs("bg=white")
       wall_etl.set_contents(wallList)
       wall_etl.set_wrap_mode("width")
       profile_border.add(wall_etl)
@@ -413,7 +437,7 @@ class Profile(
       acct_settings_save_btn.set_pos("40%", "86%+5")
       acct_settings_save_btn.set_size("20%", "5%")
       acct_settings_save_btn.set_attribs("font=serif, bold, 20", "fg=dark gray")
-      acct_settings_save_btn.connect(self, "on_acct_settings_save_btn", 
+      acct_settings_save_btn.connect(self, "on_acct_settings_save_btn",
          MOUSE_PRESS_EVENT)
       acct_settings_save_btn.set_internal_alignment("c")
       acct_settings_save_btn.set_label("Save Changes")
@@ -708,42 +732,42 @@ class Profile(
       privacy_lst.set_pos("60%", "12%-22")
       privacy_lst.set_size("30%", "20")
       privacy_lst.connect(self, "on_privacy_lst", ACTION_EVENT)
-      privacy_lst.set_selection_list(["Everyone", "Friends Only", 
+      privacy_lst.set_selection_list(["Everyone", "Friends Only",
          "Groups Only", "Projects Only"])
       privacy_settings_border.add(privacy_lst)
       projects_lst := List()
       projects_lst.set_pos("60%", "30%-24")
       projects_lst.set_size("30%", "20")
       projects_lst.connect(self, "on_projects_lst", ACTION_EVENT)
-      projects_lst.set_selection_list(["Everyone", "Friends Only", 
+      projects_lst.set_selection_list(["Everyone", "Friends Only",
          "Groups Only", "Projects Only"])
       privacy_settings_border.add(projects_lst)
       groups_lst := List()
       groups_lst.set_pos("60%", "48%-26")
       groups_lst.set_size("30%", "20")
       groups_lst.connect(self, "on_groups_lst", ACTION_EVENT)
-      groups_lst.set_selection_list(["Everyone", "Friends Only", 
+      groups_lst.set_selection_list(["Everyone", "Friends Only",
          "Groups Only", "Projects Only"])
       privacy_settings_border.add(groups_lst)
       newsfeed_lst := List()
       newsfeed_lst.set_pos("60%", "66%-28")
       newsfeed_lst.set_size("30%", "20")
       newsfeed_lst.connect(self, "on_newsfeed_lst", ACTION_EVENT)
-      newsfeed_lst.set_selection_list(["Everyone", "Friends Only", 
+      newsfeed_lst.set_selection_list(["Everyone", "Friends Only",
          "Groups Only", "Projects Only"])
       privacy_settings_border.add(newsfeed_lst)
       status_lst := List()
       status_lst.set_pos("60%", "84%-30")
       status_lst.set_size("30%", "20")
       status_lst.connect(self, "on_status_lst", ACTION_EVENT)
-      status_lst.set_selection_list(["Everyone", "Friends Only", 
+      status_lst.set_selection_list(["Everyone", "Friends Only",
          "Groups Only", "Projects Only"])
       privacy_settings_border.add(status_lst)
       privacy_settings_save_btn := Label()
       privacy_settings_save_btn.set_pos("35%", "86%+5")
       privacy_settings_save_btn.set_size("30%", "5%")
       privacy_settings_save_btn.set_attribs("font=serif, bold, 20", "fg=dark gray")
-      privacy_settings_save_btn.connect(self, "on_privacy_settings_save_btn", 
+      privacy_settings_save_btn.connect(self, "on_privacy_settings_save_btn",
          MOUSE_PRESS_EVENT)
       privacy_settings_save_btn.set_internal_alignment("c")
       privacy_settings_save_btn.set_label("Save Changes")
@@ -764,18 +788,32 @@ class Profile(
       world.nsh_dialog.VCSC_tab.set_which_one(profile_tab_item)
    end
 
-   method draw_wall(userWall, profile_border)
-      local i, postList := [], wallList := []
-      posts_panel := ComponentScrollArea()
-      posts_panel.set_pos("68%-2", "39%+2")
-      posts_panel.set_size("32%-4", "60%-2")
- 
-      #posts_panel.set_pos("5", "5")
-      #posts_panel.set_size("100%-10", "90%-10")
-      profile_border.add(posts_panel)
-      wallpanel := Panel("size=0,0")
-      posts_panel.set_inner(wallpanel)
-      
+   method on_tab_switch(ev)
+      if (charts_tabset.get_which_one()).label === "Progress" then {
+         profile_subwin2d.set_pos("2", "2")
+         profile_subwin2d.set_size("100%-4", "100%-4")
+         WAttrib(profile_subwin2d.cwin, "pos="||
+            profile_subwin2d.x||","||profile_subwin2d.y)
+         WAttrib(profile_subwin2d.cwin, "size="||
+            profile_subwin2d.w||","||profile_subwin2d.h)
+
+         WAttrib(ava_subwin2d.cwin, "pos=0,0", "size=1,1")
+         }
+      else {
+         ava_subwin2d.set_pos("2", "2")
+         ava_subwin2d.set_size("100%-4", "100%-4")
+         WAttrib(ava_subwin2d.cwin, "pos="||
+            ava_subwin2d.x||","||ava_subwin2d.y)
+         WAttrib(ava_subwin2d.cwin, "size="||
+            ava_subwin2d.w||","||ava_subwin2d.h)
+
+         WAttrib(profile_subwin2d.cwin, "pos=0,0", "size=1,1")
+         }
+   end
+
+   method draw_wall(userWall)
+      local i, postList := [], wallList := [], k
+
       userWall ? {
          while not (pos(0)) do {
             wline := tab(find("&&"))
@@ -784,33 +822,35 @@ class Profile(
             }
          }
       postList := []
-      every i := 1 to *wallList do {
+
+      every i := 1 to 30 do {
+         k := i + (*wallList - 30)
          if (i % 3) ~= 0 then
-            put(postList, wallList[i])
+            put(postList, wallList[k])
          else {
-            on_add(postList)
+            if *postList > 0 then
+               on_add(postList, integer((i-3)/3))
             postList := []
             }
          }
    end
 
-   method on_add(lst)
-      local b, wall_etl
-      b := wallpanel.get_children()[-1]
-      #bn := TextButton("label=Something", "align=l,t")
+   method on_add(lst, y_pos)
+      local wall_etl
+      mypanel := wallpanel.get_children()[-1]
+
       /lst := [""]
       wall_etl := EditableTextList()
       wall_etl.set_draw_border()
-      wall_etl.set_wrap_mode(40)
       wall_etl.set_attribs("bg=white")
-         
-      if /b then {
+
+      if /mypanel then {
          wall_etl.set_pos(0, 0)
-         wall_etl.set_size(50, 60)
+         wall_etl.set_size(100, 60)
          }
       else {
-         wall_etl.set_pos(0, b.y + b.h + 10)
-         wall_etl.set_size(50, 60)
+         wall_etl.set_pos(0, (y_pos * 60) + 10)
+         wall_etl.set_size(100, 60)
          }
 
       wallpanel.add(wall_etl)
@@ -818,17 +858,17 @@ class Profile(
       wall_etl.init()
       view.resize()
 
-      change_size()
+      change_size(y_pos * 60)
    end
 
 
-   method change_size()
-      local b
-      b := wallpanel.get_children()[-1]
-      if /b then 
+   method change_size(h_val)
+      mypanel := wallpanel.get_children()[-1]
+
+      if /mypanel then
          wallpanel.set_size(0,0)
       else
-         wallpanel.set_size(b.x + b.w, b.y + b.h)
+         wallpanel.set_size(500, h_val+100)
       wallpanel.resize()
       posts_panel.inner_resized()
    end
@@ -869,18 +909,19 @@ class Profile(
       plot_progress_figure(proj_time_tbl, proj_total_time_tbl, proj_color_tbl, uId)
    end
 
-   method plot_progress_figure(proj_time_tbl, proj_total_time_tbl, 
+   method plot_progress_figure(proj_time_tbl, proj_total_time_tbl,
       proj_color_tbl, userID)
       local xscale := 0.0, yscale := 0.0, maxi, t_spent, p, k,
-         pname, total_time, cwidth, maxlength, drawing_shift
+         pname, total_time, cwidth, maxlength, drawing_shift,
+         made_progress := 0
 
       EraseArea(profile_win2d)
       profile_win2d := profile_subwin2d.cwin
 
       WAttrib(profile_win2d, "fg=black")
-      CenterString(profile_win2d, 105, 05, "Progress of ("||userID||")")
-      CenterString(profile_win2d, 105, 20, "in all ["||*proj_time_tbl||"] projects.")
-      CenterString(profile_win2d, 105, 35, "--------------------")
+      CenterString(profile_win2d, 235, 05, "Progress of ("||userID||")")
+      CenterString(profile_win2d, 235, 20, "in all ["||*proj_time_tbl||"] projects.")
+      CenterString(profile_win2d, 235, 35, "--------------------")
 
       maxlength := 0  #stores the max length of the file names
       every p := key(proj_time_tbl) do {
@@ -890,7 +931,17 @@ class Profile(
       drawing_shift := maxlength * WAttrib("fwidth") + 2
 
       every pname := key(proj_total_time_tbl) do {
-      if proj_total_time_tbl[pname] > 0 then {   
+         if proj_total_time_tbl[pname] > 0 then
+            made_progress := 1
+         }
+      if made_progress = 0 then {
+         WAttrib(profile_win2d, "fg=black")
+         CenterString(profile_win2d, 235, 50, "SCI shows no progress.")
+         }
+      else
+      {
+      every pname := key(proj_total_time_tbl) do {
+      if proj_total_time_tbl[pname] > 0 then {
          xscale := (200.0/(*proj_total_time_tbl))
          yscale := 0.8
 
@@ -903,21 +954,23 @@ class Profile(
             #FillRectangle(profile_win2d, ((k-1)*xscale)+15, 122-t_spent*yscale, xscale/2, yscale*t_spent)
             #WAttrib(profile_win2d, "fg=black")
             #CenterString(profile_win2d, ((k-1)*xscale)+24, 117-t_spent*yscale, t_spent ||"%")
-            # Draws the project name 
+            # Draws the project name
             #CenterString(profile_win2d, ((k-1)*xscale)+24, 120, p)
 
             WAttrib(profile_win2d, "fg=black")
             DrawString(profile_win2d, 1, 160-(k*(xscale/2)-(xscale/4)+15), p)
             WAttrib(profile_win2d, "fg="||proj_color_tbl[p])
-            FillRectangle(profile_win2d, drawing_shift, 
+            FillRectangle(profile_win2d, drawing_shift,
                160-(k*(xscale/2)+15)-3, yscale*t_spent, xscale/2)
             WAttrib(profile_win2d, "fg=blue")
-            DrawString(profile_win2d, (yscale*t_spent)+ drawing_shift, 
+            DrawString(profile_win2d, (yscale*t_spent)+ drawing_shift,
                160-(k*(xscale/2)-(xscale/4)+15), t_spent ||"%")
             k +:= 1
             }
          }
        }
+       }
+       WSync()
    end
    #
    # Begin of Account Settings Overlay Methods
@@ -1105,7 +1158,7 @@ class Profile(
       local sigName  # selected group
 
       sigName := gddlist.selection_list[gddlist.get_selection()]
-      p_groups_lbl.set_label(groups_num-1||" Groups, ["||sigName||" : "||
+      p_groups_lbl.set_label(groups_num-1||" Groups["||sigName||":"||
                            *(sig_usersTbl[sigName])||" Member(s)]")
       groups_etl.set_contents(sig_usersTbl[sigName])
    end
@@ -1151,7 +1204,7 @@ class Profile(
         ["Name     : "||projName,
          "Owner    : "||projOwner, "Members  : "||projMembers,
          "Files    : "||uprojFiles, projDate, projDeadline,
-         projPrivacy, "Progress : "])
+         projPrivacy])
 
       my_load_tree(fileslst)
    end
@@ -1210,15 +1263,17 @@ class Profile(
    end
 
    method on_privacy_settings(ev)
-      if \ici_profile.profile_subwin2d then
-         ici_profile.profile_subwin2d.set_size("1", "1")
+      if \profile_subwin2d then
+         view.resize2D()
+
       session.Write("\\getPrivacySettings "|| world.nsh_dialog.user_me)
       profile_overlay.set_which_one(profile_privacy_settings_overlay)
    end
 
    method on_acct_settings(ev)
-      if \ici_profile.profile_subwin2d then
-         ici_profile.profile_subwin2d.set_size("1", "1")
+      if \profile_subwin2d then
+         view.resize2D()
+
       session.Write("\\getAccountSettings "|| world.nsh_dialog.user_me)
       profile_overlay.set_which_one(profile_account_settings_overlay)
   end
@@ -1231,7 +1286,7 @@ class Profile(
 
       sInterest := iddlist.selection_list[iddlist.get_selection()]
 
-      interests_lbl.set_label(interestgroups_num||" SIGs"||", ["||sInterest||
+      interests_lbl.set_label(interestgroups_num-1||" SIGs"||", ["||sInterest||
          " : "||*(intresets_usersTbl[sInterest])||" Member(s)]")
       interests_etl.set_contents(intresets_usersTbl[sInterest])
    end
