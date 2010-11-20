@@ -230,7 +230,7 @@ method do_netline(buffer)
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
       friends_str, others_str, number_of_posts, wall_contents, postName, 
-      postContents, postsLst, npc_str, objInfo
+      postContents, postsLst, npc_str, objInfo, ava_str
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -879,35 +879,18 @@ $endif
 	world.all_registered_users [userID] := ustatus
 	}
      "userAvailability" : {
-	str := str2 := ""
-	parsed[2] ? {
-	   str := tab(find("@"))
-	   move(1)
-	   str2 := tab(0)
-	   }
-	str ? {
-	   while not pos(0) do { #& not(="~")
-	      aday := tab(find(":"))
-	      move(1)
-	      a_start_hr := tab(find(":"))
-	      move(1)
-	      a_end_hr := tab(find(":"))
-	      move(1)
-	      a_t_spent := tab(find("~"))
-	      move(1)
-	      }
-	   }
-	str2 ? {
-	   while not pos(0) do { #& not(="~")
-	      aday := tab(find(":"))
-	      move(1)
-	      hr := tab(find(":"))
-	      move(1)
-	      times_logged := tab(find("~")) #seconds
-	      move(1)
-	      }
-	   }
+        parsed[2] ? {
+           objType := tab(find(" "))
+           move(1)
+           userID := tab(find(" "))
+           move(1)
+           ava_str := tab(0)
+           }
+        view.plot_availability(objType, userID, ava_str)
 	}
+     "usersAvailability" : {
+        view.plot_users_availability(parsed[2])
+        }
      "userProfile"    : {
 	ici_profile.profile_tab(parsed[2])
 	}
@@ -1163,10 +1146,9 @@ $endif
 	   move(1)
 	   info_lst := tab(0)
 	  }
-        #commited out till we figure out a solution
-        #for the 2D subwindow.
-	#if \userID then
-	#   ici_profile.progress_chart(parsed[2])
+        #There is an issue with the 3D overlaps the 2D subwindow
+	if \userID then
+	   ici_profile.progress_chart(parsed[2])
 	}
      "projTooltip": {
 	membersColorTable := table("")
