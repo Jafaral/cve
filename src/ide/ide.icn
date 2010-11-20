@@ -940,25 +940,20 @@ $endif
      local file_name, counter := 1, found := 1, t, u, projName, fileName, fn,
            edit_box_attribute := [], attrib := "", ix := 1
 
+     tab_label := (view.VCSC_tab.get_which_one()).label
+
      if /c then c :=  CurrentTabItem()
-     if (view.VCSC_tab.get_which_one()).label === "Science Hall" then {
+     if tab_label === "Science Hall" then {
         view.write_to_chat_win("3D View can't be closed")
         }
-     else if (view.VCSC_tab.get_which_one()).label === "Voice" then {
+     else if tab_label === "Voice" then {
         view.write_to_chat_win("Voice can't be closed, _
                                 Click on Hide or Off Buttons")
         }
-     else if (view.VCSC_tab.get_which_one()).label === "Map" then {
+     else if tab_label === "Map" then {
         view.write_to_chat_win("Map can't be closed")
         }
-     else {
-        view.VCSC_tab.remove(c)
-        view.write_to_chat_win("closed " ||
-           (view.VCSC_tab.get_which_one()).label)
-        }
-
-     tab_label := (view.VCSC_tab.get_which_one()).label
-     if \find("(PF)", tab_label) then {
+     else if \find("(PF)", tab_label) then {
         every u := !sdprojfilesSet do {
            u ? {
               projName := tab(find(":"))
@@ -978,6 +973,20 @@ $endif
                             " "||view.user_me)
            }
         }
+     else if \find("Profile", tab_label) then {
+        view.VCSC_tab.remove(c)
+        view.write_to_chat_win("closed " ||
+           (view.VCSC_tab.get_which_one()).label)
+        close(profile_subwin2d.cwin)
+        close(ava_subwin2d.cwin)
+        }
+     else {
+        view.VCSC_tab.remove(c)
+        view.write_to_chat_win("closed " ||
+           (view.VCSC_tab.get_which_one()).label)
+        }
+
+     tab_label := (view.VCSC_tab.get_which_one()).label
      #
      #########Start collaborative IDE code ##########
      #
