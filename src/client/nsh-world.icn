@@ -16,7 +16,7 @@ link selection3D
 global world, cltSceneGraph, TexSmall, select3D, FPS
 
 class World(
-   Rooms, RoomsTable, curr_room, cam, TAvatars, UpdateSet,
+   Rooms, RoomsTable, curr_room, cam, TAvatars, UpdateObjectSet, UpdateFuncSet,
    framefactor,
    avat_step_move, avat_step_rotate,
    cam_step_move, cam_step_rotate,
@@ -64,24 +64,35 @@ class World(
    end
 
    method update()
-      local object
-      every object := !UpdateSet do
+      local object, func
+      every object := !UpdateObjectSet do
          object.update()
+
+      every func := !UpdateFuncSet do
+         func()
+
      refresh_flag := 1
      world.Refresh()
    end
    
-   method remove_from_update( object )
-      if member(UpdateSet, object ) then
-         delete(UpdateSet, object)
+   method remove_from_update( x )
+      if member(UpdateFuncSet, x ) then{
+         delete(UpdateFuncSet, x)
+         return
+         }
+      if member(UpdateObjectSet, x ) then
+         delete(UpdateObjectSet, x)
    end
 
-   method add_for_update(object)
-      insert(UpdateSet, object )
+   method add_for_update(x)
+      if type(x)=="procedure" then
+	insert(UpdateFuncSet, x )
+      else
+	insert(UpdateObjectSet, x )
    end
 
    method Refresh()
-   local w, t2
+   local w, t2, vt_lbl
    static real_Refresh, t, fr
    initial{
       real_Refresh := proc("Refresh",0)
@@ -90,8 +101,15 @@ class World(
       }
       if /refresh_flag then fail
       
+      vt_lbl := (view.VCSC_tab.get_which_one()).label
+      if vt_lbl ~=== MODEL_NAME then{
+	fr := 0
+	t:=gui::dispatcher.curr_time_of_day()
+	fail
+	}
+      
       fr+:=1
-      if fr>=FPS*5 & fr>=10 then{
+      if fr>=FPS*5 & fr>=30 then{
          t2 := gui::dispatcher.curr_time_of_day()
 
          FPS := integer( real(fr)/(t2-t+1) * 1000.0) # +1 to avoid div by 0
@@ -551,7 +569,8 @@ initially
    Rooms     := [ ]      #  prolly should be a table keyed on room name
    RoomsTable:= table()  #  a table keyed on room name
    
-   UpdateSet := set()
+   UpdateObjectSet := set()
+   UpdateFuncSet := set()
 
    DoorsTable:= table()  #  a table keyed on door name
    curr_room := &null

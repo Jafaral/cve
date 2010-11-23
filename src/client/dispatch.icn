@@ -14,7 +14,8 @@ link "../common/groups"
 record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
 
 global openedprojfileTable,  #stores the opened files associated with their projects
-       msgfrom, fwdrply_action, avatloc, latency, latency_timestamp, postsTbl
+       msgfrom, fwdrply_action, avatloc, latency, latency_timestamp, postsTbl,
+       mouse_nav
 
 class N3Dispatcher : Dispatcher(ptys, subwins, subwins_2d, nets, connections,
 				whiteboards, xdelta, ydelta, lookdelta)
@@ -1640,9 +1641,8 @@ end
    end
 
 method cam_move(delta)
-   local deltax, deltaz, cam, av, t1
+   local deltax, deltaz, cam, av
 
-   t1 := &time
    cam := world.cam
    deltax := delta * cam.lx
    deltaz := delta * cam.lz
@@ -1761,8 +1761,9 @@ end
    method do_cve_event()
    local ev, dor, dist, closest_door, closest_dist, L := Pending(), av, cam
    local message, e, e1, floor1, floor2
-   local i, tools,ownedObj,objName,objID
+   local i, tools,ownedObj,objName,objID, dx, dy
    local picked_door_id, picked_door, picked_avatar, picked_object
+   static left_ispressed, left_y, left_x
    # if we are behind, let's try and catch up
    while *Pending()>0 do {
       ev := Event()
@@ -2030,6 +2031,9 @@ $endif
 	 #do_rpress()
      }
      &lpress:{
+	left_ispressed:=1
+	left_x := &x
+	left_y := &y
 	if /subwin_in3D then{
 	   #subwin_in3D := SubWin_in3D()
 	   #subwin_in3D.set_size(100, 100)
@@ -2083,8 +2087,34 @@ $endif
 	session.Write(message)
 	}
 
-     &ldrag: next # drag in 3D window skipped for now
-     &lrelease: next # release in 3D window skipped for now
+     &ldrag:{
+        \left_ispressed | next
+        dx := &x-left_x
+        left_x := &x
+        dy:=&y-left_y
+        left_y:=&y
+        if abs(dx)>abs(dy) then{
+	  if dx > 2 then
+	    mouse_nav := "left"
+	  else if dx < -2 then
+	    mouse_nav := "right"
+	  }
+	else{
+	  if dy > 2 then
+	    mouse_nav := "forward"
+	  else if dy < -2 then
+	    mouse_nav := "backward"
+	  }
+	
+	world.add_for_update(self)
+	next # drag in 3D window skipped for now
+	}
+     &lrelease:{
+	left_ispressed := &null
+	world.remove_from_update(self)
+	mouse_nav := &null
+	next # release in 3D window skipped for now
+	}
      &rpress:{
 	do_rpress()
 	}
@@ -2110,6 +2140,21 @@ $endif
       }
    end
 
+   method update()
+    
+      if \mouse_nav then{
+	case mouse_nav of{
+	  "left" 	: cam_turn(-0.025)
+	  "right"	: cam_turn(0.025)
+	  "forward"	: cam_move(0.01)
+	  "backward"	: cam_move(-0.01)
+	  }
+	world.cam.eye()
+      }
+      
+    
+   end
+   
    method do_rpress()
       if \pop3D & /pop3D.is_ready then {
 	 if \(pop3D.is_open) then  pop3D.dispose()
