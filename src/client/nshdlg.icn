@@ -2327,7 +2327,10 @@ $endif
   end
 
   method get_chart_info(projName)
-     session.Write("\\userTimeSpent " || view.user_me || " " ||projName)
+     local p
+     p := trim(projName, ' ', 0)
+
+     session.Write("\\userTimeSpent " || view.user_me || " " ||p)
   end
 
   method set_member_not_active()
@@ -2344,28 +2347,38 @@ $endif
      user_color_tbl := table(0)
 
      info_str ? {
-        projName := tab(find(" "))
+        projName := tab(find("~"))
         move(1)
         info_lst := tab(0)
         }
-
-     info_lst ? {
-        while not(pos(0)) do {
-           l :=  tab(find(","))
-           move(1)
-           if l ~== "" then {
-              l ? {
-                 uId := tab(find(":"))
-                 move(1)
-                 uColor := tab(find(":"))
-                 move(1)
-                 time_spent := tab(0)
+     if *info_lst > 0 then {
+        info_lst ? {
+           while not(pos(0)) do {
+              l :=  tab(find(","))
+              move(1)
+              if l ~== "" then {
+                 l ? {
+                    uId := tab(find(":"))
+                    move(1)
+                    uColor := tab(find(":"))
+                    move(1)
+                    time_spent := tab(0)
+                    }
+                 user_time_tbl[uId] := time_spent
+                 user_color_tbl[uId] := uColor
                  }
-              user_time_tbl[uId] := time_spent
-              user_color_tbl[uId] := uColor
               }
            }
         }
+     else {
+        EraseArea(win2d)
+        WAttrib(win2d, "fg=black")
+        CenterString(win2d, 105, 15, "Activity of ("||projName||")")
+        CenterString(win2d, 105, 30, "--------------------")
+        CenterString(win2d, 105, 45, "SCI shows no activity")
+        CenterString(win2d, 105, 60, "in this project.")
+        }
+
      plot_figure(user_time_tbl, user_color_tbl, projName)
   end
 
@@ -2432,12 +2445,6 @@ $endif
         CenterString(win2d, 105, 75, "No activity")
         CenterString(win2d, 105, 90, "on this project.")
         }
-        }
-     else {
-        EraseArea(win2d)
-        WAttrib(win2d, "fg=black")
-        CenterString(win2d, 105, 75, "You are not yet a member")
-        CenterString(win2d, 105, 90, "of any project.")
         }
   end
 
@@ -2542,7 +2549,7 @@ $endif
 
      if objType == "user" then {
         AvWin := open(userID||"'s Availability Table", "g", "height=180",
-        "width=450", "bg=black", "inputmask=c") | stop("can't open window")
+        "width=450", "inputmask=c") | stop("can't open window")
         }
      else {
         AvWin := ava_subwin2d.cwin

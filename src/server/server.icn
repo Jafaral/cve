@@ -1387,7 +1387,7 @@ class Server(listen_UDP_sock,
                userID := params[4]
 
                msg := "\n======================================\n"
-               msg ||:= "Descripstion of "||"Group/Project ("||objName||")\n"
+               msg ||:= "Description of "||"Group/Project ("||objName||")\n"
                msg ||:= "--------------------------------------\n"
                if objType == "sig" then
                   objPath := GROUP_GLOBALPATH||PS||objName
@@ -2793,7 +2793,8 @@ class Server(listen_UDP_sock,
                   projName := tab(0)
                   }
                info_str := getMemberTimeList(projName)
-               sendtoOne(userID, projName||" "||info_str,
+
+               sendtoOne(userID, projName||"~"||info_str,
                      "userTimeSpent", userID)
                }
             "userProgress" : {
@@ -4193,19 +4194,20 @@ class Server(listen_UDP_sock,
    end
 
    method get_my_projects(userID)
-      local myprojectslst:= "", projName
+      local myprojectslst:= "", projName, r
       every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
          !open(PROJECT_GLOBALPATH)))))) do {
-         if projName ~== "appropriate_partner.log"  &
-            projName ~== ("appropriate_partner.log~") &
-            projName ~== "rooms_info.log" &
-            projName ~== "lastroom.log" then {
-            if \isMember(projName, userID, "project") |
-               \isOwner(userID, projName, "project") then {
+         r := stat(PROJECT_GLOBALPATH||PS||projName)
+         if r.mode[1] === "d" then {
+            if \isMember(projName, userID, "project") then {
+               myprojectslst ||:=  projName || ","
+               }
+            else if \isOwner(userID, projName, "project") then {
                myprojectslst ||:=  projName || ","
                }
             }
          }
+
       return myprojectslst
    end
 
@@ -8108,7 +8110,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.114 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.115 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
