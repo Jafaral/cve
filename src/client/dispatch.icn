@@ -392,7 +392,7 @@ $endif
          }
       "latency" : {
          if \latency_timestamp then{
-            latency := &time - latency_timestamp
+            latency := curr_time_of_day() - latency_timestamp
             view.latency_label.set_label(string(latency)||" ms")
             latency_timestamp:=&null
 	    }
@@ -2144,7 +2144,7 @@ $endif
    method message_loop(r)
    local L, dialogwins, x, av_user, latency_i
 
-      latency_i:=0
+      latency_i:=500
       latency := 1
       connections := []
       dialogwins := set()
@@ -2193,16 +2193,19 @@ $endif
 	       }
 	    }
 	 else {
-	    do_validate() | do_ticker() | do_nullstep() | delay(idle_sleep)
+	    do_validate() | do_ticker() | do_nullstep() #| delay(idle_sleep))
 	    }
-         latency_i+:=1
-         if latency_i>=FPS*2 & /latency_timestamp then{
+
+	world.update()
+	
+	 # update latency information every 5 seconds (assuming that FPS is accurate!)
+	 latency_i+:=1
+         if latency_i>=FPS*5 & /latency_timestamp then{
            latency_i:=0
-	   latency_timestamp:=&time
+	   latency_timestamp:=curr_time_of_day()
        	   session.Write("\\latency " || latency  )
+       	   #write("sending latency command:", latency)
            }
- 	 world.update()
-	 world.Refresh()
 	 }
    end
 

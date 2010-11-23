@@ -57,7 +57,27 @@ class World(
    end
 
    method NeedsRefresh()
-      refresh_flag := 1
+      # Nov 22, 2010, This function will no longer control how often/when 
+      # the screen needs to be refreshed. update() will take that role for now.
+      fail
+      #refresh_flag := 1
+   end
+
+   method update()
+      local object
+      every object := !UpdateSet do
+         object.update()
+     refresh_flag := 1
+     world.Refresh()
+   end
+   
+   method remove_from_update( object )
+      if member(UpdateSet, object ) then
+         delete(UpdateSet, object)
+   end
+
+   method add_for_update(object)
+      insert(UpdateSet, object )
    end
 
    method Refresh()
@@ -65,27 +85,29 @@ class World(
    static real_Refresh, t, fr
    initial{
       real_Refresh := proc("Refresh",0)
-      t:=0
+      t:=gui::dispatcher.curr_time_of_day()
       fr:=0
       }
-      if \refresh_flag then {
-         fr+:=1
-         if fr>=FPS then{
-            t2:=&time
-            FPS := integer(FPS / ((t2-t+1)/1000.0)) # +1 to avoid div by 0
-            #write("fps=", FPS)
-            view.fps_label.set_label(string(FPS)||" fps")
-            fr:=0
-            t:=t2
-            }
-          
-	 every w := !gui::dispatcher.subwins do{
-	    if WAttrib(w,"canvas") ~== "hidden" then{
-	       real_Refresh(w)
-	       refresh_flag := &null
-	       }
-	    }
+      if /refresh_flag then fail
+      
+      fr+:=1
+      if fr>=FPS*5 & fr>=10 then{
+         t2 := gui::dispatcher.curr_time_of_day()
+
+         FPS := integer( real(fr)/(t2-t+1) * 1000.0) # +1 to avoid div by 0
+         #write("fps=", FPS)
+         view.fps_label.set_label(string(FPS)||" fps")
+         fr:=0
+         t:=t2
          }
+          
+       every w := !gui::dispatcher.subwins do{
+	 if WAttrib(w,"canvas") ~== "hidden" then{
+	    real_Refresh(w)
+	    refresh_flag := &null
+	    }
+	 }
+
    end
 
    # parse cmd line and set parms here
@@ -321,22 +343,6 @@ class World(
       return &window
    end
    
-   method update()
-      local object
-      every object := !UpdateSet do
-         object.update()
-	 
-   end
-   
-   method remove_from_update( object )
-      if member(UpdateSet, object ) then
-         delete(UpdateSet, object)
-   end
-
-   method add_for_update(object)
-      insert(UpdateSet, object )
-   end
-
    method render()
 
       every (!Rooms).render(self)
@@ -626,7 +632,7 @@ initially
 
    select3D := Selection3D()
 
-   FPS := 30
+   FPS := 1
 
    world := self
 
