@@ -4,7 +4,7 @@
 [Setup]
 AppId={{BCE9D30E-68DD-419C-8DC0-14B5FED9B8BE}
 AppName=Windows CVE
-AppVerName=Windows CVE Version 0.7
+AppVerName=Windows CVE Version 0.7.2
 AppPublisher=NMSU/UIDAHO  CVE Project
 AppPublisherURL=http://cve.sf.net/
 AppSupportURL=http://cve.sf.net/
@@ -27,7 +27,8 @@ Source: "\cve\bin\cve.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "\cve\bin\*.dll"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "\cve\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "\cve\bin\*.cmd"; DestDir: "{app}\bin"; Flags: ignoreversion
-Source: "\cve\README"; DestDir: "{app}"; Flags: ignoreversion
+Source: "\cve\README.txt"; DestDir: "{app}"; Flags: isreadme
+Source: "\cve\userguid.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "\cve\wicont.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "\cve\wiconx.exe"; DestDir: "{app}"; Flags: ignoreversion
 
@@ -94,6 +95,7 @@ Filename: "{app}\cve.url"; Section: "InternetShortcut"; Key: "URL"; String: "htt
 
 [Icons]
 Name: "{group}\Windows CVE"; Filename: "{app}\bin\cve.exe"
+Name: "{group}\User Guid"; Filename: "{app}\userguid.pdf"
 Name: "{group}\{cm:UninstallProgram,Windows CVE}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\Windows CVE"; Filename: "{app}\bin\cve.exe"; MinVersion: 4,4; Tasks: desktopicon
 
@@ -105,6 +107,6 @@ Type: files; Name: "{app}\cve.url"
 
 [Registry]
 ; ???
-;Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"; ValueName: "{app}\bin\cve.exe"; ValueType: "string"; ValueData: "WINXPSP2"; Flags : createvalueifdoesntexist uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"; ValueName: "{app}\bin\cve.exe"; ValueType: "string"; ValueData: "WINXPSP2"; Flags : createvalueifdoesntexist uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"; ValueName: "{app}\wiconx.exe"; ValueType: "string"; ValueData: "WINXPSP2"; Flags : createvalueifdoesntexist uninsdeletekey
 
