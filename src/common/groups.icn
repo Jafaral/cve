@@ -1831,33 +1831,46 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox, desc_lbl,
 
    method on_make_btn(ev)
       local sigName, sigOwner, found := 0, 
-         dcontents := "", g, desc_contents
+         dcontents := "", g, desc_contents, sav
 
-      sigName := sigName_txt.get_contents()
+      sigName := trim(sigName_txt.get_contents(), ' ', 0)
       sigOwner := world.nsh_dialog.user_me
-      if \allgrplst then {
-         every g := !allgrplst do
-            if g == sigName then
-               found := 1
-         }
 
-      desc_contents := desc_etl.get_contents()
+      if find(" ", sigName) then {
+         sav := &window
+         &window  := &null
+            Notice("Check the group name.",
+               "It must have no spaces.")
+          &window := sav
+         }
+      else {
+         if \allgrplst then {
+            every g := !allgrplst do
+               if g == sigName then
+                  found := 1
+            }
+
+         desc_contents := desc_etl.get_contents()
         
-      every dcontents ||:= !desc_contents || "$$"
+         every dcontents ||:= !desc_contents || "$$"
 
-      if found = 0 then {
-         session.Write("\\makesig "||sigName||" "||sigOwner||
-            " "||permission||" "||dcontents)
-         }
-      else
-         session.Write("\\say "||sigName||
+         if found = 0 then {
+            session.Write("\\makesig "||sigName||" "||sigOwner||
+               " "||permission||" "||dcontents)
+            }
+         else
+            session.Write("\\say "||sigName||
                        " is already there, try another name")
-      self.dispose()
+         self.dispose()
+         }
    end
 
    method setup()
-      local cancel_btn, check_box_group_3, main_border, make_btn, permissions, sigName_lbl, title_lbl
-      self.set_attribs("size=294,335", "font=serif,bold,13", "label=New Group", "bg=light gray")
+      local cancel_btn, check_box_group_3, main_border, make_btn, permissions, 
+         sigName_lbl, sigName_lbl2, title_lbl
+
+      self.set_attribs("size=294,335", "font=serif,bold,13", "label=New Group", 
+         "bg=light gray")
       title_lbl := Label()
       title_lbl.set_pos("10", "5")
       title_lbl.set_size("200", "18")
@@ -1866,10 +1879,18 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox, desc_lbl,
       self.add(title_lbl)
       sigName_lbl := Label()
       sigName_lbl.set_pos("10", "28")
-      sigName_lbl.set_size("82", "23")
+      sigName_lbl.set_size("82", "20")
       sigName_lbl.set_internal_alignment("l")
-      sigName_lbl.set_label("SIG name:")
+      sigName_lbl.set_label("SIG name: ")
       self.add(sigName_lbl)
+      sigName_lbl2 := Label()
+      sigName_lbl2.set_pos("15", "45")
+      sigName_lbl2.set_size("82", "15")
+      sigName_lbl2.set_attribs("font=serif,bold,10")
+      sigName_lbl2.set_internal_alignment("l")
+      sigName_lbl2.set_label("(NO spaces)")
+      self.add(sigName_lbl2)
+
       sigName_txt := TextField()
       sigName_txt.set_pos("80", "28")
       sigName_txt.set_size("150", "25")
