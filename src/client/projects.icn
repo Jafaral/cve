@@ -1264,35 +1264,47 @@ class makeProject : Dialog(friends_chkbox, public_chkbox, desc_lbl, desc_etl,
 
    method on_make_btn(ev)
       local projName, projOwner, ownerColor, deadline, 
-         found := 0, g, desc_contents, dcontents := ""
+         found := 0, g, desc_contents, dcontents := "",
+         sav
 
-      projName := projName_txt.get_contents()
+      projName := trim(projName_txt.get_contents(), ' ', 0)
       projOwner := view.user_me
       ownerColor := memColor_txt.selection_list[memColor_txt.get_selection()]
-      if /deadline := deadline_txt.get_contents() then
-         deadline := &date
-      /permission := "Public"
-      every g := !allprojlst do
-         if g == projName then found := 1
-      if found = 0 then {
-         #get_the_last_room_created_coordinates
-
-         desc_contents := desc_etl.get_contents()  
-         every dcontents ||:= !desc_contents || "$$"
-
-         session.Write("\\makeProject "||projName||" "||projOwner||" "||
-            ownerColor||" "||deadline||" "||permission||" "||dcontents)
+      
+      if find(" ", projName) then {
+         sav := &window
+         &window  := &null
+            Notice("Check the project name.",
+               "It must have no spaces.")
+          &window := sav
          }
-      else
-         session.Write("\\say "||projName||
-            " is already there, try another name")
- 
-      self.dispose()
+      else {
+         if /deadline := deadline_txt.get_contents() then
+            deadline := &date
+         /permission := "Public"
+         every g := !allprojlst do
+            if g == projName then found := 1
+         if found = 0 then {
+            #get_the_last_room_created_coordinates
+
+            desc_contents := desc_etl.get_contents()  
+            every dcontents ||:= !desc_contents || "$$"
+
+            session.Write("\\makeProject "||projName||" "||projOwner||" "||
+               ownerColor||" "||deadline||" "||permission||" "||dcontents)
+            }
+         else
+            session.Write("\\say "||projName||
+               " is already there, try another name")
+         self.dispose()
+         } 
    end
 
    method setup()
-      local cancel_btn, check_box_group_3, main_border, make_btn, permissions, projName_lbl, title_lbl,
-            memColor_lbl, deadline_lbl, deadline_ex_lbl
+      local cancel_btn, check_box_group_3, main_border, make_btn, permissions, 
+         projName_lbl, projName_lbl2, title_lbl, memColor_lbl, deadline_lbl, 
+         deadline_ex_lbl
+
       self.set_attribs("size=294,415", "font=serif,bold,13", "label=New Project", "bg=light gray")
       title_lbl := Label()
       title_lbl.set_pos("10", "1")
@@ -1322,6 +1334,14 @@ class makeProject : Dialog(friends_chkbox, public_chkbox, desc_lbl, desc_etl,
       projName_lbl.set_internal_alignment("l")
       projName_lbl.set_label("* Project name:")
       self.add(projName_lbl)
+      projName_lbl2 := Label()
+      projName_lbl2.set_pos("22", "70")
+      projName_lbl2.set_size("100", "20")
+      projName_lbl2.set_attribs("font=serif,bold,10")
+      projName_lbl2.set_internal_alignment("l")
+      projName_lbl2.set_label("(NO spaces)")
+      self.add(projName_lbl2)
+
       projName_txt := TextField()
       projName_txt.set_pos("112", "55")
       projName_txt.set_size("100", "27")
@@ -1331,13 +1351,13 @@ class makeProject : Dialog(friends_chkbox, public_chkbox, desc_lbl, desc_etl,
       self.add(projName_txt)
 
       deadline_lbl := Label()
-      deadline_lbl.set_pos("10", "85")
+      deadline_lbl.set_pos("10", "90")
       deadline_lbl.set_size("100", "20")
       deadline_lbl.set_internal_alignment("l")
       deadline_lbl.set_label("Deadline:")
       self.add(deadline_lbl)
       deadline_txt := TextField()
-      deadline_txt.set_pos("112", "85")
+      deadline_txt.set_pos("112", "90")
       deadline_txt.set_size("100", "27")
       deadline_txt.set_draw_border()
       deadline_txt.set_attribs("bg=white")
@@ -1346,13 +1366,14 @@ class makeProject : Dialog(friends_chkbox, public_chkbox, desc_lbl, desc_etl,
       deadline_ex_lbl := Label()
       deadline_ex_lbl.set_pos("112", "115")
       deadline_ex_lbl.set_size("100", "20")
+      deadline_ex_lbl.set_attribs("font=serif,bold,10")
       deadline_ex_lbl.set_internal_alignment("l")
       deadline_ex_lbl.set_label("Ex: 04/12/1977")
       self.add(deadline_ex_lbl)
 
       desc_lbl := Label()
-      desc_lbl.set_pos("10", "125")
-      desc_lbl.set_size("100", "20")
+      desc_lbl.set_pos("10", "130")
+      desc_lbl.set_size("100", "15")
       desc_lbl.set_internal_alignment("l")
       desc_lbl.set_label("Description:")
       self.add(desc_lbl)
