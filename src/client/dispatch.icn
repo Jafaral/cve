@@ -265,7 +265,7 @@ method do_netline(buffer)
 	       avat.isTalking()
 	    }
 	 else {
-	    write("move for no avatar I know")
+	    write("move for no avatar I know (",image(userarglist[1]),")")
 	    }
 	 }
       "avatar" : {
@@ -299,22 +299,17 @@ method do_netline(buffer)
 
 	    shape:=world.parser(USER_GLOBALPATH||PS|| u[1] ||PS|| u[1]||".avt")
 
-	    case shape of {
-	       "dog": {
-		  avat := dog( u[1], real(u[2]), real(u[3]),
-				real(u[4]), real(u[5]), u[6]) |
-				write(&errout, "avatar failed")
-		  }
-	       "penguin":{
-		  avat := penguinj( u[1], real(u[2]), real(u[3]),
-				   real(u[4]), real(u[5]), u[6]) |
-				write(&errout, "avatar failed")
-		  }
-	       "human": {
-		  avat := avatron( u[1], real(u[2]), real(u[3]),
-				  real(u[4]), real(u[5]),  u[6]) |
-				write(&errout, "avatar failed")
-		  }
+	    if not (avat := case shape of {
+	       "dog": dog(u[1], real(u[2]), real(u[3]),
+			  real(u[4]), real(u[5]), u[6])
+	       "penguin": penguinj( u[1], real(u[2]), real(u[3]),
+				   real(u[4]), real(u[5]), u[6])
+	       "human": avatron( u[1], real(u[2]), real(u[3]),
+				  real(u[4]), real(u[5]),  u[6])
+		}) then {
+	       world.nsh_dialog.write_to_chat_win("no avatar for ",
+						  image(u[1]))
+	       fail
 	       }
 	    avat.initialize()
 	    if /world.cam.avatar then {
@@ -453,7 +448,8 @@ $endif
 		   case tab(many(&letters)) of { # get command and take action
 		      "Halo" :{
 			 msg_in := &null
-			 world.TAvatars[msg_from].showQuestHalo()
+			 if \ (avatar_to_halo := world.TAvatars[msg_from]) then
+			    avatar_to_halo.showQuestHalo()
 			 return
 			 }
 		      "URL":{
@@ -900,7 +896,7 @@ $endif
      "memberProjectsList" : {
 	parsed[2] ? {
 	   while not(pos(0)) do {
-	      projName := tab(find("~~"))
+	      if not (projName := tab(find("~~"))) then fail
 	      move(2)
               if \projName & projName ~== "" then
 	         insert(member_proj_set, projName)
@@ -1463,11 +1459,19 @@ $endif
 
      "allusers"  :{
         parsed[2] ? {
-           friends_str := tab(find("~~"))
+           if not (friends_str := tab(find("~~"))) then {
+	      world.nsh_dialog.write_to_chat_win("allusers/friends_str " ||
+						 image(tab(0)))
+	      fail
+	      }
            move(2)
            npc_str := tab(find("~~"))
            move(2)
-           others_str := tab(0)
+           if not (others_str := tab(0)) then {
+	      world.nsh_dialog.write_to_chat_win("allusers/others_str " ||
+						 image(tab(0)))
+	      fail
+	      }
            }
         if \friends_str then
         friends_str ? {
