@@ -631,6 +631,7 @@ class User(name,
    method load_summary()
       local old_h:=0, old_m:=0, old_s:=0, line, fin, word
       # open the summary file and get the old data
+      if name === "guest" then return
       if fin := open(USER_GLOBALPATH||PS||name||PS|| name ||"_summary.log", "r") then{
 	 while line := read(fin) do{
 	    if line=="" then next
@@ -662,7 +663,12 @@ class User(name,
 	 close(fin)
 	 }
       else
+      {
 	 write(" It seems this is the first time to create summary for ", name)
+         fin := open(USER_GLOBALPATH||PS||name||PS||name||"_summary.log", "w")
+         msg := get_summary()
+         write(fin, msg)
+      }
 
    end
 
@@ -701,7 +707,10 @@ class User(name,
 	 close(fin)
 	 }
       else
+      {
 	 write(" No pending invitation file was found ", name)
+         save_pending_inv()
+      }
 
    end
 
@@ -742,7 +751,8 @@ class User(name,
    #
    method get_summary()
       local msg, t, afk_percent
- 
+      if /login_time_stamp then login_time_stamp := 0
+      if /afk_duration then afk_duration := 0
       t := &now - login_time_stamp
       if t = 0 then t := 1
       afk_percent := integer((real(afk_duration)/t)*10000)/100
