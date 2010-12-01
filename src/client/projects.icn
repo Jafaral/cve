@@ -871,13 +871,21 @@ $endif
    end
 
    method on_wall(ev)
-      local projNode, projName
+      local projNode, projName, wall_opened := &null, ts, i
 
       projNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
       if \projNode then {
          projName := projNode.get_label()
-         session.Write("\\groupWall "|| projName||" "||
-            world.nsh_dialog.user_me||" project")
+
+         ts :=  world.nsh_dialog.VCSC_tab
+         every i := 1 to *(ts.children) do {
+            if (((ts.children)[i]).label) === ("Project:"||projName) then
+               wall_opened := 1
+            }
+
+         if /wall_opened then
+            session.Write("\\groupWall "|| projName||" "||
+               world.nsh_dialog.user_me||" project")
          }
    end
 
