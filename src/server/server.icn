@@ -73,7 +73,8 @@ class Server(listen_UDP_sock,
    method usersAvailability()
       local login_time, login_date, login_hr, login_mnt,
          login_sec, login_day, f, d, h, myTDays := table(),
-         myLDays
+         myLDays, i, myTHours, logins_str, l, lday, lhrs,
+         times
 
       myLDays := ["Sat", "Sun", "Mon", "Tue",
                   "Wed", "Thu", "Fri"]
@@ -1527,10 +1528,14 @@ class Server(listen_UDP_sock,
                      }
                   close(log1)
                   }
-               if \mfound then
+               if \mfound then {
                   sendtoMany(userID, userID||" "||sigName, "groupLeave", 0)
+                  sendtoOne(userID, "You just left the group.",
+                     "tell", userID)
+                  }
                else
-                  sendtoOne(userID, "You cannot leave this group.",
+                  sendtoOne(userID, "You are the owner. You cannot leave this _
+                     group, but still can delete it.",
                      "tell", userID)
                }
             "sciAdduser"        : { #add new user to the group/project
@@ -1634,12 +1639,20 @@ class Server(listen_UDP_sock,
             "sendToGroup" : {
                params := Cmds.SplitArgs(buffer)
                msg := ""
-               sType := params[2] # can be either user or group name
-               recipient := params[3]
-               sender := params[4]
-               snode := params[5]
-               every i:= 6 to *params do
-                  msg ||:= params[i]
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  sType := tab(find(" "))
+                  move(1)
+                  recipient := tab(find(" "))
+                  move(1)
+                  sender := tab(find(" "))
+                  move(1)
+                  snode := tab(find(" "))
+                  move(1)
+                  msg := tab(0)# data and time
+                  }
+
                setMsg(sock, sType, recipient, sender, snode, msg)
                }
             "getEmail"   : {
@@ -1676,17 +1689,19 @@ class Server(listen_UDP_sock,
                params := Cmds.SplitArgs(buffer)
                userID := trim(params[2], " ", 0)
                userRequested :=  params[3]  # the user requested the info
-               objType :=  params[4]  # the user requested the info
+               objType :=  params[4]  # tthe object type
 
                ava_str := ""
                if log1 := open(USER_GLOBALPATH||PS||userID||
                   PS||"avaTable.log", "r") then {
-                  while l := read(log1) do
-                     ava_str ||:= l ||"&&"
+                  while l := read(log1) do {
+                     if l ~== "" then
+                        ava_str ||:= l ||"&&"
+                     }
                   close(log1)
                   }
 
-               sendtoOne(userRequested, objType||" "||userID||" "||ava_str,
+               sendtoOne(userRequested, objType||" "||userID||"~"||ava_str,
                   "userAvailability", userRequested)
                }
             "usersAvailability"  : { #shows all users' availabilty patterns
@@ -2854,7 +2869,7 @@ class Server(listen_UDP_sock,
                user_is_allowed := isAllowed(userID, userRequested,
                   getPermission(userID, "profile"), "profile")
                if \user_is_allowed then {
-                  sendtoOne(userRequested, userID||" "||info_str,
+                  sendtoOne(userRequested, userID||"~"||info_str,
                   "userProgress", userRequested)
                   }
                }
@@ -3756,7 +3771,9 @@ class Server(listen_UDP_sock,
         local recipient, params, rec_obj, client, pos, user_file_name,
               sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
               ev_param, tmp, file_name, table_index, Users:=[], i, owner,
-	      compile_msg, cetl_type, highlightline, clipboard_contents, myevent
+	           compile_msg, cetl_type, highlightline, clipboard_contents,
+	           myevent, times, command
+
 
       if event_type = (4 | 6 | 7)then {
          pos := find(" ",args)
@@ -3769,8 +3786,19 @@ class Server(listen_UDP_sock,
          }
       else {
          params := Cmds.SplitArgs(args)
-         table_index:= integer(params[2])
-         myevent:= params[3]
+         if event_type = 0 then {
+             args ? {
+                command := tab(find(" "))
+                move(1)
+                table_index := integer(tab(find(" ")))
+                move(1)
+                myevent := tab(0)
+                }
+             }
+         else {
+            table_index:= integer(params[2])
+            myevent:= params[3]
+            }
          }
 
       if event_type = 1 then{
@@ -3779,7 +3807,7 @@ class Server(listen_UDP_sock,
              }
       else if event_type = 2 then{ #keypressed
             special_key:= params[4]
-                }
+            }
       else if event_type = 3 then{ #scrol
             ev_type:= params[4]
             ev_param := params[5]
@@ -3852,7 +3880,6 @@ class Server(listen_UDP_sock,
                     else{#event
                         if obj_type = 1 then cetl_type := "CETLevent"
                         if obj_type = 2 then cetl_type := "SHLevent"
-
                         #must send {to_user(user name),table_index,event)
                         sendtoOne(sock_to, table_index||" "||
                            \myevent,cetl_type, sock_from)
@@ -5399,7 +5426,6 @@ class Server(listen_UDP_sock,
                move(5)
                msg_contents := tab(0)   # message contents
                }
-
             if (mdt === dt) &
                (mf === msgfrom) then {
                sendtoOne(sock_from, msgfrom ||" --> "||action ||" --> "||
@@ -5556,7 +5582,8 @@ class Server(listen_UDP_sock,
          p_pid, p_uname, new_user, pinv,
          fout, l, indx, pendings_lst := [], i,
          command, p_sender, p_recepient, f,
-         is_msg := &null, part1, part2, isMsg, rec, wall_str
+         part1, part2, isMsg := &null, rec, wall_str,
+         p1, p2
 
       buffer ? {
          command := tab(find(" ")) # skip the command
@@ -5570,15 +5597,14 @@ class Server(listen_UDP_sock,
 
       new_user := Tsocket_drivers[sock_from].user
 
-
       if f := open(USER_GLOBALPATH||PS||p_recepient||PS||
          "pending_inv.log", "r") then{
          i := 1
          while l := read(f) do {
             if find(p_pid, l) then {
                indx := i
-               if find("Message(Email)(New)"|
-                  "Group Message(New)", l) then {
+               if find("Message(Email)(New)", l) |
+                  find("Group Message(New)", l) then {
                   isMsg := 1
                   l ? {
                      part1 := tab(find("(New)"))
@@ -5596,17 +5622,10 @@ class Server(listen_UDP_sock,
       else
          write("can't create pending_inv.log")
 
-      if /isMsg then
-         delete(new_user.pending_inv_table, p_pid)
-      else  {
-         rec := new_user.pending_inv_table[p_pid]
-         if find("Message(Email)(New)", rec.psubject) then
-            rec.psubject := "Message(Email)(Old)"
-         else if find("Group Message(New)", rec.psubject) then
-            rec.psubject := "Message(Email)(Old)"
-         }
-      i := 1
+      delete(new_user.pending_inv_table, p_pid)
+
       if /isMsg then {
+         i := 1
          if f := open(USER_GLOBALPATH||PS||p_recepient||PS||
             "pending_inv.log", "w") then{
             every l := !pendings_lst do {
@@ -5623,9 +5642,24 @@ class Server(listen_UDP_sock,
          #new_user.save_pending_inv()
          }
       else {
+         i := 1
          if f := open(USER_GLOBALPATH||PS||p_recepient||PS||
             "pending_inv.log", "w") then{
-            every write(f, !pendings_lst)
+            every l := !pendings_lst do {
+               if i ~== indx then
+                  write(f, l)
+               else {
+                  if find("New", l) then {
+                     l ? {
+                        p1 := tab(find("New"))
+                        move(3)
+                        p2 := tab(0)
+                        }
+                     l := p1||"(Old)"||p2
+                     }
+                  write(f, l)
+                  }
+               }
             close(f)
             }
          #new_user.save_pending_inv()
@@ -8158,7 +8192,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.118 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.119 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
