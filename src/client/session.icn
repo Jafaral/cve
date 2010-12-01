@@ -53,11 +53,11 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 	      usersSet,
 	      reconnecting
               )
-   
+
    method isuser(user)
       return member(usersSet, user)
    end
-   
+
    # check if u==s, is it that hard?
    # "u" might be in the from of "name:status", that is the trick!
    method sameuser(u,s)
@@ -80,25 +80,25 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 	 return
 	 }
    end
-   
+
    method get_list_of_users()
       local L:=[]
       every put(L, !usersSet)
-      return L      
+      return L
    end
-   
+
    method get_users_status_list()
       local L, u, av
-      L:=[]      
+      L:=[]
       every u:=!usersSet do
          if \(av := world.get_avatar(u)) then
 	    put(L, av.a_name||av.get_activity_status())
 	 else
 	    put(L, u)
-      return L      
+      return L
    end
-   
-   
+
+
 
    # should check for blanks in test_uid
    method AssignUid( test_uid )
@@ -109,14 +109,14 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
       else
          fail
    end
-   
+
    method NotLogged(usercmd)
       if uid == "" & usercmd == "login" then
          return
       else
          fail
    end
-    
+
    method checkP2P(msg)
       if find("P2P",msg) then {
 	 if find("don't",msg) then
@@ -125,7 +125,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 	    write("Your client is P2P capable")
          }
    end
-    
+
    #
    # This is P2P handshake method.
    #
@@ -139,7 +139,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
           stop("localhost:", p2pPort, " ", image(listen_P2P_sock),
           " P2P Open failed: ", sys_errstr(&errno))
 	 }
-   end   
+   end
 
    # connect to the server
    method connect_server(userId, password)
@@ -153,7 +153,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 	 world.write_chat("System Error.  Multiple avatars.")
 	 fail
 	 }
-      
+
       if not (connect()) then {
 	 uid := ""
 	 (\ world).write_chat("Failed to connect to server " ||
@@ -190,8 +190,8 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 	    }
 	 }
       return
-   end 
-   
+   end
+
    #
    #  Are we connected to the network?  public method
    #
@@ -221,7 +221,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
       #
       return writes(\connID, built)
    end
-   
+
    method connect()
       (\ world).write_chat("connecting")
       if connID := open( server || ":" || port, "n" ) then {
@@ -236,7 +236,7 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
          }
       (\ world).write_chat("connect failed")
    end
-   
+
    method disconnect()
       if \connID then {
 	 close( connID )
@@ -355,7 +355,7 @@ class IDESession(dialog ,
    method Swap_User_Owner(index,user)
       local Temp,j,found
          if \Tidesession[index] then{
-            Temp:=Tidesession[index].IDEOwner 
+            Temp:=Tidesession[index].IDEOwner
             Tidesession[index].IDEOwner:=user
             put(Tidesession[index].Lusers,Temp)
             j:=1
@@ -448,11 +448,11 @@ method Lock_IDE(Tab, Msg)
       Swap_User_Owner(index,user)
       world.nsh_dialog.Swap_User_Owner_In_Tree(Tidesession[index].IDEFile,user)
       if \Tidesession[index] then {
-	 Tidesession[index].CIDE:="off" 
+	 Tidesession[index].CIDE:="off"
 	 }
  end
 
-# 
+#
 #Swap IDE table elemnt i with the last element
 #
 method Swap(i)
@@ -499,11 +499,11 @@ method Delete_Tidesession_Entry(table_length,counter)
            Swap(counter)
            target:=1
       	   }
-       delete(Tidesession,Table_Index) 
-       Table_Index:=Table_Index-1		
+       delete(Tidesession,Table_Index)
+       Table_Index:=Table_Index-1
 end
 
-# 
+#
 #Delete_File_IDESession
 # If user closed the collaborative file immediately remove his entry
 # from the Tidesession
@@ -541,7 +541,7 @@ end
                   }
                 }
              }
-        }          
+        }
   end
 
 #
@@ -558,16 +558,16 @@ method Closed_File_Delete_IDE_Session(args)
      if \Tidesession[counter] then{
         world.nsh_dialog.Delete_Node_From_Tree(
 		idesession.Tidesession[counter].IDEFile,,1)
-        White_Background_And_Unlock(Tidesession[counter]) 
-           if (table_length>1)&(counter~=table_length) then{ #No need to do swap if 
+        White_Background_And_Unlock(Tidesession[counter])
+           if (table_length>1)&(counter~=table_length) then{ #No need to do swap if
                Swap(counter)
       	     }
-        delete(Tidesession,Table_Index) 
-        Table_Index:=Table_Index-1		
+        delete(Tidesession,Table_Index)
+        Table_Index:=Table_Index-1
        }
 end
 
-# 
+#
 #Delete_User_IDESession
 #If user logged out end the collaboration session
 #
@@ -589,19 +589,19 @@ end
                } #end while
              if (found=1) then{
                delete(Tidesession[i].Lusers,j-1)
-               if  \Tidesession[i] then{ 
+               if  \Tidesession[i] then{
                   if  (*Tidesession[i].Lusers =0) then {
 		     # if it's empty make background white
               	     world.nsh_dialog.Delete_Node_From_Tree(
 				   idesession.Tidesession[i].IDEFile,,1)
-                     White_Background_And_Unlock(Tidesession[i]) 
+                     White_Background_And_Unlock(Tidesession[i])
                      if (Table_Index > 1)&(Table_Index ~= i) then {
 			  #No need to swap
                           Swap(i)
                          target:=1
              	        }
-                     delete(Tidesession,Table_Index) 
-                     Table_Index:=Table_Index-1		
+                     delete(Tidesession,Table_Index)
+                     Table_Index:=Table_Index-1
                 }
                else{#List of users not empty
               	  world.nsh_dialog.Delete_Node_From_Tree(
@@ -611,17 +611,17 @@ end
                }
               }
               else{              # who logged out is the owner
-              if  \Tidesession[i] then { 
+              if  \Tidesession[i] then {
                   world.nsh_dialog.Delete_Node_From_Tree(
 			  idesession.Tidesession[i].IDEFile, , 1)
-                  White_Background_And_Unlock(Tidesession[i]) 
+                  White_Background_And_Unlock(Tidesession[i])
                   if (Table_Index > 1)&(Table_Index ~= i) then {
-			 #No need to do swap if 
+			 #No need to do swap if
                          Swap(i)
                         target:=1
              	    }
-                  delete(Tidesession,Table_Index) 
-                  Table_Index:=Table_Index-1		
+                  delete(Tidesession,Table_Index)
+                  Table_Index:=Table_Index-1
               }
              }
            }
@@ -648,7 +648,7 @@ end
       world.nsh_dialog.Add_Node_To_Tree(Tidesession[table_index].IDEFile,
 					user_to_add)
   end
-# 
+#
 #Create_New_IDESession
 #create new element in Tidesession table
 #
@@ -696,7 +696,7 @@ end
 method Check_Owner(user_me,file_name,counter)
       local is_owner,i
 
-      i:=1  
+      i:=1
       is_owner:=0
       while (i<= counter)& (is_owner=0) do{
          if \Tidesession[i] then {
@@ -716,7 +716,7 @@ end
 #
 method Check_Session(invited_user,file_name,counter,which)
       local found,i,j
-      i:=1  
+      i:=1
 
       found:=0
       while (i<= counter)& (found=0) do{
@@ -744,7 +744,7 @@ method Check_Session(invited_user,file_name,counter,which)
 end
 
 #
-#Invite_to_IDE()  
+#Invite_to_IDE()
 #Called from nshdlg to invite user to IDE session
 #
 method Invite_to_IDE(user_name,file_name,hostuser, sdp_flag)
@@ -772,13 +772,19 @@ end
    #
 method Receive_CETL_Event(args,event_type,obj_type)
       local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,
-         coord_value,new_scrol_event,scroll_only,L,scrol_type,table_index, 
+         coord_value,new_scrol_event,scroll_only,L,scrol_type,table_index,
          tab_obj, pos1
 
    scroll_only := 0
    pos:=find(" ",args)
    table_index:=integer(args[1:pos])
    tmp:=args[pos+1:0]
+
+#   args ? {
+#      table_index:=integer(tab(find(" ")))
+#      move(1)
+#      tmp := tab(0)
+#      }
 
    if \Tidesession[table_index] then{
       if \Tidesession[table_index].IDE_Tab then{
@@ -787,27 +793,64 @@ method Receive_CETL_Event(args,event_type,obj_type)
          if event_type = 0 then {#event
             pos1 := find("&",args)
             e:=args[pos+1:0]
+$ifdef checklater
+           if find("&", args) then {
+               args ? {
+                  tindex := tab(find("&"))
+                  move(1)
+                  e := tab(0)
+                  }
+               }
+            else {
+               args ? {
+                  tindex := tab(find(" "))
+                  move(1)
+                  e := tab(0)
+                  }
+               }
+$endif
             }
          if event_type = 2 then {#keyboard
+            #tmp ? {
+            #   e := tab(find(" "))
+            #   move(1)
+            #   shift_pressed:=integer(tab(0))
+            #   }
             pos:=find(" ",tmp)
             e:=tmp[1:pos]
             shift_pressed:=integer(tmp[pos+1:0])
             }
          else if event_type = 1 then{ #mouse
+            #tmp ? {
+            #   e:=integer(tab(find(" ")))
+            #   move(1)
+            #   x_mouse := integer(tab(find(" ")))
+            #   move(1)
+            #   y_mouse := integer(tab(0))
+            #   }
             pos:=find(" ",tmp)
             e:=integer(tmp[1:pos])
             tmp := tmp[pos+1:0]
             pos:=find(" ",tmp)
             x_mouse :=integer(tmp[1:pos] )
             y_mouse := integer(tmp[pos+1:0] )
-            Enqueue(dialog.parent_dialog.win,e , 
+            Enqueue(dialog.parent_dialog.win,e ,
                     x_mouse, y_mouse,"",0) #pending mouse to event queue
             L:=Pending(dialog.parent_dialog.win)
-            every 1 to 3 do 
+            every 1 to 3 do
                push(L, pull(L))
             Event(dialog.parent_dialog.win)
             }# end mouse else
          else if event_type = 3 then { #scroll
+            #tmp ? {
+            #   coord_value:=integer(tab(find(" ")))
+            #   move(1)
+            #   ev_type := integer(tab(find(" ")))
+            #   move(1)
+            #   ev_param := integer(tab(find(" ")))
+            #   move(1)
+            #   scrol_type := tab(0)
+            #   }
             pos:=find(" ",tmp)
             coord_value:=tmp[1:pos]
             tmp := tmp[pos+1:0]
@@ -816,7 +859,7 @@ method Receive_CETL_Event(args,event_type,obj_type)
             tmp := tmp[pos+1:0]
             pos:=find(" ",tmp)
             ev_param :=integer(tmp[1:pos] )
-            scrol_type := tmp[pos+1:0] 
+            scrol_type := tmp[pos+1:0]
             if scrol_type =="v" then {
                new_scrol_event:=util::Event(s,ev_type,ev_param)
                new_scrol_event.set_source(mydest.vsb)
@@ -828,7 +871,7 @@ method Receive_CETL_Event(args,event_type,obj_type)
                mydest.on_hsb(new_scrol_event,coord_value,1)
                }
             scroll_only:=1
-            } # end scroll else 
+            } # end scroll else
          if scroll_only = 0 then {
             e:=integer(e)
             if event_type = 2 then {#keyboard
@@ -837,14 +880,14 @@ method Receive_CETL_Event(args,event_type,obj_type)
                   Enqueue(dialog.parent_dialog.win,e ,0 ,0,"s",0)
                   #unicon/ipl/gprocs/Enqueue.icn
                   L:=Pending(dialog.parent_dialog.win)
-                  every 1 to 3 do 
+                  every 1 to 3 do
                      push(L, pull(L))
                   Event(dialog.parent_dialog.win)
                   }
             else { #keyboard without shift_pressed
                Enqueue(dialog.parent_dialog.win,e ,0 ,0,"",0)
                L:=Pending(dialog.parent_dialog.win)
-               every 1 to 3 do 
+               every 1 to 3 do
                   push(L, pull(L))
                Event(dialog.parent_dialog.win)
                }
@@ -888,7 +931,7 @@ method Receive_CETL_Event(args,event_type,obj_type)
                default : {
                   e:=string(e)
                   mydest.handle_default(e)
-                  } # this will handle all other 
+                  } # this will handle all other
                     # things inclding keyboard typing
                     # and movement of the mouse
                } # end case
@@ -903,7 +946,7 @@ method Receive_CETL_Event(args,event_type,obj_type)
    # Other user accept to open CETL tab
    #
    method CETL_Received_Accept(args)
-      local pos,owner,oldwindow,file_name,ide_prop,slave,user_me,found, 
+      local pos,owner,oldwindow,file_name,ide_prop,slave,user_me,found,
          idesession_node
 
       args ? {
