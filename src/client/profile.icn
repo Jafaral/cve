@@ -14,7 +14,7 @@ import gui
 $include "guih.icn"
 $include "keysyms.icn"
 
-global posts_panel, wallpanel, mypanel, profile_border, progress_tab, 
+global posts_panel, wallpanel, mypanel, profile_border, progress_tab,
    ava_tab, profile_subwin2d, ava_subwin2d, charts_tabset
 
 class Profile(
@@ -355,7 +355,7 @@ class Profile(
       charts_tabset := TabSet()
       charts_tabset.set_pos("2", "54%+2")
       charts_tabset.set_size("66%", "44%")
-      charts_tabset.connect(self, "on_tab_switch", 
+      charts_tabset.connect(self, "on_tab_switch",
          SELECTION_CHANGED_EVENT)
 
       progress_tab := TabItem()
@@ -881,32 +881,35 @@ class Profile(
       proj_color_tbl := table(0)
 
       info_str ? {
-         uId := tab(find(" "))
+         uId := tab(find("~"))
          move(1)
          info_lst := tab(0)
          }
 
-      info_lst ? {
-         while not(pos(0)) do {
-            l :=  tab(find(","))
-            move(1)
-            if l ~== "" then {
-               l ? {
-                  projName := tab(find(":"))
-                  move(1)
-                  uColor := tab(find(":"))
-                  move(1)
-                  time_spent := tab(find(":"))
-                  move(1)
-                  total_time := tab(0)
+      if info_lst ~== "" then {
+         info_lst ? {
+            while not(pos(0)) do {
+               l :=  tab(find(","))
+               move(1)
+               if l ~== "" then {
+                  l ? {
+                     projName := tab(find(":"))
+                     move(1)
+                     uColor := tab(find(":"))
+                     move(1)
+                     time_spent := tab(find(":"))
+                     move(1)
+                     total_time := tab(0)
+                     }
+                  proj_time_tbl[projName] := time_spent
+                  proj_total_time_tbl[projName] := total_time
+                  proj_color_tbl[projName] := uColor
                   }
-               proj_time_tbl[projName] := time_spent
-               proj_total_time_tbl[projName] := total_time
-               proj_color_tbl[projName] := uColor
                }
             }
          }
-      plot_progress_figure(proj_time_tbl, proj_total_time_tbl, proj_color_tbl, uId)
+      plot_progress_figure(proj_time_tbl, proj_total_time_tbl,
+         proj_color_tbl, uId)
    end
 
    method plot_progress_figure(proj_time_tbl, proj_total_time_tbl,
@@ -970,7 +973,7 @@ class Profile(
          }
        }
        }
-       WSync()
+       WSync(profile_win2d)
    end
    #
    # Begin of Account Settings Overlay Methods
