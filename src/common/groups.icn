@@ -26,7 +26,7 @@ global sendto_grp_menu, invited_user, allusrlst, allgrplst, initpath,
        projectdlg, grpSet,
        myprojectslst, myblocklst, myfriendsslst, mypartnersslst,
        num_of_posts, h_val, wall_border, wall_tab_item, dlg_type,
-       post_contents, reply_contents, obj_post_dlg, mypPriority, 
+       post_contents, reply_contents, obj_post_dlg, mypPriority,
        my_space, replybtn_lbl, postsTbl, number_of_posts, addPostId
 
 $ifdef _UNIX
@@ -38,8 +38,8 @@ $endif
 class ICIGroups (
    add_grp_menu, invite_usr_menu, del_grp_menu, del_usr_menu, p_menu,
    add_group, add_user, delete_group, add_friend, grp_wall_menu,
-   delete_user, sep_1, sep_2, groups_lbl, xpos, ypos, desc_grp_menu, 
-   view_profile_menu, set_profile_permission_menu, permissions_type, 
+   delete_user, sep_1, sep_2, groups_lbl, xpos, ypos, desc_grp_menu,
+   view_profile_menu, set_profile_permission_menu, permissions_type,
    tree_pop, set_grp_permission_menu, join_grp_menu, leave_grp_menu,
    location
    )
@@ -73,14 +73,14 @@ class ICIGroups (
       selected_node := gc.get_label()
       selected_node := trim(selected_node, " ", 0)
       selected_node_depth := (gc).depth
-
+      p_invited_user := invited_user := selected_node
       uNode :=  world.nsh_dialog.users_tree.object_get_cursor()
       nodeParent := (uNode.get_parent_node()).get_label()
 
       if selected_node_depth = 1 then {
          view_all_availability := TextMenuItem()
          view_all_availability.set_label("Users' Availability")
-         view_all_availability.connect(self, "on_view_all_availability", 
+         view_all_availability.connect(self, "on_view_all_availability",
             ACTION_EVENT)
          p_menu.add(view_all_availability)
          world.nsh_dialog.add(tree_pop)
@@ -138,13 +138,13 @@ class ICIGroups (
 
          view_active_quests := TextMenuItem()
          view_active_quests.set_label("Active Quests")
-         view_active_quests.connect(self, "on_view_active_quests", 
+         view_active_quests.connect(self, "on_view_active_quests",
             ACTION_EVENT)
          user_view.add(view_active_quests)
 
          view_completed_quests := TextMenuItem()
          view_completed_quests.set_label("Completed Quests")
-         view_completed_quests.connect(self, "on_view_completed_quests", 
+         view_completed_quests.connect(self, "on_view_completed_quests",
             ACTION_EVENT)
          user_view.add(view_completed_quests)
 
@@ -156,7 +156,7 @@ class ICIGroups (
          every p := !permissionsLst do {
             permissions_type := TextMenuItem()
             permissions_type.set_label(p)
-            permissions_type.connect(self, "on_set_profile_permission", 
+            permissions_type.connect(self, "on_set_profile_permission",
                ACTION_EVENT)
             set_profile_permission_menu.add(permissions_type)
             }
@@ -186,8 +186,8 @@ class ICIGroups (
             invite_to_group := Menu()
             invite_to_group.set_label("Invite User to Group")
             grps_tree_root := world.nsh_dialog.groups_tree.get_root_node()
-            sa := \world.nsh_dialog.users_tree.object_get_selections()[1]
-            invited_user := (sa).get_label()
+            #sa := \world.nsh_dialog.users_tree.object_get_selections()[1]
+            #invited_user := (sa).get_label()
             if \invited_user then {
                invited_user ? {
                   usr := tab(find(" "))
@@ -196,6 +196,7 @@ class ICIGroups (
                   }
                invited_user := usr
                }
+            else world.write_chat("Select a user node...")
             every g := !(\allgrplst) do {
                if not (g == ("cpp" | "unicon" | "java" | "se&uml")) then {
                   sigNode := world.nsh_dialog.Search_Tree(g, grps_tree_root)
@@ -216,7 +217,7 @@ class ICIGroups (
             invite_to_project := Menu()
             invite_to_project.set_label("Invite User to Project")
             projs_tree_root := world.nsh_dialog.projects_tree.get_root_node()
-            p_invited_user := (sa).get_label()
+            #p_invited_user := (sa).get_label()
 
             every projName := !myprojectslst do {
                project_name := TextMenuItem()
@@ -259,19 +260,19 @@ class ICIGroups (
 
             view_activity_summary := TextMenuItem()
             view_activity_summary.set_label("Activity Summary")
-            view_activity_summary.connect(self, "on_view_activity", 
+            view_activity_summary.connect(self, "on_view_activity",
                ACTION_EVENT)
             user_view.add(view_activity_summary)
 
             view_active_quests := TextMenuItem()
             view_active_quests.set_label("Active Quests")
-            view_active_quests.connect(self, "on_view_active_quests", 
+            view_active_quests.connect(self, "on_view_active_quests",
                ACTION_EVENT)
             user_view.add(view_active_quests)
 
             view_completed_quests := TextMenuItem()
             view_completed_quests.set_label("Completed Quests")
-            view_completed_quests.connect(self, "on_view_completed_quests", 
+            view_completed_quests.connect(self, "on_view_completed_quests",
                ACTION_EVENT)
             user_view.add(view_completed_quests)
 
@@ -292,7 +293,7 @@ class ICIGroups (
       local permissionsLst := ["Private", "Public", "Friends"],
          sep_1, sep_2, sep_3, userID, ustat, invited_usr, p,
          u, avat, usrSet := set(), selected_node_depth,
-         inv_node, found
+         inv_node, found := &null
 
       tree_pop := PopupMenu()
       p_menu := Menu()
@@ -303,18 +304,28 @@ class ICIGroups (
       selected_node := world.nsh_dialog.groups_tree.object_get_cursor().get_label()
       selected_node := trim(selected_node, " ", 0)
       selected_node_depth := (world.nsh_dialog.groups_tree.object_get_cursor()).depth
+      inv_node := (\world.nsh_dialog.groups_tree.object_get_selections()[1])
 
    if selected_node_depth = 3 then {
       if selected_node ~== world.nsh_dialog.user_me then {
-         add_friend := TextMenuItem()
-         add_friend.set_label("Add as Friend")
-         add_friend.connect(self, "on_add_friend", ACTION_EVENT)
-         p_menu.add(add_friend)
+         every userID := !myfriendsslst do {
+            if \(avat := world.get_avatar(userID)) then {
+               ustat := avat.get_activity_status()
+               every u := trim((!inv_node.subnodes).label, " ", 0) do
+                  if userID === u then found := 1
+               }
+            }
+         if \found then {
+            add_friend := TextMenuItem()
+            add_friend.set_label("Add as Friend")
+            add_friend.connect(self, "on_add_friend", ACTION_EVENT)
+            p_menu.add(add_friend)
+            }
+         del_usr_menu := TextMenuItem()
+         del_usr_menu.set_label("Remove User from Group")
+         del_usr_menu.connect(self, "on_remove_user", ACTION_EVENT)
+         p_menu.add(del_usr_menu)
          }
-      del_usr_menu := TextMenuItem()
-      del_usr_menu.set_label("Remove User from Group")
-      del_usr_menu.connect(self, "on_remove_user", ACTION_EVENT)
-      p_menu.add(del_usr_menu)
       view_profile_menu := TextMenuItem()
       view_profile_menu.set_label("View Profile")
       view_profile_menu.connect(self, "on_view_group_member_profile", ACTION_EVENT)
@@ -344,7 +355,7 @@ class ICIGroups (
       leave_grp_menu.connect(self, "on_leave_group", ACTION_EVENT)
       p_menu.add(leave_grp_menu)
 
-      invite_usr_menu := Menu()#TextMenuItem()#
+      invite_usr_menu := Menu()
       invite_usr_menu.set_label("Invite User to Group")
 
       inv_node := (\world.nsh_dialog.groups_tree.object_get_selections()[1])
@@ -387,7 +398,7 @@ class ICIGroups (
       grp_wall_menu.connect(self, "on_wall", ACTION_EVENT)
       p_menu.add(grp_wall_menu)
       }
-      
+
       world.nsh_dialog.add(tree_pop)
       tree_pop.init()
       tree_pop.resize()
@@ -626,6 +637,7 @@ class ICIGroups (
          usr := get_selected_user()
 
       openedprofile := usr
+
       curr_user := world.nsh_dialog.user_me
       session.Write("\\userProfile "||usr||" "||curr_user)
       session.Write("\\userProgress "||usr||" "||curr_user)
@@ -858,6 +870,7 @@ class ICIGroups (
       r.add(sigNode)
       if flag = 0 then {
          insert(grpSet, sigName)
+         add_node_to_group_tree(sigName, sigOwner, "online_owner")
          }
       world.nsh_dialog.groups_tree.tree_structure_changed()
    end
@@ -891,21 +904,28 @@ class ICIGroups (
    end
 
    method on_wall(ev)
-      local sigNode, sigName
+      local sigNode, sigName, wall_opened := &null, ts, i
 
       sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
       if \sigNode then {
          sigName := sigNode.get_label()
-         session.Write("\\groupWall "|| sigName||" "||
-            world.nsh_dialog.user_me||" sig")
+
+         ts :=  world.nsh_dialog.VCSC_tab
+         every i := 1 to *(ts.children) do {
+            if (((ts.children)[i]).label) === ("Group:"||sigName) then
+               wall_opened := 1
+            }
+         if /wall_opened then
+            session.Write("\\groupWall "|| sigName||" "||
+               world.nsh_dialog.user_me||" sig")
          }
    end
    #
    # Wall Tab Item
    #
    method wall_tabitem(objName, objType, postsTbl, number_of_posts, objInfo)
-      local y_val, space, lbl_space, p, owner_lbl, wall_lbl, date_lbl, 
-         wall_etl, addPost_btn, pPriority_icn, pOwner, pPriority, postId, 
+      local y_val, space, lbl_space, p, owner_lbl, wall_lbl, date_lbl,
+         wall_etl, addPost_btn, pPriority_icn, pOwner, pPriority, postId,
          addReply_btn, delPost_btn, p_sizer, p_user, p_date, members_lbl
 
       num_of_posts := number_of_posts
@@ -1045,8 +1065,8 @@ class ICIGroups (
    # Gets the last recently changed 5 posts
    #
    method wallRefresh(objName, objType, postsTbl, number_of_posts, objInfo)
-      local y_val, space, lbl_space, p, owner_lbl, wall_lbl, date_lbl, 
-         wall_etl, addPost_btn, pPriority_icn, pOwner, pPriority, postId, 
+      local y_val, space, lbl_space, p, owner_lbl, wall_lbl, date_lbl,
+         wall_etl, addPost_btn, pPriority_icn, pOwner, pPriority, postId,
          addReply_btn, delPost_btn, p_sizer, p_user, p_date, members_lbl
 
       num_of_posts := number_of_posts
@@ -1196,7 +1216,7 @@ class ICIGroups (
       obj_post_dlg.show_modal()
 
       lbl_space := (h_val-10) /2
-      
+
       my_y_val +:= (num_of_posts * 2) + 2
 
       pPriority_icn := IconButton()
@@ -1302,7 +1322,7 @@ class ICIGroups (
    end
 
    method on_delPost_btn(ev)
-      local deletebtn_lbl, objlbl, postId, p, postName, postContents, 
+      local deletebtn_lbl, objlbl, postId, p, postName, postContents,
          ct_lbl, objType, objName, i, b, wti
 
       deletebtn_lbl := (ev.get_source()).label
@@ -1481,7 +1501,6 @@ class ICIGroups (
          sigNode.delete_node(r2)
          }
       world.nsh_dialog.groups_tree.tree_structure_changed()
-      world.nsh_dialog.groups_tree.tree_structure_changed()
    end
    #
    # On add user to a group
@@ -1573,9 +1592,9 @@ class Send_To_Group : Dialog(
       local msg := ""
       local sigNode, sName, userID, sType, sigName, usrsnode, usrsname
 
-     every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
+      every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
 
-     if selected_node === "group" then {
+      if selected_node === "group" then {
          sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
          sigName := \sigNode.get_label()
          sName := sigName
@@ -1828,7 +1847,7 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox, desc_lbl,
    end
 
    method on_make_btn(ev)
-      local sigName, sigOwner, found := 0, 
+      local sigName, sigOwner, found := 0,
          dcontents := "", g, desc_contents, sav
 
       sigName := trim(sigName_txt.get_contents(), ' ', 0)
@@ -1849,7 +1868,7 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox, desc_lbl,
             }
 
          desc_contents := desc_etl.get_contents()
-        
+
          every dcontents ||:= !desc_contents || "$$"
 
          if found = 0 then {
@@ -1858,16 +1877,16 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox, desc_lbl,
             }
          else
             session.Write("\\say "||sigName||
-                       " is already there, try another name")
+               " is already there, try another name")
          self.dispose()
          }
    end
 
    method setup()
-      local cancel_btn, check_box_group_3, main_border, make_btn, permissions, 
+      local cancel_btn, check_box_group_3, main_border, make_btn, permissions,
          sigName_lbl, sigName_lbl2, title_lbl
 
-      self.set_attribs("size=294,335", "font=serif,bold,13", "label=New Group", 
+      self.set_attribs("size=294,335", "font=serif,bold,13", "label=New Group",
          "bg=light gray")
       title_lbl := Label()
       title_lbl.set_pos("10", "5")
@@ -1978,7 +1997,7 @@ end
 
 
 class obj_postDialog : Dialog(
-    contents_lbl, post_etl, border_1, border_2, cancel_btn, 
+    contents_lbl, post_etl, border_1, border_2, cancel_btn,
     ok_btn, priority_lbl, priority_lst, priorityList
     )
    method component_setup()
@@ -1998,7 +2017,7 @@ class obj_postDialog : Dialog(
          priority_lst.set_is_shaded()
          }
    end
-   
+
    method on_priority_lst(ev)
       local post_priority
 
@@ -2010,8 +2029,8 @@ class obj_postDialog : Dialog(
    end
 
    method on_ok_btn(ev)
-      local post_priority, rcontents := "", pcontents := "", r, postnode, 
-         post_lbl, reply_lbl, ct_lbl, objType, objName, objlbl, postId, p, 
+      local post_priority, rcontents := "", pcontents := "", r, postnode,
+         post_lbl, reply_lbl, ct_lbl, objType, objName, objlbl, postId, p,
          postName, postContents, wti, i, b
 
       ct_lbl := world.nsh_dialog.uide.CurrentTabItem().label
@@ -2026,18 +2045,18 @@ class obj_postDialog : Dialog(
       if dlg_type === "post" then {
          /post_contents := ""
          post_contents := post_etl.get_contents()
-         
+
          every pcontents ||:= !post_contents || "$$"
 
          mypPriority := post_priority
- 
+
         session.Write("\\addWallPost "||
            world.nsh_dialog.user_me||" "||objType||" "||objName||" "||
            addPostId||" "||post_priority||" "||pcontents)
          post_etl.set_contents([""])
          }
       else if dlg_type === "reply" then {
-         /rcontents := "" 
+         /rcontents := ""
          reply_contents := post_etl.get_contents()
 
          every rcontents ||:= !reply_contents || "$$"
@@ -2057,7 +2076,7 @@ class obj_postDialog : Dialog(
          session.Write("\\replyWallPost "||
             world.nsh_dialog.user_me||" "||objType||" "||objName||
             " "||postName||" "||rcontents)
-         post_etl.set_contents([""])  
+         post_etl.set_contents([""])
          world.nsh_dialog.write_to_chat_win("Reply is sent to the server...")
 
       wti := world.nsh_dialog.uide.CurrentTabItem()
