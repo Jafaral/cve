@@ -233,9 +233,9 @@ method do_netline(buffer)
       hr, times_logged, margs, pName, info_lst,
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
-      friends_str, others_str, number_of_posts, wall_contents, postName, 
+      friends_str, others_str, number_of_posts, wall_contents, postName,
       postContents, postsLst, npc_str, objInfo, ava_str
-   
+
    static glinfo_done
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
@@ -781,7 +781,7 @@ $endif
               }
            }
         if \number_of_posts then
-           ici_groups.wall_tabitem(objName, objType, 
+           ici_groups.wall_tabitem(objName, objType,
               postsTbl, number_of_posts, objInfo)
         }
      "refreshWall"      : {
@@ -820,7 +820,7 @@ $endif
               }
            }
         if \number_of_posts then
-           ici_groups.wallRefresh(objName, objType, 
+           ici_groups.wallRefresh(objName, objType,
               postsTbl, number_of_posts, objInfo)
         }
      "groupJoin"      : {
@@ -881,7 +881,7 @@ $endif
         parsed[2] ? {
            objType := tab(find(" "))
            move(1)
-           userID := tab(find(" "))
+           userID := tab(find("~"))
            move(1)
            ava_str := tab(0)
            }
@@ -1141,7 +1141,7 @@ $endif
 	}
      "userProgress": {
 	parsed[2] ? {
-	   userID := tab(find(" "))
+	   userID := tab(find("~"))
 	   move(1)
 	   info_lst := tab(0)
 	  }
@@ -1326,7 +1326,7 @@ $endif
 	   msg := tab(0)
 	   msg ? {
 	      while line := tab(find("NEWLINE")) do {
-	         &pos +:= 7
+	         move(7)
 	         put(msg_txt, line)
 	         }
 	      line := tab(0)
@@ -2109,7 +2109,7 @@ $endif
 	  else if dy < -2 then
 	    mouse_nav := "backward"
 	  }
-	
+
 	world.add_for_update(self)
 	next # drag in 3D window skipped for now
 	}
@@ -2145,7 +2145,7 @@ $endif
    end
 
    method update()
-    
+
       if \mouse_nav then{
 	case mouse_nav of{
 	  "left" 	: cam_turn(-0.025)
@@ -2155,10 +2155,10 @@ $endif
 	  }
 	world.cam.eye()
       }
-      
-    
+
+
    end
-   
+
    method do_rpress()
       if \pop3D & /pop3D.is_ready then {
 	 if \(pop3D.is_open) then  pop3D.dispose()
@@ -2246,7 +2246,7 @@ $endif
 	    }
 
 	world.update()
-	
+
 	 # update latency information every 5 seconds (assuming that FPS is accurate!)
 	 latency_i+:=1
          if latency_i>=FPS*5 & /latency_timestamp then{
