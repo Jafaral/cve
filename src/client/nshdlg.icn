@@ -1823,13 +1823,27 @@ $endif
       snode_depth := (users_tree.object_get_cursor()).depth
       selected_node := "user"
 
-      if snode_depth = 1 then
+      if \snode then {
+      if snode_depth = 1 then {
+         if ev.get_param() = -6 then {
+            if ((VCSC_tab.get_which_one()).label) == MODEL_NAME then {
+               resize_3DView()
+               VCSC_tab.set_which_one(view_map)
+               }
+            }
          ici_groups.users_popup_menu()
+         }
       else if snode_depth = 2 then {
          if find("Friends", snode) |
             find("Online", snode) |
             find("Offline", snode) |
             find("NPCs", snode) then {
+            if ev.get_param() = -6 then {
+               if ((VCSC_tab.get_which_one()).label) == MODEL_NAME then {
+                  resize_3DView()
+                  VCSC_tab.set_which_one(view_map)
+                  }
+               }
             }
          else {
             snode ? {
@@ -1877,12 +1891,20 @@ $endif
                if ev.get_param() = -6 then {
                   session.Write("\\memberProjectsList "||selected_user||" "||
                   view.user_me)
+
+                  if ((VCSC_tab.get_which_one()).label) == MODEL_NAME then {
+                     resize_3DView()
+                     VCSC_tab.set_which_one(view_map)
+                     }
+
                   if \snode then
                      ici_groups.users_popup_menu()
                   }
                }
             }
          }
+         }
+      else  world.write_chat("Select a user node...")
    end
    #
    # This popup menu allows the user to:
@@ -2548,7 +2570,8 @@ $endif
   end
 
   method plot_availability(objType, userID, ava_str)
-     local colors, sp, mx, i, s, l, wday, hrs, tminutes, hr
+     local colors, sp, mx, i, s, l, wday, hrs, tminutes, hr,
+        cLDays, d
 
      colors := colormap()
 
@@ -2602,48 +2625,69 @@ $endif
         sp +:= 1
         }
 
-     #Draw table contents
-     ava_str ? {
-        y := 25
-        while not(pos(0)) do {
-           l := tab(find("&&"))
-           move(2)
-           x := 30
-           l ? {
-              wday := tab(find(" "))[1:4]
-              move(1)
-              hrs := tab(0)
-              }
-           #drawing the day strings
-           WAttrib(AvWin, "fg=black")
-           CenterString(AvWin, 20, y+10, wday)
-
-           tminutes := 0 #total minutes per day
-           hrs ? {
-              while not(pos(0)) do {
-                 hr := integer(tab(find(" ")))
-                 tminutes +:= hr
-                 if hr = 0 then {
-                    WAttrib(AvWin, "fg=red")
-                    FillRectangle(AvWin, x, y, 15, 15)
-                    }
-                 else if hr <= 20 then {
-                    WAttrib(AvWin, "fg=yellow")
-                    FillRectangle(AvWin, x, y, 15, 15)
-                    }
-                 else if hr > 20 then {
-                    WAttrib(AvWin, "fg=green")
-                    FillRectangle(AvWin, x, y, 15, 15)
-                    }
+        #Draw table contents
+       if ava_str ~== "" then {
+        ava_str ? {
+           y := 25
+           while not(pos(0)) do {
+              l := tab(find("&&"))
+              move(2)
+              x := 30
+              l ? {
+                 wday := tab(find(" "))[1:4]
                  move(1)
-                 x +:= 16
+                 hrs := tab(0)
                  }
-                 WAttrib(AvWin, "fg=black")
-                 CenterString(AvWin, x+20, y+10, tminutes||" min")
-                 tminutes := 0
+              #drawing the day strings
+              WAttrib(AvWin, "fg=black")
+              CenterString(AvWin, 20, y+10, wday)
+
+              tminutes := 0 #total minutes per day
+              hrs ? {
+                 while not(pos(0)) do {
+                    hr := integer(tab(find(" ")))
+                    tminutes +:= hr
+                    if hr = 0 then {
+                       WAttrib(AvWin, "fg=red")
+                       FillRectangle(AvWin, x, y, 15, 15)
+                       }
+                    else if hr <= 20 then {
+                       WAttrib(AvWin, "fg=yellow")
+                       FillRectangle(AvWin, x, y, 15, 15)
+                       }
+                    else if hr > 20 then {
+                       WAttrib(AvWin, "fg=green")
+                       FillRectangle(AvWin, x, y, 15, 15)
+                       }
+                    move(1)
+                    x +:= 16
+                    }
+                    WAttrib(AvWin, "fg=black")
+                    CenterString(AvWin, x+20, y+10, tminutes||" min")
+                    tminutes := 0
+                 }
+              y +:= 16
               }
-           y +:= 16
-           }
+          }
+       }
+    else {
+       cLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
+                 "Thursday", "Friday", "Saturday"]
+       y := 25
+       every d := !cLDays do {
+          x := 30
+          #drawing the day strings
+          WAttrib(AvWin, "fg=black")
+          CenterString(AvWin, 20, y+10, d[1:4])
+          WAttrib(AvWin, "fg=red")
+          every i := 1 to 24 do {
+             FillRectangle(AvWin, x, y, 15, 15)
+             x +:= 16
+             }
+          WAttrib(AvWin, "fg=black")
+          CenterString(AvWin, x+20, y+10, "0 min")
+          y +:= 16
+          }
        }
     WFlush(AvWin)
     WSync(AvWin)
