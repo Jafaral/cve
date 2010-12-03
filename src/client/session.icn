@@ -773,33 +773,32 @@ end
 method Receive_CETL_Event(args,event_type,obj_type)
       local mydest,s,pos,user,e,tmp,x_mouse,y_mouse,ev_type,ev_param,mouse_ev,
          coord_value,new_scrol_event,scroll_only,L,scrol_type,table_index,
-         tab_obj, pos1
+         tab_obj, pos1, tindex
 
    scroll_only := 0
-   pos:=find(" ",args)
-   table_index:=integer(args[1:pos])
-   tmp:=args[pos+1:0]
+   #pos:=find(" ",args)
+   #table_index:=integer(args[1:pos])
+   #tmp:=args[pos+1:0]
 
-#   args ? {
-#      table_index:=integer(tab(find(" ")))
-#      move(1)
-#      tmp := tab(0)
-#      }
+   args ? {
+      table_index:=integer(tab(find(" ")))
+      move(1)
+      tmp := tab(0)
+      }
 
    if \Tidesession[table_index] then{
       if \Tidesession[table_index].IDE_Tab then{
          if obj_type = 1 then mydest := Tidesession[table_index].IDE_Tab
          else mydest := Tidesession[table_index].IDE_MsgBox
          if event_type = 0 then {#event
-            pos1 := find("&",args)
-            e:=args[pos+1:0]
-$ifdef checklater
-           if find("&", args) then {
-               args ? {
-                  tindex := tab(find("&"))
-                  move(1)
-                  e := tab(0)
-                  }
+            if find("&", args) then {
+               pos1 := find("&",args)
+               e:=args[pos+1:0]
+               #args ? {
+               #   tindex := tab(find("&"))
+               #   move(1)
+               #   e := tab(0)
+               #   }
                }
             else {
                args ? {
@@ -808,32 +807,31 @@ $ifdef checklater
                   e := tab(0)
                   }
                }
-$endif
             }
          if event_type = 2 then {#keyboard
-            #tmp ? {
-            #   e := tab(find(" "))
-            #   move(1)
-            #   shift_pressed:=integer(tab(0))
-            #   }
-            pos:=find(" ",tmp)
-            e:=tmp[1:pos]
-            shift_pressed:=integer(tmp[pos+1:0])
+            tmp ? {
+               e := tab(find(" "))
+               move(1)
+               shift_pressed:=integer(tab(0))
+               }
+            #pos:=find(" ",tmp)
+            #e:=tmp[1:pos]
+            #shift_pressed:=integer(tmp[pos+1:0])
             }
          else if event_type = 1 then{ #mouse
-            #tmp ? {
-            #   e:=integer(tab(find(" ")))
-            #   move(1)
-            #   x_mouse := integer(tab(find(" ")))
-            #   move(1)
-            #   y_mouse := integer(tab(0))
-            #   }
-            pos:=find(" ",tmp)
-            e:=integer(tmp[1:pos])
-            tmp := tmp[pos+1:0]
-            pos:=find(" ",tmp)
-            x_mouse :=integer(tmp[1:pos] )
-            y_mouse := integer(tmp[pos+1:0] )
+            tmp ? {
+               e:=integer(tab(find(" ")))
+               move(1)
+               x_mouse := integer(tab(find(" ")))
+               move(1)
+               y_mouse := integer(tab(0))
+               }
+            #pos:=find(" ",tmp)
+            #e:=integer(tmp[1:pos])
+            #tmp := tmp[pos+1:0]
+            #pos:=find(" ",tmp)
+            #x_mouse :=integer(tmp[1:pos] )
+            #y_mouse := integer(tmp[pos+1:0] )
             Enqueue(dialog.parent_dialog.win,e ,
                     x_mouse, y_mouse,"",0) #pending mouse to event queue
             L:=Pending(dialog.parent_dialog.win)
@@ -842,24 +840,24 @@ $endif
             Event(dialog.parent_dialog.win)
             }# end mouse else
          else if event_type = 3 then { #scroll
-            #tmp ? {
-            #   coord_value:=integer(tab(find(" ")))
-            #   move(1)
-            #   ev_type := integer(tab(find(" ")))
-            #   move(1)
-            #   ev_param := integer(tab(find(" ")))
-            #   move(1)
-            #   scrol_type := tab(0)
-            #   }
-            pos:=find(" ",tmp)
-            coord_value:=tmp[1:pos]
-            tmp := tmp[pos+1:0]
-            pos:=find(" ",tmp)
-            ev_type:=integer(tmp[1:pos])
-            tmp := tmp[pos+1:0]
-            pos:=find(" ",tmp)
-            ev_param :=integer(tmp[1:pos] )
-            scrol_type := tmp[pos+1:0]
+            tmp ? {
+               coord_value:=tab(find(" "))
+               move(1)
+               ev_type := integer(tab(find(" ")))
+               move(1)
+               ev_param := integer(tab(find(" ")))
+               move(1)
+               scrol_type := tab(0)
+               }
+            #pos:=find(" ",tmp)
+            #coord_value:=tmp[1:pos]
+            #tmp := tmp[pos+1:0]
+            #pos:=find(" ",tmp)
+            #ev_type:=integer(tmp[1:pos])
+            #tmp := tmp[pos+1:0]
+            #pos:=find(" ",tmp)
+            #ev_param :=integer(tmp[1:pos] )
+            #scrol_type := tmp[pos+1:0]
             if scrol_type =="v" then {
                new_scrol_event:=util::Event(s,ev_type,ev_param)
                new_scrol_event.set_source(mydest.vsb)
