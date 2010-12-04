@@ -1314,7 +1314,8 @@ $else
      else
         showanyerror("output.txt", lst, eStatus)
 $endif
-     show_compile_message_to_collaboration(lst)
+     if \eRun = 0 then
+        show_compile_message_to_collaboration(lst)
      fileCompiled :="TRUE"
   end
   #
@@ -1353,12 +1354,15 @@ $endif
      local log1, i, s, ln, nerrors := 0
 
      delay(800)
+
+     tab_label := CurrentTabItem().label
      last_compile_has_errors := &null
      if log1 := open(fn, "r") then {
         while put(\lst, read(log1))
            close(log1)
            remove(fn)
            if eStatus = 0 then { #if exit status 0 then 0 errors
+              /eRun := 0
               if eRun = 1 then
                  put(\lst, "The file "||tab_label||" is compiled successfully.")
               }
@@ -1489,7 +1493,10 @@ $endif
   method run(noconsole)
      local L, cmd, s, fdir, which,
         ctlab := CurrentTabItem().label
-     eRun := 0 # the program is excuted
+
+     if find(".c"|".cpp"|".icn"|".java", ctlab) then
+        eRun := 0 # the program is excuted
+     else eRun := 1
 
 $ifdef _UNIX
      console:="konsole --vt_sz 70x18 "
@@ -1568,7 +1575,8 @@ $endif
 
         showanyerror(s, [], 0)
         }
-     show_compile_message_to_collaboration(L)
+     if \eRun = 0 then
+        show_compile_message_to_collaboration(L)
   end
   #
   #  Compile Method
@@ -1873,7 +1881,7 @@ $endif
   method debuggIt()
      local p, which
      chdir(filedirectory)
-     tab_label := ide.CurrentTabItem().label
+     tab_label := CurrentTabItem().label
 
      if \find(".c",tab_label) then {
 $ifdef _UNIX
