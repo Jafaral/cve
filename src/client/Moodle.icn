@@ -50,15 +50,15 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
    method ClientUserActivity(courseslist, clientIP)
       local sqlstmt
       if \ moodle_db then {
-         sqlstmt := "insert into mdl_log (userid, ip, time,action) values(" ||
+	 sqlstmt := "insert into mdl_log (userid, ip, time,action) values(" ||
 	      userID_mdl || ",'" || clientIP || "'," || &now || ",'Logged in')"
-         WritetoDB(sqlstmt)
-         courseslist.set_size("0","0")
-      }
+	 WritetoDB(sqlstmt)
+	 courseslist.set_size("0","0")
+	 }
    end
    
    method on_grades_cs370(ev)
-   local line,L,db2,row
+   local L, row
       if \ moodle_db then {
 	 WritetoDB("select description from mdl_assignment where course=3")
 	 L := [ ]
@@ -70,7 +70,7 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
    end
 
    method on_class_cs370(ev)
-   local f,line,L,db2,row
+   local L, row
 
       if \ moodle_db then {
 	 WritetoDB("select name from mdl_resource")
@@ -78,12 +78,12 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
 	 while row := fetch(. \moodle_db) do {
 	    put(L, row.name)
 	    }
-         # missing code here: should do something with L
+	 # missing code here: should do something with L
 	 }
    end
    
    method mdl_courses_btn()
-   local f,line,L,s,row,row1,n,i,name1,sqlstmt, courseL
+   local L, row, n, i, courseL
       L := []
       if \ moodle_db then {
 	 WritetoDB("select id from mdl_user where username='" ||
@@ -96,8 +96,7 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
 
 	 courseL := []
 	 every i := 1 to *L do {	  
-	    WritetoDB("select shortname from mdl_course where id='"||
-		       L[i] || "'")
+	    WritetoDB("select shortname from mdl_course where id='"||L[i]||"'")
 	    put(courseL,fetch(. \moodle_db).shortname)
 	    }
 	 }
@@ -107,9 +106,9 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
    method chatline_to_server(input_line)
    local row
       if \ moodle_db then {
-         WritetoDB("select chatid,groupid from mdl_chat_users where userid="||
+	 WritetoDB("select chatid,groupid from mdl_chat_users where userid="||
 		    userID_mdl)
-         while row := fetch(. \moodle_db) do {
+	 while row := fetch(. \moodle_db) do {
 	    WritetoDB("insert into mdl_chat_messages " ||
 		    "(chatid,groupid,userid,message,timestamp)values("||
 		      row.chatid ||","||row.groupid||","||userID_mdl||",'"||
@@ -119,11 +118,11 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
    end
    
    method mdl_courseslist()
-   local f,line,L,db3,row,sqlstmt
+   local f, L, row
       if \ moodle_db then {
-         WritetoDB("select * from mdl_course ")
-         if f := open("coursesfile3.txt","w") then {
-            L := []
+	 WritetoDB("select * from mdl_course ")
+	 if f := open("coursesfile3.txt","w") then {
+	    L := []
 	    while row := fetch(moodle_db) do {
 	       write(f, row.summary)
 	       put(L, row.summary)
@@ -156,8 +155,8 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
    method mdl_assignment_btn(ev)
       local s, row, preventlate, timedue, s3, resubmit
       if \ moodle_db then {
-         s := view.uide.CurrentTabItem().assignmentlist.get_contents()
-         if s ~=== "" then {
+	 s := view.uide.CurrentTabItem().assignmentlist.get_contents()
+	 if s ~=== "" then {
 	    WritetoDB("select * from mdl_assignment where name='"|| s || "'")
 	    while row := fetch(moodle_db) do {
 	       preventlate := row.preventlate
@@ -167,7 +166,7 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
 	       }
 	    if preventlate === 1 then
 	       if &now > timedue then
-	          return
+		  return
 	    handle_openfile1(ev)
 	    }
 	 }
@@ -209,41 +208,40 @@ $endif
       if s1 === "" then
 	 return
 
-     sqlstmt := "select id from mdl_user where username='"||
+      sqlstmt := "select id from mdl_user where username='"||
 	     uid||"' and password=MD5('"|| pwd ||"')"
 	 
+      WritetoDB(sqlstmt)
+      if row1 := fetch(. \moodle_db) then {
+	 s2 := row1.id
+	 sqlstmt := "select * from mdl_assignment where name='"||s1||"'"
 	 WritetoDB(sqlstmt)
-	 if row1 := fetch(. \moodle_db) then {
-	    s2 := row1.id
-	    sqlstmt := "select * from mdl_assignment where name='"||s1||"'"
+	 if row2 := fetch(. \moodle_db) then {
+	    s3 := row2.id
+	    sqlstmt := "select * from mdl_assignment_submissions where assignment=" || s3
 	    WritetoDB(sqlstmt)
-	    if row2 := fetch(. \moodle_db) then {
-	       s3 := row2.id
-	       sqlstmt := "select * from mdl_assignment_submissions where assignment=" || s3
-	       WritetoDB(sqlstmt)
-	       numfiles := 0
-	       while row3 := fetch(. \moodle_db) do {
-		  numfiles := row3.numfiles
-		  numfiles := numfiles + 1
-		  sqlstmt := "insert into mdl_assignment_submissions _
+	    numfiles := 0
+	    while row3 := fetch(. \moodle_db) do {
+	       numfiles := row3.numfiles + 1
+	       sqlstmt := "insert into mdl_assignment_submissions _
 		(assignment, userid, filename, data1, timemodified, numfiles )_
 		values('"|| s3 ||"',"|| s2||", '"||filename||"',"||s||"," ||
-	        &now ||"," || numfiles ||");" 
-		  WritetoDB(sqlstmt) 
-		  UpdateLastSubmittedTime()
-		  }
+		&now ||"," || numfiles ||");" 
+	       WritetoDB(sqlstmt) 
+	       UpdateLastSubmittedTime()
 	       }
 	    }
+	 }
    end
 
    # this won't work. Tries to do nested sql statements.
    method mdl_lect_notelist()
-   local m:=[],L,row, s, row_temp
+   local L, row, s, row_temp
    s := view.uide.CurrentTabItem().filelist_get_content()
    if \ moodle_db then {
       write(&errout, "warning, moodle bug")
       WritetoDB("select mdl_resource.alltext from mdl_resource, mdl_course _
-                  where mdl_resource.name='"||s ||
+		  where mdl_resource.name='"||s ||
 		  "' and mdl_course.shortname='"||
 		view.uide.CurrentTabItem().label||"'")
 
@@ -259,8 +257,7 @@ $endif
    end
 
    method mdl_assignmentlist()
-   local cti,m:=[],f,line,L,db2,row,s,sqlstmt,
-	 timemodified,timeavailable,timedue,tm
+   local cti, f, line, L, row, s, timemodified, timedue, tm
 
       cti := view.uide.CurrentTabItem()
       s := cti.assignmentlist.get_contents()
@@ -272,7 +269,6 @@ $endif
 	 while row := fetch(moodle_db) do {
 	    write(f, row.description)
 	    timemodified := row.timemodified
-	    timeavailable := row.timeavailable
 	    timedue := row.timedue
 	    if timedue === 0 then {
 	       cti.label_2.set_label(repl("-",20))
@@ -280,16 +276,16 @@ $endif
 	       }
 	    else {
 	       cti.label_2.set_label(ctime(timedue)[5:17] || " " ||
-						  ctime(timemodified)[21:25])
+				     ctime(timemodified)[21:25])
 	       cti.label_3.set_label(ctime(timemodified)[5:17] ||
-					     " " || ctime(timemodified)[21:25])
+				     " " || ctime(timemodified)[21:25])
 	       }
 	    }
 	 tm := UpdateLastSubmittedTime()
 	 CalculateTimeLeft(tm, timedue)
-	 f := open("assign1.txt","r")
-	 while line := read(f) do {
-	    put(L,line)
+	 if f := open("assign1.txt","r") then {
+	    while put(L,read(f))
+	    close(f)
 	    }
 	 cti.gradelist.set_contents(L)
       }
@@ -317,7 +313,7 @@ $endif
 	 row2 := fetch(moodle_db) | write("fetch failed1") 
 	 s3 := row2.id
 	 WritetoDB("select * from mdl_assignment_submissions where _
-                   assignment=" || s3 || " and userid=" || s2 ||
+		   assignment=" || s3 || " and userid=" || s2 ||
 		   " order by timemodified DESC")
 
 	 if row21 := fetch(moodle_db) then {
@@ -338,7 +334,7 @@ end
    local teachername1,teacheremailid,teacherid,s1,row,sqlstmt, s
 
       if \ moodle_db then {
-         write(&errout, "warning, moodle bug")
+	 write(&errout, "warning, moodle bug")
 	 s := view.VCSC_tab.get_which_one().label
 	 WritetoDB("select * from mdl_course where shortname='" || s || "'")
 	 if row := fetch(moodle_db) then {
@@ -392,7 +388,7 @@ end
 	 if courseslist.get_contents() === "" then
 	    return
 
-	 s:=courseslist.get_contents()
+	 s := courseslist.get_contents()
 	 WritetoDB("select * from mdl_course where shortname='" || s || "'")
 		
 	 row := fetch(moodle_db) | write("fetch failed")
@@ -463,10 +459,8 @@ $ifdef _UNIX
       fail
       }
    if f := open( home || "/.odbc.ini", "r") then {
-      while line := read(f) do {
-	 if line === "[cve]" then
-	    flag := 1
-	 }
+      if "[cve]" === !f then
+	 flag := 1
       close(f)
       if flag ~= 1 then {
 	 if not (f := open(home || "/.odbc.ini","a")) then {
