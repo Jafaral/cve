@@ -1229,6 +1229,7 @@ $endif
               s[find(".c", map(s)) : 0] := ".o"
               if s[1] ~== "-" & (not find(".", s))then s ||:= ".o"
               }
+	   # why do .cpp and .java get replaced by .  ??
            if \find(".cpp", map(s))then {
               s[find(".cpp", map(s)) : 0] := "."
               if s[1] ~== "-" & (not find(".", s))then s ||:= ".o"
@@ -1720,11 +1721,12 @@ $endif
   #
   #
   method save_file(filename)
-     local file, l, line
+     local file, l, line, msg
      l := CurrentEditBox().get_contents() | []
      file := open(filename, "cu") | {
-        \MsgBox.set_contents([filename || ": failure to open for writing."])
-        view.write_to_chat_win(filename || ": failure to open for writing.")
+	     msg := filename || ": failure to open for writing."
+        \MsgBox.set_contents([msg])
+        view.write_to_chat_win(msg)
         fail
         }
 
@@ -1759,11 +1761,7 @@ $endif
      local fd, filename, foo, index := i, warntxt, fexist := &null
      x:=chdir()
      fileslist := []
-     if f := open("output.txt", "w") then {
-        every write(f,!open("."))
-        close(f)
-        }
-     if f := open("output.txt") then {
+     if f := open(".") then {
         while line := read(f) do
 	   put(fileslist,line)
         close(f)
