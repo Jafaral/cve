@@ -234,7 +234,7 @@ method do_netline(buffer)
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
       friends_str, others_str, number_of_posts, wall_contents, postName,
-      postContents, postsLst, npc_str, objInfo, ava_str
+      postContents, postsLst, npc_str, objInfo, ava_str, avatar_to_halo
 
    static glinfo_done
 
@@ -309,6 +309,9 @@ method do_netline(buffer)
 		}) then {
 	       world.nsh_dialog.write_to_chat_win("no avatar for ",
 						  image(u[1]))
+	       fail
+	       }
+	    if /avat then {
 	       fail
 	       }
 	    avat.initialize()
@@ -450,6 +453,8 @@ $endif
 			 msg_in := &null
 			 if \ (avatar_to_halo := world.TAvatars[msg_from]) then
 			    avatar_to_halo.showQuestHalo()
+			 else
+			    world.nsh_dialog.write_to_chat_win("no avatar for " || image(msg_from))
 			 return
 			 }
 		      "URL":{
@@ -1771,6 +1776,13 @@ end
    # if we are behind, let's try and catch up
    while *Pending()>0 do {
       ev := Event()
+      #
+      # For Macs, &control or &shift simulates an rpress.
+      # Conversion of control-leftmouse to rightmouse events
+      # has to happen here, not in case statement, to be seen by select3D
+      #
+      if (&control | &shift) & (ev === (&lpress | &ldrag | &lrelease)) then
+	  ev -:= 2
       select3D.handle_event(ev)
       case ev of {
       Key_Up: {
@@ -2001,7 +2013,7 @@ $endif
 
 	 }
 
-      # this will allow us to say helo (it is a male voice.)
+      # this will allow us to say hello (it is a male voice.)
       "\^a": {
 	 if find_Audio() then {
 	    world.nsh_dialog.write_to_chat_win("Helo sound is playing !!!")
@@ -2024,21 +2036,17 @@ $endif
      Key_PgUp|"\^w":     world.cam.looky +:= (lookdelta := 0.05)  #Look Up
      -65493|-161:      lookdelta := 0.0  # Stop Looking Up
      Key_Up_Release | Key_Down_Release |
-     -166 | -168 | (-(Key_Up|Key_Down) - 128) :    xdelta := 0
+     -166 | -168 | (-(Key_Up|Key_Down) - 128) : { xdelta := 0 }
      Key_Left_Release | Key_Right_Release |
      -165 | -167 | (-(Key_Left|Key_Right) - 128) : {
 	ydelta := 0
 	}
      -215 | -211 :  lookdelta := 0
-     # for Macs, &control or &shift simulates an rpress
-     (&control | &shift) & &lpress : {
-	 #do_rpress()
-     }
-     &lpress:{
-	left_ispressed:=1
+     &lpress: {
+	left_ispressed := 1
 	left_x := &x
 	left_y := &y
-	if /subwin_in3D then{
+	if /subwin_in3D then {
 	   #subwin_in3D := SubWin_in3D()
 	   #subwin_in3D.set_size(100, 100)
 	   #subwin_in3D.popup_and_stay()
@@ -2175,16 +2183,15 @@ $endif
 	 pop3DF := &null
 	 }
 
-
-      if \pop3D then{
+      if \pop3D then {
 	 pop3D.is_ready := &null
 	 pop3D.popup()
 	 }
-      if \pop3DP then{
+      if \pop3DP then {
 	 pop3DP.is_ready := &null
 	 pop3DP.popup()
 	 }
-      if \pop3DF then{
+      if \pop3DF then {
 	 pop3DF.is_ready := &null
 	 pop3DF.popup()
 	 }
