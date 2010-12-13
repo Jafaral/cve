@@ -7,6 +7,7 @@
 import gui
 $include "keysyms.icn"
 $include "../common/defaults.icn"
+$include "guih.icn"
 
 link "../common/groups"
 
@@ -2198,9 +2199,8 @@ $endif
    end
 
    method message_loop(r)
-   local L, dialogwins, x, av_user, latency_i
+   local L, dialogwins, x, av_user, fpsticker, skipone
 
-      latency_i:=0
       latency := 1
       connections := []
       dialogwins := set()
@@ -2209,6 +2209,11 @@ $endif
       every put(connections, !dialogwins | !subwins | !subwins_2d |
 	 !nets | !ptys) #| key(whiteboards))
 
+      fpsticker:= Ticker()
+      fpsticker.connect(self, "report_fps", TICK_EVENT)
+      fpsticker.start(5000)
+      idle_sleep := 3
+	    
       while \r.is_open do {
 	 if *(L := select(connections,1)) > 0 then {
 	    every x := !L do {
@@ -2249,22 +2254,26 @@ $endif
 	       }
 	    }
 	 else {
-	    do_validate() | do_ticker() | do_nullstep() #| delay(idle_sleep))
+            if \skipone then skipone:=&null else skipone:=1 
+	    do_validate() | do_ticker() | do_nullstep() | FPS < 35 | \skipone |  delay(idle_sleep)
 	    }
 
 	world.update()
 
-	 # update latency information every 5 seconds (assuming that FPS is accurate!)
-	 latency_i+:=1
-         if latency_i>=FPS*5 & /latency_timestamp then{
-           latency_i:=0
-	   latency_timestamp:=curr_time_of_day()
-       	   session.Write("\\latency " || latency  )
-       	   #write("sending latency command:", latency)
-           }
 	 }
    end
-
+   
+   method report_fps()
+      #write("FPS:", FPS)
+      FPS_refresh:=1
+      view.fps_label.set_label(string(FPS)||" fps")
+      if /latency_timestamp then{
+	 latency_timestamp:=curr_time_of_day()
+	 session.Write("\\latency " || latency_timestamp  )
+	 }
+   end
+   
+   
    method activity_tabset_setup()
       local i, j, L, L1, firststop, secondstop, thirdstop, fourthstop,
 	    firststop2, secondstop2, thirdstop2,

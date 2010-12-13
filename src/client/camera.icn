@@ -7,15 +7,16 @@
 # Pulled out of nshdlg.icn and all "world.nsh_dialog.*insert class variable*"
 # were changed to "world.cam.*insert class variable*"
 
-class Camera(x,y,z,lookx,looky,lookz, lx, lz, angle, avatar, view_mode)
+class Camera(x,y,z,lookx,looky,lookz, lx, lz, angle, avatar, view_mode,
+	     oldx, oldy, oldz, oldlx, oldly, oldlz, need_Eye_refresh)
 
    method eye(i:0)
-   static oldx, oldy, oldz, oldlx, oldly, oldlz, tm
-   local t1  
-   initial { tm := [0,0]; maxtime := 0 }
+   #static  tm
+   #local t1  
+ #  initial { tm := [0,0]; maxtime := 0 }
 
-      if WAttrib(mynsh.subwin.cwin,"canvas") == "hidden" then fail
-      world.set_window(mynsh.subwin.cwin)
+      #if WAttrib(mynsh.subwin.cwin,"canvas") == "hidden" then fail
+      #world.set_window(mynsh.subwin.cwin)
       if (i < 2) & (x = \oldx) & (y = \oldy) & (z = \oldz) &
 	 (lookx = \oldlx) & (looky = \oldly) & (lookz = \oldlz) then {
 	 # write("skipping redundant call to Eye()")
@@ -23,17 +24,24 @@ class Camera(x,y,z,lookx,looky,lookz, lx, lz, angle, avatar, view_mode)
 	 }
       oldx := x; oldy := y; oldz := z
       oldlx := lookx; oldly := looky; oldlz := lookz
-      t1 := &time
 
-      Eye(oldx, oldy, oldz, oldlx, oldly, oldlz) | write("Eye() failed")
-      tm[2] +:= &time - t1
-      tm[1] +:= 1
-      maxtime <:= &time - t1
+      need_Eye_refresh := 1
+      #t1 := &time
+
+      #Eye(oldx, oldy, oldz, oldlx, oldly, oldlz) | write("Eye() failed")
+#      tm[2] +:= &time - t1
+#      tm[1] +:= 1
+#      maxtime <:= &time - t1
 
 #      if &time - t1 > 33 then
 #	 write_to_chat_win("Redraw: ", &time - t1, "ms, avg ",
 #			   tm[2]/tm[1], "(",
 #			   *WindowContents(), " items, ",*Pending()," pending")
+   end
+   
+   method Eye_refresh()
+      Eye(mynsh.subwin.cwin, oldx, oldy, oldz, oldlx, oldly, oldlz) | write("Eye() failed")
+      need_Eye_refresh := &null
    end
 
 

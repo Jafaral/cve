@@ -13,7 +13,7 @@ link selection3D
 # If/when we get to where there are multiple worlds used in a single
 # client session, I will recant.
 #
-global world, cltSceneGraph, TexSmall, select3D, FPS
+global world, cltSceneGraph, TexSmall, select3D, FPS, FPS_refresh
 
 class World(
    Rooms, RoomsTable, curr_room, cam, TAvatars, UpdateObjectSet, UpdateFuncSet,
@@ -107,21 +107,25 @@ class World(
 	t:=gui::dispatcher.curr_time_of_day()
 	fail
 	}
-      
+	#write("FPS=====----", FPS)
       fr+:=1
-      if fr>=FPS*5 & fr>=30 then{
+      if \FPS_refresh then{
          t2 := gui::dispatcher.curr_time_of_day()
 
-         FPS := integer( real(fr)/(t2-t+1) * 1000.0) # +1 to avoid div by 0
-         #write("fps=", FPS)
-         view.fps_label.set_label(string(FPS)||" fps")
+         FPS := integer( real(fr)/(t2-t+1) * 1000.0) | 1  # write( "WHAT!!!") # +1 to avoid div by 0
+	 #write("FPS=====", FPS)
          fr:=0
          t:=t2
+	 FPS_refresh := &null
          }
           
        every w := !gui::dispatcher.subwins do{
 	 if WAttrib(w,"canvas") ~== "hidden" then{
-	    real_Refresh(w)
+	    if mynsh.subwin.cwin===w & \(world.cam.need_Eye_refresh) then
+	       world.cam.Eye_refresh()
+	    else
+	       real_Refresh(w)
+	    
 	    refresh_flag := &null
 	    }
 	 }
