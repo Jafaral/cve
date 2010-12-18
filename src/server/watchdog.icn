@@ -77,10 +77,22 @@ procedure login(connID, userid, passwd)
       write(connID, "\\login " || userid || " " || passwd) |
          logHandler.logit("login(): write to connID failed")
 
-      message := read(connID) | {
+$define SECONDS_TO_WAIT_FOR_LOGIN 4
+
+      if every i := 1 to SECONDS_TO_WAIT_FOR_LOGIN * 2 do {
+	 delay(500)
+	 if message := trim(ready(connID),'\n') then {
+	    break &null
+	    }
+	 }
+      then {
+#	  write("got message ", image(message), " after ",
+#		if i % 2 then (i/2)||".5" else (i/2), " seconds")
+	 }
+      else {
          logHandler.logit("login(): login read failed")
          fail
-      }
+	 }
 
       if message == "Valid" then {
          logHandler.logit("login(): login successfull")
