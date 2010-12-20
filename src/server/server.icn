@@ -3607,7 +3607,7 @@ class Server(listen_UDP_sock,
                recipient, "say", client)
             }
          Swap_IDE_Owner(user,table_index)
-         if f := open(SESSION_GLOBALPATH||PS||"activities.log", "w") then {
+         if f := open(SESSION_GLOBALPATH||PS||"activities.log", "a") then {
             write(f, Tide[table_index].IDEFile||" --- "||user||" --- "||
                ClockToSec(&clock)||" --- "||"Present"||" --- "||"Take Turn"||
                " --- "||0)
@@ -3676,8 +3676,8 @@ class Server(listen_UDP_sock,
                   }
                l := fName||" --- "||sUser||" --- "||startTime||" --- "||&date||
                   " --- "||action||" --- "||(ClockToSec(&clock) - startTime)
-               put(lst, l)
                }
+            put(lst, l)
             }
          close(f)
          }
@@ -6022,6 +6022,7 @@ method Send_To_Delete_IDE_User(i,user,sock_from,logout_or_fileclosed)
                 " of the collaborative IDE file "||Tide[i].IDEFile||
                 Str, "say", sock_from)
              sendtoOne(sock_to, i||" "||user, "CETLDeletefile", sock_from)
+             update_notification_record("Session/Edit", user, Tide[i].IDEOwner)
               }
           k +:= 1
           } #end while
@@ -8192,7 +8193,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.119 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.120 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
