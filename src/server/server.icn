@@ -48,10 +48,10 @@ class Server(listen_UDP_sock,
 
       listen_sock := open(":" || port, "nl")
       if /listen_sock then {
-         logHandler.logit("open_TCP_listener(:" || image(port) || "): starting _
+         logHandler.logit("open_TCP_listener(:" ||image(port) || "): starting _
 			   server failed because " || sys_errstr(&errno))
-	     shutdown()
-      }
+	 shutdown()
+	 }
       logHandler.logit("open_TCP_listener(): Virtual Environment Server ",
                        cve_version(), " started on port ", port)
 
@@ -76,8 +76,7 @@ class Server(listen_UDP_sock,
          myLDays, i, myTHours, logins_str, l, lday, lhrs,
          times
 
-      myLDays := ["Sat", "Sun", "Mon", "Tue",
-                  "Wed", "Thu", "Fri"]
+      myLDays := ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
 
       every i:= 1 to *myLDays do {
          myTDays [myLDays[i]] := table()
@@ -94,35 +93,34 @@ class Server(listen_UDP_sock,
 
 
       logins_str := ""
-      if f := open("dat"||PS||
-         "availability.log", "r") then {
-	     while l := read(f) do {
-			logins_str ||:= l || "&&"
-		    }
+      if f := open("dat"||PS|| "availability.log", "r") then {
+	 while l := read(f) do {
+	    logins_str ||:= l || "&&"
+	    }
          close(f)
          }
 
       logins_str ? {
-        while not(pos(0)) do {
-           l := tab(find("&&"))
-           move(2)
-           l ? {
-			  lday := tab(find(" "))
-			  move(1)
-			  lhrs := tab(0)
-		      }
-
-		   lhrs ? {
-			  i := 1
-              while not(pos(0)) do {
-                 times := integer(tab(find(" ")))
-                 myTDays[lday][i] := times
-                 move(1)
-                 i +:= 1
-                 }
-		      }
+	 while not(pos(0)) do {
+	    l := tab(find("&&"))
+	    move(2)
+	    l ? {
+	       lday := tab(find(" "))
+	       move(1)
+	       lhrs := tab(0)
 	       }
-	     }
+
+	    lhrs ? {
+	       i := 1
+	       while not(pos(0)) do {
+		  times := integer(tab(find(" ")))
+		  myTDays[lday][i] := times
+		  move(1)
+		  i +:= 1
+		  }
+	       }
+	    }
+	 }
 
       login_date := &dateline
       login_time := &clock
@@ -144,13 +142,12 @@ class Server(listen_UDP_sock,
       login_day := login_day[1:4]
       (myTDays[login_day])[login_hr] +:= 1
 
-      if f := open("dat"||PS||
-         "availability.log", "w") then {
+      if f := open("dat"||PS||"availability.log", "w") then {
          every d := key(myTDays) do {
             writes(f, d||" ")
             every h := 1 to 24 do { #key(sort(myTDays[d])) do {
                writes(f, (myTDays[d])[h]||" ")
-		       }
+	       }
             write(f)
             }
          close(f)
@@ -180,8 +177,7 @@ class Server(listen_UDP_sock,
          logHandler.logit("Connection failed to login, sending command " ||
                           image(buffer))
          write(driver.socket, "Failed" )  # NAK
-         write(driver.socket,
-               "\\say Connection Not Made, invalid command")
+         write(driver.socket, "\\say Connection Not Made, invalid command")
          close(driver.socket)
          fail
       }
@@ -256,10 +252,9 @@ class Server(listen_UDP_sock,
 		  close(fd)
                }
 
-            if not stat(USER_GLOBALPATH||PS||user_id||PS||
-               "avaTable.log") then {
+            if not stat(USER_GLOBALPATH||PS||user_id||PS||"avaTable.log") then{
                if fd := open(USER_GLOBALPATH||PS||user_id||PS||
-                  "avaTable.log", "w") then {
+			     "avaTable.log", "w") then {
                    uLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
                               "Thursday", "Friday", "Saturday"]
                    every d := !uLDays do {
@@ -8193,7 +8188,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.120 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.121 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
