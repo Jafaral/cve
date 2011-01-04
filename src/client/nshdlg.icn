@@ -372,6 +372,240 @@ write_to_chat_win(post_line)
       write_to_chat_win("Redraw: ", &time - t1, "ms (",*WindowContents(), " items)")
       return
       }
+#   The editroom chat command facilitates the changing of room dimentions or room locations.
+#   The syntax thus far is "\editroom *roomname* *option* *dimentions"
+#   where *roomname* is the name of the room you would like to change
+#   *option* is one of the options available (nWall, sWall, eWall, wWall, moveRoom, or check)
+#   and dimentions is the amount you would like to change the option by.
+#   check is used to display information about the room, useful for debugging or finding placement.
+#   n(orth), s(south), e(ast), and w(est) are based off north being the direction 0, 0, -1
+#                  N
+#                  ^
+#                  |
+#               W<-+->E
+#                  |
+#                  V
+#                  S
+#   moveRoom takes 3 arguments: x, y, and z, and moves the room in those directions. Use 0 if no
+#   movement is wanted in that direction. The single directions use a single value.
+#   It is also worth noting, the room changes aren't saved, nor are they viewable by others until 
+#   a saveroom is called. Should you log out before saving changes the room will revert back to it's 
+#   previous state.
+   "editroom": {
+      userarglist :=cmds.SplitArgs(userargs)
+      temp := WcveBuilder.sceneGraph.nodesTable[userarglist[1]]
+      case userarglist[2] of {
+         "ceiling": {
+             temp.ceiling.coords[2] +:= userarglist[3]
+             temp.ceiling.coords[5] +:= userarglist[3]
+             temp.ceiling.coords[8] +:= userarglist[3]
+             temp.ceiling.coords[11] +:= userarglist[3]
+             temp.h +:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                tempWall.coords[5] +:= userarglist[3]
+                tempWall.coords[8] +:= userarglist[3]
+             }
+             temp.UpdateRenderedNode()
+          }
+         "floor": {
+             temp.floor.coords[2] +:= userarglist[3]
+             temp.floor.coords[5] +:= userarglist[3]
+             temp.floor.coords[8] +:= userarglist[3]
+             temp.floor.coords[11] +:= userarglist[3]
+             temp.h +:= userarglist[3]
+             temp.y +:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                tempWall.coords[2] +:= userarglist[3]
+                tempWall.coords[11] +:= userarglist[3]
+             }
+             temp.UpdateRenderedNode()
+          }
+         "nWall": {
+             temp.floor.coords[3] -:= userarglist[3]
+             temp.floor.coords[12] -:= userarglist[3]
+             temp.ceiling.coords[3] -:= userarglist[3]
+             temp.ceiling.coords[12] -:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
+                {
+                   tempWall.coords[3] -:= userarglist[3]
+                   tempWall.coords[6] -:= userarglist[3]
+                   tempWall.coords[9] -:= userarglist[3]
+                   tempWall.coords[12] -:= userarglist[3]
+                }
+                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
+                {
+                   tempWall.coords[3] -:= userarglist[3]
+                   tempWall.coords[6] -:= userarglist[3]
+                }
+                else if(tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.x + temp.w)) then
+                {
+                   tempWall.coords[3] -:= userarglist[3]
+                   tempWall.coords[6] -:= userarglist[3]
+                }
+             }
+             temp.l +:= userarglist[3]
+             temp.z -:= userarglist[3]
+             temp.UpdateRenderedNode()
+          }
+         "sWall": {
+             temp.floor.coords[6] +:= userarglist[3]
+             temp.floor.coords[9] +:= userarglist[3]
+             temp.ceiling.coords[6] +:= userarglist[3]
+             temp.ceiling.coords[9] +:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
+                {
+                   tempWall.coords[3] +:= userarglist[3]
+                   tempWall.coords[6] +:= userarglist[3]
+                   tempWall.coords[9] +:= userarglist[3]
+                   tempWall.coords[12] +:= userarglist[3]
+                }
+                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
+                {
+                   tempWall.coords[9] +:= userarglist[3]
+                   tempWall.coords[12] +:= userarglist[3]
+                }
+                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.w + temp.x)) then
+                {
+                   tempWall.coords[9] +:= userarglist[3]
+                   tempWall.coords[12] +:= userarglist[3]
+                }
+             }
+             temp.l +:= userarglist[3]
+             temp.UpdateRenderedNode()
+          }
+         "wWall": {
+             temp.floor.coords[1] -:= userarglist[3]
+             temp.floor.coords[4] -:= userarglist[3]
+             temp.ceiling.coords[1] -:= userarglist[3]
+             temp.ceiling.coords[4] -:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
+                {
+                   tempWall.coords[1] -:= userarglist[3]
+                   tempWall.coords[4] -:= userarglist[3]
+                   tempWall.coords[7] -:= userarglist[3]
+                   tempWall.coords[10] -:= userarglist[3]
+                }
+                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
+                {
+                   tempWall.coords[1] -:= userarglist[3]
+                   tempWall.coords[4] -:= userarglist[3]
+                }
+                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
+                {
+                   tempWall.coords[1] -:= userarglist[3]
+                   tempWall.coords[4] -:= userarglist[3]
+                }
+             }
+             temp.w +:= userarglist[3]
+             temp.x -:= userarglist[3]
+             temp.UpdateRenderedNode()
+          }
+         "eWall": {
+             temp.floor.coords[7] +:= userarglist[3]
+             temp.floor.coords[10] +:= userarglist[3]
+             temp.ceiling.coords[7] +:= userarglist[3]
+             temp.ceiling.coords[10] +:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.x + temp.w)) then
+                {
+                   tempWall.coords[1] +:= userarglist[3]
+                   tempWall.coords[4] +:= userarglist[3]
+                   tempWall.coords[7] +:= userarglist[3]
+                   tempWall.coords[10] +:= userarglist[3]
+                }
+                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
+                {
+                   tempWall.coords[7] +:= userarglist[3]
+                   tempWall.coords[10] +:= userarglist[3]
+                }
+                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
+                {
+                   tempWall.coords[7] +:= userarglist[3]
+                   tempWall.coords[10] +:= userarglist[3]
+                }
+             }
+             temp.w +:= userarglist[3]
+             temp.UpdateRenderedNode()
+         }
+         "moveRoom":{
+            temp.floor.coords[1] +:= userarglist[3]
+            temp.floor.coords[2] +:= userarglist[4]
+            temp.floor.coords[3] +:= userarglist[5]
+            temp.floor.coords[4] +:= userarglist[3]
+            temp.floor.coords[5] +:= userarglist[4]
+            temp.floor.coords[6] +:= userarglist[5]
+            temp.floor.coords[7] +:= userarglist[3]
+            temp.floor.coords[8] +:= userarglist[4]
+            temp.floor.coords[9] +:= userarglist[5]
+            temp.floor.coords[10] +:= userarglist[3]
+            temp.floor.coords[11] +:= userarglist[4]
+            temp.floor.coords[12] +:= userarglist[5]
+            temp.ceiling.coords[1] +:= userarglist[3]
+            temp.ceiling.coords[2] +:= userarglist[4]
+            temp.ceiling.coords[3] +:= userarglist[5]
+            temp.ceiling.coords[4] +:= userarglist[3]
+            temp.ceiling.coords[5] +:= userarglist[4]
+            temp.ceiling.coords[6] +:= userarglist[5]
+            temp.ceiling.coords[7] +:= userarglist[3]
+            temp.ceiling.coords[8] +:= userarglist[4]
+            temp.ceiling.coords[9] +:= userarglist[5]
+            temp.ceiling.coords[10] +:= userarglist[3]
+            temp.ceiling.coords[11] +:= userarglist[4]
+            temp.ceiling.coords[12] +:= userarglist[5]
+            every tempWall := !temp.walls do
+            {
+               tempWall.coords[1] +:= userarglist[3]
+               tempWall.coords[2] +:= userarglist[4]
+               tempWall.coords[3] +:= userarglist[5]
+               tempWall.coords[4] +:= userarglist[3]
+               tempWall.coords[5] +:= userarglist[4]
+               tempWall.coords[6] +:= userarglist[5]
+               tempWall.coords[7] +:= userarglist[3]
+               tempWall.coords[8] +:= userarglist[4]
+               tempWall.coords[9] +:= userarglist[5]
+               tempWall.coords[10] +:= userarglist[3]
+               tempWall.coords[11] +:= userarglist[4]
+               tempWall.coords[12] +:= userarglist[5]
+            }
+            temp.x +:= userarglist[3]
+            temp.y +:= userarglist[4]
+            temp.z +:= userarglist[5]
+            temp.UpdateRenderedNode()
+         }
+         "check": {
+            write("x=", temp.x)
+            write("y=", temp.y)
+            write("z=", temp.z)
+            write("w=", temp.w)
+            write("h=", temp.h)
+            write("l=", temp.l)
+            temp := WcveBuilder.sceneGraph.nodesTable[userarglist[1]]
+            write("Ceiling")
+            every writes(!temp.ceiling.coords, "|")
+            write("")
+            write("Floor")
+            every writes(!temp.floor.coords, "|")
+            every tempWall := !temp.walls do
+            {
+               write("")
+               write("Wall")
+               every writes(!tempWall.coords, "|")
+            }
+            write("")
+         }
+      }
+      WcveBuilder.sceneGraph.nodesTable[userarglist[1]] := temp
+      teleport_toroom(userarglist[1])
+   }
    "upload": {
       write_to_chat_win("Invalid Command" )
       #session.fileXferInitiate(userargs)
