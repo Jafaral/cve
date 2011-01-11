@@ -18,8 +18,16 @@ global openedprojfileTable,  #stores the opened files associated with their proj
        msgfrom, fwdrply_action, avatloc, latency, latency_timestamp, postsTbl,
        mouse_nav
 
-class N3Dispatcher : Dispatcher(ptys, subwins, subwins_2d, nets, connections,
-				whiteboards, xdelta, ydelta, lookdelta)
+class N3Dispatcher : Dispatcher(ptys,
+				subwins,
+				subwins_2d,
+				nets,
+				connections,
+				whiteboards,
+				raw_wins,   # raw (non-GUI-class) windows
+				xdelta,
+				ydelta,
+				lookdelta)
    method add_subwin(sw)
       insert(subwins, sw)
       if not (!connections === sw) then put(connections, sw)
@@ -27,6 +35,14 @@ class N3Dispatcher : Dispatcher(ptys, subwins, subwins_2d, nets, connections,
    method add_subwins2d(sw)
       insert(subwins_2d, sw)
       if not (!connections === sw) then put(connections, sw)
+   end
+   method add_raw_win(w)
+      insert(raw_wins, w)
+      if not (!connections === w) then put(connections, w)
+   end
+   method del_raw_win(w)
+      delete(raw_wins, w)
+      del_net(w)
    end
    method add_net(n)
       insert(nets, n)
@@ -127,8 +143,7 @@ method createavatarfile(ravatarname)
          }
    }
    giffile := world.avatar_path || ravatarname || PS || ravatarname|| ".gif"
-   if not stat(giffile) then
-   {
+   if not stat(giffile) then {
       if f1 := datopen("dat"||PS||"textures"||PS||"smily.gif","ru") then {
          gifcontent := reads(f1,1430)
          close(f1)
@@ -227,7 +242,7 @@ method do_netline(buffer)
       updatedlines_str, cwfiles_msg, accessedfiles_msg, addedfiles_msg,
       f, sav
 
-   local roomStats, tmpWord, tmpLetter, tmpRoom
+   local roomStats, tmpWord, tmpLetter, tmpRoom, avatar_to_halo
    local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent,
       active_percent, sessionName, lineno, users_str, projDeadline,
       ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
@@ -235,7 +250,7 @@ method do_netline(buffer)
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
       friends_str, others_str, number_of_posts, wall_contents, postName,
-      postContents, postsLst, npc_str, objInfo, ava_str, avatar_to_halo
+      postContents, postsLst, npc_str, objInfo, ava_str
 
    static glinfo_done
 
@@ -1717,10 +1732,8 @@ local av, cam
 end
 
    method moveDoor(door)
-      if \door then
-      {
-	 if 1.0 > door.delt > 0.0 then
-	 {
+      if \door then {
+	 if 1.0 > door.delt > 0.0 then {
 	    #
 	    # If the openness is 0.03 this will not close the door but
 	    # just make its value 1.0
@@ -2238,6 +2251,12 @@ $endif
 	          ide.do_pty_event()
 		  break next
 	          }
+	       else if x === !raw_wins then {
+		  # the only thing a raw window does so far, is close on "x"
+		  close(x)
+		  del_raw_win(x)
+		  break next
+	          }
 	       }
 	    every x := !L do {
 	       if member(nets, x) then do_net(x)
@@ -2473,6 +2492,7 @@ initially
    subwins := set()
    subwins_2d := set()
    nets := set()
+   raw_wins := set()
    dialogs := set()
    whiteboards := table()
    tickers := set()
