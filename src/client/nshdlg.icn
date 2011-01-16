@@ -18,35 +18,35 @@ $include "../common/defaults.icn"
 global idesession,ide, maxtime, projectCreated,
        projectOpened, fileOpened, view, mynsh, projMenu, hostuser,
        onlineusers_set, showonline_checked, is_standalone, offlineusers_set,
-       selected_user, selected_group, ici_groups, ici_newsfeed, new3dTab, 
+       selected_user, selected_group, ici_groups, ici_newsfeed, new3dTab,
        initpath, onlineusers_num, allusers_num, groups_num, interestgroups_num,
-       ici_pendings, ici_notifications, ici_profile, fwrddlg, newsfeed, 
+       ici_pendings, ici_notifications, ici_profile, fwrddlg, newsfeed,
        pendings_tbl, n_username,
        selectedProjFileID, project_access_time, file_access_time,
        projActivitylst, memberActivitylst, sessionActivitylst, projMembersSet,
        active_projName, expertsList, myide_sessions,
-       myprojectslst, myblocklst, myfriendsslst, mypartnersslst, 
+       myprojectslst, myblocklst, myfriendsslst, mypartnersslst,
        emails_selected
 
 global sdprojfilesSet,     # Set to store opened software development file
        updatedsdfilelines, # Table to store the changed file lines
                            # the key is "fileName:projName"
-       updatedsdfile_lines_events, # Table to store the changed file lines 
-                                   # and events as string, the key is 
+       updatedsdfile_lines_events, # Table to store the changed file lines
+                                   # and events as string, the key is
                                    # "fileName:projName"
        ActivityEditBox,
        activity_tabset,
-       general_tab, member_tab, 
-       all_activities_txtlst, 
+       general_tab, member_tab,
+       all_activities_txtlst,
        general_info_txtlst,
        currentlyworking_txtlst,
-       mostactive_txtlst, 
+       mostactive_txtlst,
        otherinfo_txtlst,
        activity_border2,
        general_info2_txtlst,
        fileschanged_txtlst,
        currentlyworking2_txtlst,
-       file2changed2_txtlst, 
+       file2changed2_txtlst,
        otherinfo2_txtlst,
        proj_members_lst,
        sdp_flag,
@@ -59,8 +59,8 @@ global sdprojfilesSet,     # Set to store opened software development file
        members_accessed_file,        # list to store members accessed
                                     # a specific file
        userhaveColor,
-       win2d, profile_win2d,profile_ava_win2d, AvWin,
-       is_standalone, is_localhost,ava_win2d, myAva
+       win2d, profile_win2d,profile_ava_win2d, AvWin, progWin,
+       is_standalone, is_localhost,ava_win2d, myAva,  prog_and_ava_isReady
 
 class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, menu_1, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, floormap, notifications_icn, notifications_menu_icn, emails_icn, emails_menu_icn, notification_item_lbl, menu_19, menu_button_3, chat_border, subwin2d, chart_border, subwin_x_2d, subwin_y_2d, subwin_w_2d, subwin_h_2d, fps_label, latency_label, emails_item_lbl)
 
@@ -125,7 +125,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method set_label(s)
       /s := (\ (world.curr_room)).name | "nowhere"
       if not (session.isUp()) then s ||:= " (offline)"
-      if \user_me then      
+      if \user_me then
          return WAttrib(\win, "label="||\s||" ["||user_me||"]")
    end
 
@@ -157,7 +157,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
             chat_output.set_contents(put(chat_output.get_contents(), \s))
             chat_output.set_selections([*(chat_output.get_contents())])
             chat_output.ensure_row_visible(*(chat_output.get_contents()))
-	    chat_output.display() 
+	    chat_output.display()
          }
          else {
             temp := (*s / 80)
@@ -194,7 +194,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    end
 
    method init_dialog()
-      local dw, dh, ww, wh, xpos, ypos, 
+      local dw, dh, ww, wh, xpos, ypos,
       idesession_lbl, users_lbl, groups_lbl, projects_lbl, newsfeed_lbl,
       fin, no_reset, r, friends_lbl, onlineUsers_lbl, offlineUsers_lbl,
       npcs_lbl
@@ -208,14 +208,13 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
       win2d := subwin2d.cwin
 
-      display()      
       View_3D_overlay_item :=Science_Hall_overlay.children[1]
       projectCreated :="FALSE"
       projectOpened  :="FALSE"
       view := world.nsh_dialog
       projMenu.Menu_Bar() #call to generate the main menubar
       projMenu.set_isShaded()
-      
+
       # new VoIP things
       #Voice.VoIP_toolbar()
       Voice.VoIP_PhoneOverlay()
@@ -230,7 +229,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       users_guide_file:=0
       commands_file:=0
 
-      openedprojfileTable := table() #store the opened file 
+      openedprojfileTable := table() #store the opened file
                                      #associated with the project
 
       if &fail & fin := open ("dat"||PS||"last_session.ini") then {
@@ -243,7 +242,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 	       #self.init()
 	       #self.display()
 	       self.resize()
-	       
+
 	       restore_3DView()
 	       no_reset := 1
 	       }
@@ -314,7 +313,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method on_chat(ev)
    local input_line, parse, fheight, fwidth, userarglist, message, tmp
    local pw,t1, post_line, usr
-   local fone, ftwo, tot, trt, numSpaces, tmpLetter, tmpWord, roomStats, tmproom, tmpLoc, newLoc, 
+   local fone, ftwo, tot, trt, numSpaces, tmpLetter, tmpWord, roomStats, tmproom, tmpLoc, newLoc,
       tmpthing, tempWall, tempWallz, tempth, includeListDat, temp
 
    static last_told_user
@@ -346,7 +345,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 	       last_told_user := usr
 	       tmp := tab(0) | ""
 	       }
-	    else{ 
+	    else{
 	       tmp:=userargs
 	       userargs := last_told_user || " " || userargs
 	       input_line := "\\" || usercmd || " " || userargs
@@ -358,7 +357,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       default : { post_line := input_line }
       }
 write_to_chat_win(post_line)
- 
+
 #   chat_output.set_contents(put(chat_output.get_contents(), post_line))
 #   chat_output.set_selections([*(chat_output.get_contents())])
 #   chat_output.ensure_row_visible(*(chat_output.get_contents()))
@@ -388,8 +387,8 @@ write_to_chat_win(post_line)
 #                  S
 #   moveRoom takes 3 arguments: x, y, and z, and moves the room in those directions. Use 0 if no
 #   movement is wanted in that direction. The single directions use a single value.
-#   It is also worth noting, the room changes aren't saved, nor are they viewable by others until 
-#   a saveroom is called. Should you log out before saving changes the room will revert back to it's 
+#   It is also worth noting, the room changes aren't saved, nor are they viewable by others until
+#   a saveroom is called. Should you log out before saving changes the room will revert back to it's
 #   previous state.
    "editroom": {
       userarglist :=cmds.SplitArgs(userargs)
@@ -706,8 +705,8 @@ write_to_chat_win(post_line)
       return
       }
 
-   if usercmd === "quit!" then 
-   { 
+   if usercmd === "quit!" then
+   {
       ### fix this to do a clean logout
       world.close_cve("closed from quit! command")
    }
@@ -777,7 +776,7 @@ write_to_chat_win(post_line)
             write(ftwo, "\ty ", tmpthing.y)
             write(ftwo, "\tz ", tmpthing.z)
             write(ftwo, "\tw ", tmpthing.width)
-            if find("Door", type(tmpthing)) & (tempth := Texture(\tmpthing.texturec)) then 
+            if find("Door", type(tmpthing)) & (tempth := Texture(\tmpthing.texturec)) then
                write(ftwo, "\ttexture " || tmpthing.texturec)
             write(ftwo, "\theight ", tmpthing.height)
             write(ftwo, "\tcollide_in ", tmpthing.collide)
@@ -790,8 +789,8 @@ write_to_chat_win(post_line)
    }
    if usercmd === "saveroom" then
    {
-      trt := !WcveBuilder.sceneGraph.nodesTable[userargs] 
-      if \trt then  
+      trt := !WcveBuilder.sceneGraph.nodesTable[userargs]
+      if \trt then
       {
          includeListDat:= 0
          if CheckIncludes(userargs, DAT || PS || "roomdat" || PS || "roomlist.dat") then {
@@ -803,12 +802,12 @@ write_to_chat_win(post_line)
          ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "w")
          write(ftwo, "Room {")
          write(ftwo, "\tname  ", trt.name)
-         write(ftwo, "\tx ", trt.x) 
-         write(ftwo, "\ty ", trt.y) 
-         write(ftwo, "\tz ", trt.z) 
-         write(ftwo, "\tw ", trt.w) 
-         write(ftwo, "\th ", trt.h) 
-         write(ftwo, "\tl ", trt.l) 
+         write(ftwo, "\tx ", trt.x)
+         write(ftwo, "\ty ", trt.y)
+         write(ftwo, "\tz ", trt.z)
+         write(ftwo, "\tw ", trt.w)
+         write(ftwo, "\th ", trt.h)
+         write(ftwo, "\tl ", trt.l)
          write(ftwo, "\ttexture ", trt.walls[1].texture)
          every tempWall := !trt.walls do {
             if find("Tiled", type(tempWall)) then {
@@ -908,8 +907,8 @@ write_to_chat_win(post_line)
          else tmpWord ||:= tmpLetter
       }
       put(roomStats, tmpWord)
-      tmproom := Room(WcveBuilder.opMode, WcveBuilder.world, WcveBuilder.dispatcher, 
-                      roomStats[1], roomStats[2], roomStats[3], roomStats[4], 
+      tmproom := Room(WcveBuilder.opMode, WcveBuilder.world, WcveBuilder.dispatcher,
+                      roomStats[1], roomStats[2], roomStats[3], roomStats[4],
                       roomStats[5], roomStats[6], roomStats[7], roomStats[8])
       tmproom.make_default_left_wall(roomStats[8])
       tmproom.make_default_right_wall(roomStats[8])
@@ -925,12 +924,12 @@ write_to_chat_win(post_line)
       every tmpLetter := !userargs do
          if tmpLetter == " " then
             numSpaces +:= 1
-      if numSpaces = 0 then 
+      if numSpaces = 0 then
       {
          teleport_toroom(userargs)
          return
       }
-      else if numSpaces = 2 then 
+      else if numSpaces = 2 then
       {
          tmpLoc := ""
          newLoc := []
@@ -943,7 +942,7 @@ write_to_chat_win(post_line)
             }
             else tmpLoc ||:= tmpLetter
          }
-         put(newLoc, tmpLoc)  
+         put(newLoc, tmpLoc)
          world.cam.teleport(newLoc[1], newLoc[2], newLoc[3])
          return
       }
@@ -954,7 +953,7 @@ write_to_chat_win(post_line)
 
    world.moodle.chatline_to_server(input_line)
    session.Write(input_line)
-   
+
    # write("done sending command")
    reset_input_bufs()
    return
@@ -981,7 +980,7 @@ write_to_chat_win(post_line)
 	    origx := chatarea.get_x_reference()
 	    origy := chatarea.get_y_reference()
 	    origw := chatarea.get_w_reference()
-	    origh := chatarea.get_h_reference()   
+	    origh := chatarea.get_h_reference()
 	    chatarea.set_pos(origx+deltax, origy)
 	    chatarea.set_size("100%-"||(origx+deltax),
 	    		     (origh+deltay))
@@ -998,7 +997,7 @@ write_to_chat_win(post_line)
 	    origh := toolbox.get_h_reference()
 	    toolbox.set_size(origw+deltax, origh+deltay)
 	    resize()
-            display()
+            #display()
             }
          current_x := &x
          current_y := &y
@@ -1035,7 +1034,7 @@ write_to_chat_win(post_line)
          idesession.Change_IDE_Owner(user,index)
          session.Write("\\CETLLockTransfer "||user||" "||index)
          }
-      else { 
+      else {
          session.Write("\\tell "||user||
                        " sorry, i'm still working on that file ")
          }
@@ -1050,7 +1049,7 @@ write_to_chat_win(post_line)
 
       if (VCSC_tab.get_which_one()).label == (MODEL_NAME|"Map") then
          view.write_to_chat_win("Please Choose a file tab")
-      else{# It is file Tab 
+      else{# It is file Tab
          ftab := view.VCSC_tab
          edit_box_attribute:=ftab.get_which_one().get_children()[1].attribs
       	 attrib:=edit_box_attribute[1]
@@ -1072,7 +1071,7 @@ write_to_chat_win(post_line)
                view.write_to_chat_win("You are the owner of the file")
                }
             else{
-               session.Write("\\CETLLock "|| 
+               session.Write("\\CETLLock "||
                              idesession.Tidesession[counter-1].IDEOwner||
                              " "||user_me||" "||counter-1)
                }
@@ -1093,10 +1092,10 @@ write_to_chat_win(post_line)
       if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
          view.write_to_chat_win("Please Choose a file tab")
          }
-      else {# It is file Tab 
+      else {# It is file Tab
          edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
          attrib:=edit_box_attribute[1]
-         file_name:=VCSC_tab.get_which_one().label     
+         file_name:=VCSC_tab.get_which_one().label
          if find("light yellow",attrib) then{
 	    #exit only if it is collaborative file
             while (found=1)&(counter <= idesession.Table_Index) do{
@@ -1122,7 +1121,7 @@ write_to_chat_win(post_line)
             }
          }
    end
-   
+
    #
    # delete_user_usertab
    # delete users logged out from the usersDisplayList
@@ -1143,7 +1142,7 @@ write_to_chat_win(post_line)
       # The above code will be replaced with the following statement
       # session.deluser(user)
    end
-   
+
    #
    # add_user_usertab
    # add new users logged in to the usersDisplayList
@@ -1180,16 +1179,16 @@ write_to_chat_win(post_line)
       hostuser := user_me
 
     if \s == 1 then {
-        \selected_user | fail 
+        \selected_user | fail
         /user_name := selected_user
         }
 
       if (\user_name)&(user_name~==user_me) then { #user didn't choose himself
-         
+
          if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
             view.write_to_chat_win("Please Choose a file tab")
             }
-         else 
+         else
             {# It is file Tab
             edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
             attrib:=edit_box_attribute[1]
@@ -1420,7 +1419,7 @@ write_to_chat_win(post_line)
       else return "his"
    end
    #
-   # CETL_New 
+   # CETL_New
    # Create a new tab in the reciever client
    # but ask user before opening the tab
    method CETL_New(args, flag)
@@ -1467,21 +1466,21 @@ write_to_chat_win(post_line)
                session.Write("\\tell "||user||
                              " You have file with the same name "|| file_name)
                if Addcounter=1 then  #session is new one
-                  session.Write("\\RejectIDE "||index_counter-1) 
+                  session.Write("\\RejectIDE "||index_counter-1)
                                               #reduce global counter
                }
             else {
                if ide_file_contents ==="Empty" then {
                   #if sdp_flag = 1 then
                   #   projectdlg.sdproject_tabitem(,1,file_name,"")
-                  #else 
+                  #else
                   ide.new_tabitem(,1,file_name,"")
                   MsgBox1.set_contents([" "])
                   }
                else {
                   #if sdp_flag = 1 then
                   #   projectdlg.sdproject_tabitem(,1,file_name|"test",ide_file_contents)
-                  #else 
+                  #else
                   ide.new_tabitem(,1,file_name|"test",ide_file_contents)
                   MsgBox1.set_contents(ide_msgbox_contents)
                   }
@@ -1496,8 +1495,8 @@ write_to_chat_win(post_line)
                Create_Session_Tree(user,slave,user_me,file_name,found)
 
                session.Write("\\CETLaccept " || user||" "||index_counter||
-                             " "||file_name||" "||slave||" "||\sdp_flag) 
-               session.Write("\\tell "||user || 
+                             " "||file_name||" "||slave||" "||\sdp_flag)
+               session.Write("\\tell "||user ||
                              " is accepted to start the collaborative IDE")
                session.Write("\\addFeed "||user||
                   " is started a collaborative editing session with "||
@@ -1511,7 +1510,7 @@ write_to_chat_win(post_line)
                }
             }
          else {
-            session.Write("\\tell "||user||" sorry, i'm busy ") 
+            session.Write("\\tell "||user||" sorry, i'm busy ")
             if Addcounter=1 then{ #session is new one
                session.Write("\\RejectIDE "||
                              index_counter-1) #reduce global counter
@@ -1591,7 +1590,7 @@ write_to_chat_win(post_line)
 
    method on_courseslist(ev, file_contents)
       world.moodle.mdl_courseslist()
-   end 
+   end
 
    method on_assignment_btn(ev)
       world.moodle.mdl_assignment_btn(ev)
@@ -1633,7 +1632,7 @@ write_to_chat_win(post_line)
       world.moodle.mdl_assignmentlist()
    end
 
-   # Not yet implemented 
+   # Not yet implemented
    method CalculateTimeLeft(tm, timedue)
    end
    #
@@ -1649,7 +1648,7 @@ write_to_chat_win(post_line)
          url_process:="http://"||url
          url_name:=url_process  #global variable
          #write("on_send_url  "||url_name)
-         Get_Http_Page(url_name) 
+         Get_Http_Page(url_name)
          }
       else { # local html file
          html_file := file_name(url)
@@ -1668,7 +1667,7 @@ write_to_chat_win(post_line)
       local line, nchars, file, found, which_tab
       local tab_id, c
 
-      if  filename[-2:0]==(".*") then filename := filename[1:-2] 
+      if  filename[-2:0]==(".*") then filename := filename[1:-2]
       file := open(filename, "ru") | {
 	 view.write_to_chat_win("Could not open file: " || filename)
          fail
@@ -1693,11 +1692,11 @@ write_to_chat_win(post_line)
    # Method Get_Http_Page: Putting the web page in the list w
    # and then in the editable textbox
    #
-   method Get_Http_Page(url_text)    
+   method Get_Http_Page(url_text)
       local w:=[],target:=0,f_read:="s",get_page,f2
       # write("Get_Http_Page  "||url_text)
       get_page:=open(url_text,"m")
-      f2:=open(basename(url_text,"w")) 
+      f2:=open(basename(url_text,"w"))
       while (f_read ~== "1") & (target=0) do {
          f_read:=read(get_page) |  {target:=1}
          if (f_read ~== "1") then put(w,f_read)
@@ -1712,7 +1711,7 @@ write_to_chat_win(post_line)
       local tab_item_new,send_url,http_label
 
       web_mode:=mode
-      tab_item_new := TabItem()  
+      tab_item_new := TabItem()
       tab_item_new.set_label("Web Browser")
 
       url_field := TextField()
@@ -1729,7 +1728,7 @@ write_to_chat_win(post_line)
       send_url.clear_toggles()
       send_url.set_label("View web site")
       send_url.set_internal_alignment("c")
-      send_url.connect(self, "on_send_url", ACTION_EVENT) 
+      send_url.connect(self, "on_send_url", ACTION_EVENT)
       tab_item_new.add(send_url)
 
       EditBox := TextList()
@@ -1737,7 +1736,7 @@ write_to_chat_win(post_line)
       EditBox.set_size("100%-4", "85%")
       EditBox.set_attribs("bg=white","font=sans,14")
       EditBox.set_contents([""])
-      tab_item_new.add(EditBox) 
+      tab_item_new.add(EditBox)
 
       http_label := Label()
       http_label.set_pos("2", "4%")
@@ -1746,7 +1745,7 @@ write_to_chat_win(post_line)
       http_label.set_label("Please Enter HTTP address")
       tab_item_new.add(http_label)
 
-      VCSC_tab.add(tab_item_new)  
+      VCSC_tab.add(tab_item_new)
       tab_item_new.init()
       resize()
       VCSC_tab.set_which_one(tab_item_new)
@@ -1769,7 +1768,7 @@ write_to_chat_win(post_line)
       subwin.set_pos(5, 5)
       subwin.set_size("100%-12", "100%-12")
       subwin_x := self.parent_dialog.view_border.x + 5
-      subwin_y := self.parent_dialog.view_border.y + 5 
+      subwin_y := self.parent_dialog.view_border.y + 5
       subwin_w := self.parent_dialog.view_border.w - 10
       subwin_h := self.parent_dialog.view_border.h - 10
       WAttrib(subwin.cwin, "pos="||subwin_x||","||subwin_y)
@@ -1873,7 +1872,7 @@ write_to_chat_win(post_line)
 	       if \(name := tab(find(":"))) then{
 		  move(1)
 		  status := tab(upto('\n, '))
-		  /status := "Online" 
+		  /status := "Online"
 		  if status=="afk" then {
 		     move(1)
 		     duration := integer(tab(many(&digits)))
@@ -1899,7 +1898,7 @@ write_to_chat_win(post_line)
          delete(session.WhoIsUpList,1)
 
       every i := 1 to *session.WhoIsUpList do
-         if session.WhoIsUpList[i][-1]=="," then 
+         if session.WhoIsUpList[i][-1]=="," then
             session.WhoIsUpList[i][-1] := ""
       Voice.Display_list.set_contents(session.WhoIsUpList)
       #voipdlg.Voice_users_list.set_selection_list(session.WhoIsUpList) ##check later
@@ -1931,7 +1930,7 @@ write_to_chat_win(post_line)
           session.usersList:=[]
 	  session.usersSet := set()
           #usersDisplayList.set_selections([*session.usersList])
-          session.Write("\\users") 	
+          session.Write("\\users")
           return [file_contents,opened_file]
       #}
    end
@@ -1950,7 +1949,7 @@ $ifdef _UNIX
             ip := substr[1:pos1]
             close(fin)
             session.Write("\\setip " || ip )
-            return 
+            return
             }
          }
 $else
@@ -1964,7 +1963,7 @@ $else
             close(fin)
             #system("rm -f ipconfig.txt")
             session.Write("\\setip " || ip )
-            return 
+            return
             }
          }
 $endif
@@ -1981,8 +1980,8 @@ $endif
    method fetchIP(IP)
       clientIP := IP
       #write("ClientIP " , clientIP)
-      # late updation of the client IP 
-      # login info is updated into the database here rather than 
+      # late updation of the client IP
+      # login info is updated into the database here rather than
       # near setup()
       #
       world.moodle.ClientUserActivity(courseslist, clientIP)
@@ -2030,7 +2029,7 @@ $endif
          questdialog.show_modal()
          if quest.is_completed() & questdialog.user_choice=="ok" then{
             world.user_inventory.finish_quest(quest.npc_name, quest, questk)
-            session.Write("\\npcmsg " || quest.npc_name || 
+            session.Write("\\npcmsg " || quest.npc_name ||
                           " Quest Title(" || quest.title  || ") Done" ||
                           " Score=" || string(quest.get_user_score()))
             }
@@ -2044,7 +2043,7 @@ $endif
          showonline_checked := 1
       else
          showonline_checked := 0
-      
+
       users_tree.set_root_node(&null)
       all_users()
       users_tree.tree_structure_changed()
@@ -2141,13 +2140,13 @@ $endif
    end
    #
    # This popup menu allows the user to:
-   # Invite for collaboration session, leave session, 
+   # Invite for collaboration session, leave session,
    # and IDE take turn
    #
    method idesession_popup_menu()
       local tree_pop, p_menu, invite_to_ide_session,
-         leave_ide_session, ide_take_turn, sep_1, 
-         invite_to_group, usrid, invited_usr, invited_user, 
+         leave_ide_session, ide_take_turn, sep_1,
+         invite_to_group, usrid, invited_usr, invited_user,
          avat, ustat, ide_activity_history, selected_node_depth
 
       tree_pop := PopupMenu()
@@ -2174,7 +2173,7 @@ $endif
                   invited_usr := TextMenuItem()
                   invited_usr.set_label(usrid)
                   invited_user := image(invited_usr.get_label())
-                  invited_usr.connect(self, 
+                  invited_usr.connect(self,
                      "on_invite_user_to_existing_ide_session", ACTION_EVENT)
                   invite_to_ide_session.add(invited_usr)
                   }
@@ -2212,7 +2211,7 @@ $endif
 
       if find("(PF):", filename) then
          sdp_flag := 1
-      
+
       on_user_invitation_btn(ev, n_username, filename, sdp_flag, 1)
    end
 
@@ -2248,22 +2247,22 @@ $endif
    end
 
    method on_view_active_quests_menu_item(ev)
-      session.Write("\\history " || (\users_tree.object_get_selections()[1]).get_label() || 
+      session.Write("\\history " || (\users_tree.object_get_selections()[1]).get_label() ||
                     " QuestActive")
    end
 
    method on_view_completed_quests_menu_item(ev)
-      session.Write("\\history " || (\users_tree.object_get_selections()[1]).get_label() || 
+      session.Write("\\history " || (\users_tree.object_get_selections()[1]).get_label() ||
                     " QuestActive")
    end
-   
+
    method all_users()
       local usrid, users_lbl, ustat, avat, uloc, r, friends_lbl, npcs_lbl,
-         me_lbl, onlineUsers_lbl, offlineUsers_lbl, users_total := 0, 
+         me_lbl, onlineUsers_lbl, offlineUsers_lbl, users_total := 0,
          npcs_total := 0,
          online_npcs_total := 0,
          onlinefriends_total := 0,
-         onlineusers_total := 0, 
+         onlineusers_total := 0,
          offlineusers_total := 0,
          friends_total := 0
       onlineusers_set  := set()
@@ -2276,21 +2275,21 @@ $endif
          else
             ustat := "Offline"
 
-         if \ustat ~== "Offline" then 
+         if \ustat ~== "Offline" then
             insert(onlineusers_set, usrid)
          else insert(offlineusers_set, usrid)
          }
 
-      if \world.all_registered_users then 
+      if \world.all_registered_users then
           friends_total := *world.all_registered_users - 1
-      if \world.all_npc_users then 
+      if \world.all_npc_users then
           npcs_total := *world.all_npc_users
-      if \onlineusers_set then onlineusers_total := *onlineusers_set      
-      if \offlineusers_set then offlineusers_total := *offlineusers_set      
-      
-      users_total := friends_total + onlineusers_total + 
+      if \onlineusers_set then onlineusers_total := *onlineusers_set
+      if \offlineusers_set then offlineusers_total := *offlineusers_set
+
+      users_total := friends_total + onlineusers_total +
           offlineusers_total + npcs_total + 1
-   
+
       users_lbl := Node("label=Users("||users_total||")")
       users_tree.set_root_node(users_lbl)
       r := users_tree.get_root_node()
@@ -2338,7 +2337,7 @@ $endif
          offlineUsers_lbl := Node("label=Offline("||offlineusers_total||")")
          r.add(offlineUsers_lbl)
          }
-  
+
       # add users' nodes (others)
       every usrid := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(usrid)) then
@@ -2397,7 +2396,7 @@ $endif
             node.set_bmps([editorimgs(map(ustat)),
                            editorimgs(map(ustat)),
                            editorimgs(map(ustat))])
-          
+
          r2.add(node)
          }
       else if relation == "friend" then
@@ -2558,7 +2557,7 @@ $endif
 
   method on_inbox(ev)
      local menu_lbl, btn_lbl, str1, str2
-     
+
      menu_lbl := (view.notifications_menu_icn).label
      btn_lbl := (ev.get_source()).label
      if (btn_lbl === "Inbox ...") then {
@@ -2575,7 +2574,7 @@ $endif
         move(1)
         str2 := integer(tab(find(")")))
         move(1)
-        } 
+        }
 
      if str2 > 0 then
         ici_pendings.show_modal()
@@ -2682,10 +2681,10 @@ $endif
            WAttrib(win2d, "fg=black")
            DrawString(win2d, 1, 157-(k*(xscale/2)-(xscale/4)+15), u)
            WAttrib(win2d, "fg="||user_color_tbl[u])
-           FillRectangle(win2d, drawing_shift, 152-(k*(xscale/2)+15), 
+           FillRectangle(win2d, drawing_shift, 152-(k*(xscale/2)+15),
               yscale*t_spent, xscale/2)
            WAttrib(win2d, "fg=blue")
-           DrawString(win2d, (yscale*t_spent)+ drawing_shift, 
+           DrawString(win2d, (yscale*t_spent)+ drawing_shift,
               157-(k*(xscale/2)-(xscale/4)+15), t_spent ||"%")
            k +:= 1
           }
@@ -2797,8 +2796,8 @@ $endif
            y +:= 16
            }
        }
-    WFlush(AvWin)
-    WSync(AvWin)
+    #WFlush(AvWin)
+    #WSync(AvWin)
     #WDone(AvWin)
     view.resize()
   end
@@ -2814,7 +2813,8 @@ $endif
         "width=480", "inputmask=c") | stop("can't open window")
         }
      else {
-        AvWin := ava_subwin2d.cwin
+        AvWin := open("Users' Availability", "g", "height=174",
+        "width=480", "canvas=hidden") | stop("can't open window")
         }
 
      WAttrib(AvWin, "bg=pale blue")
@@ -2897,7 +2897,7 @@ $endif
                     x +:= 16
                     }
                     WAttrib(AvWin, "fg=black")
-                    CenterString(AvWin, x+20, y+10, tminutes||" min")
+                    CenterString(AvWin, x+25, y+10, tminutes||" min")
                     tminutes := 0
                  }
               y +:= 16
@@ -2919,14 +2919,12 @@ $endif
              x +:= 16
              }
           WAttrib(AvWin, "fg=black")
-          CenterString(AvWin, x+20, y+10, "0 min")
+          CenterString(AvWin, x+25, y+10, "0 min")
           y +:= 16
           }
        }
-    WFlush(AvWin)
-    WSync(AvWin)
-    #WDone(AvWin)
-    #view.resize()
+
+    prog_and_ava_isReady := 1
   end
 
   method on_newsfeed_tree(ev)
@@ -3284,7 +3282,7 @@ $endif
   end
 
    method projActivityTab_Setup()
-      local activity_border, label_0, label_1, label_2, label_3, 
+      local activity_border, label_0, label_1, label_2, label_3,
             label_4, label_5, label_6, label_7, label_8, label_9, label_10
 
       activity_tabset := TabSet()
@@ -3473,13 +3471,12 @@ $endif
    end
 
    method on_activity_tabset()
-     ##proj_members_lst.set_selection_list(members_accessed_file)
       if (activity_tabset.get_which_one()).label === "Members Activity" then {
          proj_members_lst.set_selection_list(members_accessed_file)
          }
-       resize()
-       display()
-    end
+      resize()
+      #display()
+   end
 initially
    self.Dialog.initially()
    cmds := Commands()
@@ -3560,8 +3557,8 @@ global xdelta, ydelta, lookdelta
 global Rooms
 
    #
-   # This method will not simply render everthing... we would make it more 
-   # intelligent by passing it the room and avatar list that would render it 
+   # This method will not simply render everthing... we would make it more
+   # intelligent by passing it the room and avatar list that would render it
    # only if they are not automatically rendered
    #
    procedure please(d,TroomsToBeRendered, TavatarsToBeRendered)
@@ -3582,12 +3579,12 @@ global Rooms
       # render graphics
       #
       # This call will only render unrendered rooms as each room has an internal
-      # check whether it is rendered. Mind well this is to be done only for 
+      # check whether it is rendered. Mind well this is to be done only for
       # static objects. For dynamic objects we need additional check whether the
       # object has changed state.
       #
 
-      avat := world.cam.avatar  
+      avat := world.cam.avatar
 
       xx := avat.X
       y := avat.Y
@@ -3616,9 +3613,9 @@ global Rooms
                node.render_level := 1
          else
             if dist > (render_dist + 20) then
-               node.render_level := 0 
+               node.render_level := 0
          if node.name == world.curr_room.name then {
-            world.curr_room.render_level := 3 
+            world.curr_room.render_level := 3
             }
          node.render(world)
          #write("render_level: ", node.render_level)
@@ -3627,8 +3624,8 @@ global Rooms
       if chat_filter_flag =="low" then world.write_chat("Active Node Count: ",
                        cltSceneGraph.printRenderedNodes(2))
       #
-      # Here the server may send the avatars that may not be logged in and/or 
-      # may send a subset of avatars that are logged in. The user always have 
+      # Here the server may send the avatars that may not be logged in and/or
+      # may send a subset of avatars that are logged in. The user always have
       # the set of avatars that are logged in but they are selectively rendered
       # according to the graph model
       #
@@ -3648,7 +3645,7 @@ global Rooms
       x := (x2 - x1) * (x2 - x1)
       y := (y2 - y1) * (y2 - y1)
       z := (z2 - z1) * (z2 - z1)
-      dist := sqrt(x + y + z) 
+      dist := sqrt(x + y + z)
       return dist
    end
 
@@ -3719,24 +3716,24 @@ $endif
    #
    #
    #
-   procedure FileTransfer() 
+   procedure FileTransfer()
       local portnum,ser,fn,flen,chunk,handle,handle1,sendto,
             buffer,i,j,remainder
-      #ser := args[1] 
-      #portnum := args[2] 
+      #ser := args[1]
+      #portnum := args[2]
       ser := "unicon.cs.nmsu.edu"
       portnum := 8900
-      fn      :=tab_label 
+      fn      :=tab_label
       flen :=stat(fn).size
-      handle := "<" || fn || ">" || flen || "?"  | 
+      handle := "<" || fn || ">" || flen || "?"  |
                 write ("problem in reading file and length ")
       #sending filename and filelength #
-      sendto := connectTo(ser, portnum) | fail 
+      sendto := connectTo(ser, portnum) | fail
       writes(sendto, handle)  | write("unable to send file nameand file length")
       close(sendto)
 
       delay(2000)
-      handle1 := open(fn,"ru") | write("failed to open the file") 
+      handle1 := open(fn,"ru") | write("failed to open the file")
 
       buffer :=reads(handle1,flen)
       close(handle1)
@@ -3751,19 +3748,19 @@ $endif
          write("the remainder is :" || remainder )
          }
 
-      sendto := connectTo(ser, portnum) | fail 
+      sendto := connectTo(ser, portnum) | fail
      while j <= flen   do {
-        #select(sendto,5) 
+        #select(sendto,5)
         delay(3)
         writes(sendto, buffer[i+1:j+1])  | write("unable to send file contents")
         i +:= chunk
-        if i >= flen then 
+        if i >= flen then
            break
         j +:= chunk
-        if j>flen then 
+        if j>flen then
            j := j-chunk + remainder
         }
-      #sendto := connectTo(ser, portnum) | fail 
+      #sendto := connectTo(ser, portnum) | fail
       #writes(sendto,buffer)
       close(sendto)
    end
@@ -3823,7 +3820,7 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\t\tcblinds ", tot.color_blinds)
       write(ftwo, "\t\t\theight ", tot.height)
       write(ftwo, "\t\t\twidth ", tot.width)
-      write(ftwo, "\t\t}")           
+      write(ftwo, "\t\t}")
    }
    if find("Chair", type(tot)) then {
       write(ftwo, "\t\tChair {")
@@ -3864,7 +3861,7 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\t\tcoords_kb [", tot.x_kb, ", ", tot.y_kb, ", ", tot.z_kb, "]")
       write(ftwo, "\t\t\tcolor ", tot.color)
       write(ftwo, "\t\t\tangle ", tot.angle)
-      write(ftwo, "\t\t}")           
+      write(ftwo, "\t\t}")
    }
    if find("Printer", type(tot)) then {
       write(ftwo, "\t\tPrinter {")
@@ -3883,7 +3880,7 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\t\theight ", tot.height)
       write(ftwo, "\t\t\tlength ", tot.length)
       write(ftwo, "\t\t\tnumsteps ", tot.numsteps)
-      write(ftwo, "\t\t}")           
+      write(ftwo, "\t\t}")
    }
    if find("Object3D", type(tot)) then {
       write(ftwo, "\t\tObject3D {")
@@ -3956,7 +3953,7 @@ end
 #integer|1|Attribs|list|2|string|bg=very light whitish green|string|res
 #ize=on|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|string|ACT
 #ION_EVENT|string|on_chat|Class Variable|integer|1|Parent Component|11|
-#Contents|string||Filter String|string||class|CanvasTextList|29|Parent 
+#Contents|string||Filter String|string||class|CanvasTextList|29|Parent
 #Canvas|1|Name|string|chat_output|Class Name|string|TextList|Import Nam
 #e|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nul
 #l|H Default|null|X Spec|string|2|Y Spec|string|2|W Spec|string|100%-4|
@@ -3974,7 +3971,7 @@ end
 #andlers|list|0|Class Variable|integer|1|Parent Component|1|Internal Al
 #ignment|string|l|Children|list|1|class|CanvasTabSet|27|Parent Canvas|1
 #|Name|string|ClassTabSet|Class Name|string|BufferTabSet|Import Name|st
-#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
+#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
 #Default|null|X Spec|string|2|Y Spec|string|2|W Spec|string|100%-4|H Sp
 #ec|string|100%-4|X Align|string|l|Y Align|string|t|Is shaded|null|Is B
 #utton Subclass|null|Draw Border|null|Attribs|list|2|string|font=serif,
@@ -4008,11 +4005,11 @@ end
 #me|string|usersDisplayList|Class Name|string|TextList|Import Name|stri
 #ng|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H De
 #fault|null|X Spec|integer|141|Y Spec|integer|233|W Spec|string|46|H Sp
-#ec|string|52|X Align|string|l|Y Align|string|t|Is shaded|integer|1|Is 
+#ec|string|52|X Align|string|l|Y Align|string|t|Is shaded|integer|1|Is
 #Button Subclass|null|Draw Border|integer|1|Attribs|list|1|string|bg=wh
 #ite|Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integ
 #er|1|Parent Component|40|Select One|integer|1|Select Many|null|Checked
-#|list|1|null|Contents|list|1|string||class|CanvasTextButton|36|Parent 
+#|list|1|null|Contents|list|1|string||class|CanvasTextButton|36|Parent
 #Canvas|1|Name|string|user_invitation_btn|Class Name|string|TextButton|
 #Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|integer|1|H Fix|int
 #eger|1|W Default|null|H Default|null|X Spec|string|33|Y Spec|string|22
@@ -4024,7 +4021,7 @@ end
 #ull|Img Down|null|Img Width|null|Img Height|null|Is Checked Flag|null|
 #Is Checkbox Flag|null|Parent CheckBoxGroup|null|Parent Button Group|nu
 #ll|Internal Align|string|c|class|CanvasTree|29|Parent Canvas|1|Name|st
-#ring|ide_session_tree|Class Name|string|Tree|Import Name|string|gui|X 
+#ring|ide_session_tree|Class Name|string|Tree|Import Name|string|gui|X
 #Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|nul
 #l|X Spec|string|2%|Y Spec|string|5%|W Spec|string|96%|H Spec|string|26
 #%|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|
@@ -4082,13 +4079,13 @@ end
 #m|28|Parent Canvas|1|Name|string|mini_users_tab|Class Name|string|TabI
 #tem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null
 #|W Default|null|H Default|null|X Spec|integer|0|Y Spec|integer|0|W Spe
-#c|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t|Is 
+#c|string|100%|H Spec|string|100%|X Align|string|l|Y Align|string|t|Is
 #shaded|null|Is Button Subclass|null|Draw Border|null|Attribs|list|0|To
 #oltip|null|Accel|null|Event Handlers|null|Class Variable|integer|1|Par
 #ent Component|71|Label|string|Users|Parent TabSet|71|Children|list|2|c
 #lass|CanvasCheckBox|35|Parent Canvas|1|Name|string|showonline_chkbx|Cl
 #ass Name|string|CheckBox|Import Name|string|gui|X Fix|null|Y Fix|null|
-#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2|Y 
+#W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|string|2|Y
 #Spec|string|0|W Spec|string|70%|H Spec|string|6%|X Align|string|l|Y Al
 #ign|string|t|Is shaded|null|Is Button Subclass|integer|1|Draw Border|i
 #nteger|1|Attribs|list|2|string|font=serif, bold, 12|string|bg=very lig
@@ -4113,7 +4110,7 @@ end
 #tring|on_users_tree|Class Variable|integer|1|Parent Component|75|Selec
 #t One|integer|1|Select Many|null|Show Root Handles|integer|1|Show Root
 #|integer|1|class|CanvasTabItem|28|Parent Canvas|1|Name|string|mini_gro
-#ups_tab|Class Name|string|TabItem|Import Name|string|gui|X Fix|null|Y 
+#ups_tab|Class Name|string|TabItem|Import Name|string|gui|X Fix|null|Y
 #Fix|null|W Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|in
 #teger|0|Y Spec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align
 #|string|l|Y Align|string|t|Is shaded|null|Is Button Subclass|null|Draw
@@ -4171,7 +4168,7 @@ end
 #rent Component|100|Select One|integer|1|Select Many|null|Checked|list|
 #1|null|Contents|list|1|string||class|CanvasTabItem|28|Parent Canvas|1|
 #Name|string|newsfeed_tab_item|Class Name|string|TabItem|Import Name|st
-#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
+#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
 #Default|null|X Spec|integer|0|Y Spec|integer|0|W Spec|string|100%|H Sp
 #ec|string|100%|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
 #ton Subclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|n
@@ -4184,7 +4181,7 @@ end
 #aded|null|Is Button Subclass|null|Draw Border|integer|1|Attribs|list|1
 #|string|bg=white|Tooltip|null|Accel|null|Event Handlers|list|1|list|2|
 #string|MOUSE_RELEASE_EVENT|string|on_newsfeed_tree|Class Variable|inte
-#ger|1|Parent Component|113|Select One|integer|1|Select Many|null|Show 
+#ger|1|Parent Component|113|Select One|integer|1|Select Many|null|Show
 #Root Handles|integer|1|Show Root|integer|1|Which One|40|Title Obj|null
 #|class|CanvasImage|29|Parent Canvas|1|Name|string|x_button|Class Name|
 #string|Image|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H
@@ -4215,9 +4212,9 @@ end
 #e name|string|dat/nmsulogo.gif|X Internal Alignment|string|c|Y Interna
 #l Alignment|string|c|Scale Up Flag|integer|1|class|CanvasLabel|27|Pare
 #nt Canvas|1|Name|string|label_3|Class Name|string|Label|Import Name|st
-#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
+#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
 #Default|null|X Spec|string|84.5%|Y Spec|string|0|W Spec|string|11%+6|H
-# Spec|string|4.5%|X Align|string|l|Y Align|string|t|Is shaded|null|Is 
+# Spec|string|4.5%|X Align|string|l|Y Align|string|t|Is shaded|null|Is
 #Button Subclass|null|Draw Border|null|Attribs|list|2|string|font=serif
 #, bold, italic,12|string|fg=very dark red|Tooltip|null|Accel|null|Even
 #t Handlers|list|0|Class Variable|integer|1|Parent Component|1|Label|st
@@ -4225,7 +4222,7 @@ end
 #rent Canvas|1|Name|string|editarea|Class Name|string|Border|Import Nam
 #e|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|nul
 #l|H Default|null|X Spec|string|23%|Y Spec|string|4%|W Spec|string|77%|
-#H Spec|string|71%|X Align|string|l|Y Align|string|t|Is shaded|null|Is 
+#H Spec|string|71%|X Align|string|l|Y Align|string|t|Is shaded|null|Is
 #Button Subclass|null|Draw Border|null|Attribs|list|1|string|resize=on|
 #Tooltip|null|Accel|null|Event Handlers|list|0|Class Variable|integer|1
 #|Parent Component|1|Internal Alignment|string|l|Children|list|1|class|
@@ -4238,7 +4235,7 @@ end
 #l|Event Handlers|list|1|list|2|string|SELECTION_CHANGED_EVENT|string|o
 #n_tab_selection|Class Variable|integer|1|Parent Component|135|Children
 #|list|2|class|CanvasTabItem|28|Parent Canvas|1|Name|string|view_3d|Cla
-#ss Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W 
+#ss Name|string|TabItem|Import Name|string|gui|X Fix|null|Y Fix|null|W
 #Fix|null|H Fix|null|W Default|null|H Default|null|X Spec|integer|0|Y S
 #pec|integer|0|W Spec|string|100%|H Spec|string|100%|X Align|string|l|Y
 # Align|string|t|Is shaded|null|Is Button Subclass|null|Draw Border|nul
@@ -4271,7 +4268,7 @@ end
 #null|X Spec|string|2|Y Spec|string|2|W Spec|string|100%-4|H Spec|strin
 #g|100%-4|X Align|string|l|Y Align|string|t|Is shaded|null|Is Button Su
 #bclass|null|Draw Border|null|Attribs|list|0|Tooltip|null|Accel|null|Ev
-#ent Handlers|list|0|Class Variable|null|Parent Component|155|Internal 
+#ent Handlers|list|0|Class Variable|null|Parent Component|155|Internal
 #Alignment|string|l|Children|list|1|class|CanvasCustom|25|Parent Canvas
 #|1|Name|string|subwin|Class Name|string|Subwindow3D|Import Name|string
 #|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H Defa
@@ -4281,7 +4278,7 @@ end
 #Tooltip|null|Accel|null|Event Handlers|list|4|list|2|string|ACTION_EVE
 #NT|string|on_subwin|list|2|string|BUTTON_RELEASE_EVENT|string|on_br|li
 #st|2|string|MOUSE_RELEASE_EVENT|string|on_mr|list|2|string|KEY_PRESS_E
-#VENT|string|on_kp|Class Variable|integer|1|Parent Component|158|Title 
+#VENT|string|on_kp|Class Variable|integer|1|Parent Component|158|Title
 #Obj|null|Parent OverlaySet|151|Which One|155|Title Obj|null|class|Canv
 #asTabItem|28|Parent Canvas|1|Name|string|view_map|Class Name|string|Ta
 #bItem|Import Name|string|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|nu
@@ -4300,7 +4297,7 @@ end
 #ernal Alignment|string|c|Y Internal Alignment|string|c|Scale Up Flag|i
 #nteger|1|Which One|144|Title Obj|null|class|CanvasBorder|28|Parent Can
 #vas|1|Name|string|chart_border|Class Name|string|Border|Import Name|st
-#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H 
+#ring|gui|X Fix|null|Y Fix|null|W Fix|null|H Fix|null|W Default|null|H
 #Default|null|X Spec|string|0|Y Spec|string|75%|W Spec|string|23%|H Spe
 #c|string|25%-4|X Align|string|l|Y Align|string|t|Is shaded|null|Is But
 #ton Subclass|null|Draw Border|null|Attribs|list|1|string|resize=on|Too
