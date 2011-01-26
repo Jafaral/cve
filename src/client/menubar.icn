@@ -41,7 +41,7 @@ class ProjectMenubar(new_Project,
 		     openAppletHtml, openWinApp, openConsoleApp,
 		     classbrowser_100, classbrowser_50, classbrowser_normal,
 		     classbrowser_submenu, close_file, compile_only,
-		     compile_options, copy, cut, findv, font, gotoline,
+		     compile_options, copy, cut, findv, fontItem, gotoline,
 		     insert_class, insert_method, insert_proc,
 		     ivib, make_exe, match_parenthesis, menu_20,
 		     menu_11, menu_12, menu_2, menu_6, menu_7, menu_9,
@@ -65,7 +65,8 @@ class ProjectMenubar(new_Project,
 		     ivib_interface_builder, debugging, debuggIt,
                      activity_summary_menu, chat_submenu, chat_low, chat_high,
                      VoiceDisabled_menu, VoiceLocal_menu, VoicePhone_menu,
-                     Voice_End_menu, Voice_Talk_menu, Voice_Dial_menu)
+                     Voice_End_menu, Voice_Talk_menu, Voice_Dial_menu,
+                     myfont, fontname, fgcolor)
 
    method on_close_file(ev)
       view.FileBrowser.nodereplace(tab_label)
@@ -271,23 +272,40 @@ class ProjectMenubar(new_Project,
    end
 
    method on_font()
-   local c
-      /font := Font()
-      if font := fontdialog(font) then {
-         if MsgBox.set_attribs("font=" || font) then {
-	     MsgBox.compute_and_invalidate()
-	     every c := (!(view.uide.CurrentTabItem().children)) do {
-             if find("CollaborativeEditableTextList", \image(c)) then {
-                c.set_attribs("font=" || font)
-		\c.compute_and_invalidate()
-	      }
-             }
-	   }
-	 else MsgBox.set_contents(["set font failed"])
+      local c, fL, eb, ts
+      # suspicious that font is mixed-use as string font name and as an object
+      /myfont := Font()
+      
+      fL := []
+      
+      every put(fL, fontdialog(myfont))
+
+      if *fL > 0 then {
+	 fontname := fL[1]
+	 fgcolor := fL[2]
+	 set_font(fontname, fgcolor)
          }
-      view.init()
-      view.resize()
-      view.display()
+   end
+
+   method set_font(fname, fcolor)
+      local eb, ts
+      /fontname := "sans,15"
+      /fgcolor := "black"
+
+      if not (/fname := fontname) then fontname := fname
+      if not (/fcolor := fgcolor) then fgcolor := fcolor
+
+      if MsgBox.set_attribs("font=" || fontname) then
+         MsgBox.set_attribs("fg=" || fgcolor)
+
+      eb := view.uide.CurrentEditBox()
+
+      if (eb).set_attribs("font=" || fontname) then
+ 	 (eb).set_attribs("fg=" || fgcolor)
+      ts := view.VCSC_tab
+      ts.init()
+      ts.resize()
+      ts.display()
    end
 
    method on_view_window_all(ev)
@@ -1388,10 +1406,10 @@ $endif
 
       menu_7 := Menu()
       menu_7.set_label("Config")
-      font := TextMenuItem()
-      font.set_label("Font ...")
-      font.connect(self, "on_font", ACTION_EVENT)
-      menu_7.add(font)
+      fontItem := TextMenuItem()
+      fontItem.set_label("Font ...")
+      fontItem.connect(self, "on_font", ACTION_EVENT)
+      menu_7.add(fontItem)
       menu_bar_1.add(menu_7)
 
       menu_9 := Menu()
