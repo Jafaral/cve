@@ -20,7 +20,7 @@ global targs,browser,
    wiconlog,project,
    findstr,foundline,
    foundcol,height,
-   width,font,
+   width,#font,
    fontheight,msglines,
    linebreak,ui_ini,filename,
    flag,tmp,configdlg,MsgBox,
@@ -285,9 +285,10 @@ class IDE (events,
       tab_item_new.add(EditBox)
       EditBox1:=EditBox
       MsgBox := ShellETL()
+
       MsgBox.set_pos("2", "88.5%")
       MsgBox.set_size("100%-4", "12%")
-      MsgBox.set_attribs("bg=white")
+      MsgBox.set_attribs("bg=white", "fg=red")
       MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
       if \projName ~== "" then {
          MsgBox.set_contents(["Opened file "||filename||
@@ -968,17 +969,21 @@ $endif
            view.VCSC_tab.set_size("98%", "98%")
            view.VCSC_tab.resize()
 
+           view.VCSC_tab.remove(c)
+           view.write_to_chat_win("closed " ||
+              (view.VCSC_tab.get_which_one()).label)
+
            if fileName == fn then
-              session.Write("\\projfileClose "||projName||" "||fileName||
-                            " "||view.user_me)
+              session.Write("\\projfileClose "||projName||" "||
+                 fileName||" "||view.user_me)
            }
         }
      else if \find("Profile", tab_label) then {
         view.VCSC_tab.remove(c)
         view.write_to_chat_win("closed " ||
            (view.VCSC_tab.get_which_one()).label)
-        close(profile_subwin2d.cwin)
-        close(ava_subwin2d.cwin)
+        #close(profile_subwin2d.cwin)
+        #close(ava_subwin2d.cwin)
         }
      else {
         view.VCSC_tab.remove(c)
@@ -1014,7 +1019,7 @@ $endif
            }
         }
      t := (view.VCSC_tab.get_which_one()).label
-     if t === ("Science Hall"|"Voice" | "Map") then {
+     if t === ("Science Hall"|"Voice"|"Map") then {
         view.write_to_chat_win(t || " can't be closed")
         }
      else if member(opened_files_set, c.label) then {
