@@ -319,9 +319,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    method on_chat(ev)
    local input_line, parse, fheight, fwidth, userarglist, message, tmp
-   local pw,t1, post_line, usr
-   local fone, ftwo, tot, trt, numSpaces, tmpLetter, tmpWord, roomStats, tmproom, tmpLoc, newLoc, 
-      tmpthing, tempWall, tempWallz, tempth, includeListDat, temp
+   local pw,t1, post_line, usr, trt, tId
 
    static last_told_user
    initial last_told_user:=""
@@ -399,218 +397,19 @@ write_to_chat_win(post_line)
 #   previous state.
    "editroom": {
       userarglist :=cmds.SplitArgs(userargs)
-      temp := WcveBuilder.sceneGraph.nodesTable[userarglist[1]]
-      case userarglist[2] of {
-         "ceiling": {
-             temp.ceiling.coords[2] +:= userarglist[3]
-             temp.ceiling.coords[5] +:= userarglist[3]
-             temp.ceiling.coords[8] +:= userarglist[3]
-             temp.ceiling.coords[11] +:= userarglist[3]
-             temp.h +:= userarglist[3]
-             every tempWall := !temp.walls do
-             {
-                tempWall.coords[5] +:= userarglist[3]
-                tempWall.coords[8] +:= userarglist[3]
-             }
-             temp.UpdateRenderedNode()
-          }
-         "floor": {
-             temp.floor.coords[2] +:= userarglist[3]
-             temp.floor.coords[5] +:= userarglist[3]
-             temp.floor.coords[8] +:= userarglist[3]
-             temp.floor.coords[11] +:= userarglist[3]
-             temp.h +:= userarglist[3]
-             temp.y +:= userarglist[3]
-             every tempWall := !temp.walls do
-             {
-                tempWall.coords[2] +:= userarglist[3]
-                tempWall.coords[11] +:= userarglist[3]
-             }
-             temp.UpdateRenderedNode()
-          }
-         "nWall": {
-             temp.floor.coords[3] -:= userarglist[3]
-             temp.floor.coords[12] -:= userarglist[3]
-             temp.ceiling.coords[3] -:= userarglist[3]
-             temp.ceiling.coords[12] -:= userarglist[3]
-             every tempWall := !temp.walls do
-             {
-                if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
-                {
-                   tempWall.coords[3] -:= userarglist[3]
-                   tempWall.coords[6] -:= userarglist[3]
-                   tempWall.coords[9] -:= userarglist[3]
-                   tempWall.coords[12] -:= userarglist[3]
-                }
-                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
-                {
-                   tempWall.coords[3] -:= userarglist[3]
-                   tempWall.coords[6] -:= userarglist[3]
-                }
-                else if(tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.x + temp.w)) then
-                {
-                   tempWall.coords[3] -:= userarglist[3]
-                   tempWall.coords[6] -:= userarglist[3]
-                }
-             }
-             temp.l +:= userarglist[3]
-             temp.z -:= userarglist[3]
-             temp.UpdateRenderedNode()
-          }
-         "sWall": {
-             temp.floor.coords[6] +:= userarglist[3]
-             temp.floor.coords[9] +:= userarglist[3]
-             temp.ceiling.coords[6] +:= userarglist[3]
-             temp.ceiling.coords[9] +:= userarglist[3]
-             every tempWall := !temp.walls do
-             {
-                if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
-                {
-                   tempWall.coords[3] +:= userarglist[3]
-                   tempWall.coords[6] +:= userarglist[3]
-                   tempWall.coords[9] +:= userarglist[3]
-                   tempWall.coords[12] +:= userarglist[3]
-                }
-                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
-                {
-                   tempWall.coords[9] +:= userarglist[3]
-                   tempWall.coords[12] +:= userarglist[3]
-                }
-                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.w + temp.x)) then
-                {
-                   tempWall.coords[9] +:= userarglist[3]
-                   tempWall.coords[12] +:= userarglist[3]
-                }
-             }
-             temp.l +:= userarglist[3]
-             temp.UpdateRenderedNode()
-          }
-         "wWall": {
-             temp.floor.coords[1] -:= userarglist[3]
-             temp.floor.coords[4] -:= userarglist[3]
-             temp.ceiling.coords[1] -:= userarglist[3]
-             temp.ceiling.coords[4] -:= userarglist[3]
-             every tempWall := !temp.walls do
-             {
-                if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
-                {
-                   tempWall.coords[1] -:= userarglist[3]
-                   tempWall.coords[4] -:= userarglist[3]
-                   tempWall.coords[7] -:= userarglist[3]
-                   tempWall.coords[10] -:= userarglist[3]
-                }
-                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
-                {
-                   tempWall.coords[1] -:= userarglist[3]
-                   tempWall.coords[4] -:= userarglist[3]
-                }
-                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
-                {
-                   tempWall.coords[1] -:= userarglist[3]
-                   tempWall.coords[4] -:= userarglist[3]
-                }
-             }
-             temp.w +:= userarglist[3]
-             temp.x -:= userarglist[3]
-             temp.UpdateRenderedNode()
-          }
-         "eWall": {
-             temp.floor.coords[7] +:= userarglist[3]
-             temp.floor.coords[10] +:= userarglist[3]
-             temp.ceiling.coords[7] +:= userarglist[3]
-             temp.ceiling.coords[10] +:= userarglist[3]
-             every tempWall := !temp.walls do
-             {
-                if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.x + temp.w)) then
-                {
-                   tempWall.coords[1] +:= userarglist[3]
-                   tempWall.coords[4] +:= userarglist[3]
-                   tempWall.coords[7] +:= userarglist[3]
-                   tempWall.coords[10] +:= userarglist[3]
-                }
-                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
-                {
-                   tempWall.coords[7] +:= userarglist[3]
-                   tempWall.coords[10] +:= userarglist[3]
-                }
-                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
-                {
-                   tempWall.coords[7] +:= userarglist[3]
-                   tempWall.coords[10] +:= userarglist[3]
-                }
-             }
-             temp.w +:= userarglist[3]
-             temp.UpdateRenderedNode()
-         }
-         "moveRoom":{
-            temp.floor.coords[1] +:= userarglist[3]
-            temp.floor.coords[2] +:= userarglist[4]
-            temp.floor.coords[3] +:= userarglist[5]
-            temp.floor.coords[4] +:= userarglist[3]
-            temp.floor.coords[5] +:= userarglist[4]
-            temp.floor.coords[6] +:= userarglist[5]
-            temp.floor.coords[7] +:= userarglist[3]
-            temp.floor.coords[8] +:= userarglist[4]
-            temp.floor.coords[9] +:= userarglist[5]
-            temp.floor.coords[10] +:= userarglist[3]
-            temp.floor.coords[11] +:= userarglist[4]
-            temp.floor.coords[12] +:= userarglist[5]
-            temp.ceiling.coords[1] +:= userarglist[3]
-            temp.ceiling.coords[2] +:= userarglist[4]
-            temp.ceiling.coords[3] +:= userarglist[5]
-            temp.ceiling.coords[4] +:= userarglist[3]
-            temp.ceiling.coords[5] +:= userarglist[4]
-            temp.ceiling.coords[6] +:= userarglist[5]
-            temp.ceiling.coords[7] +:= userarglist[3]
-            temp.ceiling.coords[8] +:= userarglist[4]
-            temp.ceiling.coords[9] +:= userarglist[5]
-            temp.ceiling.coords[10] +:= userarglist[3]
-            temp.ceiling.coords[11] +:= userarglist[4]
-            temp.ceiling.coords[12] +:= userarglist[5]
-            every tempWall := !temp.walls do
-            {
-               tempWall.coords[1] +:= userarglist[3]
-               tempWall.coords[2] +:= userarglist[4]
-               tempWall.coords[3] +:= userarglist[5]
-               tempWall.coords[4] +:= userarglist[3]
-               tempWall.coords[5] +:= userarglist[4]
-               tempWall.coords[6] +:= userarglist[5]
-               tempWall.coords[7] +:= userarglist[3]
-               tempWall.coords[8] +:= userarglist[4]
-               tempWall.coords[9] +:= userarglist[5]
-               tempWall.coords[10] +:= userarglist[3]
-               tempWall.coords[11] +:= userarglist[4]
-               tempWall.coords[12] +:= userarglist[5]
-            }
-            temp.x +:= userarglist[3]
-            temp.y +:= userarglist[4]
-            temp.z +:= userarglist[5]
-            temp.UpdateRenderedNode()
-         }
-         "check": {
-            write("x=", temp.x)
-            write("y=", temp.y)
-            write("z=", temp.z)
-            write("w=", temp.w)
-            write("h=", temp.h)
-            write("l=", temp.l)
-            temp := WcveBuilder.sceneGraph.nodesTable[userarglist[1]]
-            write("Ceiling")
-            every writes(!temp.ceiling.coords, "|")
-            write("")
-            write("Floor")
-            every writes(!temp.floor.coords, "|")
-            every tempWall := !temp.walls do
-            {
-               write("")
-               write("Wall")
-               every writes(!tempWall.coords, "|")
-            }
-            write("")
-         }
-      }
-      WcveBuilder.sceneGraph.nodesTable[userarglist[1]] := temp
+      EditRoomProc(userarglist)
       teleport_toroom(userarglist[1])
+   }
+   "addopening":{
+      userarglist := cmds.SplitArgs(userargs)
+      if *userarglist ~= 9 then {
+         write_to_chat_win("Invalid Syntax!")
+         write_to_chat_win("Try 'addopening x y z collide width height plane room1 room2'.")
+         return
+      }
+      tId := AddOpeningProc(userarglist)
+      write_to_chat_win("Your opening has the ID: " || tId || ".")
+      return
    }
    "upload": {
       write_to_chat_win("Invalid Command" )
@@ -768,189 +567,111 @@ write_to_chat_win(post_line)
       }
    if usercmd === "saveopening" then
    {
-      every tmpthing := !WcveBuilder.sceneGraph.edgesTable do {
-         if userargs === tmpthing.rooms[1].name | tmpthing.rooms[2].name then {
-            ftwo := open(DAT || PS || "edgedat" || PS || tmpthing.id || ".dat", "w")
-            if CheckIncludes(userargs, DAT || PS || "edgedat" || PS || "edgelist.dat") then {
-               fone := open(DAT || PS || "edgedat" || PS || "edgelist.dat", "a")
-               write(fone, "include edgedat" || PS || tmpthing.id || ".dat")
-               close(fone)
-            }
-            if find("Door", type(tmpthing)) then write(ftwo, "Door {")
-            else write(ftwo, "Opening {")
-            write(ftwo, "\tid ", tmpthing.id)
-            write(ftwo, "\tx ", tmpthing.x)
-            write(ftwo, "\ty ", tmpthing.y)
-            write(ftwo, "\tz ", tmpthing.z)
-            write(ftwo, "\tw ", tmpthing.width)
-            if find("Door", type(tmpthing)) & (tempth := Texture(\tmpthing.texturec)) then 
-               write(ftwo, "\ttexture " || tmpthing.texturec)
-            write(ftwo, "\theight ", tmpthing.height)
-            write(ftwo, "\tcollide_in ", tmpthing.collide)
-            write(ftwo, "\tplane ", tmpthing.plane)
-            write(ftwo, "\trooms [", tmpthing.rooms[1].name, ", ", tmpthing.rooms[2].name, "]")
-            write(ftwo, "}")
-            close(ftwo)
-         }
-      }
+      userarglist :=cmds.SplitArgs(userargs)
+      SaveOpeningProc(userarglist)
+      return
    }
+
    if usercmd === "saveroom" then
    {
       trt := !WcveBuilder.sceneGraph.nodesTable[userargs] 
       if \trt then  
+         input_line := SaveRoomProc(userargs, trt, input_line)
+      else
       {
-         includeListDat:= 0
-         if CheckIncludes(userargs, DAT || PS || "roomdat" || PS || "roomlist.dat") then {
-            fone := open(DAT || PS || "roomdat" || PS || "roomlist.dat", "a")
-            write(fone, "include roomdat" || PS || trt.name || ".dat")
-            close(fone)
-            includeListDat := 1
-         }
-         ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "w")
-         write(ftwo, "Room {")
-         write(ftwo, "\tname  ", trt.name)
-         write(ftwo, "\tx ", trt.x) 
-         write(ftwo, "\ty ", trt.y) 
-         write(ftwo, "\tz ", trt.z) 
-         write(ftwo, "\tw ", trt.w) 
-         write(ftwo, "\th ", trt.h) 
-         write(ftwo, "\tl ", trt.l) 
-         write(ftwo, "\ttexture ", trt.walls[1].texture)
-         every tempWall := !trt.walls do {
-            if find("Tiled", type(tempWall)) then {
-               if (tempWall.plane = 1) & (tempWall.coords[1] = trt.x) then write(ftwo, "\tleft_wall_tiled [")
-               if (tempWall.plane = 1) & (tempWall.coords[1] ~= trt.x) then write(ftwo, "\tright_wall_tiled [")
-               if (tempWall.plane = 3) & (tempWall.coords[3] = trt.z) then write(ftwo, "\tback_wall_tiled [")
-               if (tempWall.plane = 3) & (tempWall.coords[3] ~= trt.z) then write(ftwo, "\tfront_wall_tiled [")
-               every tempWallz := !tempWall.walls do {
-                  write(ftwo, "\t\tWall {")
-                  write(ftwo, "\t\t\ttexture ", tempWallz.texture)
-                  write(ftwo, "\t\t\tcoords [")
-                  write(ftwo, "\t\t\t\t", tempWallz.coords[1], ", ", tempWallz.coords[2], ", ", tempWallz.coords[3], ",")
-                  write(ftwo, "\t\t\t\t", tempWallz.coords[4], ", ", tempWallz.coords[5], ", ", tempWallz.coords[6], ",")
-                  write(ftwo, "\t\t\t\t", tempWallz.coords[7], ", ", tempWallz.coords[8], ", ", tempWallz.coords[9], ",")
-                  write(ftwo, "\t\t\t\t", tempWallz.coords[10], ", ", tempWallz.coords[11], ", ", tempWallz.coords[12])
-                  write(ftwo, "\t\t\t]")
-                  write(ftwo, "\t\t}")
-               }
-               write(ftwo, "\t]")
-            }
-         }
-         if find("Tiled", type(trt.floor)) then {
-            write(ftwo, "\tfloor_tiled [")
-            every tempWall := !trt.floor.walls do {
-               write(ftwo, "\t\tWall {")
-               write(ftwo, "\t\t\ttexture ", tempWall.texture)
-               write(ftwo, "\t\t\tcoords [")
-               write(ftwo, "\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
-               write(ftwo, "\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
-               write(ftwo, "\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
-               write(ftwo, "\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
-               write(ftwo, "\t\t\t]")
-               write(ftwo, "\t\t}")
-            }
-            write(ftwo, "\t]")
-         }
-         else write(ftwo, "\tfloor Wall { texture ", trt.floor.texture, " }")
-         if find("Tiled", type(trt.ceiling)) then {
-            write(ftwo, "\tceiling_tiled [")
-            every tempWall := !trt.ceiling.walls do {
-               write(ftwo, "\t\tWall {")
-               write(ftwo, "\t\t\ttexture ", tempWall.texture)
-               write(ftwo, "\t\t\tcoords [")
-               write(ftwo, "\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
-               write(ftwo, "\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
-               write(ftwo, "\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
-               write(ftwo, "\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
-               write(ftwo, "\t\t\t]")
-               write(ftwo, "\t\t}")
-            }
-            write(ftwo, "\t]")
-         }
-         else write(ftwo, "\tceiling Wall { texture ", trt.ceiling.texture, " }")
-         write(ftwo, "\tobstacles [")
-         every tot := !trt.obstacles do {
-            ConvertTwo(tot, ftwo)
-         }
-         write(ftwo, "\t]")
-         write(ftwo, "\tdecorations [")
-         every tot := !trt.decorations do {
-            ConvertTwo(tot, ftwo)
-         }
-         write(ftwo, "\t]")
-         write(ftwo, "\ttools [")
-         every tot := !trt.tools do {
-            ConvertTwo(tot, ftwo)
-         }
-         write(ftwo, "\t]")
-         write(ftwo, "}")
-         close(ftwo)
-         ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "r")
-         userargs := trt.name||"&"||includeListDat
-         while tmpWord := read(ftwo) do
-            userargs ||:= tmpWord || "@"
-         userargs := map(userargs, "\t", "#")
-         userargs := map(userargs, " ", "~")
-         close(ftwo)
-         input_line := "\\" || usercmd || " " || userargs
+         write_to_chat_win("save room failed")
+         reset_input_bufs()
+         return
       }
    }
    if usercmd === "createroom" then
    {
-      numSpaces := 0
-      every tmpLetter := !userargs do
-         if tmpLetter == " " then
-            numSpaces +:= 1
-      if numSpaces ~= 7 then fail
-      tmpWord := ""
-      roomStats := []
-      every tmpLetter := !userargs do
+      userarglist :=cmds.SplitArgs(userargs)
+      if *userarglist ~= 8 then 
       {
-         if tmpLetter == " " then
-         {
-            put(roomStats, tmpWord)
-            tmpWord := ""
-         }
-         else tmpWord ||:= tmpLetter
-      }
-      put(roomStats, tmpWord)
-      tmproom := Room(WcveBuilder.opMode, WcveBuilder.world, WcveBuilder.dispatcher, 
-                      roomStats[1], roomStats[2], roomStats[3], roomStats[4], 
-                      roomStats[5], roomStats[6], roomStats[7], roomStats[8])
-      tmproom.make_default_left_wall(roomStats[8])
-      tmproom.make_default_right_wall(roomStats[8])
-      tmproom.make_default_front_wall(roomStats[8])
-      tmproom.make_default_back_wall(roomStats[8])
-      /tmproom.actors := []
-      WcveBuilder.sceneGraph.putRoomInWorld(tmproom)
-      WcveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmproom
-   }
-   if usercmd === "teleport" then
-   {
-      numSpaces := 0
-      every tmpLetter := !userargs do
-         if tmpLetter == " " then
-            numSpaces +:= 1
-      if numSpaces = 0 then 
-      {
-         teleport_toroom(userargs)
+         write_to_chat_win("Create Room failed:invalid syntax... We think")
+         write_to_chat_win("Should be '\createroom Name X Y Z W H L texture'")
+         reset_input_bufs()
          return
       }
-      else if numSpaces = 2 then 
-      {
-         tmpLoc := ""
-         newLoc := []
-         every tmpLetter := !userargs do
-         {
-            if tmpLetter == " " then
-            {
-               put(newLoc, tmpLoc)
-               tmpLoc := ""
-            }
-            else tmpLoc ||:= tmpLetter
+temp := WcveBuilder.sceneGraph.nodesTable[userarglist[1]]
+write(image(temp))
+      if \WcveBuilder.sceneGraph.nodesTable[userarglist[1]] then {
+         write_to_chat_win("There is a room named " || userarglist[1] || " already!")
+         return
+      } 
+      minx := userarglist[2]
+      maxx := minx + userarglist[5]
+      miny := userarglist[3]
+      maxy := miny + userarglist[6]
+      minz := userarglist[4]
+      maxz := minz + userarglist[7]
+      every r := !WcveBuilder.sceneGraph.nodesTable do {
+         if r.isinside(minx, miny, minz) then {
+            write_to_chat_win("Failed to create: That room contains the point (" || 
+                              minx || ", " || miny || ", " ||
+                              minz || ") which is inside room " || r.name || ".")
+            return
          }
-         put(newLoc, tmpLoc)  
-         world.cam.teleport(newLoc[1], newLoc[2], newLoc[3])
+         if r.isinside(maxx, miny, minz) then {
+            write_to_chat_win("Failed to create: That room contains the point (" || 
+                              maxx || ", " || miny || ", " ||
+                              minz || ") which is inside room " || r.name || ".")
+            return
+         }
+         if r.isinside(minx, miny, maxz) then {
+            write_to_chat_win("Failed to create: That room contains the point (" || 
+                              minx || ", " || miny || ", " ||
+                              maxz || ") which is inside room " || r.name || ".")
+            return
+         }
+         if r.isinside(maxx, miny, maxz) then {
+            write_to_chat_win("Failed to create: That room contains the point (" || 
+                              maxx || ", " || miny || ", " ||
+                              maxz || ") which is inside room " || r.name || ".")
+            return
+         }
+         if r.isinside(minx, maxy, minz) then {
+            write_to_chat_win("Failed to create: That room contains the point (" || 
+                              minx || ", " || maxy || ", " ||
+                              minz || ") which is inside room " || r.name || ".")
+            return
+         }
+         if r.isinside(maxx, maxy, minz) then {
+            write_to_chat_win("Failed to create: That room contains the point (" || 
+                              maxx || ", " || maxy || ", " ||
+                              minz || ") which is inside room " || r.name || ".")
+            return
+         }
+         if r.isinside(minx, maxy, maxz) then {
+            write_to_chat_win("Failed to create: That room contains the point (" || 
+                              minx || ", " || maxy || ", " ||
+                              maxz || ") which is inside room " || r.name || ".")
+            return
+         }
+         if r.isinside(maxx, maxy, maxz) then {
+            write_to_chat_win("Failed to create: That room contains the point (" || 
+                              maxx || ", " || maxy || ", " ||
+                              maxz || ") which is inside room " || r.name || ".")
+            return
+         }
+      }
+      CreateRoomProc(userarglist)
+   }
+
+   if usercmd === "teleport" then
+   {
+      userarglist :=cmds.SplitArgs(userargs)
+      if *userarglist = 1 then 
+      {
+         teleport_toroom(userargs)
+         reset_input_bufs()
+         return
+      }
+      else if *userarglist = 3 then 
+      {
+         world.cam.teleport(userarglist[1], userarglist[2], userarglist[3])
+         reset_input_bufs()
          return
       }
    }
@@ -3786,7 +3507,7 @@ procedure CheckIncludes(name, location)
    local filename, readline
    filename := open(location, "r")
    while readline := read(filename) do {
-      if find(name, "/"||readline||".dat") then {
+      if find("/"||name||".dat", readline) then {
          close(filename)
          fail
       }
@@ -3795,6 +3516,409 @@ procedure CheckIncludes(name, location)
    return
 end
 
+procedure CreateRoomProc(userarglist)
+      local tmproom
+      tmproom := Room(WcveBuilder.opMode, WcveBuilder.world, WcveBuilder.dispatcher, 
+                      userarglist[1], userarglist[2], userarglist[3], userarglist[4], 
+                      userarglist[5], userarglist[6], userarglist[7], userarglist[8])
+      tmproom.make_default_left_wall(userarglist[8])
+      tmproom.make_default_right_wall(userarglist[8])
+      tmproom.make_default_front_wall(userarglist[8])
+      tmproom.make_default_back_wall(userarglist[8])
+      /tmproom.actors := []
+      WcveBuilder.sceneGraph.putRoomInWorld(tmproom)
+      WcveBuilder.sceneGraph.nodesTable[userarglist[1]] := tmproom
+end
+
+procedure SaveRoomProc(userargs, trt, input_line)
+         local includeListDat, fone, ftwo, tempWall, tempWallz, tot, tmpWord
+         includeListDat:= 0
+         if CheckIncludes(userargs, DAT || PS || "roomdat" || PS || "roomlist.dat") then {
+            fone := open(DAT || PS || "roomdat" || PS || "roomlist.dat", "a")
+            write(fone, "include roomdat" || PS || trt.name || ".dat")
+            close(fone)
+            includeListDat := 1
+         }
+         ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "w")
+         write(ftwo, "Room {")
+         write(ftwo, "\tname  ", trt.name)
+         write(ftwo, "\tx ", trt.x) 
+         write(ftwo, "\ty ", trt.y) 
+         write(ftwo, "\tz ", trt.z) 
+         write(ftwo, "\tw ", trt.w) 
+         write(ftwo, "\th ", trt.h) 
+         write(ftwo, "\tl ", trt.l) 
+         write(ftwo, "\ttexture ", trt.walls[1].texture)
+         every tempWall := !trt.walls do {
+            if find("Tiled", type(tempWall)) then {
+               if (tempWall.plane = 1) & (tempWall.coords[1] = trt.x) then write(ftwo, "\tleft_wall_tiled [")
+               if (tempWall.plane = 1) & (tempWall.coords[1] ~= trt.x) then write(ftwo, "\tright_wall_tiled [")
+               if (tempWall.plane = 3) & (tempWall.coords[3] = trt.z) then write(ftwo, "\tback_wall_tiled [")
+               if (tempWall.plane = 3) & (tempWall.coords[3] ~= trt.z) then write(ftwo, "\tfront_wall_tiled [")
+               every tempWallz := !tempWall.walls do {
+                  write(ftwo, "\t\tWall {")
+                  write(ftwo, "\t\t\ttexture ", tempWallz.texture)
+                  write(ftwo, "\t\t\tcoords [")
+                  write(ftwo, "\t\t\t\t", tempWallz.coords[1], ", ", tempWallz.coords[2], ", ", tempWallz.coords[3], ",")
+                  write(ftwo, "\t\t\t\t", tempWallz.coords[4], ", ", tempWallz.coords[5], ", ", tempWallz.coords[6], ",")
+                  write(ftwo, "\t\t\t\t", tempWallz.coords[7], ", ", tempWallz.coords[8], ", ", tempWallz.coords[9], ",")
+                  write(ftwo, "\t\t\t\t", tempWallz.coords[10], ", ", tempWallz.coords[11], ", ", tempWallz.coords[12])
+                  write(ftwo, "\t\t\t]")
+                  write(ftwo, "\t\t}")
+               }
+               write(ftwo, "\t]")
+            }
+         }
+         if find("Tiled", type(trt.floor)) then {
+            write(ftwo, "\tfloor_tiled [")
+            every tempWall := !trt.floor.walls do {
+               write(ftwo, "\t\tWall {")
+               write(ftwo, "\t\t\ttexture ", tempWall.texture)
+               write(ftwo, "\t\t\tcoords [")
+               write(ftwo, "\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
+               write(ftwo, "\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
+               write(ftwo, "\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
+               write(ftwo, "\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
+               write(ftwo, "\t\t\t]")
+               write(ftwo, "\t\t}")
+            }
+            write(ftwo, "\t]")
+         }
+         else write(ftwo, "\tfloor Wall { texture ", trt.floor.texture, " }")
+         if find("Tiled", type(trt.ceiling)) then {
+            write(ftwo, "\tceiling_tiled [")
+            every tempWall := !trt.ceiling.walls do {
+               write(ftwo, "\t\tWall {")
+               write(ftwo, "\t\t\ttexture ", tempWall.texture)
+               write(ftwo, "\t\t\tcoords [")
+               write(ftwo, "\t\t\t\t", tempWall.coords[1], ", ", tempWall.coords[2], ", ", tempWall.coords[3], ",")
+               write(ftwo, "\t\t\t\t", tempWall.coords[4], ", ", tempWall.coords[5], ", ", tempWall.coords[6], ",")
+               write(ftwo, "\t\t\t\t", tempWall.coords[7], ", ", tempWall.coords[8], ", ", tempWall.coords[9], ",")
+               write(ftwo, "\t\t\t\t", tempWall.coords[10], ", ", tempWall.coords[11], ", ", tempWall.coords[12])
+               write(ftwo, "\t\t\t]")
+               write(ftwo, "\t\t}")
+            }
+            write(ftwo, "\t]")
+         }
+         else write(ftwo, "\tceiling Wall { texture ", trt.ceiling.texture, " }")
+         write(ftwo, "\tobstacles [")
+         every tot := !trt.obstacles do {
+            ConvertTwo(tot, ftwo)
+         }
+         write(ftwo, "\t]")
+         write(ftwo, "\tdecorations [")
+         every tot := !trt.decorations do {
+            ConvertTwo(tot, ftwo)
+         }
+         write(ftwo, "\t]")
+         write(ftwo, "\ttools [")
+         every tot := !trt.tools do {
+            ConvertTwo(tot, ftwo)
+         }
+         write(ftwo, "\t]")
+         write(ftwo, "}")
+         close(ftwo)
+         ftwo := open(DAT || PS || "roomdat" || PS || trt.name || ".dat", "r")
+         userargs := trt.name||"&"||includeListDat
+         while tmpWord := read(ftwo) do
+            userargs ||:= tmpWord || "@"
+         userargs := map(userargs, "\t", "#")
+         userargs := map(userargs, " ", "~")
+         close(ftwo)
+         input_line := "\\saveroom " || userargs
+         return input_line
+end
+
+procedure SaveOpeningProc(userarglist)
+   local tmpthing, ftwo, fone, tempth
+   every tmpthing := !WcveBuilder.sceneGraph.edgesTable do 
+      if tmpthing.id = userarglist[1] then break
+   if tmpthing.id ~= userarglist[1] then return
+   ftwo := open(DAT || PS || "edgedat" || PS || tmpthing.id || ".dat", "w")
+   if CheckIncludes(userarglist[1], DAT || PS || "edgedat" || PS || "edgelist.dat") then {
+      fone := open(DAT || PS || "edgedat" || PS || "edgelist.dat", "a")
+      write(fone, "include edgedat" || PS || tmpthing.id || ".dat")
+      close(fone)
+   }
+   if find("Door", type(tmpthing)) then write(ftwo, "Door {")
+   else write(ftwo, "Opening {")
+   write(ftwo, "\tid ", tmpthing.id)
+   write(ftwo, "\tx ", tmpthing.x)
+   write(ftwo, "\ty ", tmpthing.y)
+   write(ftwo, "\tz ", tmpthing.z)
+   write(ftwo, "\tw ", tmpthing.width)
+   if find("Door", type(tmpthing)) & (tempth := Texture(\tmpthing.texturec)) then 
+      write(ftwo, "\ttexture " || tmpthing.texturec)
+   write(ftwo, "\theight ", tmpthing.height)
+   write(ftwo, "\tcollide_in ", tmpthing.collide)
+   write(ftwo, "\tplane ", tmpthing.plane)
+   write(ftwo, "\trooms [", tmpthing.rooms[1].name, ", ", tmpthing.rooms[2].name, "]")
+   write(ftwo, "}")
+   close(ftwo)
+end
+
+procedure AddOpeningProc(userarglist)
+   local tId, clear, temp, tOpen, tName
+      every tId := 1 to 1000 do {
+         clear := 0
+         every temp := !WcveBuilder.sceneGraph.edgesTable do 
+            if tId = temp.id then clear := 1
+         if clear = 0 then break
+      }
+      tOpen := Opening(WcveBuilder.opMode, userarglist[1], userarglist[2], userarglist[3],
+                       userarglist[4], userarglist[5])
+      tOpen.height := userarglist[6]
+      tOpen.plane := userarglist[7]
+      tOpen.id := tId
+      WcveBuilder.sceneGraph.nodesTable[userarglist[8]].render()
+      WcveBuilder.sceneGraph.nodesTable[userarglist[8]].add_opening(tOpen, 1)
+      WcveBuilder.sceneGraph.nodesTable[userarglist[9]].render()
+      WcveBuilder.sceneGraph.nodesTable[userarglist[9]].add_opening(tOpen, 1)
+      temp := WcveBuilder.sceneGraph.nodesTable[userarglist[8]]
+      temp.UpdateRenderedNode()
+      temp := WcveBuilder.sceneGraph.nodesTable[userarglist[9]]
+      temp.UpdateRenderedNode()
+      tName := WcveBuilder.sceneGraph.createEdgeName(tOpen)
+      WcveBuilder.sceneGraph.edgesTable[tName] :=  tOpen
+      return tId
+end
+
+#userarglist is the list or parsed arguments with 1 beign the room name, 2 being the part that is to be 
+#editied, 3 (4, and 5) being the amount the room is to be changed.
+#temp is the name for the room that is being edited.
+
+procedure EditRoomProc(userarglist)
+      local tempWall, temp, i
+      temp := WcveBuilder.sceneGraph.nodesTable[userarglist[1]]
+      if /temp then return 
+      case userarglist[2] of {
+         "ceiling": {
+             temp.ceiling.coords[2] +:= userarglist[3]
+             temp.ceiling.coords[5] +:= userarglist[3]
+             temp.ceiling.coords[8] +:= userarglist[3]
+             temp.ceiling.coords[11] +:= userarglist[3]
+             temp.h +:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                tempWall.coords[5] +:= userarglist[3]
+                tempWall.coords[8] +:= userarglist[3]
+             }
+             temp.UpdateRenderedNode()
+          }
+         "floor": {
+             temp.floor.coords[2] +:= userarglist[3]
+             temp.floor.coords[5] +:= userarglist[3]
+             temp.floor.coords[8] +:= userarglist[3]
+             temp.floor.coords[11] +:= userarglist[3]
+             temp.h +:= userarglist[3]
+             temp.y +:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                tempWall.coords[2] +:= userarglist[3]
+                tempWall.coords[11] +:= userarglist[3]
+             }
+             temp.UpdateRenderedNode()
+          }
+         "nWall": {
+             temp.floor.coords[3] -:= userarglist[3]
+             temp.floor.coords[12] -:= userarglist[3]
+             temp.ceiling.coords[3] -:= userarglist[3]
+             temp.ceiling.coords[12] -:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
+                {
+                   tempWall.coords[3] -:= userarglist[3]
+                   tempWall.coords[6] -:= userarglist[3]
+                   tempWall.coords[9] -:= userarglist[3]
+                   tempWall.coords[12] -:= userarglist[3]
+                }
+                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
+                {
+                   tempWall.coords[3] -:= userarglist[3]
+                   tempWall.coords[6] -:= userarglist[3]
+                }
+                else if(tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.x + temp.w)) then
+                {
+                   tempWall.coords[3] -:= userarglist[3]
+                   tempWall.coords[6] -:= userarglist[3]
+                }
+             }
+             temp.l +:= userarglist[3]
+             temp.z -:= userarglist[3]
+             temp.UpdateRenderedNode()
+          }
+         "sWall": {
+             temp.floor.coords[6] +:= userarglist[3]
+             temp.floor.coords[9] +:= userarglist[3]
+             temp.ceiling.coords[6] +:= userarglist[3]
+             temp.ceiling.coords[9] +:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
+                {
+                   tempWall.coords[3] +:= userarglist[3]
+                   tempWall.coords[6] +:= userarglist[3]
+                   tempWall.coords[9] +:= userarglist[3]
+                   tempWall.coords[12] +:= userarglist[3]
+                }
+                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
+                {
+                   tempWall.coords[9] +:= userarglist[3]
+                   tempWall.coords[12] +:= userarglist[3]
+                }
+                else if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.w + temp.x)) then
+                {
+                   tempWall.coords[9] +:= userarglist[3]
+                   tempWall.coords[12] +:= userarglist[3]
+                }
+             }
+             temp.l +:= userarglist[3]
+             temp.UpdateRenderedNode()
+          }
+         "wWall": {
+             temp.floor.coords[1] -:= userarglist[3]
+             temp.floor.coords[4] -:= userarglist[3]
+             temp.ceiling.coords[1] -:= userarglist[3]
+             temp.ceiling.coords[4] -:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = temp.x) then
+                {
+                   tempWall.coords[1] -:= userarglist[3]
+                   tempWall.coords[4] -:= userarglist[3]
+                   tempWall.coords[7] -:= userarglist[3]
+                   tempWall.coords[10] -:= userarglist[3]
+                }
+                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
+                {
+                   tempWall.coords[1] -:= userarglist[3]
+                   tempWall.coords[4] -:= userarglist[3]
+                }
+                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
+                {
+                   tempWall.coords[1] -:= userarglist[3]
+                   tempWall.coords[4] -:= userarglist[3]
+                }
+             }
+             temp.w +:= userarglist[3]
+             temp.x -:= userarglist[3]
+             temp.UpdateRenderedNode()
+          }
+         "eWall": {
+             temp.floor.coords[7] +:= userarglist[3]
+             temp.floor.coords[10] +:= userarglist[3]
+             temp.ceiling.coords[7] +:= userarglist[3]
+             temp.ceiling.coords[10] +:= userarglist[3]
+             every tempWall := !temp.walls do
+             {
+                if (tempWall.coords[1] = tempWall.coords[4] = tempWall.coords[7] = tempWall.coords[10] = (temp.x + temp.w)) then
+                {
+                   tempWall.coords[1] +:= userarglist[3]
+                   tempWall.coords[4] +:= userarglist[3]
+                   tempWall.coords[7] +:= userarglist[3]
+                   tempWall.coords[10] +:= userarglist[3]
+                }
+                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = temp.z) then
+                {
+                   tempWall.coords[7] +:= userarglist[3]
+                   tempWall.coords[10] +:= userarglist[3]
+                }
+                else if (tempWall.coords[3] = tempWall.coords[6] = tempWall.coords[9] = tempWall.coords[12] = (temp.l + temp.z)) then
+                {
+                   tempWall.coords[7] +:= userarglist[3]
+                   tempWall.coords[10] +:= userarglist[3]
+                }
+             }
+             temp.w +:= userarglist[3]
+             temp.UpdateRenderedNode()
+         }
+         "moveRoom":{
+            temp.floor.coords[1] +:= userarglist[3]
+            temp.floor.coords[2] +:= userarglist[4]
+            temp.floor.coords[3] +:= userarglist[5]
+            temp.floor.coords[4] +:= userarglist[3]
+            temp.floor.coords[5] +:= userarglist[4]
+            temp.floor.coords[6] +:= userarglist[5]
+            temp.floor.coords[7] +:= userarglist[3]
+            temp.floor.coords[8] +:= userarglist[4]
+            temp.floor.coords[9] +:= userarglist[5]
+            temp.floor.coords[10] +:= userarglist[3]
+            temp.floor.coords[11] +:= userarglist[4]
+            temp.floor.coords[12] +:= userarglist[5]
+            temp.ceiling.coords[1] +:= userarglist[3]
+            temp.ceiling.coords[2] +:= userarglist[4]
+            temp.ceiling.coords[3] +:= userarglist[5]
+            temp.ceiling.coords[4] +:= userarglist[3]
+            temp.ceiling.coords[5] +:= userarglist[4]
+            temp.ceiling.coords[6] +:= userarglist[5]
+            temp.ceiling.coords[7] +:= userarglist[3]
+            temp.ceiling.coords[8] +:= userarglist[4]
+            temp.ceiling.coords[9] +:= userarglist[5]
+            temp.ceiling.coords[10] +:= userarglist[3]
+            temp.ceiling.coords[11] +:= userarglist[4]
+            temp.ceiling.coords[12] +:= userarglist[5]
+            every tempWall := !temp.walls do
+            {
+               tempWall.coords[1] +:= userarglist[3]
+               tempWall.coords[2] +:= userarglist[4]
+               tempWall.coords[3] +:= userarglist[5]
+               tempWall.coords[4] +:= userarglist[3]
+               tempWall.coords[5] +:= userarglist[4]
+               tempWall.coords[6] +:= userarglist[5]
+               tempWall.coords[7] +:= userarglist[3]
+               tempWall.coords[8] +:= userarglist[4]
+               tempWall.coords[9] +:= userarglist[5]
+               tempWall.coords[10] +:= userarglist[3]
+               tempWall.coords[11] +:= userarglist[4]
+               tempWall.coords[12] +:= userarglist[5]
+            }
+            temp.x +:= userarglist[3]
+            temp.y +:= userarglist[4]
+            temp.z +:= userarglist[5]
+            temp.UpdateRenderedNode()
+         }
+         "check": {
+            write("x=", temp.x || "|maxx=" || image(temp.maxx) || "|minx=" || image(temp.minx))
+            write("y=", temp.y || "|maxy=" || image(temp.maxy) || "|miny=" || image(temp.miny))
+            write("z=", temp.z || "|maxa=" || image(temp.maxz) || "|minz=" || image(temp.minz))
+            write("w=", temp.w)
+            write("h=", temp.h)
+            write("l=", temp.l)
+            temp := WcveBuilder.sceneGraph.nodesTable[userarglist[1]]
+            write("Ceiling")
+            every i := 1 to *temp.ceiling.coords by 3 do 
+               writes("(" || temp.ceiling.coords[i] || ", " || 
+                      temp.ceiling.coords[i+1] || ", " || 
+                      temp.ceiling.coords[i+2] || ") ")
+            write("")
+            write("Floor")
+            every i := 1 to *temp.floor.coords by 3 do 
+               writes("(" || temp.floor.coords[i] || ", " || 
+                      temp.floor.coords[i+1] || ", " || 
+                      temp.floor.coords[i+2] || ") ")
+            write("")
+            every tempWall := !temp.walls do
+            {
+               write("Wall")
+               every i := 1 to *tempWall.coords by 3 do 
+                  writes("(" || tempWall.coords[i] || ", " || 
+                         tempWall.coords[i+1] || ", " || 
+                         tempWall.coords[i+2] || ") ")
+               write("")
+            }
+         }
+      }
+      temp.render()
+      WcveBuilder.sceneGraph.nodesTable[userarglist[1]] := temp
+      WcveBuilder.sceneGraph.nodesTable[userarglist[1]].calc_boundbox()
+end
+
+#used in the save room function, ConvertTwo takes a part of a room and parses out the data that
+#is to be saved. 
+#tot is the part of the room that is being passed in. These can be walls, boxes, or any other
+#part of a room.
+#ftwo is the file that the room is being sent to. This will be an open .dat file.
 procedure ConvertTwo(tot, ftwo)
    local tempWall
    if find("Box", type(tot)) then {
