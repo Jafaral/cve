@@ -182,11 +182,10 @@ stop("deRender?")
 # figure out what wall this opening is in, and tear a hole in it,
 # for example, find the wall the opening is in,
 # remove that wall, and replace it with three sub-pieces of wall
-   method add_opening(d)  ## Room
+   method add_opening(d, check)  ## Room
       local c, i ,w, w2, w3, jj
-
       # write("calling add_opening to ", name)
-
+      /check := 0
       # list walls can be modified inside the loop, but doing so
       # gives "interesting" generator behavior, so if you do so,
       # it is wise to break or return out of the loop
@@ -194,53 +193,58 @@ stop("deRender?")
 	 w := walls[jj]
 	 c := w.coords
 
-     if (w.plane = 1) & (d.plane=1) then { # x plane
-        if /(w.minx) then w.calc_boundbox()
-        if ( abs(d.x - c[1]) < 0.08 &
-        w.minz  <=   d.z  <= w.maxz &
-        w.miny <= d.y <= w.maxy
-        ) then {  # opening is in an xplane wall
-            if d.z+d.width > w.maxz then {
-		write("door/opening might be too wide for ", name, "\n\t z ",
-		     d.z," width ",d.width," z+w ",d.z+d.width," maxz ",w.maxz)
-              next
-            }
-            if d.y+d.height > w.maxy then {
-              write("door/opening might be too high for ", name, "\n\t y ",
-		    d.y," height ", d.height, " y+h ", d.y+d.height," maxy ",w.maxy)
-              next
-            }
+         if (w.plane = 1) & (d.plane=1) then { # x plane
+            if /(w.minx) then w.calc_boundbox()
+            if ( abs(d.x - c[1]) < 0.08 &
+                 w.minz  <=   d.z  <= w.maxz &
+                 w.miny <= d.y <= w.maxy
+                ) then {  # opening is in an xplane wall
+               if d.z+d.width > w.maxz then {
+		#  write("door/opening might be too wide for ", name, "\n\t z ",
+		 #    d.z," width ",d.width," z+w ",d.z+d.width," maxz ",w.maxz)
+                  next
+               }
+               if d.y+d.height > w.maxy then {
+                  #write("door/opening might be too high for ", name, "\n\t y ",
+		   # d.y," height ", d.height, " y+h ", d.y+d.height," maxy ",w.maxy)
+                  next
+               }
             # write("opening is on an xplane wall?")
            # remove this wall
-           while walls[1] ~=== w do put(walls,pop(walls))
-           pop(walls)
+               while walls[1] ~=== w do put(walls,pop(walls))
+               pop(walls)
 
            # replace it with three segments:
            # w = above, w2 = left, and w3 = right of door
 
-           w2 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
-           w3 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
+               w2 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
+               w3 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
            #    write( "room add_door x,y,w,h ",d.x," ",d.y," ",d.width,
            #                                        " ",d.height)
-           every i := 1 to *w.coords by 3 do {
-	      w.coords[ i+1] <:= d.y + d.height
-	      w.coords [i+2] <:= d.z; w.coords[i+2] >:= d.z + d.width
-	      w2.coords[i+2]   >:= d.z
-	      w3.coords[i+2]   <:= d.z + d.width
-              }
-           w.sort_coords()
-           w.set_plane()
-           w2.sort_coords()
-           w2.set_plane()
-           w3.sort_coords()
-           w3.set_plane()
-	   w.calc_boundbox()
-	   w2.calc_boundbox()
-	   w3.calc_boundbox()
-           put(walls, w, w2, w3)
-           d.plane := 1
-           put(exits, d)
-           d.add_room(self)
+               every i := 1 to *w.coords by 3 do {
+	          w.coords[ i+1] <:= d.y + d.height
+	          w.coords [i+2] <:= d.z; w.coords[i+2] >:= d.z + d.width
+	          w2.coords[i+2]   >:= d.z
+	          w3.coords[i+2]   <:= d.z + d.width
+               }
+
+               if check = 1 then {
+                  w2.render(&null, 1, 1)
+                  w3.render(&null, 1, 1)
+               }
+               w.sort_coords()
+               w.set_plane()
+               w2.sort_coords()
+               w2.set_plane()
+               w3.sort_coords()
+               w3.set_plane()
+	       w.calc_boundbox()
+               w2.calc_boundbox()
+               w3.calc_boundbox()
+               put(walls, w, w2, w3)
+               d.plane := 1
+               put(exits, d)
+               d.add_room(self)
 
            #    write( "room add_opening plane ", d.plane)
 
@@ -251,78 +255,87 @@ stop("deRender?")
            #  write( " adding wall w3 ")
            #  w3.printwall()
 
-           return
-           }
-        }
-     else {
-        if (w.plane = 3) & (d.plane=3) then {
-           if /(w.minx) then w.calc_boundbox()
+               return
+            }
+         }
+         else {
+            if (w.plane = 3) & (d.plane=3) then {
+               if /(w.minx) then w.calc_boundbox()
 
-           # write("checking a zplane wall ", image(d.z), " vs. ", c[3])
-           # write("w.miny ", image(w.miny), " w.maxy ", image(w.maxy))
-           # write("d.y ", image(d.y), " d.y+ht ", d.y+d.height)
-           # write("w.minx ", image(w.minx), " w.maxx ", image(w.maxx))
-           # write("d.x ", image(d.x), " d.x+width ", d.x+d.width)
+              # write("checking a zplane wall ", image(d.z), " vs. ", c[3])
+              # write("w.miny ", image(w.miny), " w.maxy ", image(w.maxy))
+              # write("d.y ", image(d.y), " d.y+ht ", d.y+d.height)
+              # write("w.minx ", image(w.minx), " w.maxx ", image(w.maxx))
+              # write("d.x ", image(d.x), " d.x+width ", d.x+d.width)
 
            # allow .01 for floating point arithmetic errors
-           if ((abs(d.z - c[3]) < 0.08)                &
-          (w.minx <= d.x + 0.01)   &
-          (d.x+d.width <= w.maxx + 0.01)    &
-          (w.miny <= d.y + 0.01)     &
-          (d.y+d.height <= w.maxy + 0.01)
-          ) then {  # door is in a zplane wall
-              # write("found door on zplane wall in room ", name)
+              if ((abs(d.z - c[3]) < 0.08)                &
+                  (w.minx <= d.x + 0.01)   &
+                  (d.x+d.width <= w.maxx + 0.01)    &
+                  (w.miny <= d.y + 0.01)     &
+                  (d.y+d.height <= w.maxy + 0.01)
+                  ) then {  # door is in a zplane wall
+               #  write("found door on zplane wall in room ", name)
 
              # remove this wall
-             while walls[1] ~=== w do put(walls,pop(walls))
-             pop(walls)
+                 while walls[1] ~=== w do put(walls,pop(walls))
+                 pop(walls)
 
              # replace it with three segments:
              # w = above, w2 = left, and w3 = right of door
 
-             w2 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
-             w3 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
-             # write( "room add_door x,y,w,h ",d.x," ",d.y," ",
-	     #        d.width," ",d.height)
-             every i := 1 to *w.coords by 3 do {
-		w.coords [i] <:= d.x; w.coords[i] >:= d.x + d.width
-		w.coords[ i+1] <:= d.y + d.height
-		w2.coords[i]   >:= d.x
-		w3.coords[i]   <:= d.x + d.width
-                }
-             w.sort_coords()
-             w.set_plane()
-             w2.sort_coords()
-             w2.set_plane()
-             w3.sort_coords()
-             w3.set_plane()
-	     w.calc_boundbox()
-	     w2.calc_boundbox()
-	     w3.calc_boundbox()
-             put(walls, w, w2, w3)
-             put(exits, d)
-             d.plane := 3
-             d.add_room(self)
-             # write("returning after we found door")
-             return
-	     }
-	 else {
-	    # write("wall rejected ",
-	    #       (if (abs(d.z - c[3]) < 0.08) then "ok," else "NO,"),
-	    #       (if (w.minx <= d.x) then "ok," else "NO,"),
-	    #       (if (d.x+d.width <= w.maxx) then "ok," else "NO,"),
-	    #       (if (w.miny <= d.y) then "ok," else "NO,"),
-	    #       (if (d.y+d.height <= w.maxy) then "ok" else "NO"))
-	    }
-          }
-       }
-    }
+                 w2 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
+                 w3 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
+             #    write( "room add_door x,y,w,h ",d.x," ",d.y," ",
+	      #       d.width," ",d.height)
+                 every i := 1 to *w.coords by 3 do {
+		    w.coords [i] <:= d.x; w.coords[i] >:= d.x + d.width
+                    w.coords[ i+1] <:= d.y + d.height
+	            w2.coords[i]   >:= d.x
+	            w3.coords[i]   <:= d.x + d.width
+                 }
+                 if check = 1 then{
+                    w2.render(&null, 1, 1)
+                    w3.render(&null, 1, 1)
+                 }
+                 w.sort_coords()
+                 w.set_plane()
+                 w2.sort_coords()
+                 w2.set_plane()
+                 w3.sort_coords()
+                 w3.set_plane()
+	         w.calc_boundbox()
+	         w2.calc_boundbox()
+                 w3.calc_boundbox()
+                 put(walls, w, w2, w3)
+                 put(exits, d)
+                 d.plane := 3
+                 d.add_room(self)
+            #     write("returning after we found door")
+                 return
+	      }
+	      else {
+	      #   write("wall rejected " || d.id || " from room " || self.name)
+              #   write("dz - c[3] was " || abs(d.z-c[3]) || " so " ||
+	      #        (if (abs(d.z - c[3]) < 0.08) then "ok," else "NO,"))
+              #   write(w.minx || " " || d.x || " " ||
+	      #        (if (w.minx <= d.x) then "ok," else "NO,"))
+              #   write((d.x + d.width) || " " || w.maxx || " " ||
+	      #        (if (d.x+d.width <= w.maxx) then "ok," else "NO,"))
+              #   write(w.miny || " " || d.y || " " ||
+	      #        (if (w.miny <= d.y) then "ok," else "NO,"))
+              #   write((d.y + d.height) || " " || w.maxy || " " ||
+	      #        (if (d.y+d.height <= w.maxy) then "ok" else "NO"))
+	      }
+           }
+        }
+     }
 
-   write(&errout, "no wall found for Door/Opening ", d.id,
+     write("no wall found for Door/Opening ", d.id,
 	 " from room ", name, " to ", (d.other(self).name) | "?")
 
    #  if \debug then
-   d.print()
+     d.print()
    every w := !walls do
       if w.plane === d.plane then w.printwall()
 
