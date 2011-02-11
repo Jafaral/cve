@@ -776,8 +776,9 @@ class Server(listen_UDP_sock,
                tmpRoom.make_default_back_wall(roomStats[8])
                /tmpRoom.actors := []
                dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.
+                   putRoomInWorld(tmpRoom)
+               dynStHandler.srvSceneGraph.cveBuilder.sceneGraph.
      		   nodesTable[roomStats[1]] := tmpRoom
-
                if log1 := open(PROJECT_GLOBALPATH||PS||
                   "rooms_info.log", "a") then {
                   write(log1, roomStats[1]||" "||roomStats[2]||" "||
@@ -829,7 +830,12 @@ class Server(listen_UDP_sock,
 	    #
 	    # might need to add a "send to many" to keep online users
 	    # up to date with saves.
-	    #
+	    # roomname&FLAGdata
+# where roomname is the name of the room.
+# & is a delimiter.
+# FLAG is a one or a zero, 1 means the room needs to be added to the list
+# of include files and zero means it is already in the list.
+# data is the .dat file that the client sent it.       
             "saveroom":{
                breakPoint := find("&", parsed[2])
                saveDatFileName := parsed[2][1:breakPoint]
@@ -8188,7 +8194,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.121 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.122 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
