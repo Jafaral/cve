@@ -12,7 +12,7 @@ UFILES= server.u group.u user.u general.u \
 	sessionmc.u sessionConn.u cved.u sSceneGr.u \
 	AgentHandler.u
 
-SHARED=	../common/SceneGraph.u ../common/utilities.u ../common/services.u ../common/fileTransfer.u ../common/logger.u ../common/commands.u ../common/portHandler.u ../common/version.u ../common/cmdhelp.u ../common/groups.u ../common/defaults.u
+SHARED=	../common/SceneGraph.u ../common/utilities.u ../common/services.u ../common/fileTransfer.u ../common/logger.u ../common/commands.u ../common/portHandler.u ../common/version.u ../common/cmdhelp.u ../common/groups.u
 
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
@@ -39,7 +39,7 @@ shared:
 model: 
 	cd ../model && make
 
-account_admin: shared account_admin.icn ../common/defaults.icn
+account_admin: shared account_admin.icn 
 	$(UC) account_admin.icn ../common/commands.u
 	$(COPY) account_admin$(EXE) ../../bin
 

@@ -6,12 +6,9 @@ include ../../makedefs
 
 SRCU= utilities.u SceneGraph.u services.u fileTransfer.u logger.u \
 	commands.u portHandler.u cmdhelp.u version.u groups.u pendingsdlg.u \
-	forwarddlg.u defaults.u
+	forwarddlg.u 
 
 all: $(SRCU)
-
-defaults.u: defaults.icn
-	$(UC) -c -u defaults
 
 utilities.u: utilities.icn
 	$(UC) -c -u utilities
