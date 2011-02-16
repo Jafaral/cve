@@ -2759,12 +2759,12 @@ class Server(listen_UDP_sock,
                projName := params[3]
 
                projOwner := getOwner(projName, "project")
+               p_permission := getPermission(projName, "project") 
 
                if /isBlocked(new_member, projOwner) then {
                   if /isOwner(new_member, projName, "project") then {
                      if /isMember(projName, new_member, "project") then {
-                        if getPermission(projName, "project") === "Friends"
-                        then {
+                        if \p_permission === "Friends" then {
                            if \isFriend(projOwner, new_member) then {
                               join_request(sock, new_member, projName,
                               projOwner, "project")
@@ -2774,14 +2774,22 @@ class Server(listen_UDP_sock,
                               "Only project owner friends"||
                               " can join the project", "tell", new_member)
                            }
-                        else if getPermission(projName, "project") ===
-                           "Private" then {
+                        if \p_permission === "Open" then {
+                           if log1 := open(PROJECT_GLOBALPATH||PS||
+                              projName||PS||"members.log", "a") then {
+                              write(log1, new_member)
+                              close(log1)
+                              }
+                           set_Member_Color(projName, new_member, "red")
+                           sendtoOne(new_member, "You have joined the "||
+                              projName||" project.", "tell", new_member)
+                           }
+                        else if \p_permission === "Private" then {
                            sendtoOne(new_member,
                               "You cannot join this project, It is private.",
                               "tell", new_member)
                            }
-                        else if getPermission(projName, "project") ===
-                           "Public" then {
+                        else if \p_permission === "Public" then {
                            join_request(sock, new_member, projName,
                            projOwner, "project")
                            }
@@ -8194,7 +8202,7 @@ $endif
    method getWelcome()
       local welcome
 
-      welcome:= "\nWelcome to the CVE $Revision: 1.122 $ Chronology: "||
+      welcome:= "\nWelcome to the CVE $Revision: 1.123 $ Chronology: "||
 
       &dateline || "\n"
       welcome ||:= "Currently, there " ||
