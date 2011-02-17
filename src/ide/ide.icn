@@ -1367,7 +1367,7 @@ $endif
         while put(\lst, read(log1))
            close(log1)
            remove(fn)
-           if eStatus = 0 then { #if exit status 0 then 0 errors
+           if \eStatus = 0 then { #if exit status 0 then 0 errors
               /eRun := 0
               if eRun = 1 then
                  put(\lst, "The file "||tab_label||" is compiled successfully.")
@@ -1922,13 +1922,15 @@ $endif
         close(p)
         }
      else stop("which ", image(args1), " failed")
+     
+     if \args2 then {
+        which ||:= " "||filedirectory||args2
+        (pty := open(which,"prw")) | stop("open failed")
 
-     which ||:= " "||filedirectory||args2
-     (pty := open(which,"prw")) | stop("open failed")
+         debugger := 1
 
-     debugger := 1
-
-     gui::dispatcher.add_pty(pty)
+         gui::dispatcher.add_pty(pty)
+         }
   end
   #
   #
@@ -1967,6 +1969,7 @@ $endif
               ptybuffer := ""
            }
         } #while
+     #eStatus := 0
      showanyerror(wiconlog, dlst)
      show_compile_message_to_collaboration(dlst)
      MsgBox.goto_line(*dlst,1)
