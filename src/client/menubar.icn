@@ -17,6 +17,7 @@ $include "../common/defaults.icn"
 link graphics
 link io
 link font_dlg
+link printdlg
 
 $ifdef _UNIX
    $define PATHSEP "/"
@@ -24,7 +25,7 @@ $else # implies Windows for now
    $define PATHSEP "\\"
 $endif
 
-$define lpr "enscript -b \" \" -1 -Plexnormal"
+#$define lpr "enscript -b \" \" -1 "#-Plexnormal"
 
 global tablabel, lst
 global chat_filter_flag, voipdlg, JavaType
@@ -124,21 +125,50 @@ class ProjectMenubar(new_Project,
    end
 
    method on_print_file(ev)
-   local f, L, line
-   if view.editor_tab()==="yes" then {
-      L := view.uide.CurrentEditBox().get_contents() | []
+      local f, L, line, d, lpr
+      L := ide.CurrentEditBox().get_contents() | []
+$ifdef _UNIX
+      d := PrintDialog()
+      d.show_modal()
+      if /copies_num then fail			# Cancel
+
+      lpr := d.printcmd.get_contents()
+      if match("enscript"|"lpr", lpr) then {
+	  lpr ||:= " -P" || \prn_name
+	  lpr ||:= " -#" || \copies_num
+	  }
+      else if match("lp", lpr) then {
+	  lpr ||:= " -d " || \prn_name
+	  lpr ||:= " -n " || \copies_num
+	  }
+$else
+     #a test case.
+     lpr := "enscript -b \" \" -1 "
+     view.write_to_chat_win("Sorry, no printing yet.")
+$endif
+
+$ifdef _UNIX
       if f := open(lpr, "pw") then {
 	 every line := !L do {
-	 line := trim(line, '\^m')
-	 write(f, line)
-	 }
-      close(f)
-      }
-   else {
-      MsgBox.set_contents(["Sorry, no printing yet."])
-      view.write_to_chat_win("Sorry, no printing yet.")
-      }
-   }
+	    line := trim(line, '\^m')
+	    write(f, line)
+	    }
+         close(f)
+         }
+$else
+      # windows, for now
+      if f := open("output.prn", "w") then {
+	 every line := !L do {
+	    line := trim(line, '\^m')
+	    write(f, line)
+	    }
+         close(f)
+	 system( lpr || " output.prn" )
+         }
+$endif
+      else {
+         MsgBox.set_contents(["Sorry, no printing yet."])
+         }
    end
 
    method on_save_file(ev)
@@ -605,7 +635,7 @@ $endif
 	  "               dozens of CS students from               ",
 	  "              University of Idaho and NMSU              ", 
 	  " ",
-	  "3D Graphics info:",
+	  "3D raphics info:",
 	  ver,
 	  ven,
 	  ren)
@@ -1075,10 +1105,10 @@ $endif
       open_file.connect(self, "on_open_file", ACTION_EVENT)
       open_file.set_img_left("16,c1,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>>>~~~~~~~~~~~~>~~~>~>~~~~~~~~~~~~~~>>~~>>>~~~~~~~~>>>~>`6`>>>>>>>~~~~~>6`6`6`6`6>~~~~~>`6`6`6`6`>~~~~~>6`6`>>>>>>>>>>>>`6`><<<<<<<<<>~>6`><<<<<<<<<>~~>`><<<<<<<<<>~~~>><<<<<<<<<>~~~~>>>>>>>>>>>~~~~~~~~~~~~~~~~~~~~~")
       menu_1.add(open_file)
-      open_web := TextMenuItem()
-      open_web.set_label("Open Web")
-      open_web.connect(self, "on_open_web", ACTION_EVENT)
-      menu_1.add(open_web)
+      #open_web := TextMenuItem()
+      #open_web.set_label("Open Web")
+      #open_web.connect(self, "on_open_web", ACTION_EVENT)
+      #menu_1.add(open_web)
       close_file := TextMenuItem()
       close_file.set_label("Close")
       close_file.connect(self, "on_close_file", ACTION_EVENT)
@@ -1104,11 +1134,11 @@ $endif
       text_menu_item_3.connect(self, "on_save_transcript", ACTION_EVENT)
       text_menu_item_3.set_img_left("15,c1,iiiiiiiiii66666i66666666iii666i66666666iii666i66iiii66iiii66i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<i66iiiiiii66i<<i66666666666i<<i66666666666i<<iiiiiiiiiiiii<<6<<<<<<<<<<<<<<6<<<<<<<<<<<<<<")
       menu_1.add(text_menu_item_3)
-      text_menu_item_4 := TextMenuItem()
-      text_menu_item_4.set_label("3D Screenshot")
-      text_menu_item_4.connect(self, "on_save_screenshot", ACTION_EVENT)
-      text_menu_item_4.set_img_left("16,c1,5555555555555555555555555555555555555530035555555500530660350055500000000000000550666000000666055066003333006605503303653330330550330353333033055033033333303305503300333300330553000000000000355555553003555555555555555555555555555555555555555555555555555555")
-      menu_1.add(text_menu_item_4)
+      #text_menu_item_4 := TextMenuItem()
+      #text_menu_item_4.set_label("3D Screenshot")
+      #text_menu_item_4.connect(self, "on_save_screenshot", ACTION_EVENT)
+      #text_menu_item_4.set_img_left("16,c1,5555555555555555555555555555555555555530035555555500530660350055500000000000000550666000000666055066003333006605503303653330330550330353333033055033033333303305503300333300330553000000000000355555553003555555555555555555555555555555555555555555555555555555")
+      #menu_1.add(text_menu_item_4)
       exit_menu_item := TextMenuItem()
       exit_menu_item.set_label("Exit")
       exit_menu_item.connect(self, "on_exit", ACTION_EVENT)
