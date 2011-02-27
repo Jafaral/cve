@@ -2,6 +2,7 @@
 # cve.icn - the CVE patcher/updater
 #
 link gpxop
+link io
 $include "../common/defaults.icn"
 
 global d, dl,damaker
@@ -132,11 +133,9 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin,
       newuser() 
       }
    
-$ifdef _UNIX
-   cmd := "./iconx bin"||PS||"nsh.cmd"
-$else
-   cmd := "wiconx bin"||PS||"nsh.cmd"
-$endif
+   (cmd := which_iconx()) | stop("can't find iconx!")
+   cmd ||:= " bin"|| PS ||"nsh.cmd"
+
    if not (/ (dl.user | dl.password)) then {
       cmd ||:=
       " -user " || \ (dl.user) ||
@@ -147,6 +146,29 @@ $ifndef _MACOSX
       cmd ||:= " &"
 $endif
       system(cmd)
+end
+
+procedure which_iconx()
+local x, SYSPATHSEP, pth
+
+$ifdef _UNIX
+   x := "iconx" 
+   SYSPATHSEP := ":"
+$else
+   x := "wiconx.exe"
+   SYSPATHSEP := ";"
+$endif
+   #first, try iconx on the system path if it does exist.
+   if pth := getenv("PATH") then{
+      if x := pathfind(x, pth, SYSPATHSEP) then return x
+      }
+   # second, trying cve/bin/iconx
+   if stat("bin"|| PS ||x) then return ( "bin"|| PS || x )
+   # third, try cve/iconx
+   if stat("." || PS ||x) then return ( "." || PS || x )
+
+   # all failed! return x, and just hope it works or maybe better issue an error!
+   return x
 end
 
 
