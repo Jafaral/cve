@@ -121,6 +121,12 @@ method connect_to_server()
    return
 end
 
+method teleport_home()
+   local cmd
+   cmd := "teleport " || \(info_card.home)
+   do_cmd(cmd)
+end
+
 method reconnect()
    local t2
    static t, t_sleep
@@ -296,20 +302,18 @@ end
 # Returns the command string to be sent over the network.
 #
 method build_action_command(L[])
-   local utterance
-   case pop(L) of{
+   local cmd, args
+   case cmd := pop(L) of{
       "rotate" | "move": {
-          return ( "\\move " || userid || " body " ||
-                   string(x) || " " || string(y) || " " || string(z) || " " ||
-                   string(angle)
-                 )
+	  args:= userid || " body " || x || " " || y || " " || z || " " || angle
           }
-	"say": {
-	   utterance := ""
-	   every utterance ||:= !L
-	   return "\\say " || utterance
+      default: {
+	   args := ""
+	   every args ||:= !L
 	   }
 	}
+
+   return "\\" || cmd || " " || args
 
 end
 
@@ -370,15 +374,45 @@ method tell_npc_command(avat_name, s)
    writen("\\npcmsg " || avat_name ||" " || s)
 end
 
+method do_cmd(s)
+   local cmd, cmdL, dx, dy, dz, dangle
+   (cmdL := cmd_to_list(s) ) | fail
+   cmd := pop(cmdL)
+   case cmd of{
+      "move" :{
+          dx := real(pop(cmdL)) | 0
+          dy := real(pop(cmdL)) | 0
+          dz := real(pop(cmdL)) | 0
+          move_relative(dx, dy, dz)
+          return
+          }
+      "teleport" :{
+          x := real(pop(cmdL))
+          y := real(pop(cmdL))
+          z := real(pop(cmdL))
+          move_relative(0, 0, 0)
+          return
+          }
+      "rotate" :{
+          dangle := real(pop(cmdL)) | 0
+          rotatey(dangle)
+          return
+          }
+       }
+end
+
 method npc_command(s)
-   local reply, quest, quest_title, chat_state, qL, quest_id, avat, msg, av_name, i
+   local reply, quest, quest_title, chat_state, qL, quest_id,
+   avat, msg, av_name, i, word, cmd, cmdL
    
    \s | fail
    s ? {
       if i := find(":") then{
          av_name := trim(tab(i),' ',0)
          move(1)
-         msg := tab(0) | ""
+         tab(many(' '))
+         cmd := tab((find(" ") | 0))
+         msg := trim(tab(0), ' \t', 0) | ""
          }
          } # s
    
@@ -389,13 +423,42 @@ method npc_command(s)
    avat := Tavatars[av_name]
    /avat := Tavatars[av_name] := NPCAvatar(av_name)
 
-   write("NEW MSG: ", msg)
+   #write("NEW MSG: ", cmd || msg)
 
-   msg ? {
-      tab(many(' \t'))
-      if ="Quest " then{ 
-
-	 if ="Title(" then{		# we have a quest title in this msg
+   msg ? case cmd of {
+      "RCcmd":{
+	 tab(many(' '))
+         (cmd := tab(0) )| fail
+	 tell(av_name, "Yes Sir! This is what I should do: " || cmd)
+	 send_command("\\"||cmd)
+	 }
+      "RC" : {
+         (cmd := tab(0) )| fail
+         tell(av_name, "Yes Sir! This is what I should do: " || cmd)
+         do_cmd(cmd) | (reply := "dunno how to do:" || cmd)
+	 #write("-----cmd:", image(cmd))
+	 }
+      "Help" :{
+	 tab(many(' \t'))
+	 word := map(tab(find(" ")|0),&ucase, &lcase)
+	 case  word of{
+	    "xyz" | "pos" : reply := x || ", " || y || ", " || z || "  " || angle 
+	    "home" : reply := info_card.home
+	    "homepage" : reply := homepage
+	    "dob"  : reply := info_card.dob
+	    "title": reply := info_card.title
+	    "info" :{
+	       tell(av_name,"home:" || \(info_card.home))
+	       tell(av_name,"homepage:" || \homepage)
+	       tell(av_name,"dob:" || \(info_card.dob))
+	       tell(av_name,"tile:" || \(info_card.title))
+	       tell(av_name,"visits:" || \(info_card.visits))
+	       reply := "coords:" || x || ", " || y || ", " || z || " " || angle
+	       }
+	    }
+	 }
+      "Quest" :{ 
+	 if =" Title(" then{		# we have a quest title in this msg
 	    quest_title := tab(upto(')'))
 	    move(2)				# skip ") " after the quest title
 	    }
@@ -463,7 +526,7 @@ method npc_command(s)
 	    }
 	 } # case   
          } # if "Quest"
-      } # msg
+      } # msg ?  case cmd of
       
    if \reply then{
       tell(av_name, reply)
@@ -495,8 +558,8 @@ method conversation(cmd, s2)
    
 
    if /name_talking_to_me then
-      fail # say(msg)
-   else{
+      write("whom should I talk to?!!!") & fail # say(msg)
+
       every reply := chat.update(name_talking_to_me, msg) do
          if \reply then{
             if cmd=="say" then{
@@ -506,7 +569,6 @@ method conversation(cmd, s2)
             else
                tell(name_talking_to_me, reply)
             }
-      }
 end
 
 method flush_commands()
@@ -517,7 +579,8 @@ method flush_commands()
    msg :=""
    every m := pop(command_queue) do
       msg := msg || m || "\n"
-
+   
+   #write("sending...:", msg)
    write(n, msg)
 end
 

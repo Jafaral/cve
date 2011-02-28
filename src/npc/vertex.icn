@@ -19,19 +19,30 @@ $define _doghomepage "http://www2.cs.uidaho.edu/~zsharif/npc/dog.html"
 
 global npc , username, isMoving
 
-procedure cmd(s)
+procedure cmd_to_list(s)
+   local commandL
+   s ? {
+      tab(many(' '))
+      ="\\"
+      commandL := []
+      while not(pos(0)) do{
+	 put(commandL, tab(find(" ")|0))
+	 tab(many(' '))
+	 }
+     }
+  if *commandL>0 then return commandL
+end
+
+procedure do_command(s)
    local cmd , commandL, x, y, z, angle, avat, name
     #s := image(s)
 
-    #write(_userid||" received ", s)
+    #write("received:", s)
 
     s ? {
-       ="\\" | fail
-       commandL := []
-       while not(pos(0)) do{
-          put(commandL, tab(upto(' ')|0))
-          tab(many(' '))
-          }
+       if ="\\" then
+	  commandL := cmd_to_list(tab(0))
+       else fail
     }
 
     cmd := pop(commandL)
@@ -44,6 +55,8 @@ procedure cmd(s)
              npc.z := real(pop(commandL))
              npc.angle := real(pop(commandL))
 	     handle_moves()
+	     #delay(1000)
+	     npc.teleport_home()
              }
           else{
              npc.add_avatar(name, real(pop(commandL)),
@@ -147,7 +160,7 @@ procedure main(argv)
    npc := externalNPC(username, password,
                          _firstname, _lastname,
                          _emailid, _affiliation, home,
-                         srvport, cmd, idlefunc)
+			 srvport, do_command, idlefunc)
    trap("SIGINT", SIGINT_handler)
    npc.login()
    npc.mainloop()
