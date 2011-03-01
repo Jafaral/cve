@@ -1079,9 +1079,15 @@ $endif
   # special character "^n" that represents end of line
   #
   method Change_Compile_Msg_contents(dlst, index)
-     local pos1 := 0, pos2 := 1, compile_Msg_contents := ""
+     local pos1 := 0, pos2 := 1, compile_Msg_contents := "", msgboxSize
      every i := 1 to *dlst do
         compile_Msg_contents ||:= dlst[i] || "^n"
+
+      msgboxSize := *dlst
+      MsgBox.set_cursor_y(msgboxSize)
+      MsgBox.goto_line(msgboxSize, 1)
+      MsgBox.handle_delete_line()
+
 
      session.Write("\\CETLCompile " || index ||" "||compile_Msg_contents)
      session.Write("\\SHLResize " || index ||" ")
@@ -1320,8 +1326,10 @@ $else
      else
         showanyerror("output.txt", lst, eStatus)
 $endif
-     if \eRun = 0 then
+     if \eRun = 1 then {
+        projMenu.on_msgs_100()
         show_compile_message_to_collaboration(lst)
+        }
      fileCompiled :="TRUE"
   end
   #
@@ -1774,11 +1782,11 @@ $endif
 $ifdef _UNIX
      fd := HFileDialog()
      fd.show_modal()
-     fd.set_attribs("label=Save file As:")
+     fd.set_attribs("label=Save file as:")
      filename := fd.get_result() | fail
      filedirectory := fd.get_directory()
 $else
-     filename := WinSaveDialog(&window, "Save file As:", "", 50) | fail
+     filename := WinSaveDialog(&window, "Save file as:", "", 50) | fail
 $endif
 
      if /filename | filename=="" | filename[-1]==("\\"|"/") then {
@@ -1849,12 +1857,12 @@ $endif
 $ifdef _UNIX
      fd := HFileDialog()
      fd.show_modal()
-     fd.set_attribs("label=Save file As:")
+     fd.set_attribs("label=Save project as:")
      filename := fd.get_result() | fail
      filedirectory := fd.get_directory()
      if numfiles>1 then fd.set_directory(uproj_filedirectory)
 $else
-     filename := WinSaveDialog(&window, "Save file As:", "", 50) | fail
+     filename := WinSaveDialog(&window, "Save project as:", "", 50) | fail
      if filename[-2:0] == ".*" then filename[-2:0] := ".icn"
      fname := file_name(filename)
      filedirectory := filename[1:*filename-(*fname)]
