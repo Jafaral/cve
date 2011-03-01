@@ -21,7 +21,7 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
 	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u \
 	../model/EchoActor.u ../model/GCActor.u ../model/Elevator.u \
-	../model/MarkovActor.u ../model/ScheduleActor.u
+	../model/MarkovActor.u ../model/ScheduleActor.u ../model/Portal.u
 
 
 .SUFFIXES: .icn .u
