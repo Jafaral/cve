@@ -64,7 +64,7 @@ actors
 	       " " || self.world.cam.lookx  ||
 	       " " || self.world.cam.lookz
 	 session.Write( msg )
-	 }
+      }
 
       self.world.curr_room := new_room
 
@@ -106,7 +106,12 @@ actors
 		     if dl := o.disallows(x,y,z) then return dl
 	          }
 	       else if self.opMode == ("c"|"C") then {
-		  changeroom(e.other(self))
+                  if find("Portal", type(e)) then {
+                     ttatt := e.other(self)
+                     world.nsh_dialog.teleport_toroom(ttatt.name)
+                  }
+                  else{
+   		     changeroom(e.other(self))}
 	          }
 	       fail
 	       }
@@ -186,6 +191,18 @@ stop("deRender?")
       local c, i ,w, w2, w3, jj
       # write("calling add_opening to ", name)
       /check := 0
+      if find("Portal", type(d)) then {
+         if name === d.rooms[1].name then {
+            d.x := d.x1
+            d.y := d.y1
+            d.z := d.z1
+         }
+         if name === d.rooms[2].name then {
+            d.x := d.x1
+            d.y := d.y1
+            d.z := d.z1
+         }
+      }            
       # list walls can be modified inside the loop, but doing so
       # gives "interesting" generator behavior, so if you do so,
       # it is wise to break or return out of the loop
