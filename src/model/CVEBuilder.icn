@@ -665,6 +665,28 @@ method parseopening(s,f)
    return d
 end
 
+method parseportal(s,f)
+   local t, d, r
+   t := parseplace(s,f)
+   d := Portal(opMode, world, dispatcher, t["x1"], t["y1"], t["z1"], t["x2"], 
+               t["y2"], t["z2"], t["collide_in"], t["w"], t["height"])
+   if not (d.plane := \t["plane"]) then
+      write(&errout, "bad model.dat, no plane in opening ",image(t["id"]))
+   if not (d.id := \t["id"]) then {
+      writes(&errout, "bad model.dat, parseopening null id connecting ")
+      every writes(&errout, image(!t["rooms"]), " ")
+      write(&errout)
+      }
+   every r := !t["rooms"] do {
+      if find(" ", r ) then r := map(r, " ", "-")
+	 
+      if \ ( sceneGraph.nodesTable[r] ) then
+        sceneGraph.nodesTable[r].add_opening(d)
+      else write(image(r), " is not in the nodes table.")
+      }
+   return d
+end
+
 initially(opMode,sceneGraph,world,dispatcher)
    self.opMode := opMode
    self.sceneGraph := sceneGraph
