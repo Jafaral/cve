@@ -575,15 +575,13 @@ write_to_chat_win(post_line)
 
    if usercmd === "saveroom" then
    {
-      trt := !WcveBuilder.sceneGraph.nodesTable[userargs] 
+      trt := WcveBuilder.sceneGraph.nodesTable[userargs] 
       if \trt then  
-         input_line := SaveRoomProc(userargs, trt, input_line)
+         SaveRoomProc(userargs, trt, input_line)
       else
-      {
          write_to_chat_win("save room failed")
-         reset_input_bufs()
-         return
-      }
+      reset_input_bufs()
+      return
    }
    if usercmd === "createroom" then
    {
@@ -3525,7 +3523,7 @@ procedure CreateRoomProc(userarglist)
       tmproom.make_default_front_wall(userarglist[8])
       tmproom.make_default_back_wall(userarglist[8])
       /tmproom.actors := []
-      WcveBuilder.sceneGraph.putRoomInWorld(tmproom)
+      #WcveBuilder.sceneGraph.putRoomInWorld(tmproom)
       WcveBuilder.sceneGraph.nodesTable[userarglist[1]] := tmproom
 end
 
@@ -3625,7 +3623,7 @@ procedure SaveRoomProc(userargs, trt, input_line)
          userargs := map(userargs, " ", "~")
          close(ftwo)
          input_line := "\\saveroom " || userargs
-         return input_line
+         world.moodle.chatline_to_server(input_line)
 end
 
 procedure SaveOpeningProc(userarglist)
@@ -3875,6 +3873,48 @@ procedure EditRoomProc(userarglist)
             temp.x +:= userarglist[3]
             temp.y +:= userarglist[4]
             temp.z +:= userarglist[5]
+#            newList := []
+#            while tExit := pop(temp.exits) do {
+#               if (find("Portal", type(tExit))) & (tExit.rooms[1].name === temp.name) then {
+#                  tExit.x1 +:= userarglist[3]
+#                  tExit.y1 +:= userarglist[4]
+#                  tExit.z1 +:= userarglist[5]
+#                  push(newList, tExit)
+#                  tExit.rooms[1] := temp
+#	       }
+#               else if (find("Portal", type(tExit))) & (tExit.rooms[2].name === temp.name) then {
+#                  tExit.x2 +:= userarglist[3]
+#                  tExit.y2 +:= userarglist[4]
+#                  tExit.z2 +:= userarglist[5]
+#                  push(newList, tExit)
+#                  tExit.rooms[2] := temp
+#	       }
+#               else if tExit.rooms[1].name === temp.name then {
+#                  port := Portal(tExit.opMode, tExit.world, tExit.dispatcher, tExit.x, tExit.y, tExit.z,
+#                                 tExit.x + userarglist[3], tExit.y + userarglist[4],
+#                                 tExit.z + userarglist[5], tExit.collide, tExit.width,
+#                                 tExit.height)
+#                  port.plane := tExit.plane
+#                  port.id := tExit.id
+#                  port.rooms := temp.rooms
+#                  WcveBuilder.sceneGraph.edgesTable["edge"||tExit.id] := port
+#                  push(newList, tExit)
+#                  tExit.rooms[1] := temp
+#	       }
+#               else {
+#                  port := Portal(tExit.opMode, tExit.world, tExit.dispatcher, tExit.x + userarglist[3], 
+#                                 tExit.y + userarglist[4], tExit.z + userarglist[5],
+#                                 tExit.x, tExit.y, tExit.z, tExit.collide, tExit.width,
+#                                 tExit.height)
+#                  port.plane := tExit.plane
+#                  port.id := tExit.id
+#                  port.rooms := temp.rooms
+#                  WcveBuilder.sceneGraph.edgesTable["edge"||tExit.id] := port
+#                  push(newList, tExit)
+#                  tExit.rooms[2] := temp
+#	       }
+#            }
+#            temp.exits := newList
             temp.UpdateRenderedNode()
          }
          "check": {
