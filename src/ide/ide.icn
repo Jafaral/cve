@@ -1895,7 +1895,11 @@ $endif
      local p, which
      chdir(filedirectory)
      tab_label := CurrentTabItem().label
-
+     if not find(".", tab_label) then {
+        saveas()
+        tab_label := selectedtab_lbl
+        args1
+        }
      if \find(".c",tab_label) then {
 $ifdef _UNIX
         args1 := "gdb"
@@ -1903,6 +1907,7 @@ $else
         args1 := "gdb.exe"
 $endif
         args2 := tab_label[1:(*tab_label-1)]
+
         if \find(".cpp",tab_label) then
            args2 := tab_label[1:(*tab_label-3)]
         system("g++ -o "||args2||" -g "||tab_label)
@@ -1925,22 +1930,24 @@ $endif
         args2 := tab_label[1:(*tab_label-4)]
         system("javac -g "||tab_label)
         }
-
-     if p := open("which "||args1,"p") then {
-        if not (which := read(p)) then
-	       stop("can't read from 'which ", image(args1),"'")
-        close(p)
+$ifdef _UNIX
+        args2 := args2
+$else
+        args2 ||:= ".exe"
+$endif
+     if pth := pathfind(args1, getenv("PATH"), ";") then {
+        if \args2 then {
+           if /filedirectory then
+              filedirectory := chdir()
+           pth ||:= " "||filedirectory||args2
+           (pty := open(pth, "prw")) | stop("open failed")
+           debugger := 1
+           gui::dispatcher.add_pty(pty)
+           }
         }
-     else stop("which ", image(args1), " failed")
-     
-     if \args2 then {
-        which ||:= " "||filedirectory||args2
-        (pty := open(which,"prw")) | stop("open failed")
-
-         debugger := 1
-
-         gui::dispatcher.add_pty(pty)
-         }
+     else {
+        view.write_to_chat_win(args1 ||" is not found.")
+        }
   end
   #
   #
