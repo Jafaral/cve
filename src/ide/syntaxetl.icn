@@ -94,9 +94,6 @@ class SyntaxETL : EditableTextList(
          every i:= 1 to *self.contents do
             if self.contents[i] == self.contents[cursor_y] then {
                selected_line := i
-               #session.Write("\\getChangedLines " ||selected_line|| " " ||projName||
-               #     " " ||fileName)
-               #self.set_tooltip("You selected line # "||selected_line)
                }
          
          if integer(e) = (&lpress ) then
@@ -154,11 +151,11 @@ class SyntaxETL : EditableTextList(
             return _Event(e, self, 0)
             } 
          else if \changed then {
-            if (*contents ~= old_contents_size) | 
-               \long_line| (old_mw ~= TextWidth(cwin, contents[long_line])) then {
+            if (*contents ~= old_contents_size) | \long_line |
+               (old_mw ~= TextWidth(cwin, contents[long_line])) then {
                #
-               # Contents changed.  Re-compute all internal fields, ensure on
-               # screen and re-display whole object.
+               # Contents changed.  Re-compute all internal fields, ensure
+               # on screen and re-display whole object.
                #
                self.set_internal_fields()
                self.constrain_line()
@@ -293,7 +290,7 @@ class SyntaxETL : EditableTextList(
       # Check if an error line has been set.
       if \errorLineNumber then {
          # Check if this string belong to the error line
-	 if ( i = errorLineNumber ) then {
+	 if i = errorLineNumber then {
             # Set error line color (red)
             Fg( self.cbwin, "Red" )
          }
@@ -301,7 +298,7 @@ class SyntaxETL : EditableTextList(
 
       left_string_unicon ( self.cbwin, xp, yp, detab(s, self.tab_width + 1), i )
 
-      if (v.index = \self.cursor_y) & (v.first <= \self.cursor_x <= v.last) then {
+      if (v.index= \self.cursor_y) & (v.first<= \self.cursor_x <= v.last) then {
          if \self.has_focus then {
             cw := Clone(self.cbwin, "bg=red", "fg=white")
             off := TextWidthEx(self.cbwin, s, 1, si, self.tab_width)
@@ -323,7 +320,8 @@ class SyntaxETL : EditableTextList(
       }
 
       if \self.mark_y then {
-         if (self.mark_y < v.index < self.cursor_y) | (self.mark_y > v.index > self.cursor_y) then {
+         if (self.mark_y < v.index < self.cursor_y) |
+	     (self.mark_y > v.index > self.cursor_y) then {
             # Whole line selected
             r := [v.first, v.last]
          } else if v.index = self.mark_y = self.cursor_y then {
@@ -336,21 +334,26 @@ class SyntaxETL : EditableTextList(
             }
          } else if v.index = self.mark_y then {
             if self.mark_y < self.cursor_y then {
-               r := range(v.first, v.last, self.mark_x, *self.contents[v.index] + 1)
+               r := range(v.first, v.last, self.mark_x,
+			  *self.contents[v.index] + 1)
             } else {
                r := range(v.first, v.last, 1, self.mark_x)
             }
          } else if v.index = self.cursor_y then {
             if self.mark_y > self.cursor_y then {
-               r := range(v.first, v.last, self.cursor_x + 1, *self.contents[v.index] + 1)
+               r := range(v.first, v.last, self.cursor_x + 1,
+			  *self.contents[v.index] + 1)
             } else {
                r := range(v.first, v.last, 1, self.cursor_x)
             }
          }
          if \r then {
-            off1 := TextWidthEx(self.cbwin, s, 1, r[1] - v.first + 1, self.tab_width)
-            off2 := TextWidthEx(self.cbwin, s, 1, r[2] - v.first + 1, self.tab_width)
-            FillRectangle(rev, xp + off1, 1 + yp - self.line_height / 2,  off2 - off1, self.line_height)
+            off1 := TextWidthEx(self.cbwin, s, 1, r[1] - v.first + 1,
+				self.tab_width)
+            off2 := TextWidthEx(self.cbwin, s, 1, r[2] - v.first + 1,
+				self.tab_width)
+            FillRectangle(rev, xp + off1, 1 + yp - self.line_height / 2,
+			  off2 - off1, self.line_height)
          }
       }
 
@@ -377,12 +380,13 @@ class SyntaxETL : EditableTextList(
 	    }
 	 }		
 		
-      # Reinitilize error counter in the yyerror function.  This is done in order to avoid
-      # the istop function being called from within the yyerror function when the merr error
-      # counter gets to 10.  This is only helpful within this syntax coloring procedure.
+      # Reinitialize error counter in the yyerror function.  This is done in
+      # order to avoid the istop function being called from within the yyerror
+      # function when the merr error counter gets to 10.  This is only helpful
+      # within this syntax coloring procedure.
       UniconPackage::yyerror( "reinitilize merr errors" )
 
-      # Reinitilize lexical analyzer
+      # Reinitialize lexical analyzer
       yyin := s
       UniconPackage::yylex_reinit()
 
@@ -390,7 +394,8 @@ class SyntaxETL : EditableTextList(
       off             := 0
       new_s_Position  := 1
       last_s_Position := 1
-      labstracts.token_highlighter(ide.CurrentTabItem().label,win,s,last_s_Position,x,y,off)
+      labstracts.token_highlighter(ide.CurrentTabItem().label,win,s,
+				   last_s_Position,x,y,off)
    end
 
    method SetErrorLineNumber ( lineNumber )
@@ -415,7 +420,6 @@ class SyntaxETL : EditableTextList(
          s := []
          x := 1
          s |||:= GetCode()
-         #write ("Reparsed code time elapsed 1 'Get Code':'" || &time - timeElapsed || "' milliseconds")
 
          # Extract the line number offset		
          lineNumberOffset := s[1]
@@ -428,8 +432,6 @@ class SyntaxETL : EditableTextList(
          yyin := ""
          every yyin ||:= preprocessor(s, uni_predefs) do yyin ||:= "\n"
 
-         #write ("Reparsed code time elapsed 2 'Preproce':'" || &time - timeElapsed || "' milliseconds")
-
          # Reinitilize lexical analyzer
          yylex_reinit()
 
@@ -440,8 +442,6 @@ class SyntaxETL : EditableTextList(
          # Reparse the code
          rv := UniconPackage::yyparse()
 
-         #write ("Reparsed code time elapsed 3 'YYParse ':'" || &time - timeElapsed || "' milliseconds")
-
          # Display errors	
          if errors + yynerrs > 0 then {
             #write ("(" || *parsingErrors ||") Errors found")
@@ -449,16 +449,15 @@ class SyntaxETL : EditableTextList(
                # Add error object line number the line number offset
                errorObject.lineNumber +:= lineNumberOffset
                SetErrorLineNumber( errorObject.lineNumber )
-               #write(errorObject.lineNumber || " -> " || errorObject.errorMessage)
                }
 	    }
          doReparse := 0
-         #write ("Reparsed code time elapsed 4 'WriteErr':'" || &time - timeElapsed || "' milliseconds")
 	}
    end
 
    method GetCode()
-      local codeSubStringList, originalPositionY, currentPositionY, startPositionY, endPositionY, token
+      local codeSubStringList, originalPositionY, currentPositionY,
+	  startPositionY, endPositionY, token
 
       # Initialize positions	
       startPositionY := 0
@@ -467,7 +466,7 @@ class SyntaxETL : EditableTextList(
       # Search up for the enclosing procedure, method or class
       originalPositionY := currentPositionY := cursor_y
       while currentPositionY > 0 do {
-         # Reinitilize lexical analyzer
+         # Reinitialize lexical analyzer
          yyin := contents[currentPositionY]
          yylex_reinit()
 
@@ -529,7 +528,8 @@ class SyntaxETL : EditableTextList(
 
         # Send only the enclosing sub string list
         if startPositionY = 0 then startPositionY := 1
-        codeSubStringList := [ startPositionY ] ||| contents[ startPositionY : endPositionY + 1 ]
+        codeSubStringList := [ startPositionY ] |||
+	    contents[ startPositionY : endPositionY + 1 ]
         # Return the sub string list
         return codeSubStringList
    end
