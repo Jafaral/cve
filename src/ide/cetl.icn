@@ -674,27 +674,26 @@ local large_str, i
 end
 
 method get_list_from_clipboard()
-   local large_str, l, str,start,blank1,tab1,p
-   blank1 := ' '
-   tab1 := '\t'
-   start := 1
-   end1 := 1
-   str := ""
-   p := 1
-   large_str := ""
-   large_str := WAttrib("selection") #get_systemclipboard().get_content()
-   if /large_str then fail
+   static nonblank, nonwhite
+   local large_str := "", l, str := "", start := 1, p := 1, end1 := 1
+
+   initial {
+       nonblank := &ascii -- ' '
+       nonwhite := nonblank -- '\t'
+   }
+   
+   if not (large_str := WAttrib("selection")) then fail
    l := []
 
-   while end1 := upto("\n",large_str,start,0) do {
+   while end1 := find("\n",large_str,start,0) do {
       str := large_str[start:end1]
-      if p := upto(&ascii--blank1,str) then
+      if p := upto(nonblank, str) then
          str := str[p:0]
       put(l, str)
       start := end1 + 1
       }
    str := large_str[start:0]
-   if p := upto(&ascii--blank1--tab1,str) then
+   if p := upto(nonwhite, str) then
       str := str[p:0]
    put(l,str)
    return l
