@@ -483,8 +483,8 @@ class Server(listen_UDP_sock,
 
          if find(backup_time, currDayTime) then {
             if (integer(currDayTime[0:-2]) < 5) then {
-               every userID :=("."~==(".."~==("CVS"~==("cvs"~==(
-                  !open(USER_GLOBALPATH)))))) do {
+               every userID :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==(
+                  "cvs"~==(!open(USER_GLOBALPATH)))))))) do {
                   mylst := []
                   if f := open(USER_GLOBALPATH||PS||userID||PS||
                      "avaTable.log", "r") then {
@@ -1315,9 +1315,8 @@ class Server(listen_UDP_sock,
                   update_partner_stats("Friend", "G", "Join")
 
                every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | "CVS" |"cvs"| "system"|
-                     "availability.log"|".directory") then next
-
+                  if u == ("." | ".." | ".SVN" | ".svn" | "CVS" | "cvs" | 
+                     "system" | "availability.log"|".directory") then next
                   if \(usr := Tusername_user[u]) then {
                      if (usr.get_activity_status()) ~== "Offline" then
                         sendtoOne(u, all_users(u), "allusers", u)
@@ -1579,8 +1578,8 @@ class Server(listen_UDP_sock,
                   }
                else if objType === "project" then {
                   #adds expert record
-                  fileName :=("."~==(".."~==("CVS"~==("cvs"~==(
-                     !open(PROJECT_GLOBALPATH||PS||objName||PS||"files"))))))
+                  fileName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+                     !open(PROJECT_GLOBALPATH||PS||objName||PS||"files"))))))))
                   if \fileName &
                      \find(".icn" | ".cpp" | ".c" | ".java", fileName) then
                      add_expert_record(new_member, fileName)
@@ -1755,8 +1754,8 @@ class Server(listen_UDP_sock,
                   allinterestslst := ""
                   usrWall := ""
                   #get user's SIGs and their members
-                  every sigName :=("."~==(".."~==("CVS"~==("cvs"~==(
-                     !open(GROUP_GLOBALPATH)))))) do {
+                  every sigName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+                     !open(GROUP_GLOBALPATH)))))))) do {
                      if \isMember(sigName, profile_id, "sig") |
                         \isOwner(profile_id, sigName, "sig") then {
                         if map(sigName) ==("cpp" | "java" |
@@ -1797,8 +1796,8 @@ class Server(listen_UDP_sock,
                         }
                      }
                   #get user's projects and their members
-                  every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
-                     !open(PROJECT_GLOBALPATH)))))) do {
+                  every projName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+                     !open(PROJECT_GLOBALPATH)))))))) do {
                      if projName ~== "appropriate_partner.log" then {
                      if projName ~== "rooms_info.log" &
                         projName ~== "lastroom.log" then {
@@ -1860,8 +1859,8 @@ class Server(listen_UDP_sock,
                userID :=  params[3]  # the user requested the info
                allprojectslst := ""
                #get user's projects and their members
-               every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
-                  !open(PROJECT_GLOBALPATH)))))) do {
+               every projName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+                  !open(PROJECT_GLOBALPATH)))))))) do {
                      if \isMember(projName, memberID, "project") |
                         \isOwner(memberID, projName, "project") then {
                         allprojectslst ||:=  projName || "~~"
@@ -1874,8 +1873,8 @@ class Server(listen_UDP_sock,
                userID :=  params[2]  # the user requested the info
                allprojectslst := ""
                #get user's projects and their members
-               every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
-                  !open(PROJECT_GLOBALPATH)))))) do {
+               every projName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+                  !open(PROJECT_GLOBALPATH)))))))) do {
                      if \isMember(projName, userID, "project") |
                         \isOwner(userID, projName, "project") then {
                         allprojectslst ||:=  projName || "~~"
@@ -2008,16 +2007,22 @@ class Server(listen_UDP_sock,
         ## Start projects commands
         ##
             "makeProject"        : { #create special interest group
-               params := Cmds.SplitArgs(buffer)
-               command := params[1]
-               projName := params[2]
-               projOwner := params[3]
-               ownerColor := params[4]
-               deadline := params[5]
-               permission := params[6]
-	       projDesc := params[7]
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  projName := tab(find(" ")) 
+                  move(1)
+                  projOwner := tab(find(" "))
+                  move(1)
+                  ownerColor := tab(find(" "))
+                  move(1)
+                  deadline := tab(find(" "))
+                  move(1)
+                  permission := tab(find(" "))
+                  move(1)
+	          projDesc := tab(0)
+                  }
                projPath := PROJECT_GLOBALPATH||PS||projName
-
                mkdir(projPath)
                mkdir(projPath||PS||"Wall")
                mkdir(projPath||PS||"files")
@@ -2511,8 +2516,8 @@ class Server(listen_UDP_sock,
                   }
 
                allfilesstr := ""
-               every u :=("."~==(".."~==("CVS"~==("cvs"~==(!open(
-                  PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do {
+               every u :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(!open(
+                  PROJECT_GLOBALPATH||PS||projName||PS||"files")))))))) do {
                  if find(fileName[1:find(".", fileName)]||"_", u) then {
                     allfilesstr ||:=  u || " "
                     }
@@ -3185,9 +3190,9 @@ class Server(listen_UDP_sock,
                   close(log1)
                   }
 
-               every clines_file :=("."~==(".."~==("CVS"~==("cvs"~==(
+               every clines_file :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
                   !open(PROJECT_GLOBALPATH||PS||projName||PS||
-                  "files_activity")))))) do {
+                  "files_activity")))))))) do {
                   if find( fileName||"_changedlines_with_uncommitted(",
                      clines_file) then {
                      if log1 := open(PROJECT_GLOBALPATH||PS||projName||PS||
@@ -3246,8 +3251,8 @@ class Server(listen_UDP_sock,
                update_3D_interactions(username, "ChangeLocation")
 
                every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | "CVS" |"cvs"| "system"|
-                     "availability.log"|".directory") then next
+                  if u == ("." | ".." | ".SVN" | ".svn" | "CVS" | "cvs" | 
+                     "system" | "availability.log" | ".directory") then next
 
                   if \(usr := Tusername_user[u]) then {
                      if (usr.get_activity_status()) ~== "Offline" then
@@ -3267,8 +3272,8 @@ class Server(listen_UDP_sock,
                update_3D_interactions(username, interactionType)
 
                every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | "CVS" |"cvs"| "system"|
-                     "availability.log"|".directory") then next
+                  if u == ("." | ".." | ".SVN" | ".svn" | "CVS" |"cvs"| 
+                     "system" | "availability.log" | ".directory") then next
 
                   if \(usr := Tusername_user[u]) then {
                      if (usr.get_activity_status()) ~== "Offline" then
@@ -4002,8 +4007,8 @@ class Server(listen_UDP_sock,
          allfriends_str ||:=  u||":"||friend_loc_tbl[u]||","
 
       every u :=!open(USER_GLOBALPATH) do {
-         if u == ("." | ".." | "CVS" |"cvs"| "system"|
-                  "availability.log"|".directory") then next
+         if u == ("." | ".." | ".SVN" | ".svn" || "CVS" | "cvs" | 
+            "system" | "availability.log" | ".directory") then next
          p := stat(USER_GLOBALPATH||PS||u)
          if (p.mode)[1] == "d" then {
             if u ~== userID &
@@ -4231,19 +4236,19 @@ class Server(listen_UDP_sock,
    method get_all_projects()
       local fname, lst := [], r, f := "", allprojectslst, projName, d
       allprojectslst := ""
-      every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(PROJECT_GLOBALPATH)))))) do {
+      every projName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH)))))))) do {
 
          allprojectslst ||:=  projName || "("
-         every fname :=("."~==(".."~==("CVS"~==("cvs"~==(
-            !open(PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do {
+         every fname :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+            !open(PROJECT_GLOBALPATH||PS||projName||PS||"files")))))))) do {
             r := stat(PROJECT_GLOBALPATH||PS||projName||PS||"files"||
                PS||fname)
             if r.mode[1] === "d" then {
                f ||:= fname||"[dir]["
-               every d :=("."~==(".."~==("CVS"~==("cvs"~==(
+               every d :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
                   !open(PROJECT_GLOBALPATH||PS||projName||PS||
-                  "files"||PS||fname)))))) do {
+                  "files"||PS||fname)))))))) do {
                   if d ~== ("appropriate_partner.log") &
                      d ~== ("appropriate_partner.log~") &
                      d ~== ("rooms_info.log") &
@@ -4264,8 +4269,8 @@ class Server(listen_UDP_sock,
 
    method get_my_projects(userID)
       local myprojectslst:= "", projName, r
-      every projName :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(PROJECT_GLOBALPATH)))))) do {
+      every projName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH)))))))) do {
          r := stat(PROJECT_GLOBALPATH||PS||projName)
          if r.mode[1] === "d" then {
             if \isMember(projName, userID, "project") then {
@@ -4317,8 +4322,8 @@ class Server(listen_UDP_sock,
       local allfeedslst, log1, feed_lbl, reply_lbl, line, line2,
          user1, ppriority, flbl, fpriority, orig_feed_lbl
       allfeedslst := ""
-      every feed_lbl :=("."~==(".."~==("CVS"~==("cvs"~==(
-                    !open(NEWSFEED_GLOBALPATH)))))) do {
+      every feed_lbl :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+                    !open(NEWSFEED_GLOBALPATH)))))))) do {
          feed_lbl ? {
             user1 := tab(find(" "))
             move(1)
@@ -4371,8 +4376,8 @@ class Server(listen_UDP_sock,
    method get_all_groups_and_members()
       local allgroupslst, grp, log1, usr, u
       allgroupslst := ""
-      every grp :=("."~==(".."~==("CVS"~==("cvs"~==(
-					      !open(GROUP_GLOBALPATH)))))) do {
+      every grp :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+	 !open(GROUP_GLOBALPATH)))))))) do {
          allgroupslst ||:=  grp || "("
          if log1 := open(GROUP_GLOBALPATH||PS||grp||PS||
                          "members.log","r") then {
@@ -4528,8 +4533,8 @@ class Server(listen_UDP_sock,
       if objType === "sig" then
          datPath := GROUP_GLOBALPATH
       else datPath := PROJECT_GLOBALPATH
-      every postName :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(datPath||PS||objName||PS||"Wall")))))) do {
+      every postName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(datPath||PS||objName||PS||"Wall")))))))) do {
          if log1 := open(datPath||PS||objName||PS||
             "Wall"||PS||postName, "r") then {
             mdate := (stat(log1)).mtime # modified date
@@ -4542,8 +4547,8 @@ class Server(listen_UDP_sock,
       mdate_Set := set(mdate_Lst)
 
       if objType === "sig" then {
-         every postName :=("."~==(".."~==("CVS"~==("cvs"~==(
-            !open(datPath||PS||objName||PS||"Wall")))))) do {
+         every postName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+            !open(datPath||PS||objName||PS||"Wall")))))))) do {
 
             if log1 := open(datPath||PS||objName||PS||
                "Wall"||PS||postName, "r") then {
@@ -4567,8 +4572,8 @@ class Server(listen_UDP_sock,
             }
          }
       else if objType === "project" then {
-         every postName :=("."~==(".."~==("CVS"~==("cvs"~==(
-            !open(datPath||PS||objName||PS||"Wall")))))) do {
+         every postName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+            !open(datPath||PS||objName||PS||"Wall")))))))) do {
             mdate := (stat(postName)).mtime
             if member(mdate_Set, mdate) then {
                wall_str ||:= postName ||"<<<"
@@ -4687,8 +4692,8 @@ class Server(listen_UDP_sock,
    method partnersList(userID)
       local log1, f, partnerslst := set(), u, objName
 
-      every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(GROUP_GLOBALPATH)))))) do {
+      every objName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(GROUP_GLOBALPATH)))))))) do {
          if \isMember(objName, userID, "sig") |
             \isOwner(userID, objName, "sig") then {
 	    if f := open(GROUP_GLOBALPATH||PS||objName||PS||"members.log", "r")
@@ -4704,8 +4709,8 @@ class Server(listen_UDP_sock,
             }
          }
 
-      every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(PROJECT_GLOBALPATH)))))) do {
+      every objName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH)))))))) do {
          if \isMember(objName, userID, "project") |
             \isOwner(userID, objName, "project") then {
             if f := open(PROJECT_GLOBALPATH||PS||objName||PS||"members.log","r")
@@ -4770,8 +4775,8 @@ class Server(listen_UDP_sock,
    method isPartner (first_user, second_user, objType)
       local objDir, objName, ispartner := &null
       if objType == "sig" then {
-         every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
-            !open(GROUP_GLOBALPATH)))))) do {
+         every objName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+            !open(GROUP_GLOBALPATH)))))))) do {
             if \isMember(objName, first_user, objType) &
                \isMember(objName, second_user, objType) then {
                ispartner := 1
@@ -4779,8 +4784,8 @@ class Server(listen_UDP_sock,
             }
          }
       else if objType == "project" then {
-         every objName :=("."~==(".."~==("CVS"~==("cvs"~==(
-            !open(PROJECT_GLOBALPATH)))))) do {
+         every objName :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+            !open(PROJECT_GLOBALPATH)))))))) do {
             if \isMember(objName, first_user, objType) &
                \isMember(objName, second_user, objType) then {
                ispartner := 1
@@ -4939,8 +4944,8 @@ class Server(listen_UDP_sock,
       local log1, l, tbl_time := table(0), tbl_color := table(0),
          c := "", uId, tSpent, total_spent, uColor, projName
 
-      every projName := ("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(PROJECT_GLOBALPATH)))))) do {
+      every projName := ("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH)))))))) do {
          total_spent := 0
          if projName ~== "appropriate_partner.log" &
             projName ~== ("appropriate_partner.log~") then {
@@ -5117,14 +5122,14 @@ class Server(listen_UDP_sock,
    method getprojectFiles(projName)
       local fname, lst := [], r, f :="", d
       .
-      every fname :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(PROJECT_GLOBALPATH||PS||projName||PS||"files")))))) do{
+      every fname :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH||PS||projName||PS||"files")))))))) do{
          r := stat(PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||fname)
          if r.mode[1] === "d" then {
             f ||:= fname||"[dir]["
-            every d :=("."~==(".."~==("CVS"~==("cvs"~==(
+            every d :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
               !open(PROJECT_GLOBALPATH||PS||projName||PS||
-              "files"||PS||fname)))))) do{
+              "files"||PS||fname)))))))) do{
               f ||:= d || ":"
               }
             trim(f, ":", -1)
@@ -6749,8 +6754,8 @@ end
 
       user_time_tbl := table(0)
       user_active_percent_tbl := table(0)
-      every fn :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(SESSION_GLOBALPATH)))))) do {
+      every fn :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(SESSION_GLOBALPATH)))))))) do {
          #if find("_activities.log", fn) then
             {
             if fd := open(SESSION_GLOBALPATH||PS||
@@ -6924,8 +6929,8 @@ end
          }
 
       user_time_tbl := table(0)
-      every fn :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(PROJECT_GLOBALPATH||PS||projName)))))) do {
+      every fn :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH||PS||projName)))))))) do {
          if find("_time_spent.log", fn) then {
             if fd := open(PROJECT_GLOBALPATH||PS||projName||
                PS||fn, "r") then {
@@ -7149,8 +7154,8 @@ end
          u, max_time_spent, min_time_spent, active_percent,
          total_time_members_spent, ma_member := userID
       user_time_tbl := table(0)
-      every fn :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(PROJECT_GLOBALPATH||PS||projName)))))) do {
+      every fn :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH||PS||projName)))))))) do {
          if find("_time_spent.log", fn) then {
             if fd := open(PROJECT_GLOBALPATH||PS||projName||
                PS||fn, "r") then {
@@ -7257,8 +7262,8 @@ $endif
       #
       # Check what files a user chaned
       #
-      every fn :=("."~==(".."~==("CVS"~==("cvs"~==(
-         !open(PROJECT_GLOBALPATH||PS||projName)))))) do {
+      every fn :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+         !open(PROJECT_GLOBALPATH||PS||projName)))))))) do {
          if find("_time_spent.log", fn) then {
 
             file_time_tbl[fn] := 0
