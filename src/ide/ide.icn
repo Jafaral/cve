@@ -1892,7 +1892,8 @@ $endif
   #
   #
   method debuggIt()
-     local p, which
+     local p, which, pth
+
      chdir(filedirectory)
      tab_label := CurrentTabItem().label
      if not find(".", tab_label) then {
@@ -1963,13 +1964,15 @@ $endif
      dcounter := 1
      /ptybuffer := ""
      while ptybuffer ||:= sysread(pty,1) do {
+
         if ptybuffer[-1] == "\n" then {
            put(dlst, ptybuffer[1:(*ptybuffer-1)])
            ptybuffer := ""
            }
         if ptybuffer[-6:0] == "(gdb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if \find("quit", cmd) then {
+           if \find("quit", shellcmd) |
+              (\shellcmd == "q") then {
               debugger := 0
               break
               }
@@ -1977,7 +1980,8 @@ $endif
            }
         if ptybuffer[-6:0] == "(jdb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if \find("quit", cmd) then {
+           if \find("quit", shellcmd) |
+              (\shellcmd == "q") then {
               debugger := 0
               break
               }
@@ -1985,11 +1989,12 @@ $endif
            }
         if ptybuffer[-6:0] == "(udb) " then {
            MsgBox.showanyresult(wiconlog, dlst)
-           if \find("quit", cmd) then {
+           if \find("quit", shellcmd) |
+              (\shellcmd == "q") then {
               debugger := 0
               break
               }
-              ptybuffer := ""
+           ptybuffer := ""
            }
         } #while
      #eStatus := 0
