@@ -15,7 +15,8 @@ $include "ytab_h.icn"
 global rnln, # run line
        brkln, # break line
        runs,
-       highlightline
+       highlightline,
+       shellcmd
 
 #
 # A scrollable editable text area.
@@ -449,7 +450,7 @@ class ShellETL : EditableTextList (
    # Also,to add some line higlighting to the debuggee
    #
    method handle_return(e)
-      local pos,result,counter,found,cmdstr,cmdln
+      local pos, result, counter, found, cmdstr, cmdln
 
       # insert the return into the buffer.
       # might need to NOT do this if we do not own the lock, unless
@@ -475,6 +476,7 @@ class ShellETL : EditableTextList (
          cmdln ? {
             if cmdstr := tab(upto(' ')) then move(1)
             else cmdstr := cmdln
+            shellcmd := cmdstr
             case map(\cmdstr) of {
                "b" | "break" : {
                   highlightline := integer(tab(many(&digits)))
@@ -486,6 +488,9 @@ class ShellETL : EditableTextList (
                   if \rnln < highlightline then {
                      rnln := highlightline
                      }
+                  }
+               "q" | "quit" : {
+                  debugger := 0
                   }
                default : {highlightline := integer(tab(many(&digits)))}
                }
@@ -753,25 +758,43 @@ class ShellETL : EditableTextList (
       #Draw line number
       left_string(self.cbwin, xp, yp, detab(s, self.tab_width + 1))
 
-      if i = (1 | *view_list) then {
-         Fg(self.cbwin, "pale red")  #rectangle color
-         yp2 :=  yp + ((asc - desc)/2) - asc
-         FillRectangle(self.cbwin, xp - 35, yp2, 35, fh) #rectangle
-         Fg(self.cbwin, "black")   #line_num color
-         if (i > 1 ) & (find("gdb",!contents)) then
-            left_string(self.cbwin, xp - 35, yp,"(gdb)")
-         else if (i > 1 ) & (find("udb"|"Uncompressed Icode",!contents)) then
-            left_string(self.cbwin, xp - 35, yp,"(udb)")
-         else if (i > 1 ) & (find("jdb",!contents)) then
-            left_string(self.cbwin, xp - 35, yp,"(jdb)")
-         else
-            left_string(self.cbwin, xp - 35, yp,"(ICI)")  # prompt
+      if \debugger = 1 then {
+         if i = (1 |  *view_list) then {
+            Fg(self.cbwin, "pale red")  #rectangle color
+            yp2 :=  yp + ((asc - desc)/2) - asc
+            FillRectangle(self.cbwin, xp - 35, yp2, 35, fh) #rectangle
+            Fg(self.cbwin, "black")   #line_num color
+            if (i > 1 ) & (find("gdb",!contents)) then
+               left_string(self.cbwin, xp - 35, yp,"(gdb)")
+            else if (i > 1 ) & (find("udb"|"Uncompressed Icode",!contents)) then
+               left_string(self.cbwin, xp - 35, yp,"(udb)")
+            else if (i > 1 ) & (find("jdb",!contents)) then
+               left_string(self.cbwin, xp - 35, yp,"(jdb)")
+            else
+               left_string(self.cbwin, xp - 35, yp,"(ICI)")  # prompt
+            }
+         else {
+            Fg(self.cbwin, "black")   #line_num color
+            left_string(self.cbwin, xp - 35, yp,"     ")
+            }
          }
       else {
-         Fg(self.cbwin, "black")   #line_num color
-         left_string(self.cbwin, xp - 35, yp,"     ")
+      #if \debugger = 0 &
+      #   \shellcmd == "y" then {
+         if i = (1 |  *view_list) then {
+            #if shellcmd == "y" then
+            Fg(self.cbwin, "pale red")  #rectangle color
+            yp2 :=  yp + ((asc - desc)/2) - asc
+            FillRectangle(self.cbwin, xp - 35, yp2, 35, fh) #rectangle
+            Fg(self.cbwin, "black")   #line_num color
+            left_string(self.cbwin, xp - 35, yp,"(ICI)")
+            }
+         else {
+            Fg(self.cbwin, "black")   #line_num color
+            left_string(self.cbwin, xp - 35, yp,"     ")
+            }
          }
-
+ 
       Fg(self.cbwin, "black")
 
       if (v.index = \self.cursor_y) & (v.first <= \self.cursor_x <= v.last) then {
