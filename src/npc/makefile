@@ -9,6 +9,7 @@ exes: vertex questbuilder
 
 vertex: vertex.icn npc.u quest.u
 	$(UC) -G vertex npc.u quest.u
+	cp vertex ../../bin
 
 questbuilder:  quest.u qWizarddlg.u qWizardContentdlg.u questbuilder.icn
 	 $(UC) -G questbuilder quest.u qWizardContentdlg.u qWizarddlg.u
