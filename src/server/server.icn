@@ -1426,7 +1426,7 @@ class Server(listen_UDP_sock,
                   sendtoOne(userID, "You cannot delete this group.",
                      "tell", userID)
                }
-            "objDescrption"    : {
+            "objDescription"    : {
                params := Cmds.SplitArgs(buffer)
                objName := params[2]
                objType := params[3]
@@ -1446,7 +1446,53 @@ class Server(listen_UDP_sock,
                   }
                msg ||:= "======================================\n"
 
-               sendtoOne(userID, msg, "objDescrption", userID)
+               sendtoOne(userID, msg, "objDescription", userID)
+               }
+            "getDescription"    : {
+               params := Cmds.SplitArgs(buffer)
+               objName := params[2]
+               objType := params[3]
+               userID := params[4]
+
+               if objType == "sig" then
+                  objPath := GROUP_GLOBALPATH||PS||objName
+               else objPath := PROJECT_GLOBALPATH||PS||objName
+               
+               msg := ""
+               if log1 := open(objPath||PS||"desc.log", "r") then {
+                  while l := read(log1) do
+                     msg ||:= l ||"NEWLINE"
+                  close(log1)
+                  }
+               sendtoOne(userID, msg, "getDescription", userID)
+               }
+            "setDescription"    : {
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1) 
+                  objName := tab(find(" "))
+                  move(1)
+                  objType := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  msg := tab(0)
+                  }
+
+               if objType == "sig" then
+                  objPath := GROUP_GLOBALPATH||PS||objName
+               else objPath := PROJECT_GLOBALPATH||PS||objName
+
+               if log1 := open(objPath||PS||"desc.log", "w") then {
+                  msg ? {
+                     while not(pos(0)) do {
+                        l := tab(find("NEWLINE"))
+                        move(7)
+                        write(log1, l)
+                        }
+                     }
+                  close(log1)
+                  }
                }
             "groupWall"        : {
                params := Cmds.SplitArgs(buffer)
