@@ -131,7 +131,7 @@ class Projects : Dialog(
          newfile, new_project_name, file_name, userID, ustat, active_usr, 
          delete_project_file, project_activity_summary, ucolor, uc, avat, 
          user_activity_summary, p, proj_Set := set(), selected_node_depth,
-         proj_wall_menu
+         proj_wall_menu, view_desc_proj_menu, edit_desc_proj_menu
 
       selectedProjFileID  := 1
       tree_pop := PopupMenu()
@@ -251,9 +251,16 @@ class Projects : Dialog(
       sep_3.set_is_shaded()
       p_menu.add(sep_3)
 
-      desc_proj_menu := TextMenuItem()
-      desc_proj_menu.set_label("Description")
-      desc_proj_menu.connect(self, "on_project_description", ACTION_EVENT)
+      desc_proj_menu := Menu()
+      desc_proj_menu.set_label("Description")      
+      view_desc_proj_menu := TextMenuItem()
+      view_desc_proj_menu.set_label("View")
+      view_desc_proj_menu.connect(self, "on_view_project_description", ACTION_EVENT)
+      desc_proj_menu.add(view_desc_proj_menu)
+      edit_desc_proj_menu := TextMenuItem()
+      edit_desc_proj_menu.set_label("Edit")
+      edit_desc_proj_menu.connect(self, "on_edit_project_description", ACTION_EVENT)
+      desc_proj_menu.add(edit_desc_proj_menu)
       p_menu.add(desc_proj_menu)
 
       proj_wall_menu := TextMenuItem()
@@ -859,15 +866,27 @@ $endif
       projectdlg.show_modal()
    end
 
-   method on_project_description(ev)
+   method on_view_project_description(ev)
       local projNode, projName
 
       projNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
       if \projNode then {
          projName := projNode.get_label()
-         session.Write("\\objDescrption "||projName||" "||
+         session.Write("\\objDescription "||projName||" "||
             "project"||" "||world.nsh_dialog.user_me)
          }
+   end
+
+   method on_edit_project_description(ev)
+      local sav
+
+      selected_obj := "project"
+
+      sav := &window
+      &window  := &null
+         obj_desc := objDescEdit()
+         obj_desc.show_modal()
+      &window := sav
    end
 
    method on_wall(ev)
