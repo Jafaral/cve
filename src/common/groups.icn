@@ -17,6 +17,7 @@ global sendto_grp_menu, invited_user, allusrlst, allgrplst, initpath,
        openedprofile, # opened profile user id
        projfiles_tree, # selected project files tree
        selected_node,   # selected tree node (group or user)
+       selected_obj,
        sProject, # selected project
        fileslst,
        grpusrsList,
@@ -27,7 +28,8 @@ global sendto_grp_menu, invited_user, allusrlst, allgrplst, initpath,
        myprojectslst, myblocklst, myfriendsslst, mypartnersslst,
        num_of_posts, h_val, wall_border, wall_tab_item, dlg_type,
        post_contents, reply_contents, obj_post_dlg, mypPriority,
-       my_space, replybtn_lbl, postsTbl, number_of_posts, addPostId
+       my_space, replybtn_lbl, postsTbl, number_of_posts, addPostId,
+       obj_desc
 
 $ifdef _UNIX
    $define PS  "/"
@@ -41,7 +43,7 @@ class ICIGroups (
    delete_user, sep_1, sep_2, groups_lbl, xpos, ypos, desc_grp_menu,
    view_profile_menu, set_profile_permission_menu, permissions_type,
    tree_pop, set_grp_permission_menu, join_grp_menu, leave_grp_menu,
-   location
+   location,  view_desc_grp_menu, edit_desc_grp_menu
    )
 
    #
@@ -338,10 +340,18 @@ class ICIGroups (
       p_menu.add(add_grp_menu)
       }
    if selected_node_depth = 2 then {
-      desc_grp_menu := TextMenuItem()
-      desc_grp_menu.set_label("Description")
-      desc_grp_menu.connect(self, "on_group_description", ACTION_EVENT)
+      desc_grp_menu := Menu()
+      desc_grp_menu.set_label("Description")      
+      view_desc_grp_menu := TextMenuItem()
+      view_desc_grp_menu.set_label("View")
+      view_desc_grp_menu.connect(self, "on_view_group_description", ACTION_EVENT)
+      desc_grp_menu.add(view_desc_grp_menu)
+      edit_desc_grp_menu := TextMenuItem()
+      edit_desc_grp_menu.set_label("Edit")
+      edit_desc_grp_menu.connect(self, "on_edit_group_description", ACTION_EVENT)
+      desc_grp_menu.add(edit_desc_grp_menu)
       p_menu.add(desc_grp_menu)
+
       del_grp_menu := TextMenuItem()
       del_grp_menu.set_label("Remove Group")
       del_grp_menu.connect(self, "on_remove_group", ACTION_EVENT)
@@ -610,7 +620,6 @@ class ICIGroups (
          d := Send_To_Group()
          d.show_modal()
       &window := sav
-
    end
    #
    #
@@ -876,17 +885,31 @@ class ICIGroups (
       world.nsh_dialog.groups_tree.tree_structure_changed()
    end
    #
-   # On remove (delete) group
+   # On view group description
    #
-   method on_group_description(ev)
+   method on_view_group_description(ev)
       local sigNode, sigName
 
       sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
       if \sigNode then {
          sigName := sigNode.get_label()
-         session.Write("\\objDescrption "||sigName||" "||
+         session.Write("\\objDescription "||sigName||" "||
             "sig"||" "||world.nsh_dialog.user_me)
          }
+   end
+   #
+   # On edit group description
+   #
+   method on_edit_group_description(ev)
+      local sav
+
+      selected_obj := "group"
+
+      sav := &window
+      &window  := &null
+         obj_desc := objDescEdit()
+         obj_desc.show_modal()
+      &window := sav
    end
    #
    # On remove (delete) group
@@ -2158,6 +2181,106 @@ class obj_postDialog : Dialog(
       ok_btn.set_label("OK")
       ok_btn.set_internal_alignment("c")
       self.add(ok_btn)
+   end
+
+   initially
+      self.Dialog.initially()
+end
+
+class objDescEdit : Dialog(descr_lbl, descr_msgbox, cancel_btn, ok_btn)
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      local objNode, objType, objName
+
+      if selected_obj == "group" then {
+         objNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
+         objType := "sig"
+         }
+      else {
+         objNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+         objType := "project"
+         }
+         
+      if \objNode then {
+         objName := objNode.get_label()
+         session.Write("\\getDescription "||objName||" "||
+            objType||" "||world.nsh_dialog.user_me)
+         }
+   end
+
+   method set_descr_contents(lst)
+      descr_msgbox.set_contents(lst)
+   end
+
+   method on_cancel_btn(ev)
+      dispose()
+   end
+
+   method on_ok_btn(ev)
+      local msg := ""
+      local objNode, objName, objType
+
+      every msg ||:= !descr_msgbox.get_contents() || "NEWLINE"
+
+      if selected_obj == "group" then {
+         objNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
+         objType := "sig"
+         }
+      else {
+         objNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+         objType := "project"
+         }
+      
+      if \objNode then {
+         objName := objNode.get_label()
+         session.Write("\\setDescription "||objName||" "||objType||" "||
+            world.nsh_dialog.user_me||" "||msg)
+         }
+      dispose()
+   end
+
+   method setup()
+      self.set_attribs("size=441,180", "label=Description")
+      descr_lbl := Label()
+      descr_lbl.set_pos(6, 8)
+      descr_lbl.set_size(190, 26)
+      descr_lbl.set_draw_border()
+      descr_lbl.set_attribs("bg=light grey")
+      descr_lbl.set_internal_alignment("l")
+      descr_lbl.set_label("Enter Group's/Project's Description:")
+      self.add(descr_lbl)
+      descr_msgbox := EditableTextList()
+      descr_msgbox.set_pos("7", "40")
+      descr_msgbox.set_size("426", "105")
+      descr_msgbox.set_draw_border()
+      descr_msgbox.set_wrap_mode(70)
+      descr_msgbox.set_attribs("bg=white")
+      descr_msgbox.set_contents([""])
+      self.add(descr_msgbox)
+      ok_btn := TextButton()
+      ok_btn.set_pos(130, 154)
+      ok_btn.set_size("50", "22")
+      ok_btn.set_align("c", "t")
+      ok_btn.connect(self, "on_ok_btn", ACTION_EVENT)
+      ok_btn.clear_toggles()
+      ok_btn.set_label("Ok")
+      ok_btn.set_internal_alignment("c")
+      self.add(ok_btn)
+      cancel_btn := TextButton()
+      cancel_btn.set_pos(240, 153)
+      cancel_btn.set_size("50", "22")
+      cancel_btn.set_align("c", "t")
+      cancel_btn.connect(self, "on_cancel_btn", ACTION_EVENT)
+      cancel_btn.clear_toggles()
+      cancel_btn.set_label("Cancel")
+      cancel_btn.set_internal_alignment("c")
+      self.add(cancel_btn)
    end
 
    initially
