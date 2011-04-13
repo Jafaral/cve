@@ -16,7 +16,8 @@ link datetime
 global sendto_grp_menu, invited_user, allusrlst, allgrplst, initpath,
        openedprofile, # opened profile user id
        projfiles_tree, # selected project files tree
-       selected_node,   # selected tree node (group or user)
+       selected_node_obj,   # selected tree node (group or user)
+       selected_node,   # selected tree node label
        selected_obj,
        sProject, # selected project
        fileslst,
@@ -494,12 +495,17 @@ class ICIGroups (
       local r, sigNode, userNode
       /flag := 0
       /userID := trim((ev.get_source()).label, " ", 0)
-      /sigNode := \world.nsh_dialog.groups_tree.object_get_selections()[1]
-      /sigName := trim(sigNode.get_label(), " ", 0)
+      /sigNode := \world.nsh_dialog.groups_tree.object_get_cursor()
+      if /sigNode |
+         find(" ", sigNode.get_label()) then
+         world.nsh_dialog.write_to_chat_win("Please, highlight the group's node.")
+      else {
+         /sigName := trim(sigNode.get_label(), " ", 0)
 
-      if (\userID) & (userID ~== world.userId) then
-         session.Write("\\groupInvite " || userID||" "||
-         sigName||" "||world.nsh_dialog.user_me)
+         if (\userID) & (userID ~== world.userId) then
+            session.Write("\\groupInvite " || userID||" "||
+              sigName||" "||world.nsh_dialog.user_me)
+         }
    end
    #
    # On invite user to join a project
@@ -606,7 +612,7 @@ class ICIGroups (
    # Code not finished yet !!!
    #
    method on_send_email()
-      selected_node := "user"
+      selected_node_obj := "user"
       on_sendto_user()
    end
    #
@@ -614,7 +620,7 @@ class ICIGroups (
    #
    method on_sendto_user()
       local sav, d
-      selected_node := "user"
+      selected_node_obj := "user"
       sav := &window
       &window  := &null
          d := Send_To_Group()
@@ -678,10 +684,10 @@ class ICIGroups (
    #
    method on_view_group_member_profile(ev, userID)
       local userNode, curr_user
+
       if /userID then {
-         userNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-         if \userNode then
-            userID := \userNode.get_label()
+         if \selected_node then 
+            userID := selected_node
          else userID := world.nsh_dialog.user_me
          }
       openedprofile := trim(userID, " ", 0)
@@ -796,8 +802,8 @@ class ICIGroups (
    method on_ide_activit_history(ev)
       local sNode, sName
 
-      sNode := world.nsh_dialog.ide_session_tree.object_get_selections()[1]
-      sName := sName.get_label()
+      sNode := world.nsh_dialog.ide_session_tree.object_get_cursor()
+      sName := sNode.get_label()
 
       session.Write("\\sessionActivity "||sName||" "||
          world.nsh_dialog.user_me)
@@ -808,43 +814,50 @@ class ICIGroups (
    method on_remove_user(ev)
       local sigNode, sigName, removedUser
 
-      sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
+      sigNode := world.nsh_dialog.groups_tree.object_get_cursor()
       if \sigNode then {
          sigName := sigNode.get_parent_node()
          sigName := sigName.get_label()
-         removedUser := trim(sigNode.get_label(), " ", 0)
+         removedUser := trim(selected_node, " ", 0)
 
          session.Write("\\userRemove "||removedUser||" "||
             sigName||" "||world.nsh_dialog.user_me)
          world.nsh_dialog.groups_tree.tree_structure_changed()
          }
+      else 
+         world.nsh_dialog.write_to_chat_win("Please, highlight the group's node.")
    end
    #
    # Sends a message to all group members
    #
    method on_sendto_group()
       local sav, d, u, sigNode, found := &null
-      selected_node := "group"
-      sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
+      selected_node_obj := "group"
 
-      every u := trim((!sigNode.subnodes).label, " ", 0) do
-         if u === world.nsh_dialog.user_me then found := 1
+      if \selected_node then {
+         sigName := selected_node
+         sigNode := \world.nsh_dialog.groups_tree.object_get_cursor()
+         every u := trim((!sigNode.subnodes).label, " ", 0) do
+            if u === world.nsh_dialog.user_me then found := 1
 
-      if \found then {
-         sav := &window
-         &window  := &null
-            d := Send_To_Group()
-            d.show_modal()
-         &window := sav
+         if \found then {
+            sav := &window
+            &window  := &null
+               d := Send_To_Group()
+               d.show_modal()
+            &window := sav
+            }
+         else
+            session.Write("\\tell "||world.nsh_dialog.user_me||
+               " You are not a member of this group.")
          }
-      else
-         session.Write("\\tell "||world.nsh_dialog.user_me||
-            " You are not a member of this group.")
+      else 
+         world.nsh_dialog.write_to_chat_win("Please, highlight the group's node.")
    end
 
    method on_replyto_group()
       local sav, d
-      selected_node := "group"
+      selected_node_obj := "group"
       sav := &window
       &window  := &null
          d := Send_To_Group()
@@ -888,14 +901,15 @@ class ICIGroups (
    # On view group description
    #
    method on_view_group_description(ev)
-      local sigNode, sigName
+      local sigName
 
-      sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-      if \sigNode then {
-         sigName := sigNode.get_label()
+      if \selected_node then {
+         sigName := selected_node
          session.Write("\\objDescription "||sigName||" "||
             "sig"||" "||world.nsh_dialog.user_me)
          }
+      else 
+         world.nsh_dialog.write_to_chat_win("Please, highlight the user's node.")
    end
    #
    # On edit group description
@@ -917,23 +931,22 @@ class ICIGroups (
    method on_remove_group(ev)
       local sigNode, sigName
 
-      sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-      if \sigNode then {
-         sigName := sigNode.get_label()
-         delete(grpSet, sigName)
+      if \selected_node then {
+         sigName := selected_node
          session.Write("\\groupRemove "|| sigName||" "||
             world.nsh_dialog.user_me)
          world.nsh_dialog.groups_tree.tree_structure_changed()
          }
+      else 
+         world.nsh_dialog.write_to_chat_win("Please, highlight the group's node.")
    end
 
    method on_wall(ev)
       local sigNode, sigName, wall_opened := &null, ts, i
       projMenu.close_file.clear_is_shaded()
-      sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-      if \sigNode then {
-         sigName := sigNode.get_label()
 
+      if \selected_node then {
+         sigName := selected_node
          ts :=  world.nsh_dialog.VCSC_tab
          every i := 1 to *(ts.children) do {
             if (((ts.children)[i]).label) === ("Group:"||sigName) then
@@ -943,6 +956,9 @@ class ICIGroups (
             session.Write("\\groupWall "|| sigName||" "||
                world.nsh_dialog.user_me||" sig")
          }
+      else 
+         world.nsh_dialog.write_to_chat_win("Please, highlight the group's node.")
+
    end
    #
    # Wall Tab Item
@@ -1406,21 +1422,22 @@ class ICIGroups (
    method on_join_group()
       local sigName, sigNode, u, found := &null
 
-      /sigName := ""
-      sigNode := \world.nsh_dialog.groups_tree.object_get_selections()[1]
-      sigName := \sigNode.get_label()
+      if \selected_node then {
+         sigName := selected_node
+         sigNode := \world.nsh_dialog.groups_tree.object_get_cursor()
+         every u := trim((!sigNode.subnodes).label, " ", 0) do
+            if u === world.nsh_dialog.user_me then found := 1
 
-      every u := trim((!sigNode.subnodes).label, " ", 0) do
-         if u === world.nsh_dialog.user_me then found := 1
-
-      if /found then {
-         session.Write("\\groupJoin "||
-            world.nsh_dialog.user_me||" "||sigName)
+         if /found then {
+            session.Write("\\groupJoin "||
+               world.nsh_dialog.user_me||" "||sigName)
+            }
+         else
+            session.Write("\\tell "||world.nsh_dialog.user_me||
+               " You are a member of this group.")
          }
-      else
-         session.Write("\\tell "||world.nsh_dialog.user_me||
-            " You are a member of this group.")
-
+      else 
+         world.nsh_dialog.write_to_chat_win("Please, highlight the group's node.")
     end
    #
    # Invite user to join group, and add to groups tree once accepted
@@ -1480,20 +1497,23 @@ class ICIGroups (
    method on_leave_group()
       local sigNode, sigName, u, found := &null
 
-      sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-      sigName := sigNode.get_label()
+      if \selected_node then {
+         sigName := selected_node
+         sigNode := \world.nsh_dialog.groups_tree.object_get_cursor()
 
-      every u := trim((!sigNode.subnodes).label, " ", 0) do
-         if u === world.nsh_dialog.user_me then found := 1
-
-      if \found then {
-         session.Write("\\groupLeave "||
-            world.nsh_dialog.user_me||" "||sigName)
-         world.nsh_dialog.groups_tree.tree_structure_changed()
+         every u := trim((!sigNode.subnodes).label, " ", 0) do
+            if u === world.nsh_dialog.user_me then found := 1
+         if \found then {
+            session.Write("\\groupLeave "||
+               world.nsh_dialog.user_me||" "||sigName)
+            world.nsh_dialog.groups_tree.tree_structure_changed()
+            }
+         else
+            session.Write("\\tell "||world.nsh_dialog.user_me||
+               " You are not a member of this group.")
          }
-      else
-         session.Write("\\tell "||world.nsh_dialog.user_me||
-            " You are not a member of this group.")
+      else 
+         world.nsh_dialog.write_to_chat_win("Please, highlight the group's node.")
    end
    #
    # Add the new user (node) to the group tree
@@ -1534,10 +1554,16 @@ class ICIGroups (
    method on_add_user_to_group(sigName, userID, ustatus)
       local sigNode
       if /sigName then {
-         sigNode := \world.nsh_dialog.groups_tree.object_get_selections()[1]
-         sigName := \sigNode.get_label()
+         sigNode := \world.nsh_dialog.groups_tree.object_get_cursor()
+        if /sigNode |
+            find(" ", sigNode.get_label()) then
+            world.nsh_dialog.write_to_chat_win("Please, highlight the user's node.")
+         else {
+            sigName := \sigNode.get_label()
+            add_node_to_group_tree(sigName, userID, ustatus)
+	    }
          }
-      add_node_to_group_tree(sigName, userID, ustatus)
+      else add_node_to_group_tree(sigName, userID, ustatus)
    end
    #
    # On Set Group Permissions (Private, Public, or FriendsOnly)
@@ -1545,12 +1571,15 @@ class ICIGroups (
    method on_set_group_permission(ev)
       local r, sigNode, sigName, permissionType
 
-      sigNode := \world.nsh_dialog.groups_tree.object_get_selections()[1]
-      sigName := \sigNode.get_label()
-      permissionType := (ev.get_source()).label
+      if \selected_node then {
+         sigName := selected_node
+         permissionType := (ev.get_source()).label
 
-      session.Write("\\setPermissions " ||"sig"||" "||
-         sigName||" "||permissionType||" "||world.nsh_dialog.user_me)
+         session.Write("\\setPermissions " ||"sig"||" "||
+            sigName||" "||permissionType||" "||world.nsh_dialog.user_me)
+         }
+      else 
+         world.nsh_dialog.write_to_chat_win("Please, highlight the group's node.")
    end
    #
    # Exit the popup menu
@@ -1592,20 +1621,25 @@ class Send_To_Group : Dialog(
    method init_dialog()
       local sigNode, sigName, usrsnode, usrsname, log1, userID
       grpusrsList := ["All"]
-      if selected_node === "group" then {
-         sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-         sigName := \sigNode.get_label()
-         every put(grpusrsList, trim((!sigNode.subnodes).label, " ", 0))
-         self.set_attribs("size=441,180", "label=Send To Group ("||sigName||")")
+      if selected_node_obj === "group" then {
+         sigNode := world.nsh_dialog.groups_tree.object_get_cursor()
+         if /sigNode |
+            find(" ", sigNode.get_label()) then
+            world.nsh_dialog.write_to_chat_win("Please, highlight the user's node.")
+         else {
+            sigName := \sigNode.get_label()
+            every put(grpusrsList, trim((!sigNode.subnodes).label, " ", 0))
+            self.set_attribs("size=441,180", "label=Send To Group ("||sigName||")")
+            }
          }
-      else if selected_node === "user" then{
+      else if selected_node_obj === "user" then{
          usrsname := ici_groups.get_selected_user()
 
          put(grpusrsList, trim(usrsname, " ", 0))
          self.set_attribs("size=441,180", "label=Send To User ("||usrsname||")")
          }
       sendto_usrs_lst.set_selection_list(grpusrsList)
-      if selected_node === "user" then
+      if selected_node_obj === "user" then
          sendto_usrs_lst.set_selection(*grpusrsList)
       else sendto_usrs_lst.set_selection(1)
    end
@@ -1620,18 +1654,23 @@ class Send_To_Group : Dialog(
 
       every msg ||:= !sendto_msg_box.get_contents() || "NEWLINE"
 
-      if selected_node === "group" then {
-         sigNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
-         sigName := \sigNode.get_label()
-         sName := sigName
+      if selected_node_obj === "group" then {
+         sigNode := world.nsh_dialog.groups_tree.object_get_cursor()
+         if /sigNode |
+            find(" ", sigNode.get_label()) then
+            world.nsh_dialog.write_to_chat_win("Please, highlight the user's node.")
+         else {
+            sigName := \sigNode.get_label()
+            sName := sigName
+            }
          }
-      else if selected_node === "user" then {
+      else if selected_node_obj === "user" then {
          usrsname := ici_groups.get_selected_user()
          sName := usrsname
          }
       session.Write("\\sendToGroup "||sName||" "||
          grpusrsList[sendto_usrs_lst.get_selection()]||" "||
-         world.nsh_dialog.user_me||" "||selected_node||" "||msg)
+         world.nsh_dialog.user_me||" "||selected_node_obj||" "||msg)
       dispose()
    end
 
@@ -1884,11 +1923,12 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox, desc_lbl,
       sigName := trim(sigName_txt.get_contents(), ' ', 0)
       sigOwner := world.nsh_dialog.user_me
 
-      if find(" ", sigName) then {
+      if find(" "|"-"|"~"|"_", sigName) then {
          sav := &window
          &window  := &null
             Notice("Check the group name.",
-               "It must have no spaces.")
+               "It must have no space or",
+               "special characters.")
           &window := sav
          }
       else {
@@ -1932,11 +1972,11 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox, desc_lbl,
       sigName_lbl.set_label("SIG name: ")
       self.add(sigName_lbl)
       sigName_lbl2 := Label()
-      sigName_lbl2.set_pos("15", "45")
-      sigName_lbl2.set_size("82", "15")
-      sigName_lbl2.set_attribs("font=serif,bold,10")
+      sigName_lbl2.set_pos("70", "48")
+      sigName_lbl2.set_size("220", "25")
+      sigName_lbl2.set_attribs("font=serif,bold,13", "fg=red")
       sigName_lbl2.set_internal_alignment("l")
-      sigName_lbl2.set_label("(NO spaces)")
+      sigName_lbl2.set_label("(Use letters. No spaces or special characters.)")
       self.add(sigName_lbl2)
 
       sigName_txt := TextField()
@@ -1948,7 +1988,7 @@ class makeSIG : Dialog(friends_chkbox, public_chkbox, desc_lbl,
       self.add(sigName_txt)
 
       desc_lbl := Label()
-      desc_lbl.set_pos("10", "58")
+      desc_lbl.set_pos("10", "62")
       desc_lbl.set_size("200", "18")
       desc_lbl.set_internal_alignment("l")
       desc_lbl.set_label("Description:")
@@ -2199,16 +2239,16 @@ class objDescEdit : Dialog(descr_lbl, descr_msgbox, cancel_btn, ok_btn)
       local objNode, objType, objName
 
       if selected_obj == "group" then {
-         objNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
+         if \selected_node then objName := selected_node
          objType := "sig"
          }
       else {
-         objNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+         if \selected_node then objName := selected_node
          objType := "project"
          }
          
-      if \objNode then {
-         objName := objNode.get_label()
+      if \selected_node then {
+         objName := selected_node
          session.Write("\\getDescription "||objName||" "||
             objType||" "||world.nsh_dialog.user_me)
          }
@@ -2229,11 +2269,11 @@ class objDescEdit : Dialog(descr_lbl, descr_msgbox, cancel_btn, ok_btn)
       every msg ||:= !descr_msgbox.get_contents() || "NEWLINE"
 
       if selected_obj == "group" then {
-         objNode := world.nsh_dialog.groups_tree.object_get_selections()[1]
+         if \selected_node then objName := selected_node
          objType := "sig"
          }
       else {
-         objNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+         if \selected_node then objName := selected_node
          objType := "project"
          }
       
