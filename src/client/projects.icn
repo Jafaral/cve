@@ -356,10 +356,9 @@ class Projects : Dialog(
    end
 
    method on_delete_project(ev)
-      local projNode, projName
+      local projName
 
-      projNode := view.projects_tree.object_get_selections()[1]
-      projName := projNode.get_label()
+      projName := view.projects_tree.object_get_cursor().get_label()
       if \projName then {
          session.Write("\\projectDelete "|| projName||" "||view.user_me)
          view.projects_tree.tree_structure_changed()
@@ -388,10 +387,10 @@ class Projects : Dialog(
    method on_invite_to_project(ev)
       local projNode, projName, userID
 
-      projNode := view.projects_tree.object_get_selections()[1]
+      projNode := view.projects_tree.object_get_cursor()
       if \projNode then {
          projName := trim(projNode.get_label(), " ", 0)
-	  userID := trim((ev.get_source()).label, " ", 0)
+	 userID := trim((ev.get_source()).label, " ", 0)
          if (\userID) & (userID ~== world.userId) then
             session.Write("\\projectInvite " || userID||" "||
                projName||" "||view.user_me)
@@ -468,12 +467,11 @@ class Projects : Dialog(
 ################################################
 
    method on_join_project(ev)
-      local oldwindow, projNode, projName, r
+      local projName
 
       /projName := ""
-      r := view.projects_tree.get_root_node()
-      projNode := \view.projects_tree.object_get_selections()[1]
-      projName := \projNode.get_label()
+
+      projName := \view.projects_tree.object_get_cursor().get_label()
       session.Write("\\projectJoin " || view.user_me||" "||projName)
    end
    #
@@ -501,21 +499,20 @@ class Projects : Dialog(
    end
 
    method on_leave_project(ev)
-      local projNode, projName
+      local projName
 
-      projNode := view.projects_tree.object_get_selections()[1]
-      projName := projNode.get_label()
+      projName := \view.projects_tree.object_get_cursor().get_label()
+      projName := trim(projName, " ", 0)
 
       session.Write("\\projectLeave "||view.user_me||" "||projName)
       view.projects_tree.tree_structure_changed()
-
    end
 
    method on_add_existing_file_to_project(ev)
       local fileName, projNode, projName, fcontents := "", f
 
-      projNode := \view.projects_tree.object_get_selections()[1]
-      projName := trim(projNode.get_label(), " ", 0)
+      projName := \view.projects_tree.object_get_cursor().get_label()
+      projName := trim(projName, " ", 0)
 
       ide.handle_openfile(ev,,"sdp", projName)
       fileName := ide.CurrentTabItem().label
@@ -531,9 +528,9 @@ class Projects : Dialog(
       local fileName, projNode, projName, fcontents := "", f
 
       fileName := trim((ev.get_source()).label, " ", 0) | view.tab_label
-      projNode := \view.projects_tree.object_get_selections()[1]
-      #projNode := fileNode.get_parent_node()
-      projName := trim(projNode.get_label(), " ", 0)
+
+      projName := \view.projects_tree.object_get_cursor().get_label()
+      projName := trim(projName, " ", 0)
 
       every f := !view.uide.CurrentEditBox().get_contents() do
          fcontents ||:= f || "\x1e"
@@ -549,7 +546,7 @@ class Projects : Dialog(
    method on_delete_project_file(ev)
       local projNode, projName, removedFile
 
-      projNode := view.projects_tree.object_get_selections()[1]
+      projNode := view.projects_tree.object_get_cursor()
       projName := projNode.get_parent_node()
       projName := projName.get_label()
       removedFile := projNode.get_label()
@@ -563,13 +560,13 @@ class Projects : Dialog(
       local fileName, projName, node
 
       if selectedProjFileID == 1 then {
-         fileName := (\view.projects_tree.object_get_selections()[1]).get_label()
-         node := (\view.projects_tree.object_get_selections()[1])
+         node := (\view.projects_tree.object_get_cursor())
+         fileName := trim(node.get_label(), " ", 0)
          projName := (node.get_parent_node()).get_label()
          }
       else {
-         fileName := (\view.projfiles_tree.object_get_selections()[1]).get_label()
-         node := (\view.projfiles_tree.object_get_selections()[1])
+         node := (\view.projfiles_tree.object_get_cursor())
+         fileName := trim(node.get_label(), " ", 0)
          projName := (node.get_parent_node()).get_label()
          }
       insert(sdprojfilesSet, projName||":"||fileName)
@@ -605,8 +602,8 @@ class Projects : Dialog(
 
    method on_close_project_file(ev)
       if selectedProjFileID == 1 then {
-         fileName := (\view.projects_tree.object_get_selections()[1]).get_label()
-         node := (\view.projects_tree.object_get_selections()[1])
+         node := (\view.projects_tree.object_get_cursor())
+         fileName := trim(node.get_label(), " ", 0)
          projName := (node.get_parent_node()).get_label()
 
          if view.uide.CurrentTabItem().label === 
@@ -625,9 +622,9 @@ class Projects : Dialog(
       local fcontents := "", fileNode, projNode, f
 
       if selectedProjFileID == 1 then
-         fileNode := \view.projects_tree.object_get_selections()[1]
+         fileNode := \view.projects_tree.object_get_cursor()
       else
-         fileNode := \view.projfiles_tree.object_get_selections()[1]
+         fileNode := \view.projfiles_tree.object_get_cursor()
 
       projNode := fileNode.get_parent_node()
       fileName := trim(fileNode.get_label(), " ", 0)
@@ -867,11 +864,12 @@ $endif
    end
 
    method on_view_project_description(ev)
-      local projNode, projName
+      local projName
 
-      projNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
-      if \projNode then {
-         projName := projNode.get_label()
+      projName := \view.projects_tree.object_get_cursor().get_label()
+      projName := trim(projName, " ", 0)
+
+      if \projName then {
          session.Write("\\objDescription "||projName||" "||
             "project"||" "||world.nsh_dialog.user_me)
          }
@@ -892,9 +890,11 @@ $endif
    method on_wall(ev)
       local projNode, projName, wall_opened := &null, ts, i
       projMenu.clear_isShaded()
-      projNode := world.nsh_dialog.projects_tree.object_get_selections()[1]
+
+      projNode := \view.projects_tree.object_get_cursor()
+
       if \projNode then {
-         projName := projNode.get_label()
+         projName := trim(projNode.get_label(), " ", 0)
 
          ts :=  world.nsh_dialog.VCSC_tab
          every i := 1 to *(ts.children) do {
@@ -909,9 +909,11 @@ $endif
    end
 
    method on_project_activity(ev)
+      local projName
+      projName := \view.projects_tree.object_get_cursor().get_label()
+      projName := trim(projName, " ", 0)
       session.Write("\\projActivity " || view.user_me || " " ||
-         (\view.projects_tree.object_get_selections()[1]).get_label()||
-         " " ||"")
+         projName||" "||"")
    end
 
    method seconds_to_clock(t)
@@ -1366,11 +1368,11 @@ class makeProject : Dialog(friends_chkbox, public_chkbox, desc_lbl, desc_etl,
       projName_lbl.set_label("* Project name:")
       self.add(projName_lbl)
       projName_lbl2 := Label()
-      projName_lbl2.set_pos("22", "70")
-      projName_lbl2.set_size("100", "20")
-      projName_lbl2.set_attribs("font=serif,bold,10")
+      projName_lbl2.set_pos("110", "80")
+      projName_lbl2.set_size("180", "25")
+      projName_lbl2.set_attribs("font=serif,bold,13", "fg=red")
       projName_lbl2.set_internal_alignment("l")
-      projName_lbl2.set_label("(NO spaces)")
+      projName_lbl2.set_label("(NO spaces or special characters.)")
       self.add(projName_lbl2)
 
       projName_txt := TextField()
@@ -1382,35 +1384,35 @@ class makeProject : Dialog(friends_chkbox, public_chkbox, desc_lbl, desc_etl,
       self.add(projName_txt)
 
       deadline_lbl := Label()
-      deadline_lbl.set_pos("10", "90")
+      deadline_lbl.set_pos("10", "100")
       deadline_lbl.set_size("100", "20")
       deadline_lbl.set_internal_alignment("l")
       deadline_lbl.set_label("Deadline:")
       self.add(deadline_lbl)
       deadline_txt := TextField()
-      deadline_txt.set_pos("112", "90")
+      deadline_txt.set_pos("112", "100")
       deadline_txt.set_size("100", "27")
       deadline_txt.set_draw_border()
       deadline_txt.set_attribs("bg=white")
       deadline_txt.set_contents("")
       self.add(deadline_txt)
       deadline_ex_lbl := Label()
-      deadline_ex_lbl.set_pos("112", "115")
-      deadline_ex_lbl.set_size("100", "20")
-      deadline_ex_lbl.set_attribs("font=serif,bold,10")
+      deadline_ex_lbl.set_pos("112", "125")
+      deadline_ex_lbl.set_size("100", "25")
+      deadline_ex_lbl.set_attribs("font=serif,bold,13", "fg=red")
       deadline_ex_lbl.set_internal_alignment("l")
       deadline_ex_lbl.set_label("Ex: 04/12/1977")
       self.add(deadline_ex_lbl)
 
       desc_lbl := Label()
-      desc_lbl.set_pos("10", "130")
+      desc_lbl.set_pos("10", "140")
       desc_lbl.set_size("100", "15")
       desc_lbl.set_internal_alignment("l")
       desc_lbl.set_label("Description:")
       self.add(desc_lbl)
 
       desc_border := Border()
-      desc_border.set_pos("5", "155")
+      desc_border.set_pos("5", "165")
       desc_border.set_size(285, 100)
       desc_border.set_internal_alignment("l")
 
