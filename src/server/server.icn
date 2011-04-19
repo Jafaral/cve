@@ -1253,10 +1253,10 @@ class Server(listen_UDP_sock,
                      new_pending_invitation(sock, pinv, sock_to)
                      if \rec_obj then
                         sendtoOne(sock, newfriend||" "||userID,
-                        "addFriend", sock_to)
-                     sendtoOne(userID,
-                       "A friendship request has been sent to "||newfriend||
-                       ".", "tell", userID)
+                           "addFriend", sock_to)
+                        sendtoOne(userID,
+                           "A friendship request has been sent to "||newfriend||
+                           ".", "tell", userID)
                      }
                   else
                      sendtoOne(userID, "You are friend of "||newfriend||".",
@@ -3708,8 +3708,8 @@ class Server(listen_UDP_sock,
            new_pending_invitation(sock_from, pinv, sock_to)
 
            add_notification_record("Session/TakeTurn", params[3], params[2])
-
-           sendtoOne(recipient, user||" "||index, "CETLLock", client)
+           if \rec_obj then
+              sendtoOne(recipient, user||" "||index, "CETLLock", client)
            return
         }
         sendtoOne(client, "no such user is online: " || recipient, "say",
@@ -4525,6 +4525,7 @@ class Server(listen_UDP_sock,
    method join_request(sock_from, new_member, objName, objOwner, objType)
       local rec_obj, client, sock_to, pinvType, msg, cmd, pinv
       rec_obj := (getUser(objOwner))
+
       client := Tsocket_drivers[sock_from].user.name
       sock_to := Tuser_sock[rec_obj]
       if objType === "sig" then {
@@ -4542,9 +4543,9 @@ class Server(listen_UDP_sock,
             new_pending_invitation(sock_from, pinv, sock_to)
 
             add_notification_record("Group/Join", new_member, objOwner)
-
-            sendtoOne(objOwner, 1||" "||new_member||" "||objName||" "||
-               objOwner, cmd, new_member)
+            if \rec_obj then
+               sendtoOne(objOwner, 1||" "||new_member||" "||objName||" "||
+                  objOwner, cmd, new_member)
             }
          }
       else if objType === "project" then {
@@ -4557,10 +4558,11 @@ class Server(listen_UDP_sock,
          new_pending_invitation(sock_from, pinv, sock_to)
 
          add_notification_record("Project/Join", new_member, objOwner)
-
-         sendtoOne(objOwner, new_member||" "||objName||" "||
-            objOwner, cmd, new_member)
+         if \rec_obj then
+            sendtoOne(objOwner, new_member||" "||objName||" "||
+               objOwner, cmd, new_member)
          }
+
       if objName === ("cpp"|"java"|"unicon"|"se&uml") then {
          if objType === "sig" then
             sendtoOne(sock_from, "You have joined the "||
@@ -5856,11 +5858,11 @@ $endif
             add_notification_record("Session/Edit", client, recipient)
 
             new_pending_invitation(sock_from, pinv, sock_to)
-
-            sendtoOne(sock_to, client||" "||IDE_Checked_Counter||" "||
-            recipient||" "||file_name||"|"||file_contents||"@@"||
-            msg_contents||"$$"||hostuser||"$$"||Addcounter||" "||str_users||
-            " "||\sdp_flag, "CETLOpen", sock_from)
+            if \rec_obj then
+               sendtoOne(sock_to, client||" "||IDE_Checked_Counter||" "||
+               recipient||" "||file_name||"|"||file_contents||"@@"||
+               msg_contents||"$$"||hostuser||"$$"||Addcounter||" "||str_users||
+               " "||\sdp_flag, "CETLOpen", sock_from)
             }
          if which_command = 1 then{
             sendtoOne(sock_to, recipient||" "||index_counter||" "||file_name||
