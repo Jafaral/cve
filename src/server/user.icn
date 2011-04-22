@@ -716,8 +716,11 @@ class User(name,
 
    method save_pending_inv()
       local fout, pinv
-      if fout := open(USER_GLOBALPATH||PS||name||PS||
-         "pending_inv.log", "w") then{
+      fout := open(USER_GLOBALPATH||PS||name||PS||
+         "pending_inv.log", "w") | 
+         write("can't create new file: ",USER_GLOBALPATH||
+         PS||name||PS||"pending_inv.log") & fail
+
          every pinv := !pending_inv_table do{
             write(fout, "INVPENDING_BEGIN")
             write(fout, pinv.pid,", ",
@@ -728,9 +731,7 @@ class User(name,
             write(fout, pinv.pcomment)
             write(fout, "INVPENDING_END")
            }# every
-         }# if
-      else
-         write("can't create new file")
+         close(fout) 
    end
 
    method seconds_to_clock(t)
