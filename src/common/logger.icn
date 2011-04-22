@@ -106,34 +106,38 @@ $endif
    end
    
    method logUserActivity(uid, message)
-      local fd, logMsg
-      local fd2, logMsg2, aday
+      local fd, logMsg, aday, fname
+
       logMsg  := timestamp() || message
 
-      logMsg2 := &dateline
-      logMsg2 ? {
-        aday := tab(find(",")) #activity day
-        move(1)
-        }
-      logMsg2 := aday||" "||&clock||" "||message
-   
-      fd := datopen("dat"||PS||"users" || PS ||uid|| PS || 
-         uid ||".log", "wa")
+      fname := USER_GLOBALPATH ||PS|| uid|| PS || 
+         uid ||".log"
+
+      fd := datopen(fname, "wa") | 
+         {logit("failed to open: ",fname); fail}
       message ? { 
 	 if ="Logged In" then write(fd)	
 	 }
-
       write(fd, logMsg)
       close(fd)
 
-      fd2 := datopen("dat"||PS||"users" || PS ||uid|| PS || 
-         "availability.log", "wa")
+      logMsg := &dateline
+      logMsg ? {
+        aday := tab(find(",")) #activity day
+        move(1)
+        }
+      logMsg := aday||" "||&clock||" "||message
+
+      fname := USER_GLOBALPATH ||PS|| uid|| PS || 
+         "availability.log"
+      fd := datopen(fname, "wa") |
+         {logit("failed to open: ",fname); fail}
       message ? { 
-	 if ="Logged In" then write(fd2)	
+	 if ="Logged In" then write(fd)	
 	 }
      
-      write(fd2, logMsg2)
-      close(fd2)
+      write(fd, logMsg)
+      close(fd)
    end
    
    method logUserActivitySummary(uid, message)
