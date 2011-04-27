@@ -61,7 +61,8 @@ class ShellETL : EditableTextList (
    autoindent, # Takent from buffertextlist
    scroll_y,  # Takent from buffertextlist
    objType,
-   pos,result,counter,found
+   pos,result,counter,found,
+   pmlbl_width
    )
    #
    # Call this method if the contents list, previously
@@ -674,7 +675,6 @@ class ShellETL : EditableTextList (
                "\^v" :  handle_paste(e)
                "\^z" :  handle_undo(e)
                "\^y" :  handle_redo(e)
-               # "\^s" :  handle_stringsearch()
                default : handle_default(e)    #not working
             }
          }
@@ -743,10 +743,26 @@ class ShellETL : EditableTextList (
       return \mark_x & (mark_x ~= cursor_x | mark_y ~= cursor_y)
    end
 
+   method compute_pmlbl_width()
+      local promptlbl := "(ICI)", tblbl
+
+      tblbl := ide.CurrentTabItem().label
+      if \debugger = 1 then {
+         if find(".icn", tblbl) then promptlbl := "(udb)"
+         else if find(".cpp", tblbl) then promptlbl := "(gdb)"
+         else if find(".java", tblbl) then promptlbl := "(jdb)"
+         }
+     
+      pmlbl_width := TextWidthEx(self.cbwin, promptlbl)
+   end
+
    method draw_line(xp, yp, i, rev)
       local si, s, off, off1, off2, v, r, fh, asc, desc, line_off
 
-      xp +:= 35
+      compute_pmlbl_width()
+
+      #xp +:= 35
+      xp +:= pmlbl_width
 
       fh := WAttrib(self.cbwin, "fheight")
       asc := WAttrib(self.cbwin, "ascent")
@@ -755,27 +771,27 @@ class ShellETL : EditableTextList (
       s := v.str
       si := self.cursor_x - v.first + 1
 
-      #Draw line number
+      # Draw the line.
       left_string(self.cbwin, xp, yp, detab(s, self.tab_width + 1))
 
       if \debugger = 1 then {
          if i = (1 |  *view_list) then {
             Fg(self.cbwin, "pale red")  #rectangle color
             yp2 :=  yp + ((asc - desc)/2) - asc
-            FillRectangle(self.cbwin, xp - 35, yp2, 35, fh) #rectangle
+            FillRectangle(self.cbwin, xp - pmlbl_width, yp2, pmlbl_width, fh) #rectangle
             Fg(self.cbwin, "black")   #line_num color
             if (i > 1 ) & (find("gdb",!contents)) then
-               left_string(self.cbwin, xp - 35, yp,"(gdb)")
+               left_string(self.cbwin, xp - pmlbl_width, yp,"(gdb)")
             else if (i > 1 ) & (find("udb"|"Uncompressed Icode",!contents)) then
-               left_string(self.cbwin, xp - 35, yp,"(udb)")
+               left_string(self.cbwin, xp - pmlbl_width, yp,"(udb)")
             else if (i > 1 ) & (find("jdb",!contents)) then
-               left_string(self.cbwin, xp - 35, yp,"(jdb)")
+               left_string(self.cbwin, xp - pmlbl_width, yp,"(jdb)")
             else
-               left_string(self.cbwin, xp - 35, yp,"(ICI)")  # prompt
+               left_string(self.cbwin, xp - pmlbl_width, yp,"(ICI)")  # prompt
             }
          else {
             Fg(self.cbwin, "black")   #line_num color
-            left_string(self.cbwin, xp - 35, yp,"     ")
+            left_string(self.cbwin, xp - pmlbl_width, yp,"     ")
             }
          }
       else {
@@ -785,13 +801,13 @@ class ShellETL : EditableTextList (
             #if shellcmd == "y" then
             Fg(self.cbwin, "pale red")  #rectangle color
             yp2 :=  yp + ((asc - desc)/2) - asc
-            FillRectangle(self.cbwin, xp - 35, yp2, 35, fh) #rectangle
+            FillRectangle(self.cbwin, xp - pmlbl_width, yp2, pmlbl_width, fh) #rectangle
             Fg(self.cbwin, "black")   #line_num color
-            left_string(self.cbwin, xp - 35, yp,"(ICI)")
+            left_string(self.cbwin, xp - pmlbl_width, yp,"(ICI)")
             }
          else {
             Fg(self.cbwin, "black")   #line_num color
-            left_string(self.cbwin, xp - 35, yp,"     ")
+            left_string(self.cbwin, xp - pmlbl_width, yp,"     ")
             }
          }
  
@@ -863,19 +879,7 @@ class ShellETL : EditableTextList (
 	    }
       }
    end
-   #
-   # I am not finished with this method - nclayton
-   #
-   method handle_tringsearch(s)
-      local dlg
-      if /s then  {
-         dlg := name_dlg()
-         dlg.msg := "Enter Search String: "
-         dlg.show_modal()
-         s := dlg.get_result() | fail
-	 }
-      write(s)
-   end
+
    #
    #
    method toggle_autoindent()
@@ -912,9 +916,10 @@ class ShellETL : EditableTextList (
    #
    method get_left_pos()
       local lineno_space := 0
+      compute_pmlbl_width()
       lineno_space := TextWidth(cwin,*contents)
-      return (lineno_space + self.view.x  - (\self.hsb).get_value() + 35) |
-             (lineno_space + self.view.x + 35)
+      return (lineno_space + self.view.x  - (\self.hsb).get_value() + pmlbl_width) |
+             (lineno_space + self.view.x + pmlbl_width)
    end
    #
    #
