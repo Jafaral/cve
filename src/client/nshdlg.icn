@@ -89,13 +89,13 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       if string(r) then {
 	 r := map(r," ","-")
 	 if not (r := (\ (world.RoomsTable)[r])) then {
-	    write("couldn't find ", image(r), " in roomstable of size ",
+	    write_to_chat_win("couldn't find ", image(r), " in roomstable of size ",
 		  *(world.RoomsTable))
 	    i := 0
 	    every k := key(world.RoomsTable) do {
 		writes("\t",image(k))
 		i +:= 1
-		if i % 2 = 0 then write()
+		if i % 2 = 0 then write_to_chat_win()
 		}
 	    fail
 	    }
@@ -1180,7 +1180,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       while line := trim(read(file)) do {
          if line[1]~=="#" then {
             if not (i := find("=", line) + 1) then {
-	       write("avt file format error in ", image(line))
+	       write_to_chat_win("avt file format error in ", image(line))
 	       break
 	       }
 	    nm := map(line[1:i-1])
@@ -1259,7 +1259,14 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                   #   projectdlg.sdproject_tabitem(,1,file_name|"test",ide_file_contents)
                   #else 
                   ide.new_tabitem(,1,file_name|"test",ide_file_contents)
-                  MsgBox1.set_contents(ide_msgbox_contents)
+
+                  msg_contents ? {
+                     m := tab(find("X$~$X"))
+                     move(5)
+                     }
+                  msg_contents := m
+
+                  MsgBox1.set_contents([msg_contents])
                   }
                # If we have list of users already in the collaboration
                if str_users ~== "No" then {
@@ -3480,7 +3487,8 @@ global Rooms
          close(f)
          }
       wiconlog := tempname("ui",,(getenv("TEMP") | "/tmp"),5)
-      if not setenv("WICONLOG", wiconlog) then write("can't set WICONLOG")
+      if not setenv("WICONLOG", wiconlog) then 
+         write_to_chat_win("can't set WICONLOG")
       xargs := ""
 
 $ifdef _UNIX
@@ -3491,7 +3499,7 @@ $ifdef _UNIX
 	 }
 $else
       (browser := "\"" || WinAssociate("HTM") || "\"" ) |
-      write(
+      write_to_chat_win(
       "What, no browser?  Unicon's online help won't be readable until you\n_
        associate an HTML reader application with the HTM file extension.\n")
 $endif
@@ -3521,11 +3529,12 @@ $endif
                 write ("problem in reading file and length ")
       #sending filename and filelength #
       sendto := connectTo(ser, portnum) | fail 
-      writes(sendto, handle)  | write("unable to send file nameand file length")
+      writes(sendto, handle)  | 
+         write_to_chat_win("unable to send file nameand file length")
       close(sendto)
 
       delay(2000)
-      handle1 := open(fn,"ru") | write("failed to open the file") 
+      handle1 := open(fn,"ru") | write_to_chat_win("failed to open the file") 
 
       buffer :=reads(handle1,flen)
       close(handle1)
@@ -3537,14 +3546,15 @@ $endif
          }
       else {
          remainder := flen % chunk
-         write("the remainder is :" || remainder )
+         write_to_chat_win("the remainder is :" || remainder )
          }
 
       sendto := connectTo(ser, portnum) | fail 
      while j <= flen   do {
         #select(sendto,5) 
         delay(3)
-        writes(sendto, buffer[i+1:j+1])  | write("unable to send file contents")
+        writes(sendto, buffer[i+1:j+1])  | 
+           write_to_chat_win("unable to send file contents")
         i +:= chunk
         if i >= flen then 
            break
