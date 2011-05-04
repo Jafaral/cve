@@ -31,7 +31,8 @@ global targs,browser,
    lst, dlst, web_mode, commands_file, ide,
    file_contents, pty, debugger, MsgBox1, dfound, dcounter,
    session_menu_btn, invite_menu_btn,
-   uproj_filedirectory, eRun, selectedtab_lbl
+   uproj_filedirectory, eRun, selectedtab_lbl,
+   old_onlinefriends
 
 #
 # Class IDE
@@ -615,10 +616,11 @@ class IDE (events,
      session_menu_btn.set_pos("77%", "5%")
      session_menu_btn.set_size("9%-5", "90%")
      session_menu_btn.set_attribs("font=serif, 12", "bg=light yellow")
+     session_menu_btn.connect(self, "on_session_menu", MOUSE_PRESS_EVENT)
      invite_menu_btn := Menu()
      invite_menu_btn.set_label("Share")
+     old_onlinefriends := *onlinefriends_set
      on_invite_session_menu_btn()
-     # session_menu_btn.connect(self, "on_add_experts_menu_items", MOUSE_PRESS_EVENT)
      session_menu_btn.set_menu(invite_menu_btn)
      htoolbar.add(session_menu_btn)
 
@@ -647,23 +649,40 @@ class IDE (events,
   end
   #
   #
+  method on_session_menu(ev)
+     /old_onlinefriends := 0
+     if *onlinefriends_set > old_onlinefriends  then {
+#        i := *invite_menu_btn.children
+#        while i > 0 do {
+#           delete(invite_menu_btn.children, i)
+#           i -:= 1
+#           }
+        invite_menu_btn.children := []
+        on_invite_session_menu_btn()
+        old_onlinefriends := *onlinefriends_set
+        }
+  end
+  #
   #
   method on_invite_session_menu_btn()
      local available_header_lbl, expert_header_lbl
+
      available_header_lbl := TextMenuItem()
      available_header_lbl.set_label("~~Available~~")
      invite_menu_btn.add(available_header_lbl)
 
      if \view.user_me then {
-        session.Write("\\myFriendsList "||view.user_me)
         session.Write("\\myPartnersList "||view.user_me)
-	    }
+        }
 
      m_sep_1 := MenuSeparator()
      m_sep_1.set_is_shaded()
      invite_menu_btn.add(m_sep_1)
-     if *(\myfriendsslst) > 0 then
-     every userID := !myfriendsslst do {
+
+     if *(\onlinefriends_set) > 0 then
+     #if *(\myfriendsslst) > 0 then
+     every userID := !onlinefriends_set do {
+     #every userID := !myfriendsslst do {
         if \(avat := world.get_avatar(userID)) then
            ustat := avat.get_activity_status()
         else ustat := "Offline"
@@ -679,7 +698,7 @@ class IDE (events,
 
      if *(\mypartnersslst) > 0 then
      every userID := !mypartnersslst do {
-        if not member(myfriendsslst, userID) then {
+        if not member(onlinefriends_set, userID) then {
            if \(avat := world.get_avatar(userID)) then
               ustat := avat.get_activity_status()
            else ustat := "Offline"
@@ -706,7 +725,7 @@ class IDE (events,
      m_sep_3.set_is_shaded()
      invite_menu_btn.add(m_sep_3)
      world.nsh_dialog.resize()
-     world.nsh_dialog.display()
+     #world.nsh_dialog.display()
   end
   #
   #
@@ -1758,7 +1777,7 @@ $endif
      close(file)
 
      \MsgBox.set_contents([filename || " saved."])
-     view.write_to_chat_win(filename || " saved.")
+     #view.write_to_chat_win(filename || " saved.")
      if map(filename[-4:0]) == ".icp" then updateproject()
 
      modified := &null
