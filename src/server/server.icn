@@ -3678,7 +3678,7 @@ class Server(listen_UDP_sock,
          if f := open(SESSION_GLOBALPATH||PS||"activities.log", "a") then {
             write(f, Tide[table_index].IDEFile||" --- "||user||" --- "||
 		  ClockToSec(&clock)||" --- "||"Present"||" --- "||"Take Turn"||
-		  " --- "||0)
+		  " --- "||"NO"||" --- "||0)
             close(f)
             }
          }
@@ -3720,7 +3720,7 @@ class Server(listen_UDP_sock,
    #
    method handle_session_activity(userID, fileName)
       local f, lst := [], sUser, startTime, endTime,
-            sOwner, action, t_spent, l, fName
+            sOwner, action, t_spent, l, fName, compile_output
 
       #
       # Code to update the "activities.log"
@@ -3740,10 +3740,13 @@ class Server(listen_UDP_sock,
                   move(5)
                   action    := tab(find(" --- "))
                   move(5)
+                  compile_output := tab(find(" --- "))
+                  move(5)
                   t_spent   := tab(0)
                   }
                l := fName||" --- "||sUser||" --- "||startTime||" --- "||&date||
-                  " --- "||action||" --- "||(ClockToSec(&clock) - startTime)
+                  " --- "||action||" --- "||compile_output||" --- "||
+                  (ClockToSec(&clock) - startTime)
                }
             put(lst, l)
             }
@@ -3812,9 +3815,9 @@ class Server(listen_UDP_sock,
          }
       if f := open(SESSION_GLOBALPATH||PS||"activities.log", "a") then {
          write(f, fName||" --- "||sOwner||" --- "||s_time||" --- "||"Present"||
-         " --- "||"Created"||" --- "||0)
+         " --- "||"Created"||" --- "||"NO"||" --- "||0)
          write(f, fName||" --- "||sWatcher||" --- "||s_time||" --- "||"Present"||
-         " --- "||"Joined"||" --- "||0)
+         " --- "||"Joined"||" --- "||"NO"||" --- "||0)
          close(f)
          }
       if f := open(SESSION_GLOBALPATH||PS||fName||"_activity_summary.log",
@@ -3826,9 +3829,9 @@ class Server(listen_UDP_sock,
          write(f, "Session Activity:")
          write(f, "-------------------------------------------")
          write(f, fName||" --- "||sOwner||" --- "||s_time||" --- "||"Present"||
-         " --- "||"Created"||" --- "||0)
+         " --- "||"Created"||" --- "||"NO"||" --- "||0)
          write(f, fName||" --- "||sWatcher||" --- "||s_time||" --- "||
-         "Present"||" --- "||"Joined"||" --- "||0)
+         "Present"||" --- "||"Joined"||" --- "||"NO"||" --- "||0)
          close(f)
          }
    end
@@ -3840,16 +3843,36 @@ class Server(listen_UDP_sock,
 	  sock_to, special_key, x_mouse, y_mouse, scrol_type, ev_type,
 	  ev_param, tmp, file_name, table_index, Users:=[], i, owner,
 	  compile_msg, cetl_type, highlightline, clipboard_contents, myevent,
-	  times, command
+	  times, command, f_name
 
-      if event_type = (4 | 6 | 7)then {
-         pos := find(" ",args)
-         tmp := args[pos+1:0]
-         pos := find(" ",tmp)
-         table_index := integer(tmp[1:pos])
-         compile_msg := tmp[pos+1:0]
-         highlightline := tmp[pos+1:0]
-         clipboard_contents := tmp[pos+1:0]
+      if event_type = 4 then {
+         args ? {
+            command := tab(find(" "))
+            move(1)
+            table_index := integer(tab(find(" ")))
+            move(1)
+            f_name := tab(find(" "))
+            move(1)
+            compile_msg := tab(0)
+            }
+         }
+      if event_type = 6 then {
+         args ? {
+            command := tab(find(" "))
+            move(1)
+            table_index := integer(tab(find(" ")))
+            move(1)
+            highlightline := integer(tab(0))
+            }
+         }
+      if event_type = 7 then {
+         args ? {
+            command := tab(find(" "))
+            move(1)
+            table_index := integer(tab(find(" ")))
+            move(1)
+            clipboard_contents := tab(0)
+            }
          }
       else {
          params := Cmds.SplitArgs(args)
@@ -3925,6 +3948,7 @@ class Server(listen_UDP_sock,
                     else if event_type == 4 then{ #compiler
                         update_stats("Session/Debug")
                         update_user_stats("Session/Debug", owner)
+                        update_session_activity(owner, f_name, compile_msg)
                         if \isPartner (recipient, owner, "project") then
                            update_partner_stats(table_index, "P", "Debug")
                         if \isPartner (recipient, owner, "sig") then
@@ -3957,6 +3981,69 @@ class Server(listen_UDP_sock,
 			     "say", sock_from)
              }#end every
           }
+   end
+   
+   method compare_compile_msg(cmsg)
+      local lst := [], lst2 := [], is_correct := "NO",
+         compile_output, f, l
+      cmsg ? {
+	 while not(pos(0)) do {
+	    l := tab(find("^n"))
+	    move(2)
+            put(lst, l)
+            }
+         }
+      
+      if f := open(SESSION_GLOBALPATH||PS||"session_output.log", "r") then {
+         while l := read(f) do
+            put(lst2, l)
+         close(f)
+         }
+
+      if lst[2] === lst2[1] then
+         if lst[*lst-1] === lst2[*lst2] then 
+            is_correct := "YES"
+
+      return is_correct
+   end
+
+   method update_session_activity(userID, f_name, compile_msg)
+      local fName, sUser, startTime, endTime, action, t_spent,
+         compile_output, f, l, lst := []
+
+      if f := open(SESSION_GLOBALPATH||PS||"activities.log", "r") then {
+         while l := read(f) do {
+            l ? {
+               fName  := tab(find(" --- "))
+               move(5)
+               sUser  := tab(find(" --- "))
+               move(5)
+               startTime := tab(find(" --- "))
+               move(5)
+               endTime   := tab(find(" --- "))
+               move(5)
+               action    := tab(find(" --- "))
+               move(5)
+               compile_output := tab(find(" --- "))
+               move(5)
+               t_spent   := tab(0)
+               }
+            if find(f_name||" --- "||userID, l) then {
+               if compare_compile_msg(compile_msg) == "YES" then {
+                  l := fName||" --- "||sUser||" --- "||startTime||" --- "||
+                       endTime||" --- "||action||" --- "||"YES"||" --- "||t_spent
+                  }
+               }
+            put(lst, l)
+            }
+         close(f)
+         }
+
+      if f := open(SESSION_GLOBALPATH||PS||"activities.log", "w") then {
+         every write(f, !lst)
+         close(f)
+         }       
+       
    end
 
    method update_3D_interactions(username, type)
@@ -5603,8 +5690,8 @@ class Server(listen_UDP_sock,
             write(f, "INVPENDING_END")
             close(f)
             }
-         else
-            write("can't create pending_inv.log for user:", pinv.uname)
+         #else
+         #   write("can't create pending_inv.log for user:", pinv.uname)
          }
    end
 
@@ -6800,7 +6887,7 @@ end
          most_active_member := userID,
          user_active_percent_tbl, sUser, startTime, endTime, action, t_spent,
          active_percent, u, total_time_members_spent, user_active_str,
-         a_percent, active_t, fName,
+         a_percent, active_t, fName, compile_output,
          s_time := ClockToSec(&clock) #current time in seconds
 
       rec_obj := getUser(userID)
@@ -6831,6 +6918,8 @@ end
                         endTime   := tab(find(" --- "))
                         move(5)
                         action    := tab(find(" --- "))
+                        move(5)
+                        compile_output := tab(find(" --- "))
                         move(5)
                         t_spent   := tab(0)
                         }
@@ -7115,7 +7204,7 @@ end
 
    method session_file_activity(sessionName)
       local f, l, sUser, startTime, endTime, action, t_spent,
-         lst := [], fName,
+         lst := [], fName, compile_output,
          s_time := ClockToSec(&clock) # time in seconds
 
       if f := open(SESSION_GLOBALPATH||PS||"activities.log", "r") then {
@@ -7130,6 +7219,8 @@ end
                endTime   := tab(find(" --- "))
                move(5)
                action    := tab(find(" --- "))
+               move(5)
+               compile_output := tab(find(" --- "))
                move(5)
                t_spent   := tab(0)
                }
