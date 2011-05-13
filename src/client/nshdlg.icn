@@ -1308,6 +1308,15 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    #--------------------------------------------------------------------#
    #----------------------      IDE      -------------------------------#
 
+   method tell_friend_activity(curr_mode)
+      local usr, avat, u_stat, u_loc
+      session.Write("\\updateMode "||user_me||" "||curr_mode)
+      session.Write("\\checkMode "||user_me||" "||user_me)
+      u_loc := world.all_friends_location [user_me]
+      every usr := !onlinefriends_set do
+         session.Write("\\tell "||usr||" "||user_me||
+            " switched to "||curr_mode||" mode. ["||u_loc||"]")
+   end
 
    method on_tab_selection(ev)
       local vt_lbl := (VCSC_tab.get_which_one()).label
@@ -1318,18 +1327,21 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          activity_tab_teardown()
          world.cam.avatar.actions("move_forward", 0.01)
 	 eye(2)
+         tell_friend_activity("3D")
 	 }
       else if vt_lbl === "Map" then {
 	 winflag := 0
          projMenu.set_isShaded()
 	 resize_3DView()
          activity_tab_teardown()
+         tell_friend_activity("Map")
 	 }
       else if find("(PF):", vt_lbl) then {
 	 winflag := 0
          projMenu.clear_isShaded()
-         activity_tab_setup()
+         activity_tab_teardown() #activity_tab_setup()
 	 resize_3DView()
+         tell_friend_activity("Editor")
 	 }
       else if find(".c"|".cpp"|".java"|".icn"|".uprj"|
          "Untitled", vt_lbl) then {
@@ -1337,6 +1349,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          projMenu.clear_isShaded()
          activity_tab_teardown()
 	 resize_3DView()
+         tell_friend_activity("Editor")
 	 }
       else if find("Profile", vt_lbl) then {
 	 winflag := 1
@@ -1344,6 +1357,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          activity_tab_teardown()
          projMenu.close_file.clear_is_shaded()
 	 resize_3DView()
+         tell_friend_activity("Profile")
 	 }
       else if find("Group:"|"Project:", vt_lbl) then {
 	 winflag := 1
@@ -1351,6 +1365,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          activity_tab_teardown()
          projMenu.close_file.clear_is_shaded()
 	 resize_3DView()
+         tell_friend_activity("Wall")
 	 }
    end
 
@@ -2486,7 +2501,7 @@ $endif
 
 
   method plot_users_availability(ava_str)
-     local colors, sp, mx, i, s, l, wday, hrs, tminutes, hr
+     local colors, sp, mx, i, s, l, wday, hrs, tminutes, hr, dayslst := []
 
      colors := colormap()
      AvWin := open("Users' Availability", "g", "height=180",
