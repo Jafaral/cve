@@ -544,12 +544,21 @@ class Projects : Dialog(
    # On delete file from project
    #
    method on_delete_project_file(ev)
-      local projNode, projName, removedFile
+      local projNode, projName, removedFile, rf, nrest
 
       projNode := view.projects_tree.object_get_cursor()
       projName := projNode.get_parent_node()
       projName := projName.get_label()
       removedFile := projNode.get_label()
+
+      if find("(PF)", removedFile) then {
+         removedFile ? {
+           rf := tab(find("(PF)"))
+           move(4)
+           nrest := tab(0)
+           }
+         removedFile := rf
+         }
 
       session.Write("\\projfileDelete "||removedFile||
          " "||projName||" "||view.user_me)
@@ -606,8 +615,7 @@ class Projects : Dialog(
          fileName := trim(node.get_label(), " ", 0)
          projName := (node.get_parent_node()).get_label()
 
-         if view.uide.CurrentTabItem().label === 
-            (fileName||"(PF)"||":"||projName) then {
+         if \find(fileName, view.uide.CurrentTabItem().label) then {
             view.uide.handle_closefile()
             session.Write("\\projfileClose "||projName||" "||fileName||
                " "||view.user_me)
@@ -647,7 +655,7 @@ class Projects : Dialog(
 
       r := view.projects_tree.get_root_node()
       node := view.Search_Tree(projName, r)
-      newfile := Node("label= "||fileName||"(PF):"||projName)
+      newfile := Node("label= "||fileName) #||"(PF):"||projName)
       if /node then node := r
 
       newfile.set_bmps([editorimgs("file"),editorimgs("file"),
