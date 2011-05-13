@@ -70,11 +70,93 @@ class Server(listen_UDP_sock,
                fileHandler.xm_ports.getAvatarPort())
    end
 
+   method get_all_avability_str(userID, ava_files)
+      local f, d, h, myTDays := table(),
+         myLDays, i, myTHours, l, ln, lday, lhrs,
+         times, all_ava_str := "", newlst
+ 
+         myLDays := ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
+
+         every i:= 1 to *myLDays do {
+            myTDays [myLDays[i]] := table()
+            }  
+ 
+         every d := key(myTDays) do {
+            myTHours := table()
+            every h := 1 to 24 do
+               myTHours[h] := 0
+            myTDays[d] := myTHours
+            }
+
+         if f := open(USER_GLOBALPATH||PS||userID||
+                      PS||"temp.log", "r") then {
+            while l := read(f) do {
+               l ? {
+                  while not(pos(0)) do {
+                     ln := tab(find("[]"))
+                     move(2)
+                     ln ? {
+	                 lday := tab(find(" "))
+	                 move(1)
+	                 lhrs := tab(0)
+	                 }
+
+                     if \lday & \lhrs then {
+                        if lday === ("Sat" | "Sun" | "Mon" | 
+                           "Tue" | "Wed" | "Thu" | "Fri") then {
+	                   lhrs ? {
+	                      i := 1
+                              while not(pos(0)) do {
+		                 times := integer(tab(find(" ")))
+		                 myTDays[lday][i] +:= times
+		                 move(1)
+		                 i +:= 1
+		                 }
+	                      }
+                           }
+                        }
+                     }
+                  }
+               } 
+            }
+      
+         if f := open(USER_GLOBALPATH||PS||userID||
+                   PS||"allavaTbl.log", "w") then {
+            every d := key(myTDays) do {
+               writes(f, d||" ")
+               every h := 1 to 24 do {
+                  writes(f, ((myTDays[d])[h])/ava_files||" ")
+	          }
+               write(f)
+               }
+            close(f)
+            }
+
+         newlst := table()
+         if f := open(USER_GLOBALPATH||PS||userID||
+                      PS||"allavaTbl.log", "r") then {
+            while l := read(f) do {
+               l ? {
+                  d := tab(find(" "))
+                  move(1)
+                  }
+               newlst[d] := l
+               }
+            close(f)
+            }
+  
+         all_ava_str := newlst["Sun"]||"&&"||newlst["Mon"]||"&&"||
+                        newlst["Tue"]||"&&"||newlst["Wed"]||"&&"||
+                        newlst["Thu"]||"&&"||newlst["Fri"]||"&&"||
+                        newlst["Sat"]||"&&"
+      return all_ava_str
+   end
+
    method usersAvailability()
       local login_time, login_date, login_hr, login_mnt,
          login_sec, login_day, f, d, h, myTDays := table(),
          myLDays, i, myTHours, logins_str, l, lday, lhrs,
-         times
+         times, newlst
 
       myLDays := ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
 
@@ -155,6 +237,29 @@ class Server(listen_UDP_sock,
             }
          close(f)
          }
+
+      newlst := table()
+      if f := open("dat"||PS||"availability.log", "r") then {
+         while l := read(f) do {
+            l ? {
+               d := tab(find(" "))
+               move(1)  
+               }
+            newlst[d] := l
+            }
+         close(f)
+         }
+  
+      if f := open("dat"||PS||"availability.log", "w") then {
+         write(f,  newlst["Sun"])
+         write(f,  newlst["Mon"])
+         write(f,  newlst["Tue"])
+         write(f,  newlst["Wed"])
+         write(f,  newlst["Thu"])
+         write(f,  newlst["Fri"])
+         write(f,  newlst["Sat"])
+         close(f)
+         }     
    end
 
    method login(driver)
@@ -455,6 +560,13 @@ class Server(listen_UDP_sock,
          }
          sendtoOne(driver.user.name,message,"dynstate",driver.user.name)
       }
+
+      if not stat("dat"||PS|| "current_mode.log", "a") then {
+         if fd := open("dat"||PS|| "current_mode.log", "w") then {
+            }
+         close(fd)
+         }
+
       return
    end
 
@@ -671,7 +783,10 @@ class Server(listen_UDP_sock,
          f_lbl, c, info_str, usrID, sType, roomName, event_type, usr,
          interactionType, blockedUsersLst, mfound, user_is_allowed, wall_str,
          room_coords, sigPath, projPath, objPath, projDesc, sigDesc, datpath,
-         seconds_time, postName, p_permission
+         seconds_time, postName, p_permission, frnds_set, frnds_set2, 
+         ava_files, newlst, all_avastr, d, fpath, user_mode_table, currMode,
+         cmode,requestedUser, rmode
+         
 
       local Tsock_user
 
@@ -1298,24 +1413,45 @@ class Server(listen_UDP_sock,
                params := Cmds.SplitArgs(buffer)
                newfriend := params[2]
                userID  := params[3]
+               frnds_set := set()
+               if f := open(USER_GLOBALPATH||PS||userID||PS||
+                            "friends.log", "r") then {
+                  while l := read(f) do
+                     insert(frnds_set, l)
+                  insert(frnds_set, newfriend)
+every write(image(!frnds_set))
+                  close(f)
+                  }
 
                if f := open(USER_GLOBALPATH||PS||userID||PS||
-                            "friends.log", "a") then {
-                  write(f, newfriend)
+                            "friends.log", "w") then {
+                  every write(f, !frnds_set)
                   close(f)
                   }
+
+               frnds_set2 := set()
                if f := open(USER_GLOBALPATH||PS||newfriend||PS||
-                            "friends.log", "a") then {
-                  write(f, userID)
+                            "friends.log", "r") then {
+                  while l := read(f) do
+                     insert(frnds_set2, l)
+                  insert(frnds_set2, userID)
+every write(image(!frnds_set2))
                   close(f)
                   }
+
+               if f := open(USER_GLOBALPATH||PS||newfriend||PS||
+                            "friends.log", "w") then {
+                  every write(f, !frnds_set2)
+                  close(f)
+                  }
+
                update_notification_record("Friend/Add", userID, newfriend)
                update_stats("Friend/Add")
                update_user_stats("Friend/Add", userID)
                if \isPartner (newfriend, userID, "project") then
-                  update_partner_stats("Friend", "P", "Join")
+                  update_partner_stats("Friend", "P", "Add")
                if \isPartner (newfriend, userID, "sig") then
-                  update_partner_stats("Friend", "G", "Join")
+                  update_partner_stats("Friend", "G", "Add")
 
                every u :=!open(USER_GLOBALPATH) do {
                   if u == ("." | ".." | ".SVN" | ".svn" | "CVS" | "cvs" | 
@@ -1737,19 +1873,41 @@ class Server(listen_UDP_sock,
                params := Cmds.SplitArgs(buffer)
                userID := trim(params[2], " ", 0)
                userRequested :=  params[3]  # the user requested the info
-               objType :=  params[4]  # tthe object type
-
-               ava_str := ""
-               if log1 := open(USER_GLOBALPATH||PS||userID||
-                  PS||"avaTable.log", "r") then {
-                  while l := read(log1) do {
-                     if l ~== "" then
-                        ava_str ||:= l ||"&&"
-                     }
-                  close(log1)
+               objType :=  params[4]  # the object type
+               ava_files := 0 #show the number of the availbility files for each user 
+               newlst := table("")
+               all_avastr := ""
+               every fname :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
+                 !open(USER_GLOBALPATH||PS||userID)))))))) do {
+                 if find("avaTable", fname) then {
+                    ava_files +:= 1
+                    if f := open(USER_GLOBALPATH||PS||userID||
+                                 PS||fname, "r") then {
+                       while l := read(f) do {
+                          l ? {
+                             d := tab(find(" "))
+                             move(1)
+                             }
+                          newlst[d] ||:= l || "[]"
+                          }
+                       close(f)
+                       }
+                    } 
+                 }
+               if f := open(USER_GLOBALPATH||PS||userID||
+                           PS||"temp.log", "w") then {
+                  write(f,  newlst["Sun"])
+                  write(f,  newlst["Mon"])
+                  write(f,  newlst["Tue"])
+                  write(f,  newlst["Wed"])
+                  write(f,  newlst["Thu"])
+                  write(f,  newlst["Fri"])
+                  write(f,  newlst["Sat"])
+                  close(f)
                   }
+               all_avastr := get_all_avability_str(userID, ava_files)
 
-               sendtoOne(userRequested, objType||" "||userID||"~"||ava_str,
+               sendtoOne(userRequested, objType||" "||userID||"~"||all_avastr,
                   "userAvailability", userRequested)
                }
             "usersAvailability"  : { #shows all users' availabilty patterns
@@ -2380,31 +2538,24 @@ class Server(listen_UDP_sock,
                         }
                      close(f)
                      }
-                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-			       "members_activity"||PS||"currently_working.log",
-			       "w") then {
-                     if find("(PF)", fileName) then {
-                        fileName ? {
-                           fn := tab(find("(PF)")) #fileName
-                           ="(PF)"
-                           pn := tab(0)            #projName
-                           }
-                        fileName := fn
+                  if find("(PF)", fileName) then {
+                     fileName ? {
+                        fn := tab(find("(PF)")) #fileName
+                        ="(PF)"
+                        pn := tab(0)            #projName
                         }
+                     fileName := fn
+                     }
+
+                  if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
+		     "members_activity"||PS||"currently_working.log",
+		     "w") then {
                      write(f, fileName||" "||userID||" "||seconds_time)
                      close(f)
                      }
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                      "files_activity"||PS||"files_activities.log",
                      "w") then {
-                     if find("(PF)", fileName) then {
-                        fileName ? {
-                           fn := tab(find("(PF)")) #fileName
-                           ="(PF)"
-                           pn := tab(0)            #projName
-                           }
-                        fileName := fn
-                        }
                      write(f, fileName||" "||userID||" "||seconds_time||
                         " "||seconds_time||" "||"Added")
                      close(f)
@@ -2412,7 +2563,6 @@ class Server(listen_UDP_sock,
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                      "files_activity"||PS||fileName||"_changedlines.log",
                      "w") then {
-                     #write(f, 0||":"||userID)
                      close(f)
                      }
                   if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
@@ -2452,8 +2602,9 @@ class Server(listen_UDP_sock,
                userID := params[4]
 
                if \isOwner(userID, projName, "project") then {
-                  system("rm "||PROJECT_GLOBALPATH||PS||
-                          projName||PS||"files"||PS||removedFile)
+                  fpath := PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||removedFile
+
+                  system("rm "||fpath)
                   update_stats("Project/Delete")
                   update_user_stats("Project/Delete", userID)
                   sendtoMany(userID,removedFile||" "||
@@ -3181,7 +3332,63 @@ class Server(listen_UDP_sock,
                      close(log2)
                   }
               }
+            "updateMode" : {
+               user_mode_table := table()
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  currMode :=  tab(0)
+                  }
+               if log1 := open("dat"||PS|| "current_mode.log", "r") then {
+                  while l := read(log1) do {
+                     if l ~== "" then {
+                        l ? {
+                           usr := tab(find(" "))
+                           move(1)
+                           cmode := tab(0)
+                           }
+                        }
+                     user_mode_table[usr] := cmode
+                     }
+                  user_mode_table[userID] := currMode
+                  close(log1)
+                  }
 
+               if log1 := open("dat"||PS|| "current_mode.log", "w") then {
+                  every l := key(user_mode_table) do {
+                     write(log1, l||" "||user_mode_table[l])
+                     }
+                  close(log1)
+                  }
+
+               }
+            "checkMode" : {
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  requestedUser :=  tab(0)
+                  }
+               if log1 := open("dat"||PS|| "current_mode.log", "r") then {
+                  while l := read(log1) do {
+                     if l ~== "" then {
+                        l ? {
+                           usr := tab(find(" "))
+                           move(1)
+                           cmode := tab(0)
+                           }
+                        }
+                     if usr == userID then
+                        rmode := cmode
+                     }
+                  close(log1)
+                  }
+               sendtoOne(requestedUser, userID||" is currently in "||
+                   rmode||" mode.", "tell", requestedUser)
+               }
             "updateChangedLines"  : {
                line_user_table := table()
                buffer ? {
@@ -5642,7 +5849,7 @@ class Server(listen_UDP_sock,
                move(9)
                objName := tab(0)
                }
-            uname := getOwner(objName, "sig")
+            uname := getOwner(objName, "project")
             }
          else if pinv.psubject == "Friendship Request" then {
             pinv.pcomment ? {
@@ -5655,6 +5862,7 @@ class Server(listen_UDP_sock,
       else
          uname := Tsocket_drivers[sock_to].user.name #pending_to
 
+      
       if f := open(USER_GLOBALPATH||PS||uname||PS||"pending_inv.log","r") then {
          while l := read(f) do {
             if find(pinv.uname||", "||pinv.psubject, l) then {
