@@ -46,7 +46,6 @@ class BufferTextList : EditableTextList(
          else if integer(e) = (&lrelease ) then
             handle_release(e)
          else if \self.has_focus then {
-            
             case e of {
                Key_Home : handle_key_home(e)
                Key_End : handle_key_end(e)
@@ -80,7 +79,8 @@ class BufferTextList : EditableTextList(
             text_area_to_high()
             return _Event(e, self, 0)
          } else if \changed then {
-            if (*contents ~= old_contents_size) | /long_line | (old_mw ~= TextWidth(cwin, contents[long_line])) then {
+            if (*contents ~= old_contents_size) | /long_line |
+		(old_mw ~= TextWidth(cwin, contents[long_line])) then {
                #
                # Contents changed.  Re-compute all internal fields, ensure on
                # screen and re-display whole object.
@@ -105,7 +105,7 @@ class BufferTextList : EditableTextList(
       lineno_space :=0
       # if \pegasus.line_no then
       lineno_space := TextWidth(cwin,*contents) +3
-      return    (lineno_space + ((self.tx - (\self.hsb).get_value()) | self.tx ))
+      return (lineno_space + ((self.tx - (\self.hsb).get_value()) | self.tx ))
    end
 
    #
@@ -209,7 +209,8 @@ class BufferTextList : EditableTextList(
             newp := left_pos
          }
          Fg(self.cbwin, highlightcolor)
-         yp2 :=  yp + ((WAttrib(self.cbwin,"ascent")- WAttrib(self.cbwin,"descent"))/2) - asc
+         yp2 :=  yp + ((WAttrib(self.cbwin,"ascent") -
+			WAttrib(self.cbwin,"descent"))/2) - asc
          FillRectangle(self.cbwin,newp, yp2, TextWidth(self.cwin, s2), fh)
       }
       
@@ -239,24 +240,23 @@ class BufferTextList : EditableTextList(
       #
       #  fill in all the lines in between
       #  for forward drag         OR       for reverse drag
-      if (i < enddragy & i > startdragy) | (i > enddragy & i < startdragy)  then {
+      if (i < enddragy & i > startdragy)|(i > enddragy & i < startdragy) then {
          Fg(self.cbwin, highlightcolor)
          yp2 :=  yp + ((WAttrib(self.cbwin,"ascent") -
                         WAttrib(self.cbwin,"descent"))/2) - asc
          FillRectangle(self.cbwin,left_pos, yp2, TextWidth(self.cwin, s), fh)
       }
 
-      #  if \pegasus.line_no then {
       Fg(self.cbwin, "pale greyish white")
       yp2 :=  yp + ((WAttrib(self.cbwin,"ascent")-
                      WAttrib(self.cbwin,"descent"))/2) - asc
-      FillRectangle(self.cbwin, left_pos - TextWidth(self.cwin, *contents) - 3, yp2, TextWidth(self.cwin, *contents), fh)
+      FillRectangle(self.cbwin, left_pos - TextWidth(self.cwin, *contents) - 3,
+		    yp2, TextWidth(self.cwin, *contents), fh)
       Fg(self.cbwin, "weak greyish blue")
-      left_string(self.cbwin, left_pos - TextWidth(self.cwin, i) - 3 , detab(yp, self.tab_width + 1)) #, i)
-      #  }
+      left_string(self.cbwin, left_pos - TextWidth(self.cwin, i) - 3 ,
+		  detab(yp, self.tab_width + 1)) #, i)
       
       left_string(self.cbwin, left_pos, yp, detab(s, self.tab_width + 1)) #s)
-
       
       ########################################
       #cursor is a BLOCK OR a rectangle
@@ -265,53 +265,48 @@ class BufferTextList : EditableTextList(
          s ||:= " "
          
          if \self.has_focus then {
-            FillRectangle(rev, left_pos + TextWidth(self.cbwin, s[1:self.cursor_x]),
-                          1 + yp - self.line_height / 2, TextWidth(self.cbwin, s[self.cursor_x]), self.line_height)
+            FillRectangle(rev,
+			left_pos + TextWidth(self.cbwin, s[1:self.cursor_x]),
+                        1 + yp - self.line_height / 2,
+			TextWidth(cbwin, s[cursor_x]), line_height)
 
          }
          else {
-            Rectangle(self.cbwin, left_pos + TextWidth(self.cbwin, s[1:self.cursor_x]),
-                      1 + yp - self.line_height / 2, TextWidth(self.cbwin, s[self.cursor_x]), self.line_height)
+            Rectangle(cbwin, left_pos + TextWidth(cbwin, s[1:cursor_x]),
+                      1 + yp - self.line_height / 2,
+		      TextWidth(cbwin, s[cursor_x]), line_height)
          }
       }
       
    end
+
    #
    method toggle_autoindent()
       if \autoindent then  autoindent:= &null
       else autoindent := 1
    end
-   
 
    #Not a very good simulation !!!
    method simulate_wheelbutton()
-
       if \self.has_focus then {
          scroll_y := &y
-
          while Event() === &mdrag do {
-            
             if &y > scroll_y then {
                handle_key_down()
                handle_key_down()
                handle_key_down()
             }
-
             if &y < scroll_y  then {
                handle_key_up()
                handle_key_up()
                handle_key_up()
             }
-            
             self.constrain_line()
             self.refresh(1)
             text_area_to_high()
-            
          }
       }
-      
    end
-   
 
    #like emacs hl-line-mode
    method hl_line_mode()
