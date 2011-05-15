@@ -1393,7 +1393,7 @@ $endif
   #
   #
   method showanyerror(fn, lst, eStatus)
-     local log1, i, s, ln, nerrors := 0
+     local log1, i, s, ln, nerrors := 0, output_msg := ""
 
      delay(800)
 
@@ -1444,6 +1444,11 @@ $endif
             CurrentMsgBox().set_contents(lst)
             \MsgBox.set_contents(lst)
             }
+     
+     every l := !lst do {
+        output_msg ||:= l ||"^n"
+        }
+     session.Write("\\CETLStoreOutput "||CurrentTabItem().label||" "||output_msg)
   end
   #
   # GotoErrorLine Method
@@ -1452,7 +1457,7 @@ $endif
   #
   method GotoErrorLine(errors_list)
      local curLine, fileBase, cLineNum, ix, index
-     index := 1 #\MsgBox.get_cursor()
+     index := 1
      curLine := \lst[\index]
 
      if ( \ (MsgBox.vsb)).set_value(*lst - MsgBox.vsb.page_size) then
