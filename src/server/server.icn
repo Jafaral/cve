@@ -3571,6 +3571,8 @@ every write(image(!frnds_set2))
             "SHLHighlight"    :{ handle_CETL_Event(sock, buffer,6,)  }
             "CETLPaste"       :{ handle_CETL_Event(sock, buffer,7,)  }
             "setIDESession"   :{ handle_session_creation(buffer)}
+            "CETLStoreOutput" :{ handle_compile_output(buffer)}
+
         ##
         ## End Collaborative IDE commands
         ##
@@ -4160,6 +4162,9 @@ every write(image(!frnds_set2))
                            update_partner_stats(table_index, "P", "Debug")
                         if \isPartner (recipient, owner, "sig") then
                            update_partner_stats(table_index, "G", "Debug")
+
+                        store_compile_msg(compile_msg, f_name)
+
                         sendtoOne(sock_to, table_index ||" "||compile_msg,
 				  "CETLCompile", sock_from)
                       }
@@ -4190,6 +4195,36 @@ every write(image(!frnds_set2))
           }
    end
    
+   method handle_compile_output(buff)
+      local fname, cmsg
+
+      buff ? {
+        cmd   := tab(find(" "))
+        move(1)
+        fname := tab(find(" "))
+        move(1)
+        cmsg := tab(0)
+        }
+      store_compile_msg(cmsg, fname)
+   end
+
+   method store_compile_msg(cmsg, fname)
+      local lst := [], f, l
+
+      cmsg ? {
+	 while not(pos(0)) do {
+	    l := tab(find("^n"))
+	    move(2)
+            put(lst, l)
+            }
+         }
+      if f := open(SESSION_GLOBALPATH||PS||fname||
+         "_output.log", "w") then {
+         every write(f, !lst)
+         close(f)
+         }
+   end
+
    method compare_compile_msg(cmsg)
       local lst := [], lst2 := [], is_correct := "NO",
          compile_output, f, l
