@@ -1313,9 +1313,16 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       session.Write("\\updateMode "||user_me||" "||curr_mode)
       session.Write("\\checkMode "||user_me||" "||user_me)
       u_loc := world.all_friends_location [user_me]
-      every usr := !onlinefriends_set do
-         session.Write("\\tell "||usr||" "||user_me||
-            " switched to "||curr_mode||" mode. ["||u_loc||"]")
+
+      every usr := !onlinefriends_set do {
+         if \(avat := world.get_avatar(usr)) then
+            ustat := avat.get_activity_status()
+         else ustat := "Offline"
+         if \ustat == ("Online" | "Away" | "Busy") then
+            session.Write("\\tell "||usr||" "||user_me||
+                          " switched to "||curr_mode||
+                          " mode. ["||u_loc||"]")
+         }
    end
 
    method on_tab_selection(ev)
