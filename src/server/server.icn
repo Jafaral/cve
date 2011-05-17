@@ -1033,7 +1033,8 @@ class Server(listen_UDP_sock,
                      close(f)
                      }
                   }
-	           }
+               #add_members_communication_record("Wall")
+	       }
             "addWallPost" : {
                buffer ? {
                   command := tab(find(" "))
@@ -1069,6 +1070,7 @@ class Server(listen_UDP_sock,
                      }
                   close(f)
                   }
+               add_members_communication_record("Wall")
                }
             "delWallPost"   : {
                buffer ? {
@@ -1125,6 +1127,7 @@ class Server(listen_UDP_sock,
                      }
                   close(f)
                   }
+               add_members_communication_record("Wall")
                }
             "addFeed" :{
                buffer ? {
@@ -1171,6 +1174,8 @@ class Server(listen_UDP_sock,
                   else write(f, userID || " " ||pcontents)
                   close(f)
                   }
+
+               add_members_communication_record("Feed")
 
                ## Check this later
                addFeed_nodes(sock, userID, feed_lbl, ppriority,
@@ -1317,6 +1322,8 @@ class Server(listen_UDP_sock,
                if *rcontents >= 30 then
                   reply_lbl := trim(rcontents[1:30], "$", 0)
                else reply_lbl := trim(rcontents, "$", 0)
+
+               add_members_communication_record("Feed")
 
                sendtoMany(userID, userID||" "||feed_lbl[1:-4]||
                   "@@"||reply_lbl, "replytoFeed", 1)
@@ -1656,6 +1663,7 @@ every write(image(!frnds_set2))
                objType := params[4]
                wall_str := objName||" "||objType||" "||
                   getWallInfo(objName, objType)
+
                sendtoOne(userID, wall_str, "refreshWall", userID)
                }
             "groupJoin"        : { #join a group
@@ -4532,6 +4540,41 @@ every write(image(!frnds_set2))
          close(f)
          }
    end
+
+   #
+   #
+   #
+   method add_members_communication_record(cType)
+      local f, l, event_type, count, lst := []
+
+      if not stat("dat"||PS||"communication_stats.log") then {
+         if fd := open("dat"||PS||"communication_stats.log", "w") then {
+	    write(fd, "Email 0\nWall 0\nFeed 0\nChat 0")
+	    close(fd)
+	    }
+         }
+
+      if f := open("dat" || PS || "communication_stats.log", "r") then {
+        while l := read(f) do {
+           put(lst, l)
+           }
+        close(f)
+        }
+      if f := open("dat" || PS || "communication_stats.log", "w") then {
+         every l := !lst do {
+            if find(cType, l) then {
+               l ? {
+                  event_type := tab(find(" "))
+                  move(1)
+                  count := integer(tab(0))
+                  }
+               l := event_type ||" "|| (count+1)
+               }
+            write(f, l)
+            }
+         close(f)
+         }
+   end
    #
    #
    #
@@ -5751,6 +5794,7 @@ every write(image(!frnds_set2))
             new_pending_invitation(sock_from, pinv, sock_to)
 
             add_notification_record("Group/Message", sender, recipient)
+            add_members_communication_record("Email")
             ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
             }
          else {
@@ -5772,6 +5816,7 @@ every write(image(!frnds_set2))
             new_pending_invitation(sock_from, pinv, sock_to)
 
             add_notification_record("Email", client, recipient)
+            add_members_communication_record("Email")
             ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
             }
          }
@@ -5793,6 +5838,7 @@ every write(image(!frnds_set2))
          new_pending_invitation(sock_from, pinv, sock_to)
 
          add_notification_record("Email", sender, recipient)
+         add_members_communication_record("Email")
          ##sendtoOne(sock_from, msg, "sendToGroup", sock_to)
          }
    end
@@ -8134,6 +8180,8 @@ $endif
             # is the user we are trying to talk to, ignoring us?
             if to_user.isIgnored(source) = 0 then
                return
+            if command == ("say" | "tell") then
+               add_members_communication_record("Chat")
 
             # is the user we are trying to send to, away from the keyboard?
             if command=="tell" then {
