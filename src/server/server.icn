@@ -4,7 +4,7 @@ link datetime
 link datecomp
 
 global ici_groups, proj_tooltip_msg, session_tooltip_msg,
-       uTDays, uTHours
+       uTDays, uTHours, currMode
 
 record SocketDriver(socket,
                     user,    # Associated user object, or &null if none
@@ -152,11 +152,61 @@ class Server(listen_UDP_sock,
       return all_ava_str
    end
 
+   method getUserAFKInfo(userID)
+      local afkLDays, afkTDays, afk_rec, l, f, afk_str := ""
+
+      afkLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
+                 "Thursday", "Friday", "Saturday"]
+      afkTDays := table()
+
+      every afkTDays[!afkLDays] := 0
+
+      if f := open(USER_GLOBALPATH||PS||userID||
+         PS||"afk_activity.log", "r") then {
+         while afk_rec := read(f) do {
+            if afk_rec ~== "" then {
+               afk_rec ? {
+                  aday := tab(find(" "))
+                  move(1)
+                  astr := tab(find("("))
+                  move(1)
+                  afk_time := integer(tab(find(")")))
+                  move(1)
+                  }
+               afkTDays[aday] +:= afk_time
+               }
+            }
+         close(f)
+         }
+
+      if f := open(USER_GLOBALPATH||PS||userID||
+                   PS||"afk_summary.log", "w") then {
+         write(f,  "Sunday"||" "||afkTDays["Sunday"])
+         write(f,  "Monday"||" "||afkTDays["Monday"])
+         write(f,  "Tuesday"||" "||afkTDays["Tuesday"])
+         write(f,  "Wednesday"||" "||afkTDays["Wednesday"])
+         write(f,  "Thursday"||" "||afkTDays["Thursday"])
+         write(f,  "Friday"||" "||afkTDays["Friday"])
+         write(f,  "Saturday"||" "||afkTDays["Saturday"])
+         close(f)
+         }
+
+      if f := open(USER_GLOBALPATH||PS||userID||
+                   PS||"afk_summary.log", "r") then {
+         while l := read(f) do {
+            afk_str ||:= l || "&&"
+            }
+         close(f)
+         }
+       return afk_str
+    end
+
    method usersAvailability()
       local login_time, login_date, login_hr, login_mnt,
          login_sec, login_day, f, d, h, myTDays := table(),
          myLDays, i, myTHours, logins_str, l, lday, lhrs,
          times, newlst
+
 
       myLDays := ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
 
@@ -612,8 +662,12 @@ class Server(listen_UDP_sock,
                      every write(f, !mylst)
                      close(f)
                      }
-
-                  getUserAvailability(userID)
+                  getUserAvailability(userID, 0)
+                  # The following two function's calls generate 
+                  # a weekly usage report for each user
+                  # Day   IDE(min)  3D(min)  AFK(min)
+                  getUserAFKInfo(userID)
+                  getUserUsage(userID, 0)
                   }
                }
             }
@@ -784,7 +838,7 @@ class Server(listen_UDP_sock,
          interactionType, blockedUsersLst, mfound, user_is_allowed, wall_str,
          room_coords, sigPath, projPath, objPath, projDesc, sigDesc, datpath,
          seconds_time, postName, p_permission, frnds_set, frnds_set2, 
-         ava_files, newlst, all_avastr, d, fpath, user_mode_table, currMode,
+         ava_files, newlst, all_avastr, d, fpath, user_mode_table,
          cmode,requestedUser, rmode
          
 
@@ -1914,6 +1968,12 @@ every write(image(!frnds_set2))
                   close(f)
                   }
                all_avastr := get_all_avability_str(userID, ava_files)
+
+               # The following two function's calls generate 
+               # a weekly usage report for each user
+               # Day   IDE(min)  3D(min)  AFK(min)
+               getUserAFKInfo(userID)
+               getUserUsage(userID, 1)
 
                sendtoOne(userRequested, objType||" "||userID||"~"||all_avastr,
                   "userAvailability", userRequested)
@@ -3360,7 +3420,10 @@ every write(image(!frnds_set2))
                         }
                      user_mode_table[usr] := cmode
                      }
+                  logHandler.logUserActivity(usr, "Out "||user_mode_table[userID])
                   user_mode_table[userID] := currMode
+                  logHandler.logUserActivity(usr, "In "||user_mode_table[userID])
+
                   close(log1)
                   }
 
@@ -3370,8 +3433,7 @@ every write(image(!frnds_set2))
                      }
                   close(log1)
                   }
-
-               }
+                }
             "checkMode" : {
                buffer ? {
                   command := tab(find(" "))
@@ -5571,7 +5633,224 @@ every write(image(!frnds_set2))
       return lst
    end
 
-   method getUserAvailability(userID)
+   #User usage IDE vs 3D
+   method getUserUsage(userID, flag)
+      local log1, l, u, in_day, out_day, ahour_start, ahour_end, lrem,
+         trem, start_t, end_t, tperiod,amin_start, asec_start,
+         amin_end, asec_end,str, str2
+
+      local munit, uLDays, d, h, m, tspent, tspent_1st_hr, tspent_last_hr, 
+         hrs_diff, hrs_between, i, f, lst_3d, lst_ide
+
+      munit := 10 #meature unit
+
+      uLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
+                 "Thursday", "Friday", "Saturday"]
+      tIDEDays := table(0)
+      t3DDays := table(0)
+      every tIDEDays[!uLDays] := 0
+      every t3DDays[!uLDays] := 0
+
+      lst_ide := list() #list to store IDE records
+      lst_3d  := list() #list to store 3D  records
+
+      if log1 := open(USER_GLOBALPATH||PS||userID||
+         PS||"ide_3d_activity.log", "r") then {
+         while l := read(log1) do {
+            if find("In Editor" | "Out Editor", l) then
+               put(lst_ide, l)
+            else put(lst_3d, l)
+            }
+         close(log1)
+         }
+
+      #
+      #Parsing the IDE records
+      #
+      m := 1
+      while (m < *lst_ide) do {
+         # parse the Logged In line
+         lst_ide[m] ? {
+            in_day := tab(find(" "))
+            move(1)
+            start_t := tab(find(" "))
+            move(1)
+            lrem := tab(0)
+            }
+         start_t ? {
+            ahour_start := integer(tab(find(":")))
+            move(1)
+            amin_start  := integer(tab(find(":")))
+            move(1)
+            asec_start  := integer(tab(0))
+            }
+
+         # parse the Logged Out line
+         lst_ide[m+1] ? {
+            out_day := tab(find(" "))
+            move(1)
+            end_t := tab(find(" "))
+            move(1)
+            lrem := tab(0)
+            }
+         end_t ? {
+            ahour_end := integer(tab(find(":")))
+            move(1)
+            amin_end  := integer(tab(find(":")))
+            move(1)
+            asec_end  := integer(tab(0))
+            }
+         if in_day == out_day then { #in and out in same day
+            if ahour_start = ahour_end then { #in and out in the same hour
+               tspent := (amin_end - amin_start)
+               tIDEDays[in_day] +:= tspent
+               }
+            else { #in and out in different hours
+               tspent_1st_hr := 60 - amin_start
+               tIDEDays[in_day] +:= tspent_1st_hr
+               tspent_last_hr := 60 - amin_end
+               tIDEDays[in_day] +:= tspent_last_hr
+               hrs_diff := ahour_end - ahour_start
+               if hrs_diff > 1 then {
+                  hrs_between := hrs_diff - 1
+                  every i := (ahour_start + 1) to (ahour_start + hrs_diff) do
+                     tIDEDays[in_day] +:= 60
+                  }
+               }
+            }
+         else { #in and out in different days
+            tspent_1st_hr := 60 - amin_start
+            tIDEDays[in_day] +:= tspent_1st_hr
+            every i := (ahour_start + 1) to 24 do
+               tIDEDays[in_day] +:= 60
+            every i := 1 to (ahour_end - 1) do
+               tIDEDays[out_day] +:= 60
+
+            tspent_last_hr := 60 - amin_end
+            tIDEDays[out_day] +:= tspent_last_hr
+            }
+         m +:= 2
+         }
+      #
+      #Parsing the 3D records
+      #
+      m := 1
+      while (m < *lst_3d) do {
+         # parse the Logged In line
+         lst_3d[m] ? {
+            in_day := tab(find(" "))
+            move(1)
+            start_t := tab(find(" "))
+            move(1)
+            lrem := tab(0)
+            }
+         start_t ? {
+            ahour_start := integer(tab(find(":")))
+            move(1)
+            amin_start  := integer(tab(find(":")))
+            move(1)
+            asec_start  := integer(tab(0))
+            }
+
+         # parse the Logged Out line
+         lst_3d[m+1] ? {
+            out_day := tab(find(" "))
+            move(1)
+            end_t := tab(find(" "))
+            move(1)
+            lrem := tab(0)
+            }
+         end_t ? {
+            ahour_end := integer(tab(find(":")))
+            move(1)
+            amin_end  := integer(tab(find(":")))
+            move(1)
+            asec_end  := integer(tab(0))
+            }
+         if in_day == out_day then { #in and out in same day
+            if ahour_start = ahour_end then { #in and out in the same hour
+               tspent := (amin_end - amin_start)
+               t3DDays[in_day] +:= tspent
+               }
+            else { #in and out in different hours
+               tspent_1st_hr := 60 - amin_start
+               t3DDays[in_day] +:= tspent_1st_hr
+               tspent_last_hr := 60 - amin_end
+               t3DDays[in_day] +:= tspent_last_hr
+               hrs_diff := ahour_end - ahour_start
+               if hrs_diff > 1 then {
+                  hrs_between := hrs_diff - 1
+                  every i := (ahour_start + 1) to (ahour_start + hrs_diff) do
+                     t3DDays[in_day] +:= 60
+                  }
+               }
+            }
+         else { #in and out in different days
+            tspent_1st_hr := 60 - amin_start
+            t3DDays[in_day] +:= tspent_1st_hr
+            every i := (ahour_start + 1) to 24 do
+               t3DDays[in_day] +:= 60
+            every i := 1 to (ahour_end - 1) do
+               t3DDays[out_day] +:= 60
+
+            tspent_last_hr := 60 - amin_end
+            t3DDays[out_day] +:= tspent_last_hr
+            }
+         m +:= 2
+         }
+         if flag = 0 then {
+            if f := open(USER_GLOBALPATH||PS||userID||PS||
+               "ide_3d_activity.log", "w") then {
+               close(f)
+	       }
+            }
+         tAFKDays := table(0)
+         if f := open(USER_GLOBALPATH||PS||userID||
+            PS||"afk_summary.log", "r") then {
+            while l := read(f) do {
+               l ? {
+                  d := tab(find(" "))
+                  move(1)
+                  afk_time := real(tab(0))
+                  }
+               tAFKDays[d] := afk_time / 60
+               }
+            close(f)
+            }
+         
+         if f := open(USER_GLOBALPATH||PS||userID||
+            PS||"ide_3d_usage.log", "a") then {
+            write(f, left("Day", 15), left("IDE (min)", 15), 
+                  left("3D (min)", 15), left("AFK (min)", 15))
+            d := "Sunday"
+            write(f, left(d, 15), left(tIDEDays[d], 15), 
+                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+            d := "Monday"
+            write(f, left(d, 15), left(tIDEDays[d], 15), 
+                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+            d := "Tuesday"
+            write(f, left(d, 15), left(tIDEDays[d], 15), 
+                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+            d := "Wednesday"
+            write(f, left(d, 15), left(tIDEDays[d], 15), 
+                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+            d := "Thursday"
+            write(f, left(d, 15), left(tIDEDays[d], 15), 
+                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+            d := "Friday"
+            write(f, left(d, 15), left(tIDEDays[d], 15), 
+                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+            d := "Saturday"
+            write(f, left(d, 15), left(tIDEDays[d], 15), 
+                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+            #every d := key(tIDEDays) do
+            #   write(f, left(d, 15), left(tIDEDays[d], 15), left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+            write(f, "--------------------------------------")
+            close(f)
+            }
+   end
+
+   method getUserAvailability(userID, flag)
       local log1, l, u, in_day, out_day, ahour_start, ahour_end, lrem,
          trem, start_t, end_t, tperiod,amin_start, asec_start,
          amin_end, asec_end,str, str2,
@@ -5690,28 +5969,51 @@ every write(image(!frnds_set2))
             }
          m +:= 2
          }
+      if flag = 0 then {
+         if f := open(USER_GLOBALPATH||PS||userID||PS||
+            "availability.log", "w") then {
+            close(f)
+	    }
 
-      if f := open(USER_GLOBALPATH||PS||userID||PS||
-         "availability.log", "w") then {
-		 close(f)
-		 }
-
-      ava_str := ""
-      if f := open(USER_GLOBALPATH||PS||userID||
-         PS||"avaTable.log", "w") then {
-         every d := key(uTDays) do {
-            ava_str ||:= d[1:4]||" "
-            writes(f, d[1:4]||" ")
-            every h := key(sort(uTDays[d])) do {
-			   if \((uTDays[d])[h]) then {
-                  ava_str ||:= (uTDays[d])[h]||" "
-                  writes(f, (uTDays[d])[h]||" ")
-			      }
+         ava_str := ""
+         if f := open(USER_GLOBALPATH||PS||userID||
+            PS||"avaTable.log", "w") then {
+            every d := key(uTDays) do {
+               ava_str ||:= d[1:4]||" "
+               writes(f, d[1:4]||" ")
+               every h := key(sort(uTDays[d])) do {
+	          if \((uTDays[d])[h]) then {
+                     ava_str ||:= (uTDays[d])[h]||" "
+                     writes(f, (uTDays[d])[h]||" ")
+		     }
+                  }
+               ava_str ||:= "&&"
+               write(f)
                }
-            ava_str ||:= "&&"
-            write(f)
+            close(f)
             }
-         close(f)
+         }
+      else {
+         uTMinutes := table(0)
+         every d := key(uTDays) do {
+            every h := key(uTDays[d]) do {
+               if \((uTDays[d])[h]) then
+                  uTMinutes[d] +:= (uTDays[d])[h]
+               }
+            }
+
+         if f := open(USER_GLOBALPATH||PS||userID||
+                 PS||"usage_summary.log", "w") then {
+            write(f,  "Sunday"||" "||uTMinutes["Sunday"])
+            write(f,  "Monday"||" "||uTMinutes["Monday"])
+            write(f,  "Tuesday"||" "||uTMinutes["Tuesday"])
+            write(f,  "Wednesday"||" "||uTMinutes["Wednesday"])
+            write(f,  "Thursday"||" "||uTMinutes["Thursday"])
+            write(f,  "Friday"||" "||uTMinutes["Friday"])
+            write(f,  "Saturday"||" "||uTMinutes["Saturday"])
+            close(f)
+            }
+
          }
    end
    #
@@ -8349,6 +8651,7 @@ $endif
       dynStHandler.TonlineUsers[uid] := uid
       logHandler.logit("addUser(): Added " || new_user.name)
       logHandler.logUserActivity(new_user.name, "Logged In")
+      logHandler.logUserActivity(new_user.name, "In 3D")      
       return new_user
    end
 
