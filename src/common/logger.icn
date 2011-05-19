@@ -106,7 +106,7 @@ $endif
    end
    
    method logUserActivity(uid, message)
-      local fd, logMsg, aday, fname
+      local fd, logMsg, aday, fname, m_afk, afk_dur
 
       logMsg  := timestamp() || message
 
@@ -132,12 +132,33 @@ $endif
          "availability.log"
       fd := datopen(fname, "wa") |
          {logit("failed to open: ",fname); fail}
-      message ? { 
-	 if ="Logged In" then write(fd)	
-	 }
-     
-      write(fd, logMsg)
+      if find("Logged In", message) then
+         write(fd, logMsg)
       close(fd)
+
+      fname := USER_GLOBALPATH ||PS|| uid|| PS || 
+         "afk_activity.log"
+      fd := datopen(fname, "wa") |
+         {logit("failed to open: ",fname); fail}
+      if find("AFK", message) then {
+         message ? { 
+            m_afk := tab(find(":"))
+            move(1)
+            afk_dur := integer(tab(0))
+	    }
+         write(fd, aday||" Logged out at "||&clock||", AFK is ("||afk_dur||")")
+         }
+      close(fd)
+
+      fname := USER_GLOBALPATH ||PS|| uid|| PS || 
+         "ide_3d_activity.log"
+      fd := datopen(fname, "wa") |
+         {logit("failed to open: ",fname); fail}
+      if find("3D"|"Map"|"Editor", message) then {
+         write(fd, aday||" "||&clock||" "||message)
+         }
+      close(fd)
+
    end
    
    method logUserActivitySummary(uid, message)
