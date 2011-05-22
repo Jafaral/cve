@@ -62,7 +62,7 @@ global sdprojfilesSet,     # Set to store opened software development file
        win2d, profile_win2d,profile_ava_win2d, AvWin, progWin,
        is_standalone, is_localhost,ava_win2d, myAva, prog_and_ava_isReady,
        progress_mainwin, mainprog_win, progress_tabitem, progress_tabset,
-       onlinefriends_set
+       onlinefriends_set, compfontdlg, mycompfont
 
 
 class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_session_tree,label_25, users_label, text_button_32, text_button_31, text_button_29, text_button_28, image_5, view_map, label_21, line_4, label_20, courseslist_1, line_1, line_2, line_3, calender, label_17, teacheremail, teachername, label_2, label_3,label_16, label_15, users_btn, user_invitation_btn,username, text_button_30, assignment, table_column_1, text_button_25, label_12, label_13,label_14, Desc, courses_btn, text_button_22, online_courses, mapwindow, ClassTabSet, ViewMode,  Science_Hall_overlay,  View_3D_overlay_item, VoicePhone_overlay_item, VoiceLocal_overlay_item, label_3, htoolbar, hide_toolbar, FileBrowser, menu_bar_1, VCSC_tab,label_2, image_2, label_1, view_border, exit_menu_item, chat_input, chat_output, browser,text_field_1, subwin,chatarea, toolbox, editarea, x_button, current_x, current_y, curr_x,curr_y, origx, deltax, origy, deltay, cmds, usercmd, userargs, pending_chatoutput, menu_1, origw, origh, view_3d, tab2, subwin_x, subwin_y, subwin_w, subwin_h, newtab_id, MsgBox, nullfilename, oldpos, oldsize, tab_label, EditBox, opened_file, user, clientIP, tablist, usersDisplayList, file_contents, tabItem, url_field, web_mode, users_guide_file, commands_file, uide, opened_files_num,user_me, newJavaProject, newCppProject, newUProject, Voice, winflag, courseslist, forumlist, courselist, inventory_tab_item, activequeststl, activequestslbl, files_label, showonline_chkbx, users_tree, groups_tree, projects_tree, user_status_ddl, avatar_status_ticker, image_6, activity_mini_tabset, mini_groups_tab, mini_projects_tab, mini_users_tab, pending_activities, pendings_btn, newsfeed_tab_item, newsfeed_tree, menu_18, menu_button_2, floormap, notifications_icn, notifications_menu_icn, emails_icn, emails_menu_icn, notification_item_lbl, menu_19, menu_button_3, chat_border, subwin2d, chart_border, subwin_x_2d, subwin_y_2d, subwin_w_2d, subwin_h_2d, fps_label, latency_label, emails_item_lbl, user_chat_output, user_pending_chatoutput)
@@ -952,14 +952,15 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    # if theres no session between the two users, invitation will be send
    #
    method on_user_invitation_btn(ev, user_name, file_name, sdp_flag, s)
-      local index, found, edit_box_attribute,
-         msg_box_attribute, attrib, attrib1, is_owner
+      local index, found, edit_box_attribute, msg_box_attribute, 
+         attrib, attrib1, is_owner
+
       hostuser := user_me
 
-    if \s == 1 then {
-        \selected_user | fail 
-        /user_name := selected_user
-        }
+      if \s == 1 then {
+         \selected_user | fail 
+         /user_name := selected_user
+         }
 
       if (\user_name)&(user_name~==user_me) then { #user didn't choose himself
          
@@ -995,8 +996,6 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                idesession.Invite_to_IDE(user_name, file_name, hostuser, sdp_flag)
                }
             } # end else
-
-
         } # end if
      else {
         view.write_to_chat_win(" Please select user other than yourself " )
@@ -1203,9 +1202,11 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method CETL_New(args, flag)
       local user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
          Addcounter,found,str_users,Luser,gender,msg,msg_contents, sdp_flag,
-         mbox, ebox, m
+         mbox, ebox, m, font_size
 
       args ? {
+         font_size := tab(find(" "))
+         &pos +:= 1
          user := tab(find(" "))
          &pos +:= 1
          index_counter := integer(tab(find(" ")))
@@ -1249,17 +1250,14 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                }
             else {
                if ide_file_contents ==="Empty" then {
-                  #if sdp_flag = 1 then
-                  #   projectdlg.sdproject_tabitem(,1,file_name,"")
-                  #else 
                   ide.new_tabitem(,1,file_name,"")
                   MsgBox1.set_contents([" "])
                   }
                else {
-                  #if sdp_flag = 1 then
-                  #   projectdlg.sdproject_tabitem(,1,file_name|"test",ide_file_contents)
-                  #else 
                   ide.new_tabitem(,1,file_name|"test",ide_file_contents)
+
+                  #Change the font to a compatible font
+                  set_to_compatible_font(font_size)
 
                   msg_contents ? {
                      m := tab(find("X$~$X"))
@@ -1279,8 +1277,9 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                       user_me,Luser)
                Create_Session_Tree(user,slave,user_me,file_name,found)
 
-               session.Write("\\CETLaccept " || user||" "||index_counter||
-                             " "||file_name||" "||slave||" "||\sdp_flag) 
+               session.Write("\\CETLaccept " ||font_size||" "||user||
+                             " "||index_counter||" "||file_name||" "||slave||
+                             " "||\sdp_flag) 
                session.Write("\\tell "||user || 
                              " is accepted to start the collaborative IDE")
                session.Write("\\addFeed "||user||
@@ -1301,8 +1300,41 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                              index_counter-1) #reduce global counter
                }
             }
-#      &window := oldwindow
    end
+   #
+   # Change the font to a compatible font
+   #
+   method set_to_compatible_font(fsize)
+      local ceb, ccfont, ts
+
+      ceb := ide.CurrentEditBox()
+      ccfont := mpfont(fsize)
+      (ceb).set_attribs("font=" || ccfont)
+      ts := view.VCSC_tab
+      ts.init()
+      ts.resize()
+      ts.display()
+   end
+   #
+   # mpfont, the multi-platform size-compatible fonts
+   #
+   method mpfont(s)
+   static t
+   initial {
+      t := table()
+      t["small"] :=
+      if &features == "MS Windows NT" then "typewriter,7" else "mono,7"
+      t["medium"] :=
+      if &features == "MS Windows NT" then "typewriter,16" else
+          if &features == "MacOSX" then "mono,13" else "mono,14"
+      t["large"] :=
+      if &features == "MS Windows NT" then "typewriter,18" else "mono,16"
+      t["huge"] :=
+      if &features == "MS Windows NT" then "typewriter,22" else "mono,20"
+      }
+      return \ (t[s])
+   end
+
    #--------------------------------------------------------------------#
    #---------------------# End Collaborative IDE #----------------------#
    #--------------------------------------------------------------------#
@@ -1310,19 +1342,22 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    method tell_friend_activity(curr_mode)
       local usr, avat, ustat, u_loc
-      session.Write("\\updateMode "||user_me||" "||curr_mode)
-      session.Write("\\checkMode "||user_me||" "||user_me)
-      u_loc := world.all_friends_location [user_me]
 
-      every usr := !onlinefriends_set do {
-         if \(avat := world.get_avatar(usr)) then
-            ustat := avat.get_activity_status()
-         else ustat := "Offline"
-         if \ustat == ("Online" | "Away" | "Busy") then
-            session.Write("\\tell "||usr||" "||user_me||
+      if \(view.user_me) then {
+         session.Write("\\updateMode "||user_me||" "||curr_mode)
+         session.Write("\\checkMode "||user_me||" "||user_me)
+         u_loc := world.all_friends_location [user_me]
+
+         every usr := !onlinefriends_set do {
+            if \(avat := world.get_avatar(usr)) then
+               ustat := avat.get_activity_status()
+            else ustat := "Offline"
+            if \ustat == ("Online" | "Away" | "Busy") then
+               session.Write("\\tell "||usr||" "||user_me||
                           " switched to "||curr_mode||
                           " mode. ["||u_loc||"]")
-         }
+            }
+      }
    end
 
    method on_tab_selection(ev)
