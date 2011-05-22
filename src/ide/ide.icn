@@ -32,7 +32,7 @@ global targs,browser,
    file_contents, pty, debugger, MsgBox1, dfound, dcounter,
    session_menu_btn, invite_menu_btn,
    uproj_filedirectory, eRun, selectedtab_lbl,
-   old_onlinefriends
+   old_onlinefriends, comp_font
 
 #
 # Class IDE
@@ -148,33 +148,34 @@ class IDE (events,
 
    method on_viewall_btn(ev)
       view.editarea.set_pos("23%", "4%")
-      view.editarea.set_size("77%", "71%")
-      EditBox.set_pos("1", "1%")
-      EditBox.set_size("100%-2", "88%")
-      MsgBox.set_pos("1", "88%")
-      MsgBox.set_size("100%-2", "12%")
+      view.editarea.set_size("77%-4", "71%")
+      EditBox.set_pos("2", "8%")
+      EditBox.set_size("100%-4", "80%")
+      MsgBox.set_pos("2", "88%")
+      MsgBox.set_size("100%-4", "12%")
       view.browser.set_pos("0", "4%")
       view.browser.set_size("23%", "71%-4")
       view.resize()
    end
 
    method on_viewfiles_btn(ev)
-      view.editarea.set_pos("0", "4%")
-      view.editarea.set_size("100%","71%")
-      EditBox.set_pos("1", "1")
-      EditBox.set_size("100%-2", "100%-2")
+      view.editarea.set_pos("2", "4%")
+      view.editarea.set_size("100%-4","71%")
+      EditBox.set_pos("2", "8%")
+      EditBox.set_size("100%-4", "92%-2")
       MsgBox.set_pos(0, "110%")
+      MsgBox.set_size(1, 1)
       view.browser.set_pos(0, "110%")
       view.resize()
    end
 
    method on_viewfilesmsgs_btn(ev)
-      view.editarea.set_pos("0", "4%")
-      view.editarea.set_size("100%","71%")
-      EditBox.set_pos("1", "1")
-      EditBox.set_size("100%-2", "88%")
-      MsgBox.set_pos("1", "88%")
-      MsgBox.set_size("100%-2", "12%")
+      view.editarea.set_pos("2", "4%")
+      view.editarea.set_size("100%-4","71%")
+      EditBox.set_pos("2", "8%")
+      EditBox.set_size("100%-4", "80%-2")
+      MsgBox.set_pos("2", "88%")
+      MsgBox.set_size("100%-4", "12%")
       view.browser.set_pos(0, "110%")
       view.resize()
    end
@@ -209,8 +210,29 @@ class IDE (events,
          }
    end
 
+   method nearestfont(fh)
+      if fh <10 then return "small"
+      else if fh <17 then return "medium"
+      else if fh < 21 then return "large"
+      else return "huge"
+   end
+
    method on_share_btn(ev)
-      local fileName, userID, userNode, sdp_flag := 0, fn, projName
+      local fileName, userID, userNode, sdp_flag := 0, 
+         fn, projName, ca, fh, fw, fnt
+      local fntTbl := table(), fszlst := list(0)
+
+      #
+      #Change the font to a compatible font
+      #
+      ca  := view.VCSC_tab.get_which_one().get_children()[1].cwin
+      fh := WAttrib(ca, "fheight")
+      fw := WAttrib(ca, "fwidth")
+      mycompfont := nearestfont(fh)
+      compfontdlg := compFontDialog()
+      fnt  := compfontdlg.mpfont(mycompfont)
+      ceb := ide.CurrentEditBox()
+      (ceb).set_attribs("font=" || fnt)
 
       userID := (ev.get_source()).label
       fileName := (view.VCSC_tab.get_which_one()).label
@@ -230,6 +252,11 @@ class IDE (events,
             sdp_flag, 0)
          }
        else world.nsh_dialog.write_to_chat_win("Select a user to invite")
+
+       ts := view.VCSC_tab
+       ts.init()
+       ts.resize()
+       ts.display()
    end
 
    method on_take_turn_btn(ev)
@@ -256,7 +283,8 @@ class IDE (events,
    method new_tabitem(ev,x,filename,file_contents, projName)
       local tab_item_new
 
-      session.Write("\\updateMode "||view.user_me||" "||"Editor")
+      if \(view.user_me) then
+          session.Write("\\updateMode "||view.user_me||" "||"Editor")
 
       tab_item_new := BufferTabItem()
 
@@ -325,8 +353,10 @@ class IDE (events,
 
       if not member(opened_files_set, filename) then {
           insert(opened_files_set,filename)
-          insert(opened_files_locs, filename, \filedirectory)
          }
+
+      opened_files_locs[filename] := \filedirectory
+
       return tabs_num
    end
    #
@@ -371,8 +401,9 @@ class IDE (events,
 
       if not member(opened_files_set, myfilename) then {
 	 insert(opened_files_set,myfilename)
-	 insert(opened_files_locs, myfilename, \filedirectory)
 	 }
+
+      opened_files_locs[filename] := "Sever"
    end
 
   #
@@ -970,8 +1001,9 @@ $endif
   method handle_closefile(ev, c)
      local myfilename, counter := 1, found := 1, t, u, projName, fileName, fn,
            edit_box_attribute := [], attrib := "", ix := 1
-
-     session.Write("\\updateMode "||view.user_me||" "||"3D")
+     
+     if \(view.user_me) then
+        session.Write("\\updateMode "||view.user_me||" "||"3D")
 
      tab_label := (view.VCSC_tab.get_which_one()).label
 
@@ -1453,7 +1485,9 @@ $endif
      every l := !lst do {
         output_msg ||:= l ||"^n"
         }
-     session.Write("\\CETLStoreOutput "||CurrentTabItem().label||" "||output_msg)
+     if \(view.user_me) then
+        session.Write("\\CETLStoreOutput "||CurrentTabItem().label||
+           " "||output_msg)
   end
   #
   # GotoErrorLine Method
@@ -1773,8 +1807,9 @@ $endif
   #
   method save_file(filename)
      local file, l, line, msg
+
      l := CurrentEditBox().get_contents() | []
-     file := open(filename, "cu") | {
+     file := open(opened_files_locs[filename]||filename, "cu") | {
 	     msg := filename || ": failure to open for writing."
         \MsgBox.set_contents([msg])
         view.write_to_chat_win(msg)
@@ -1825,6 +1860,10 @@ $ifdef _UNIX
      filedirectory := fd.get_directory()
 $else
      filename := WinSaveDialog(&window, "Save file as:", "", 50) | fail
+     fname := file_name(filename)
+     filename ? {
+        filedirectory := tab(find(fname))
+        }
 $endif
      selectedtab_lbl := file_name(filename)
 
@@ -1862,7 +1901,9 @@ $endif
               }
            CurrentTabItem().set_label(file_name(filename))
 
-           save_file(filename)
+           opened_files_locs[file_name(filename)] := \filedirectory
+
+           save_file(file_name(filename))
 
            if \find(".icp", map(filename)) then { # open project
               project := filename
@@ -1876,7 +1917,6 @@ $endif
            # and replace it with another
            if member(opened_files_set, CurrentTabItem().label) then {
               insert(opened_files_set,file_name(filename))
-              insert(opened_files_locs, file_name(filename), \filedirectory)
               }
            else {
               delete(opened_files_set,file_name(filename))
@@ -1886,6 +1926,8 @@ $endif
               insert(opened_files_locs, file_name(filename), filedirectory)
               }
            }
+
+
   end
   #
   #  New Project save
@@ -2059,6 +2101,110 @@ initially
    opened_files_num := 0
 
 end # IDE Class End
+#
+#Compatible Font Dialog
+#
+class compFontDialog : Dialog(clist, f_lbl, ok_btn, sfont)
+   method component_setup()
+      self.setup()
+   end
+
+   method end_dialog()
+   end
+
+   method init_dialog()
+      sfont := "small"      
+   end
+
+   # mpfont, the multi-platform size-compatible fonts
+   method mpfont(s)
+   static t
+   initial {
+      t := table()
+      t["small"] :=
+      if &features == "MS Windows NT" then "typewriter,7" else "mono,7"
+      t["medium"] :=
+      if &features == "MS Windows NT" then "typewriter,16" else
+          if &features == "MacOSX" then "mono,13" else "mono,14"
+      t["large"] :=
+      if &features == "MS Windows NT" then "typewriter,18" else "mono,16"
+      t["huge"] :=
+      if &features == "MS Windows NT" then "typewriter,22" else "mono,20"
+      }
+      return \ (t[s])
+   end
+
+   method get_ide_session_users_list()
+      local root, fnode, tlbl, j := 1
+
+      root := view.ide_session_tree.get_root_node()
+      tlbl := (view.VCSC_tab.get_which_one()).label
+      fnode := view.Search_Tree(tlbl, root)
+
+      while (j <= *fnode.subnodes) do {
+         uname := fnode.subnodes[j].label
+         if find("*"|"owner", uname) then {
+            uname ? {
+               usr := tab(find(" "))
+               move(1)
+               }
+            }
+         else usr := uname
+         session.Write("\\setFont "||view.user_me||" "||usr||" "||sfont)
+         j +:= 1
+         }
+   end
+
+   method on_ok_btn(ev)
+      local ceb
+
+      comp_font := mpfont(sfont)
+
+      ceb := view.uide.CurrentEditBox()
+      (ceb).set_attribs("font=" || comp_font)
+
+      get_ide_session_users_list()
+
+      ts := view.VCSC_tab
+      ts.init()
+      ts.resize()
+      ts.display()
+
+      self.dispose()
+   end
+
+   method on_clist(ev)
+      sfont := clist.selection_list[clist.get_selection()]
+   end
+
+   method setup()
+      self.set_attribs("size=157,119", "label=Compatible Font Dialog")
+      clist := List()
+      clist.set_pos(17, 35)
+      clist.set_size("117", "22")
+      clist.set_attribs("font=serief, bold, 13")
+      clist.connect(self, "on_clist", SELECTION_CHANGED_EVENT)
+      clist.set_selection_list(["small", "medium", "large", "huge"])
+      self.add(clist)
+      f_lbl := Label()
+      f_lbl.set_pos("13", "16")
+      f_lbl.set_attribs("font=serief, bold, 13", "fg=blue")
+      f_lbl.set_internal_alignment("l")
+      f_lbl.set_label("Select a compatible font:")
+      self.add(f_lbl)
+      ok_btn := TextButton()
+      ok_btn.set_pos(54, 86)
+      ok_btn.set_size(49, 25)
+      ok_btn.connect(self, "on_ok_btn", ACTION_EVENT)
+      ok_btn.clear_toggles()
+      ok_btn.set_label("OK")
+      ok_btn.set_internal_alignment("c")
+      self.add(ok_btn)
+   end
+
+   initially
+      self.Dialog.initially()
+end
 
   #
   #
