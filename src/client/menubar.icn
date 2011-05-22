@@ -283,8 +283,7 @@ $endif
       l := l[1: oldy] ||| m ||| l[oldy+1:0]
       view.uide.CurrentEditBox().set_contents(l)
       view.uide.goto_line(oldy,1)
-  end
-
+   end
 
    method on_select_all(ev)
       if view.editor_tab()==="yes" then
@@ -302,18 +301,29 @@ $endif
    end
 
    method on_font()
-      local c, fL, eb, ts
-      # suspicious that font is mixed-use as string font name and as an object
-      /myfont := Font()
-      
-      fL := []
-      
-      every put(fL, fontdialog(myfont))
+      local c, fL, eb, ts, ea, attr
 
-      if *fL > 0 then {
-	 fontname := fL[1]
-	 fgcolor := fL[2]
-	 set_font(fontname, fgcolor)
+      ea := view.VCSC_tab.get_which_one().get_children()[1].attribs
+      attr := ea[1]
+ 
+      if find("light yellow",attr) then {
+         compfontdlg := compFontDialog()
+         compfontdlg.show_modal()        
+         }
+      else {
+         # suspicious that font is mixed-use as 
+         # string font name and as an object
+         /myfont := Font()
+      
+         fL := []
+      
+         every put(fL, fontdialog(myfont))
+
+         if *fL > 0 then {
+	    fontname := fL[1]
+	    fgcolor := fL[2]
+	    set_font(fontname, fgcolor)
+            }
          }
    end
 
