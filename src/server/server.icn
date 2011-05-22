@@ -840,7 +840,7 @@ class Server(listen_UDP_sock,
          room_coords, sigPath, projPath, objPath, projDesc, sigDesc, datpath,
          seconds_time, postName, p_permission, frnds_set, frnds_set2, 
          ava_files, newlst, all_avastr, d, fpath, user_mode_table,
-         cmode,requestedUser, rmode
+         cmode,requestedUser, rmode, newfont, avaReport_str
          
 
       local Tsock_user
@@ -1970,15 +1970,29 @@ every write(image(!frnds_set2))
                   }
                all_avastr := get_all_avability_str(userID, ava_files)
 
-               # The following two function's calls generate 
-               # a weekly usage report for each user
-               # Day   IDE(min)  3D(min)  AFK(min)
-               
-               #getUserAFKInfo(userID)
-               #getUserUsage(userID, 1)
 
                sendtoOne(userRequested, objType||" "||userID||"~"||all_avastr,
                   "userAvailability", userRequested)
+               }
+            "avaReport" : {
+               params := Cmds.SplitArgs(buffer)
+               userID := trim(params[2], " ", 0)
+               usr := trim(params[3], " ", 0)
+
+               # The following two function's calls generate 
+               # a weekly usage report for each user
+               # Day   IDE(min)  3D(min)  AFK(min)
+               getUserAFKInfo(userID)
+               getUserUsage(userID, 1)
+               avaReport_str := ""
+               if f := open(USER_GLOBALPATH||PS||userID||
+                  PS||"ide_3d_usage.log", "r") then {
+                  while l := read(f) do
+                     if l ~== "" then
+                        avaReport_str ||:= l ||"\n"
+                  close(f)
+                  }
+               sendtoOne(usr, avaReport_str, "avaReport", usr)
                }
             "usersAvailability"  : { #shows all users' availabilty patterns
                params := Cmds.SplitArgs(buffer)
@@ -3402,6 +3416,18 @@ every write(image(!frnds_set2))
                      close(log2)
                   }
               }
+            "setFont"    : {
+               buffer ? {
+                  command := tab(find(" "))
+                  move(1)
+                  userID := tab(find(" "))
+                  move(1)
+                  usr := tab(find(" "))
+                  move(1)
+                  newfont :=  tab(0)
+                  }
+               sendtoOne(usr, newfont, "setFont", userID)
+               }
             "updateMode" : {
                user_mode_table := table("3D")
                buffer ? {
@@ -5846,8 +5872,6 @@ every write(image(!frnds_set2))
             d := "Saturday"
             write(f, left(d, 15), left(tIDEDays[d], 15), 
                   left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-            #every d := key(tIDEDays) do
-            #   write(f, left(d, 15), left(tIDEDays[d], 15), left(t3DDays[d], 15),  left(tAFKDays[d], 15))
             write(f, "--------------------------------------")
             close(f)
             }
@@ -5856,7 +5880,7 @@ every write(image(!frnds_set2))
    method getUserAvailability(userID, flag)
       local log1, l, u, in_day, out_day, ahour_start, ahour_end, lrem,
          trem, start_t, end_t, tperiod,amin_start, asec_start,
-         amin_end, asec_end,str, str2,
+         amin_end, asec_end,str, str2, uTMinutes,
          Tdays := table(0)      # Table to store time spent
 
       local munit, uLDays, d, h, lr_lst, m, new_lr_lst, tspent,
@@ -6467,11 +6491,14 @@ every write(image(!frnds_set2))
       local recipient, params, client,slave,
          sock_to,file_contents,file_name:="",temp,wpos,
          found,i,index_counter,str_users, pinv,
-         command, user, sdp_flag, msg_contents, hostuser, rec_obj, f
+         command, user, sdp_flag, msg_contents, hostuser, 
+         rec_obj, f, font_size
 
       if which_command = 1 then {
          args ? {
             command := tab(find(" "))
+            move(1)
+            font_size := tab(find(" "))
             move(1)
             user := tab(find(" "))
             move(1)
@@ -6488,6 +6515,8 @@ every write(image(!frnds_set2))
          args ? {
             command := tab(find(" "))
             move(1)
+            font_size := tab(find(" "))
+            move(1)
             user := tab(find(" "))
             move(1)
             file_name := tab(find("|"))
@@ -6503,7 +6532,7 @@ every write(image(!frnds_set2))
          }
       params := Cmds.SplitArgs(args)
 
-      recipient := params[2]
+      recipient := params[3]
 $ifdef later
       if which_command = 2 then {
          temp:=params[3]
@@ -6530,6 +6559,10 @@ $endif
          sock_to := Tuser_sock[rec_obj]
          if which_command = 2 then {
             Check_Session(client,file_name)
+
+            if IDE_Checked_Counter = 0 then
+               IDE_Checked_Counter := 1
+
             if Addcounter=0 then { #Session already exist
                str_users:=IDE_Session_User_List(
 				   Tide[IDE_Checked_Counter].Lusers)
@@ -6544,14 +6577,15 @@ $endif
 
             new_pending_invitation(sock_from, pinv, sock_to)
             if \rec_obj then
-               sendtoOne(sock_to, client||" "||IDE_Checked_Counter||" "||
+               sendtoOne(sock_to, font_size||" "||client||" "||IDE_Checked_Counter||" "||
                recipient||" "||file_name||"|"||file_contents||"@@"||
                msg_contents||"$$"||hostuser||"$$"||Addcounter||" "||str_users||
                " "||\sdp_flag, "CETLOpen", sock_from)
             }
          if which_command = 1 then{
-            sendtoOne(sock_to, recipient||" "||index_counter||" "||file_name||
-                        " "||slave||" "||sdp_flag , "CETLaccept", sock_from)
+            sendtoOne(sock_to, font_size||" "||recipient||" "||index_counter||
+               " "||file_name||" "||slave||" "||sdp_flag , "CETLaccept", sock_from)
+
             Add_IDE(recipient,index_counter,file_name ,slave)
             if f := open(SESSION_GLOBALPATH||PS||"members.log", "a") then {
                write(f, file_name||" --- "||slave)
@@ -6622,8 +6656,8 @@ end
    #Check if session already exist with other users
    # if it is exist send it's index
    #
-   method Check_Session(owner,filename)
-      local counter:=1,found:=1
+   method Check_Session(owner, filename)
+      local counter:=1, found:=1
 
       Addcounter:=0
       if IDECounter = 0 then{
