@@ -355,6 +355,8 @@ class Server(listen_UDP_sock,
       user_id := params[1]
       password := params[2]
 
+      del_ide_invitations(user_id)
+
       if not (user_type := authenticate(user_id,password,driver.socket)) then {
          logHandler.logit("run(): Authentication failure for user " ||
                           image(user_id))
@@ -427,7 +429,7 @@ class Server(listen_UDP_sock,
                }
             }
 
-          addUser(driver, user_id)
+         addUser(driver, user_id)
 
          # Tell the user user they logged in OK. Tell everyone
          # else about the new user. Tell everyone how many
@@ -668,7 +670,7 @@ class Server(listen_UDP_sock,
                   # a weekly usage report for each user
                   # Day   IDE(min)  3D(min)  AFK(min)
                   getUserAFKInfo(userID)
-                  getUserUsage(userID, 0)
+                  getUserUsage8(userID, 0)
                   }
                }
             }
@@ -8688,7 +8690,7 @@ $endif
       dynStHandler.TonlineUsers[uid] := uid
       logHandler.logit("addUser(): Added " || new_user.name)
       logHandler.logUserActivity(new_user.name, "Logged In")
-      logHandler.logUserActivity(new_user.name, "In 3D")      
+      logHandler.logUserActivity(new_user.name, "In 3D")    
       return new_user
    end
 
@@ -8769,51 +8771,55 @@ $endif
 
       close( net )
 
+      del_ide_invitations(user_to_go.name)
       llst := [] #list to store all the pendings
       if \user_to_go then {
-      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
-         "pending_inv.log", "r") then{
-         i := 1
-         while l := read(f) do {
-            put(llst, l)
-
-            if find("IDE Session", l) |
-               find("IDE: Take Turn", l) |
-               find("Forward IDE Session", l) then indx := i
-            i +:= 1
-            }
-         close(f)
+         logHandler.logit("removeUser(): Deleted " ||
+            (if \user_to_go then user_to_go.name else image(net)))
+         net := &null
+         Status()
          }
-
-
-      if f := open(USER_GLOBALPATH||PS||user_to_go.name||PS||
-         "pending_inv.log", "w") then{
-         if /indx then
-            every write(f, !llst)
-         else {
-            i := 1
-            every l := !llst do {
-               if i ~== (indx-1) &
-                  i ~== (indx) &
-                  i ~== (indx+1) &
-                  i ~== (indx+2) then {
-                  write(f, l)
-                  }
-               i +:= 1
-               }
-            }
-         close(f)
-         }
-
-
-      logHandler.logit("removeUser(): Deleted " ||
-         (if \user_to_go then user_to_go.name else image(net)))
-      net := &null
-
-      Status()
-      }
    end
+   #
+   # Delete the ide sessions' invitations from pendings list
+   #
+   method del_ide_invitations(userID)
+      local i, k, f, l, poslst, lst, newlst
 
+      lst := []
+      poslst := set()
+      newlst := []
+
+      if f := open(USER_GLOBALPATH||PS||userID||PS||
+         "pending_inv.log", "r") then{
+         while l := read(f) do {
+            put(lst, l)
+            }
+         close(f)
+         }
+
+      every i := 1 to *lst do {
+         if find("IDE Session" | "IDE: Take Turn" | 
+                 "Forward IDE Session", lst[i]) then {
+            insert(poslst, i)                 
+            }
+         }
+      
+      k := 1
+      every l := !lst do {
+         if member(poslst, k+1) then k +:= 4
+         else {
+            put(newlst, lst[k])
+            k +:= 1
+            }
+         }
+
+      if f := open(USER_GLOBALPATH||PS||userID||PS||
+                       "pending_inv.log", "w") then{
+         every write(f, !newlst)
+         close(f)
+         }
+   end
    #
    # Status: logs fun stuff about the server status
    #
@@ -9233,3 +9239,4 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\t}")
   }
 end
+
