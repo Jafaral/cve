@@ -670,7 +670,7 @@ class Server(listen_UDP_sock,
                   # a weekly usage report for each user
                   # Day   IDE(min)  3D(min)  AFK(min)
                   getUserAFKInfo(userID)
-                  getUserUsage8(userID, 0)
+                  getUserUsage(userID, 0)
                   }
                }
             }
@@ -5671,7 +5671,7 @@ every write(image(!frnds_set2))
          amin_end, asec_end,str, str2, tIDEDays, t3DDays, tAFKDays,
          afk_time, uTMinutes, munit, uLDays, d, h, m, tspent, 
          tspent_1st_hr, tspent_last_hr, hrs_diff, hrs_between, 
-         i, f, lst_3d, lst_ide
+         i, f, lst_3d, lst_ide, lst_ide_old, lst_3d_old, k, in, out
 
       munit := 10 #meature unit
 
@@ -5682,6 +5682,8 @@ every write(image(!frnds_set2))
       every tIDEDays[!uLDays] := 0
       every t3DDays[!uLDays] := 0
 
+      lst_ide_old := list() #list to store IDE records
+      lst_3d_old  := list() #list to store 3D  records
       lst_ide := list() #list to store IDE records
       lst_3d  := list() #list to store 3D  records
 
@@ -5694,6 +5696,45 @@ every write(image(!frnds_set2))
             }
          close(log1)
          }
+      #
+      # Ordering the IDE in/out records
+      #
+      in := 0
+      out := 0
+      k := 1
+      every l := !lst_ide do {
+         if find("In Editor", l) & in = 0 then {
+            put(lst_ide_old, l)
+            in := 1
+            out := 0
+            }
+         else if find("Out Editor", l) & in = 1 then {
+            put(lst_ide_old, l)
+            in := 0
+            out := 1
+            }
+         }
+      #
+      # Cleaning the 3D in/out records
+      #       
+      in := 0
+      out := 0
+      k := 1
+      every l := !lst_3d do {
+         if find("In 3D", l) & in = 0 then {
+            put(lst_3d_old, l)
+            in := 1
+            out := 0
+            }
+         else if find("Out 3D", l) & in = 1 then {
+            put(lst_3d_old, l)
+            in := 0
+            out := 1
+            }
+         }
+
+      lst_ide := lst_ide_old
+      lst_3d  := lst_3d_old
 
       #
       #Parsing the IDE records
