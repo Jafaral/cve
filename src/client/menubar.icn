@@ -44,7 +44,7 @@ class ProjectMenubar(new_Project,
 		     classbrowser_submenu, close_file, compile_only,
 		     compile_options, copy, cut, findv, fontItem, gotoline,
 		     insert_class, insert_method, insert_proc,
-		     ivib, make_exe, match_parenthesis, menu_20,
+		     ivib, make_exe, run_makefile, match_parenthesis, menu_20,
 		     menu_11, menu_12, menu_2, menu_6, menu_7, menu_9,
 		     menu_net, menu_separator_1, msgs_100, msgs_50,
 		     msgs_normal, msgs_submenu, new_file, online_courses,
@@ -494,6 +494,24 @@ $endif
 	 view.uide.complink()
          }
       on_msgs_50(ev)
+   end
+
+   method on_run_makefile(ev)
+        local f, fn, fd, lst, eS := 0, isMake := &null
+
+        fn := (ide.CurrentTabItem()).label
+        fd := trim(opened_files_locs[fn], "\\", 0)
+        lst := []
+    
+        every f  := !open(fd) do {
+             if find("makefile", f) then isMake := 1
+             }
+        if \isMake then {
+           eS := view.uide.system("make"||" > "||wiconlog||" 2>&1",lst,1)
+           on_msgs_50(ev)
+           #view.uide.system("make",lst,1)
+           view.uide.showanyerror(wiconlog, lst, eS)
+           }
    end
 
    method on_run_arguments(ev)
@@ -1472,6 +1490,13 @@ $endif
       make_exe.set_label_right("Ctrl + B")
       make_exe.set_img_left("18,c1,~~~~~~~~~~~~~~~~~~~3333333333333333~~3444444444444430~~34JJJJJJJJJJJJ30~~34JJJJJJ60606030~~3433333333333330~~3466666666666630~~3466666666666630~~3460060606006630~~3460660606066630~~3460066066006630~~3460660606066630~~3460060606006630~~3466666666666630~~3466666666666630~~3333333333333330~~0000000000000000~~~~~~~~~~~~~~~~~~~")
       menu_9.add(make_exe)
+
+      run_makefile := TextMenuItem()
+      run_makefile.set_label("Run makefile")
+      run_makefile.connect(self, "on_run_makefile", ACTION_EVENT)
+      #run_makefile.set_label_right(" ")
+      menu_9.add(run_makefile)
+
       compile_only := TextMenuItem()
       compile_only.set_label("Compile only")
       compile_only.connect(self, "on_compile_only", ACTION_EVENT)
@@ -1510,5 +1535,7 @@ initially(newJavaProject, newCppProject, newUniconProject)
    chat_filter_flag := "low"
    voipdlg := VoIPDlg()
 end #Class ProjectMenubar
+
+
 
 
