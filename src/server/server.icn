@@ -3432,7 +3432,8 @@ every write(image(!frnds_set2))
                sendtoOne(usr, newfont, "setFont", userID)
                }
             "updateMode" : {
-               user_mode_table := table("3D")
+               user_mode_table := table() #"3D")
+               
                buffer ? {
                   command := tab(find(" "))
                   move(1)
@@ -3440,6 +3441,8 @@ every write(image(!frnds_set2))
                   move(1)
                   currMode :=  tab(0)
                   }
+               if currMode === "Map" then
+                  currMode := "3D"
                if log1 := open("dat"||PS|| "current_mode.log", "r") then {
                   while l := read(log1) do {
                      if l ~== "" then {
@@ -3451,11 +3454,12 @@ every write(image(!frnds_set2))
                         }
                      user_mode_table[usr] := cmode
                      }
-                  #if /user_mode_table[userID] then user_mode_table[userID] := "3D"
-                  logHandler.logUserActivity(userID, "Out "||user_mode_table[userID])
-                  user_mode_table[userID] := currMode
-                  logHandler.logUserActivity(userID, "In "||user_mode_table[userID])
-
+                   
+                  if user_mode_table[userID] ~== currMode then {
+                     logHandler.logUserActivity(userID, "Out "||user_mode_table[userID])
+                     user_mode_table[userID] := currMode
+                     logHandler.logUserActivity(userID, "In "||user_mode_table[userID])
+                     }
                   close(log1)
                   }
 
@@ -5734,8 +5738,8 @@ every write(image(!frnds_set2))
             }
          }
 
-      lst_ide := lst_ide_old
-      lst_3d  := lst_3d_old
+      lst_ide := copy(lst_ide_old)
+      lst_3d  := copy(lst_3d_old)
 
       #
       #Parsing the IDE records
@@ -5893,29 +5897,12 @@ every write(image(!frnds_set2))
          if flag = 0 then {
             if f := open(USER_GLOBALPATH||PS||userID||
                PS||"ide_3d_usage.log", "a") then {
-               write(f, left("Day", 15), left("IDE (min)", 15), 
-                  left("3D (min)", 15), left("AFK (min)", 15))
-               d := "Sunday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Monday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Tuesday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Wednesday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Thursday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Friday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Saturday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+               write(f, left("Day", 11), left("IDE (min)", 11), 
+                           left("3D (min)", 11), left("AFK (min)", 11))
+              every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
+                               "Thursday"|"Friday"|"Saturday") do 
+                   write(f, left(d, 11), left(tIDEDays[d], 11), 
+                               left(t3DDays[d], 11),  left(tAFKDays[d], 11))
                write(f, "--------------------------------------")
                close(f)
                }
@@ -5923,29 +5910,12 @@ every write(image(!frnds_set2))
          else {
             if f := open(USER_GLOBALPATH||PS||userID||
                PS||"currWeek_ide_3d_usage.log", "w") then {
-               write(f, left("Day", 15), left("IDE (min)", 15), 
-                  left("3D (min)", 15), left("AFK (min)", 15))
-               d := "Sunday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Monday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Tuesday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Wednesday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Thursday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Friday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
-               d := "Saturday"
-               write(f, left(d, 15), left(tIDEDays[d], 15), 
-                  left(t3DDays[d], 15),  left(tAFKDays[d], 15))
+               write(f, left("Day", 11), left("IDE (min)", 11), 
+                           left("3D (min)", 11), left("AFK (min)", 11))
+               every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
+                               "Thursday"|"Friday"|"Saturday") do 
+                    write(f, left(d, 11), left(tIDEDays[d], 11), 
+                                left(t3DDays[d], 11),  left(tAFKDays[d], 11))
                write(f, "--------------------------------------")
                close(f)
                }
@@ -6105,17 +6075,12 @@ every write(image(!frnds_set2))
             }
 
          if f := open(USER_GLOBALPATH||PS||userID||
-                 PS||"usage_summary.log", "w") then {
-            write(f,  "Sunday"||" "||uTMinutes["Sunday"])
-            write(f,  "Monday"||" "||uTMinutes["Monday"])
-            write(f,  "Tuesday"||" "||uTMinutes["Tuesday"])
-            write(f,  "Wednesday"||" "||uTMinutes["Wednesday"])
-            write(f,  "Thursday"||" "||uTMinutes["Thursday"])
-            write(f,  "Friday"||" "||uTMinutes["Friday"])
-            write(f,  "Saturday"||" "||uTMinutes["Saturday"])
+            PS||"usage_summary.log", "w") then {
+            every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
+                             "Thursday"|"Friday"|"Saturday") do 
+                 write(f,  d||" "||uTMinutes[d])
             close(f)
             }
-
          }
    end
    #
@@ -9312,4 +9277,10 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\t}")
   }
 end
+
+
+
+
+
+
 
