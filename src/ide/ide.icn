@@ -1821,6 +1821,9 @@ $endif
         saveas()
         }
      else {
+        if /(opened_files_locs[filename]) then
+           saveas()
+        else { 
         file := open(opened_files_locs[filename]||filename, "cu") | {
 	   msg := filename || ": failure to open for writing."
            \MsgBox.set_contents([msg])
@@ -1840,6 +1843,7 @@ $endif
         if map(filename[-4:0]) == ".icp" then updateproject()
 
         modified := &null
+        }
         }
   end
   #
@@ -2147,7 +2151,7 @@ class compFontDialog : Dialog(clist, f_lbl, ok_btn, sfont)
       return \ (t[s])
    end
 
-   method get_ide_session_users_list()
+   method get_ide_session_users_list(sfont)
       local root, fnode, tlbl, j := 1
 
       root := view.ide_session_tree.get_root_node()
@@ -2163,6 +2167,7 @@ class compFontDialog : Dialog(clist, f_lbl, ok_btn, sfont)
                }
             }
          else usr := uname
+
          session.Write("\\setFont "||view.user_me||" "||usr||" "||sfont)
          j +:= 1
          }
@@ -2176,7 +2181,7 @@ class compFontDialog : Dialog(clist, f_lbl, ok_btn, sfont)
       ceb := view.uide.CurrentEditBox()
       (ceb).set_attribs("font=" || comp_font)
 
-      get_ide_session_users_list()
+      get_ide_session_users_list(sfont)
 
       ts := view.VCSC_tab
       ts.init()
