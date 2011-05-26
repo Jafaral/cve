@@ -3454,7 +3454,6 @@ every write(image(!frnds_set2))
                         }
                      user_mode_table[usr] := cmode
                      }
-                   
                   if user_mode_table[userID] ~== currMode then {
                      logHandler.logUserActivity(userID, "Out "||user_mode_table[userID])
                      user_mode_table[userID] := currMode
@@ -3489,8 +3488,8 @@ every write(image(!frnds_set2))
                         }
                      if usr == userID then
                         rmode := cmode
-                     else rmode := "3D"
                      }
+                  if /rmode then rmode := "3D"
                   close(log1)
                   }
                sendtoOne(requestedUser, userID||" is currently in "||
@@ -8313,7 +8312,42 @@ $endif
       /message := " history not available for: " || target
       sendtoOne(source, message, "history", source)
    end
+   #
+   # Produces a list of compatible fonts
+   #
+   method compatible_font(uid)
+      &window := open("fontology","g","size=1100,400", 
+                      "bg=pale yellow", "canvas=hidden")
 
+      if fout := open(USER_GLOBALPATH||PS||uid||PS||
+         "font_"||uid||".log", "w") then {
+         every fnt := ("mono" | "typewriter" | "sans" | "serif") do {
+            every size := 7 to 24 do {
+ 	       WAttrib("font=" || fnt || "," || size) | {
+	         write(&errout, "no font " || fnt || "," || size)
+	          next
+	          }
+
+               DrawString( (size-7) * 55 + 15,
+	          (case fnt of {
+		      "mono": 75
+		      "typewriter": 150
+		       "sans": 225
+		      "serif": 300
+		      }),
+		  WAttrib("fwidth") || "," || WAttrib("fheight"))
+
+	       write(fout,
+		  fnt || "," || size, ": ",
+		  WAttrib("fwidth") || "," || WAttrib("fheight"))
+               }
+
+
+            }
+
+         close(fout)
+         }
+   end
    #
    # tell: finds out which user you want to talk to and sends the message
    #
@@ -8727,6 +8761,8 @@ $endif
       #Tsocket_user[ net ] := new_user        #Put user in socket table
       Tuser_sock[ new_user ] := driver.socket
       dynStHandler.TonlineUsers[uid] := uid
+      #Produce a list of compatible fonts
+      compatible_font(new_user.name)
       logHandler.logit("addUser(): Added " || new_user.name)
       logHandler.logUserActivity(new_user.name, "Logged In")
       logHandler.logUserActivity(new_user.name, "In 3D")    
