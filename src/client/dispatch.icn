@@ -100,11 +100,55 @@ class N3Dispatcher : Dispatcher(ptys,
    method do_net(x)
    static Tsock_pendingin
    local buffer, buffer2
+   local m, nchldrn, echldrn
+
    initial { Tsock_pendingin := table("") }
       # Call ready(), append new input to pending input from previous packets.
       if not (buffer2 := Tsock_pendingin[x] || ready(x)) then {
-	 world.nsh_dialog.write_to_chat_win( "Lost connection to the server...")
+
+         world.nsh_dialog.chat_input.set_attribs("bg=red")
+         world.nsh_dialog.chat_input.set_is_shaded()
+
+         #Reset users' tree
+	 world.nsh_dialog.reset_users_tree()
+
+         world.nsh_dialog.resize()
+         world.nsh_dialog.display()
+
+         #Clearing the notifications' menu
+         nchldrn := world.nsh_dialog.notifications_menu_icn.children
+         world.nsh_dialog.notifications_menu_icn.set_label("0")
+         every m := !nchldrn do 
+             world.nsh_dialog.notifications_menu_icn.remove(m)
+         world.nsh_dialog.notifications_menu_icn.resize()
+         world.nsh_dialog.notifications_menu_icn.display()
+         
+         #Clearing the emails' menu
+         echldrn := world.nsh_dialog.emails_menu_icn.children
+         world.nsh_dialog.emails_menu_icn.set_label("0")
+         every m := !echldrn do
+            world.nsh_dialog.emails_menu_icn.remove(m)
+         world.nsh_dialog.emails_menu_icn.resize()
+         world.nsh_dialog.emails_menu_icn.display()
+
+	 world.nsh_dialog.write_to_user_chat_win( "Lost connection to the server...")
+
 	 del_net(session.connID)
+
+         # Try to reconnect when Lost connection to server
+         # Till serevr is Up.
+         session.connID := &null
+         while /session.reconnecting do {
+            projMenu.on_network_connect()
+            view.all_users()
+            delay(4000)
+            }
+
+	 world.nsh_dialog.write_to_user_chat_win( "Connected: server is up...")
+
+         world.nsh_dialog.notifications_menu_icn.set_label(*nchldrn)
+         world.nsh_dialog.emails_menu_icn.set_label(*echldrn)
+
 	 session.disconnect()
 	 session.logout()
 	 fail
@@ -453,7 +497,11 @@ $endif
              else 					# Am I telling myself!!
                 msg_in:=tab(0)
              }
-          if \msg_in then world.nsh_dialog.write_to_user_chat_win(msg_in )
+        if find("Editor mode" | "3D mode" | "Map mode" | 
+                  "Profile mode" | "Wall mode" | 
+                  "is currently in" | "no such user is online: ", msg_in) then
+           world.nsh_dialog.write_to_chat_win(msg_in)
+        else if \msg_in then world.nsh_dialog.write_to_user_chat_win(msg_in )
        }
       "npcmsg"    : {
           parsed[2] ? {
@@ -1465,7 +1513,11 @@ $endif
 	ici_notifications.ide_pendings(parsed[2])
 	}
 
-     "CETLLockTransfer":{idesession.Transfer_IDE_Lock(parsed[2])}
+     "CETLLockTransfer":{
+        world.nsh_dialog.write_to_user_chat_win(
+           "Your Take Turn request is accepted.")
+        idesession.Transfer_IDE_Lock(parsed[2])
+        }
 
      "CETLRemoveUser"  :{idesession.Delete_User_IDESession(parsed[2])}
 
@@ -2041,6 +2093,9 @@ $endif
 
       # this will allow us to play a sound for knocking the door with hand.
       "\^o": {
+         projMenu.on_open_file(ev)
+         }
+      "\^n": {
 	 if find_Audio() then {
 	    world.nsh_dialog.write_to_chat_win("Door knock sound playing !!!")
 	    PlayAudio(SOUNDPATH ||PS||"knock.ogg")
@@ -2523,3 +2578,4 @@ initially
    idle_sleep_max := 50
    compute_idle_sleep()
 end
+
