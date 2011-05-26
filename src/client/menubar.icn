@@ -499,6 +499,8 @@ $endif
    method on_run_makefile(ev)
         local f, fn, fd, lst, eS := 0, isMake := &null
 
+        view.MsgBox.set_contents("Compiling...")
+
         fn := (ide.CurrentTabItem()).label
         fd := trim(opened_files_locs[fn], "\\", 0)
         lst := []
@@ -896,12 +898,25 @@ $endif
    end
 
    method on_network_connect()
-      if session.isUp() then	# already connected! should disconnect fisrt
+      local usrid, avat
+
+      if session.isUp() then {	# already connected! should disconnect fisrt
 	 world.nsh_dialog.write_to_chat_win(" You are already connected!")
+         world.nsh_dialog.chat_input.clear_is_shaded()
+
+         onlineusers_set := set()
+         every insert(onlineusers_set, !old_onlineusers_set)
+
+         every usrid := !onlineusers_set do
+            if \(avat := world.get_avatar(usrid)) then {
+               avat.set_activity_status("Online")
+               }
+
+         session.reconnecting := 1
+         }
       else if \world & \world.userId_backup & \world.password_backup then{
-	 #world.TAvatars  := table()
 	 session.reconnecting := 1
-	 session.connect_server(world.userId_backup, world.password_backup)
+	 session.connect_server(world.userId_backup, world.password_backup)         
 	 session.reconnecting := &null
 	 }
    end
