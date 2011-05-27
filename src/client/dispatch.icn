@@ -110,7 +110,8 @@ class N3Dispatcher : Dispatcher(ptys,
          world.nsh_dialog.chat_input.set_is_shaded()
 
          #Reset users' tree
-	 world.nsh_dialog.reset_users_tree()
+         if /(session.reconnecting) then
+	    world.nsh_dialog.reset_users_tree()
 
          world.nsh_dialog.resize()
          world.nsh_dialog.display()
@@ -138,13 +139,8 @@ class N3Dispatcher : Dispatcher(ptys,
          # Try to reconnect when Lost connection to server
          # Till serevr is Up.
          session.connID := &null
-         while /session.reconnecting do {
-            projMenu.on_network_connect()
-            view.all_users()
-            delay(4000)
-            }
-
-	 world.nsh_dialog.write_to_user_chat_win( "Connected: server is up...")
+         delay(4000)
+         projMenu.on_network_connect()
 
          world.nsh_dialog.notifications_menu_icn.set_label(*nchldrn)
          world.nsh_dialog.emails_menu_icn.set_label(*echldrn)
@@ -1692,7 +1688,16 @@ $endif
 end
 
    method do_nullstep()
+   static last_attempt
    local moved, dor, cam, av
+
+   if \ (session.reconnecting) then {
+      if /last_attempt | (&time - last_attempt > 1000) then {
+         projMenu.on_network_connect()
+         last_attempt := &time
+         }
+      }
+
       moved := 0
       if xdelta ~= 0 then {
 	 if av := \ (world.cam.avatar) then {
