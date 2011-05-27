@@ -903,21 +903,30 @@ $endif
       if session.isUp() then {	# already connected! should disconnect fisrt
 	 world.nsh_dialog.write_to_chat_win(" You are already connected!")
          world.nsh_dialog.chat_input.clear_is_shaded()
-
-         onlineusers_set := set()
-         every insert(onlineusers_set, !old_onlineusers_set)
-
-         every usrid := !onlineusers_set do
-            if \(avat := world.get_avatar(usrid)) then {
-               avat.set_activity_status("Online")
-               }
-
+          world.nsh_dialog.write_to_user_chat_win( "Connected: Server is Up...")
          session.reconnecting := 1
          }
       else if \world & \world.userId_backup & \world.password_backup then{
 	 session.reconnecting := 1
-	 session.connect_server(world.userId_backup, world.password_backup)         
-	 session.reconnecting := &null
+	 if session.connect_server(world.userId_backup, world.password_backup) then {
+            session.reconnecting := &null
+            world.nsh_dialog.chat_input.clear_is_shaded()
+
+            every usrid := key(world.all_registered_users) do {
+               if member(old_onlineusers_set, usrid) then
+                  if \(avat := world.get_avatar(usrid)) then {
+                     avat.set_activity_status("Online") 
+                     }
+               }
+            every usrid := key(world.all_other_users) do {
+               if member(old_onlineusers_set, usrid) then
+                  if \(avat := world.get_avatar(usrid)) then {
+                     avat.set_activity_status("Online")
+                     }
+               }
+
+            view.all_users()
+            }
 	 }
    end
 
