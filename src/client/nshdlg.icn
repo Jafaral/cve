@@ -2089,16 +2089,19 @@ $endif
    end
    
    method reset_users_tree()
-      local users_lbl, usrid, avat
+      local users_lbl, usrid, avat, ustat
 
       users_tree.set_root_node(&null)
       users_lbl := Node("label=Users(0)")
       users_tree.set_root_node(users_lbl)
-      
-      every usrid := !onlineusers_set do
+
+      every usrid := key(world.all_registered_users) do {
          if \(avat := world.get_avatar(usrid)) then {
-            avat.set_activity_status("Offline")
+            ustat := avat.get_activity_status()
+            if ustat === ("Online" | "Away" | "Busy") then
+               avat.set_activity_status("Offline")
             }
+         }
       all_users()
    end
 
@@ -2122,8 +2125,10 @@ $endif
          else
             ustat := "Offline"
 
-         if \ustat ~== "Offline" then 
+         if \ustat ~== "Offline" then  {
             insert(onlineusers_set, usrid)
+            write("online --> ", image(usrid))
+            }
          else insert(offlineusers_set, usrid)
          }
 
@@ -2223,7 +2228,6 @@ $endif
 
       old_onlineusers_set := set()
       every insert(old_onlineusers_set, !onlineusers_set)
-
       insert(old_onlineusers_set, user_me)
 
       users_tree.expand()
