@@ -900,11 +900,12 @@ $endif
    method on_network_connect()
       local usrid, avat
 
+      #if /session.reconnecting then
       if session.isUp() then {	# already connected! should disconnect fisrt
-	 world.nsh_dialog.write_to_chat_win(" You are already connected!")
+	 world.nsh_dialog.write_to_user_chat_win(" You are already connected!")
          world.nsh_dialog.chat_input.clear_is_shaded()
-          world.nsh_dialog.write_to_user_chat_win( "Connected: Server is Up...")
-         session.reconnecting := 1
+          world.nsh_dialog.write_to_user_chat_win( "Server is Up...")
+         session.reconnecting := &null
          }
       else if \world & \world.userId_backup & \world.password_backup then{
 	 session.reconnecting := 1
@@ -924,17 +925,16 @@ $endif
                      avat.set_activity_status("Online")
                      }
                }
-
-            view.all_users()
             }
+         view.all_users()
 	 }
    end
 
    method on_network_disconnect()
       if session.disconnect() then
-         world.nsh_dialog.write_to_chat_win("Disconnected, you are offline now")
+         world.nsh_dialog.write_to_user_chat_win("Disconnected, you are offline now")
       else
-         world.nsh_dialog.write_to_chat_win("You are disconnected Already!")
+         world.nsh_dialog.write_to_user_chat_win("You are disconnected Already!")
    end
 
    method on_activity_summary()
