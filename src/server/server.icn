@@ -152,8 +152,8 @@ class Server(listen_UDP_sock,
       return all_ava_str
    end
 
-   method getUserAFKInfo(userID)
-      local afkLDays, afkTDays, afk_rec, l, f, afk_str := "",
+   method getUserAFKInfo(userID, flag)
+      local afkLDays, afkTDays, afk_rec, d, l, f, afk_str := "",
          aday, astr, afk_time
 
       afkLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
@@ -182,13 +182,9 @@ class Server(listen_UDP_sock,
 
       if f := open(USER_GLOBALPATH||PS||userID||
                    PS||"afk_summary.log", "w") then {
-         write(f,  "Sunday"||" "||afkTDays["Sunday"])
-         write(f,  "Monday"||" "||afkTDays["Monday"])
-         write(f,  "Tuesday"||" "||afkTDays["Tuesday"])
-         write(f,  "Wednesday"||" "||afkTDays["Wednesday"])
-         write(f,  "Thursday"||" "||afkTDays["Thursday"])
-         write(f,  "Friday"||" "||afkTDays["Friday"])
-         write(f,  "Saturday"||" "||afkTDays["Saturday"])
+         every d := ("Sunday"|"Monday"|"Tuesday "|
+            "Wednesday"|"Thursday"|"Friday"|"Saturday") do
+             write(f,  d||" "||round(afkTDays[d]))
          close(f)
          }
 
@@ -199,8 +195,15 @@ class Server(listen_UDP_sock,
             }
          close(f)
          }
-       return afk_str
-    end
+      if flag = 0 then { 
+         if f := open(USER_GLOBALPATH||PS||userID||
+                      PS||"afk_summary.log", "w") then {
+            close(f)
+            }
+         }
+
+      return afk_str
+   end
 
    method usersAvailability()
       local login_time, login_date, login_hr, login_mnt,
@@ -302,13 +305,9 @@ class Server(listen_UDP_sock,
          }
   
       if f := open("dat"||PS||"availability.log", "w") then {
-         write(f,  newlst["Sun"])
-         write(f,  newlst["Mon"])
-         write(f,  newlst["Tue"])
-         write(f,  newlst["Wed"])
-         write(f,  newlst["Thu"])
-         write(f,  newlst["Fri"])
-         write(f,  newlst["Sat"])
+         every d := ("Sun"|"Mon"|"Tue"|
+            "Wed"|"Thu"|"Fri"|"Sat") do
+            write(f,  newlst[d])
          close(f)
          }     
    end
@@ -632,7 +631,8 @@ class Server(listen_UDP_sock,
       local driver
       local listen_sock
       local backup_time, curr_time, curr_day, curr_mnthday,
-         currDayTime, userID, mylst, f
+         currDayTime, userID, mylst, f, bhr, bmn, bsc,
+         chr, cmn, csc, backup_day, currHour
 
       (\agents).startup()
 
@@ -689,7 +689,7 @@ class Server(listen_UDP_sock,
                   # The following two function's calls generate 
                   # a weekly usage report for each user
                   # Day   IDE(min)  3D(min)  AFK(min)
-                  getUserAFKInfo(userID)
+                  getUserAFKInfo(userID, 0)
                   getUserUsage(userID, 0)
                   }
                }
@@ -2004,7 +2004,7 @@ every write(image(!frnds_set2))
                # The following two function's calls generate 
                # a weekly usage report for each user
                # Day   IDE(min)  3D(min)  AFK(min)
-               getUserAFKInfo(userID)
+               getUserAFKInfo(userID, 1)
                getUserUsage(userID, 1)
 
                avaReport_str := ""
