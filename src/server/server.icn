@@ -8,7 +8,7 @@ global ici_groups, proj_tooltip_msg, session_tooltip_msg,
 
 record SocketDriver(socket,
                     user,    # Associated user object, or &null if none
-                    type,    # "listen", "user", "admin", "agent", or "npc"
+                    type,    # "listen", "user", "admin", "agnt", or "npc"
                     pending_output, # string containing generated
                                     # output not yet sent across the
                                     # socket barrier.
@@ -639,6 +639,16 @@ class Server(listen_UDP_sock,
       repeat {
          backup_time := "Saturday 12:00:00"
 
+         backup_time ? {
+            backup_day := tab(find(" ")) #current day
+            move(1)
+            bhr := tab(find(":")) #current day
+            move(1)
+            bmn := tab(find(":")) #current day
+            move(1)
+            bsc := integer(tab(0))
+            }
+ 
          curr_time := &dateline
 
          curr_time ? {
@@ -647,10 +657,20 @@ class Server(listen_UDP_sock,
             curr_mnthday := tab(find(", ")) #current day
             move(2)
             }
-         currDayTime := curr_day||" "||&clock
+         currHour := &clock
+         currDayTime := curr_day||" "||currHour
+         currHour ? {
+            chr := tab(find(":"))
+            move(1)
+            cmn := tab(find(":"))
+            move(1)
+            csc := integer(tab(0))
+            }
 
-         if find(backup_time, currDayTime) then {
-            if (integer(currDayTime[0:-2]) < 5) then {
+         if find(curr_day, backup_time) & 
+            chr === ("12"|"00") &
+            cmn === bmn then {
+            if (csc <= 5 ) then {
                every userID :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==(
                   "cvs"~==(!open(USER_GLOBALPATH)))))))) do {
                   mylst := []
@@ -5923,11 +5943,12 @@ every write(image(!frnds_set2))
          if flag = 0 then {
             if f := open(USER_GLOBALPATH||PS||userID||
                PS||"ide_3d_usage.log", "a") then {
+               write(f, &dateline)
                write(f, left("Day", 11), left("IDE (min)", 11), 
                            left("3D (min)", 11), left("AFK (min)", 11))
-              every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
+               every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
                                "Thursday"|"Friday"|"Saturday") do 
-                   write(f, left(d, 11), left(tIDEDays[d], 11), 
+                  write(f, left(d, 11), left(tIDEDays[d], 11), 
                                left(t3DDays[d], 11),  left(tAFKDays[d], 11))
                write(f, "--------------------------------------")
                close(f)
@@ -5936,11 +5957,12 @@ every write(image(!frnds_set2))
          else {
             if f := open(USER_GLOBALPATH||PS||userID||
                PS||"currWeek_ide_3d_usage.log", "w") then {
+               write(f, &dateline) 
                write(f, left("Day", 11), left("IDE (min)", 11), 
                            left("3D (min)", 11), left("AFK (min)", 11))
                every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
                                "Thursday"|"Friday"|"Saturday") do 
-                    write(f, left(d, 11), left(tIDEDays[d], 11), 
+                   write(f, left(d, 11), left(tIDEDays[d], 11), 
                                 left(t3DDays[d], 11),  left(tAFKDays[d], 11))
                write(f, "--------------------------------------")
                close(f)
