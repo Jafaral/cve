@@ -5676,7 +5676,8 @@ every write(image(!frnds_set2))
          amin_end, asec_end,str, str2, tIDEDays, t3DDays, tAFKDays,
          afk_time, uTMinutes, munit, uLDays, d, h, m, tspent, 
          tspent_1st_hr, tspent_last_hr, hrs_diff, hrs_between, 
-         i, f, lst_3d, lst_ide, lst_ide_old, lst_3d_old, k, in, out
+         i, f, lst, lst_3d, lst_ide, lst_ide_old, lst_3d_old, k, in, 
+         out, lstmode, lMsg, aday
 
       munit := 10 #meature unit
 
@@ -5686,21 +5687,41 @@ every write(image(!frnds_set2))
       t3DDays := table(0)
       every tIDEDays[!uLDays] := 0
       every t3DDays[!uLDays] := 0
-
+      
       lst_ide_old := list() #list to store IDE records
       lst_3d_old  := list() #list to store 3D  records
       lst_ide := list() #list to store IDE records
       lst_3d  := list() #list to store 3D  records
-
+      lst := list()
+  
+      lMsg := &dateline
+      lMsg ? {
+         aday := tab(find(",")) #activity day
+         move(1)
+         }
+ 
       if log1 := open(USER_GLOBALPATH||PS||userID||
          PS||"ide_3d_activity.log", "r") then {
          while l := read(log1) do {
-            if find("In Editor" | "Out Editor", l) then
-               put(lst_ide, l)
-            else put(lst_3d, l)
+            put(lst, l)
             }
+         every i := 1 to (*lst) do {
+            if find("In Editor" | "Out Editor", lst[i]) then
+               put(lst_ide, lst[i])
+            else put(lst_3d, lst[i])
+            }
+         if find("3D" | "Map", lst[*lst]) then {
+            put(lst_3d, aday||" "||&clock||" "||"Out 3D")
+            }
+         else if find("Editor", lst[*lst]) then {
+            put(lst_ide, aday||" "||&clock||" "||"Out Editor")
+            }
+         #else if find("Profile", lst[*lst]) then lstmode := "Out Profile"
+         #else if find("Wall", lst[*lst]) then lstmode := "Out Wall"
+  
          close(log1)
          }
+ 
       #
       # Ordering the IDE in/out records
       #
@@ -5740,6 +5761,11 @@ every write(image(!frnds_set2))
 
       lst_ide := copy(lst_ide_old)
       lst_3d  := copy(lst_3d_old)
+
+      #write("lst_ide elements after : ")
+      #every write(!lst_ide)
+      #write("lst_3d  elements after : ")
+      #every write(!lst_3d)
 
       #
       #Parsing the IDE records
@@ -8316,19 +8342,21 @@ $endif
    # Produces a list of compatible fonts
    #
    method compatible_font(uid)
+      local fout, fnt, siz
+
       &window := open("fontology","g","size=1100,400", 
                       "bg=pale yellow", "canvas=hidden")
 
       if fout := open(USER_GLOBALPATH||PS||uid||PS||
          "font_"||uid||".log", "w") then {
          every fnt := ("mono" | "typewriter" | "sans" | "serif") do {
-            every size := 7 to 24 do {
- 	       WAttrib("font=" || fnt || "," || size) | {
-	         write(&errout, "no font " || fnt || "," || size)
+            every siz := 7 to 24 do {
+ 	       WAttrib("font=" || fnt || "," || siz) | {
+	         write(&errout, "no font " || fnt || "," || siz)
 	          next
 	          }
 
-               DrawString( (size-7) * 55 + 15,
+               DrawString( (siz-7) * 55 + 15,
 	          (case fnt of {
 		      "mono": 75
 		      "typewriter": 150
@@ -8338,13 +8366,10 @@ $endif
 		  WAttrib("fwidth") || "," || WAttrib("fheight"))
 
 	       write(fout,
-		  fnt || "," || size, ": ",
+		  fnt || "," || siz, ": ",
 		  WAttrib("fwidth") || "," || WAttrib("fheight"))
                }
-
-
             }
-
          close(fout)
          }
    end
