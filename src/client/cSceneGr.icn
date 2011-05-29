@@ -286,18 +286,20 @@ procedure CheckForUpdates()
    local clientFileName, toSend
    if not stat(DAT || PS || "ClientUpdate.tim") then
    {
-      clientFileName := open(DAT || PS || "ClientUpdate.tim", "w")
-      write(clientFileName, "0")
-      close(clientFileName)
+      if clientFileName := open(DAT || PS || "ClientUpdate.tim", "w") then {
+         write(clientFileName, "0")
+         close(clientFileName)
+         }
    }
    if clientFileName := open(DAT || PS || "ClientUpdate.tim", "r") then
    {
       toSend := "\\checkforupdates " || read(clientFileName)
       session.Write(toSend)
       close(clientFileName)
-      clientFileName := open(DAT || PS || "ClientUpdate.tim", "w")
-      write(clientFileName, &now)
-      close(clientFileName)
+      if clientFileName := open(DAT || PS || "ClientUpdate.tim", "w") then {
+         write(clientFileName, &now)
+         close(clientFileName)
+         }
    }
    else view.write_to_chat_win("checkforupdates() didn't work")
 end
