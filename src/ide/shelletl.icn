@@ -463,8 +463,11 @@ class ShellETL : EditableTextList (
       # note that after a return, there is a new empty line after it.
       # note that if we aren't at the end of the editable buffer, we
       # probably should not be trying to execute anything.
-      if cursor_y < *contents - 2 then
+      if cursor_y < *contents - 2 then {
 	 write(&errout, "missing end-of-buffer check before writing to shell")
+         goto_line(*self.contents,1)
+         }
+     else {
       cmdln := contents[cursor_y]
 
       if \cmdln then {
@@ -557,8 +560,9 @@ class ShellETL : EditableTextList (
             i +:= 1
             }
          }
+         }
       self.resize()
-      self.constrain_line()
+      #self.constrain_line()
       self.refresh(1)
    end
    #
@@ -999,3 +1003,6 @@ initially(a[])
    wordlist := []
    noedit := 0
 end
+
+
+
