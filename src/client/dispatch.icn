@@ -2296,6 +2296,7 @@ $endif
 
    method message_loop(r)
    local L, dialogwins, x, av_user, fpsticker, skipone
+   local cHour, ch, cm, cs, autosave_ticker
 
       latency := 1
       connections := []
@@ -2308,6 +2309,11 @@ $endif
       fpsticker:= Ticker()
       fpsticker.connect(self, "report_fps", TICK_EVENT)
       fpsticker.start(5000)
+
+      autosave_ticker:= Ticker()
+      autosave_ticker.connect( world.nsh_dialog, "ide_autosave", TICK_EVENT)
+      autosave_ticker.start(4*60*1000)
+
       idle_sleep := 3
 	    
       while \r.is_open do {
@@ -2347,8 +2353,8 @@ $endif
 	       else write("unknown selector ", image(x))
 
 	       if *sdprojfilesSet > 1 then {
-#                  projectdlg.update_sdproject_activity()
-#                  \ActivityEditBox.set_contents(projActivitylst)
+                  #projectdlg.update_sdproject_activity()
+                  #\ActivityEditBox.set_contents(projActivitylst)
 	          }
 
 	       # do at least one step per select() for smoother animation
@@ -2394,7 +2400,6 @@ $endif
       #
       i := 1
       every L := !projActivitylst do {
-#         if L ~== "" then {
 	    if find("Currently Working", L) then {
 	       firststop := i
 	       every j:= 2 to firststop - 2 do {
@@ -2429,7 +2434,6 @@ $endif
 	          }
 	       }
 	    i +:= 1
-#            }
 	 }
       if \fourthstop then
       every j:= fourthstop + 1 to *projActivitylst do {
@@ -2440,10 +2444,8 @@ $endif
       #
       # Member Activity
       #
-
       i := 1
       every L := !memberActivitylst do {
-#         if not find("=========================", L) then {
 	    if find("Files Changed", L) then {
 	       firststop2 := i
 	       every j:= 1 to firststop2 - 1 do {
@@ -2469,7 +2471,6 @@ $endif
 	          }
 	       }
 	    i +:= 1
-#            }
 	 }
       if \thirdstop2 then
       every j:= thirdstop2 + 1 to *memberActivitylst do {
@@ -2493,7 +2494,6 @@ $endif
       fileschanged_txtlst.set_contents(secondlst2)
       currentlyworking2_txtlst.set_contents(thirdlst2)
       otherinfo2_txtlst.set_contents(fourthlst2)
-
 
 $ifdef later
       color_start_y := 2
@@ -2583,4 +2583,8 @@ initially
    idle_sleep_max := 50
    compute_idle_sleep()
 end
+
+
+
+
 
