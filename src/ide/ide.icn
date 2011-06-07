@@ -1827,7 +1827,6 @@ $endif
         modified := &null
         }
   end
-
   #
   #
   #
@@ -1835,35 +1834,38 @@ $endif
      local file, l, line, msg, attrs
 
      l := CurrentEditBox().get_contents() | []
-        if \find("light yellow", attrs[1]) &
-           /(opened_files_locs[filename]) then {
+
+     attrs := view.VCSC_tab.get_which_one().get_children()[1].attribs
+
+     if \find("light yellow", attrs[1]) &
+        /(opened_files_locs[filename]) then {
+        saveas()
+        }
+     else {
+        if /(opened_files_locs[filename]) then
            saveas()
+        else { 
+        file := open(opened_files_locs[filename]||filename, "cu") | {
+	   msg := filename || ": failure to open for writing."
+           \MsgBox.set_contents([msg])
+           view.write_to_chat_win(msg)
+           fail
            }
-        else {
-           if /(opened_files_locs[filename]) then
-              saveas()
-           else { 
-              file := open(opened_files_locs[filename]||filename, "cu") | {
-	         msg := filename || ": failure to open for writing."
-                 \MsgBox.set_contents([msg])
-                 view.write_to_chat_win(msg)
-                 fail
-                 }
 
-              every line := !l do {
-                 line := trim(line, '\^m')
-                 if \linebreak == "CRLF" then write(file, line, "\^m")
-                 else write(file, line)
-                 }
-              close(file)
-
-              \MsgBox.set_contents([filename || " saved."])
-              #view.write_to_chat_win(filename || " saved.")
-              if map(filename[-4:0]) == ".icp" then updateproject()
-
-              modified := &null
-              }
+        every line := !l do {
+           line := trim(line, '\^m')
+           if \linebreak == "CRLF" then write(file, line, "\^m")
+           else write(file, line)
            }
+        close(file)
+
+        \MsgBox.set_contents([filename || " saved."])
+        #view.write_to_chat_win(filename || " saved.")
+        if map(filename[-4:0]) == ".icp" then updateproject()
+
+        modified := &null
+        }
+        }
   end
   #
   # Save Menu Item Method
