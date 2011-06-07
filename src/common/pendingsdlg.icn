@@ -60,15 +60,20 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          else put(gui_pendings_tbl, gui_pinv)
          }
 
-      if /emails_selected then
-         if *gui_pendings_tbl > 0 then
+      if /emails_selected then {
+         if *gui_pendings_tbl > 0 then {  
             pending_activity_tbl.set_contents(gui_pendings_tbl)
+            activity_pid.set_column_width(0)
+            }
+         }
+     else {
+         if *gui_emails_tbl > 0 then {
+            pending_activity_tbl.set_contents(gui_emails_tbl)
+            activity_pid.set_column_width(0)
+            showEmaildlg := ReadEmail()
+            }
          else view.write_to_chat_win("Your inbox is empty (0 emails)...")
-      else pending_activity_tbl.set_contents(gui_emails_tbl)
-      activity_pid.set_column_width(0)
-
-      showEmaildlg := ReadEmail()
-      #activity_pid.set_is_shaded()
+         }
    end
 
    method ide_pendings(p_args)
@@ -312,9 +317,6 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   }
                showEmail(myargs, pendings_tbl[index][2], 1, "forward", usrName, "user")
                }
-               #showEmaildlg.sendto_lbl.set_label("Forward To:")
-               #showEmaildlg.replyto_btn.set_is_shaded()
-               #showEmaildlg.forwardto_btn.set_is_unshaded()
             }
          "Reply" : {
             if (pendings_tbl[index][3] == "Group Message(New)") then {
@@ -333,10 +335,6 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
                   }
                showEmail(myargs, pendings_tbl[index][2], 1, "reply", usrName, "user")
                }
-               #showEmaildlg.sendto_lbl.set_label("Reply To:")
-               #showEmaildlg.forwardto_btn.set_is_shaded()
-               #showEmaildlg.replyto_btn.set_is_unshaded()
- 
             }
          "Open" : {
             if (pendings_tbl[index][3] == ("Group Message(New)"|"Group Message(Old)")) then {
@@ -362,11 +360,11 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
          # delete a pending invitation record
          session.Write("\\DELPending "||pendings_tbl[index][1] ||", "||
             pendings_tbl[index][2]||", "||view.user_me) 
-         #delete(world.user_inventory.pending_inv_table, pendings_tbl[index][1])
-         #delete(pendings_tbl, index)
          }
-      pending_activity_tbl.set_contents(pendings_tbl)
-      #view.pendings_btn.set_label("Pendings("||*pendings_tbl||")")
+      if /emails_selected then
+          pending_activity_tbl.set_contents(gui_pendings_tbl)
+      else
+          pending_activity_tbl.set_contents(gui_emails_tbl)
 
       self.resize()
       self.dispose()
@@ -405,8 +403,13 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    end
 
    method on_pending_activity_tbl(ev)
-      # selected inv. index
+
       index := pending_activity_tbl.get_selections()[1]
+      #if /emails_selected then
+      #    pendings_tbl := copy(gui_pendings_tbl)
+      #else  
+      #    pendings_tbl := copy(gui_emails_tbl)
+
       if \index then {
          if \pendings_tbl[index][3] == "IDE Session" then
             actionsList := ["Accept", "Ignore", "Forward", 
@@ -479,7 +482,12 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
    end
 
    method setup()
-      self.set_attribs("size=475,208", "bg=light gray", "fg=very dark blue", "font=serif, 13", "label=Message(s)")
+      if /emails_selected then
+          self.set_attribs("size=475,208", "bg=light gray", 
+                                 "fg=very dark blue", "font=serif, 13", "label=Notification(s)")
+      else
+          self.set_attribs("size=475,208", "bg=light gray", 
+                                 "fg=very dark blue", "font=serif, 13", "label=Message(s)")
       pending_activity_tbl := Table()
       pending_activity_tbl.set_pos("1", "1")
       pending_activity_tbl.set_size("100%-155", "100%-2")
@@ -525,7 +533,12 @@ class PendingsDlg : Dialog(action_lbl, activity_age, activity_comments,
       actions_lst.set_size("147", "25")
       actions_lst.set_attribs("bg=white")
       actions_lst.connect(self, "on_actions_lst", SELECTION_CHANGED_EVENT)
-      actions_lst.set_selection_list(["Open", "Forward", "Reply"])
+
+      if /emails_selected then
+          actions_lst.set_selection_list(["Accept", "Ignore"])
+      else 
+          actions_lst.set_selection_list(["Open", "Forward", "Reply"])
+
       self.add(actions_lst)
       recordinfo_lbl := EditableTextList()
       recordinfo_lbl.set_pos("100%-152", "54")
@@ -1085,3 +1098,7 @@ end
 #nt CheckBoxGroup|null|Parent Button Group|null|Internal Align|string|c
 #|Initial Focus|null|Event Handlers|list|1|list|2|string|CLOSE_BUTTON_E
 #VENT|string|on_close_btn|
+
+
+
+
