@@ -393,7 +393,7 @@ class IDE (events,
 	 insert(opened_files_set,myfilename)
 	 }
 
-      opened_files_locs[filename] := "Sever"
+      opened_files_locs[filename] := "Server"
    end
 
   #
@@ -642,7 +642,7 @@ class IDE (events,
      session_menu_btn.connect(self, "on_session_menu", MOUSE_PRESS_EVENT)
      invite_menu_btn := Menu()
      invite_menu_btn.set_label("Share")
-     if *onlinefriends_set > 0 then
+     if *(\onlinefriends_set) > 0 then
         old_onlinefriends := *onlinefriends_set
      on_invite_session_menu_btn()
      session_menu_btn.set_menu(invite_menu_btn)
@@ -1810,52 +1810,72 @@ $endif
   #
   #
   #
+  method auto_save_file(filename, lst)
+     local f
+    
+     #l := CurrentEditBox().get_contents() | []
+
+     if f := open(opened_files_locs[filename]||filename, "w") then {	   
+        every line := !lst do {
+           line := trim(line, '\^m')
+           if \linebreak == "CRLF" then write(f, line, "\^m")
+           else write(f, line)
+           }
+        close(f)
+ 
+       \MsgBox.set_contents([filename || " opened."])
+        modified := &null
+        }
+  end
+
+  #
+  #
+  #
   method save_file(filename)
      local file, l, line, msg, attrs
 
      l := CurrentEditBox().get_contents() | []
-
-     attrs := view.VCSC_tab.get_which_one().get_children()[1].attribs
-
-     if \find("light yellow", attrs[1]) &
-        /(opened_files_locs[filename]) then {
-        saveas()
-        }
-     else {
-        if /(opened_files_locs[filename]) then
+        if \find("light yellow", attrs[1]) &
+           /(opened_files_locs[filename]) then {
            saveas()
-        else { 
-        file := open(opened_files_locs[filename]||filename, "cu") | {
-	   msg := filename || ": failure to open for writing."
-           \MsgBox.set_contents([msg])
-           view.write_to_chat_win(msg)
-           fail
            }
+        else {
+           if /(opened_files_locs[filename]) then
+              saveas()
+           else { 
+              file := open(opened_files_locs[filename]||filename, "cu") | {
+	         msg := filename || ": failure to open for writing."
+                 \MsgBox.set_contents([msg])
+                 view.write_to_chat_win(msg)
+                 fail
+                 }
 
-        every line := !l do {
-           line := trim(line, '\^m')
-           if \linebreak == "CRLF" then write(file, line, "\^m")
-           else write(file, line)
+              every line := !l do {
+                 line := trim(line, '\^m')
+                 if \linebreak == "CRLF" then write(file, line, "\^m")
+                 else write(file, line)
+                 }
+              close(file)
+
+              \MsgBox.set_contents([filename || " saved."])
+              #view.write_to_chat_win(filename || " saved.")
+              if map(filename[-4:0]) == ".icp" then updateproject()
+
+              modified := &null
+              }
            }
-        close(file)
-
-        \MsgBox.set_contents([filename || " saved."])
-        #view.write_to_chat_win(filename || " saved.")
-        if map(filename[-4:0]) == ".icp" then updateproject()
-
-        modified := &null
-        }
-        }
   end
   #
   # Save Menu Item Method
   #
   method save()
-   local lab := CurrentTabItem().label
-     if \find("Untitled"|".icn"|".cpp"|".java"|".c"|".h"|".uprj",lab) then
+     local lab := CurrentTabItem().label
+     if \find("Untitled"|".icn"|".cpp"|
+        ".java"|".c"|".h"|".uprj",lab) then
         save_file(lab)
      else
         saveas()
+
      modified := &null
   end
   #
@@ -2258,5 +2278,7 @@ class UpdatedTextDialog : Dialog(caption,message)
       self.dispose()
    end
 end
+
+
 
 
