@@ -671,7 +671,7 @@ class Server(listen_UDP_sock,
             }
 
          if find(curr_day, backup_time) & 
-            chr === ("12"|"00") &
+            chr === "00" &  
             cmn === bmn then {
             if (csc <= 5 ) then {
                every userID :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==(
@@ -5721,22 +5721,25 @@ every write(image(!frnds_set2))
  
       if log1 := open(USER_GLOBALPATH||PS||userID||
          PS||"ide_3d_activity.log", "r") then {
+
          while l := read(log1) do {
             put(lst, l)
             }
+
          every i := 1 to (*lst) do {
             if find("In Editor" | "Out Editor", lst[i]) then
                put(lst_ide, lst[i])
             else put(lst_3d, lst[i])
             }
-         if find("3D" | "Map", lst[*lst]) then {
+
+         if find("3D" | "Map", lst[*lst]) then
             put(lst_3d, aday||" "||&clock||" "||"Out 3D")
-            }
-         else if find("Editor", lst[*lst]) then {
+         else if find("Editor", lst[*lst]) then
             put(lst_ide, aday||" "||&clock||" "||"Out Editor")
-            }
-         #else if find("Profile", lst[*lst]) then lstmode := "Out Profile"
-         #else if find("Wall", lst[*lst]) then lstmode := "Out Wall"
+         else if find("Profile", lst[*lst]) then 
+            put(lst_ide, aday||" "||&clock||" "||"Out Profile")
+         else if find("Wall", lst[*lst]) then 
+            put(lst_ide, aday||" "||&clock||" "||"Out Wall")
   
          close(log1)
          }
@@ -5823,19 +5826,26 @@ every write(image(!frnds_set2))
             asec_end  := integer(tab(0))
             }
          if in_day == out_day then { #in and out in same day
+write("hs : ", image(ahour_start))
+write("he : ", image(ahour_end))
+write("ms : ", image(amin_start))
+write("me : ", image(amin_end))
+
             if ahour_start = ahour_end then { #in and out in the same hour
                tspent := (amin_end - amin_start)
                tIDEDays[in_day] +:= tspent
                }
             else { #in and out in different hours
                tspent_1st_hr := 60 - amin_start
+write("spent_1st_hr : ", image(tspent_1st_hr))
                tIDEDays[in_day] +:= tspent_1st_hr
                tspent_last_hr := 60 - amin_end
+write("spent_end_hr : ", image(tspent_last_hr))
                tIDEDays[in_day] +:= tspent_last_hr
                hrs_diff := ahour_end - ahour_start
                if hrs_diff > 1 then {
                   hrs_between := hrs_diff - 1
-                  every i := (ahour_start + 1) to (ahour_start + hrs_diff) do
+                  every i := (ahour_start + 1) to (ahour_start + hrs_between) do
                      tIDEDays[in_day] +:= 60
                   }
                }
@@ -5902,7 +5912,7 @@ every write(image(!frnds_set2))
                hrs_diff := ahour_end - ahour_start
                if hrs_diff > 1 then {
                   hrs_between := hrs_diff - 1
-                  every i := (ahour_start + 1) to (ahour_start + hrs_diff) do
+                  every i := (ahour_start + 1) to (ahour_start + hrs_between) do
                      t3DDays[in_day] +:= 60
                   }
                }
@@ -6070,7 +6080,7 @@ every write(image(!frnds_set2))
                hrs_diff := ahour_end - ahour_start
                if hrs_diff > 1 then {
                   hrs_between := hrs_diff - 1
-                  every i := (ahour_start + 1) to (ahour_start + hrs_diff) do
+                  every i := (ahour_start + 1) to (ahour_start + hrs_between) do
                      uTDays[in_day][i] := 60
                   }
                }
@@ -8809,10 +8819,71 @@ $endif
       dynStHandler.TonlineUsers[uid] := uid
       logHandler.logit("addUser(): Added " || new_user.name)
       logHandler.logUserActivity(new_user.name, "Logged In")
+      checkLastUsageRecord(new_user.name)
       logHandler.logUserActivity(new_user.name, "In 3D")    
       return new_user
    end
+   #
+   # Checks if the last record is an "Out" record.
+   # "Out 3D", "Out Editor", "Out Wall", ....
+   #
+   method checkLastUsageRecord(userID)
+      local log1, l, lst := [], aday, atime, 
+         amode, missing_out
+       
+      if log1 := open(USER_GLOBALPATH||PS||userID||
+         PS||"ide_3d_activity.log", "r") then {
 
+         while l := read(log1) do {
+            put(lst, l)
+            }
+
+         if find("In ", lst[*lst]) then {
+            lst[*lst] ? {
+               aday := tab(find(" "))
+               move(1)
+               atime := tab(find(" "))
+               move(1)
+               amode := tab(0)
+               }
+            if amode == ("In 3D" | "In Map") then missing_out := "Out 3D"
+            else if amode == "In Editor" then missing_out := "Out Editor"
+            else if amode == "In Profile" then missing_out := "Out Profile"
+            else if amode == "In Wall" then missing_out := "Out Wall"
+            ntime := &clock
+            atime ? {
+               ahr := integer(tab(find(":")))
+               move(1)
+               amn := integer(tab(find(":")))
+               move(1)
+               asc := integer(tab(0))
+               }
+            ntime ? {
+               nhr := integer(tab(find(":")))
+               move(1)
+               nmn := integer(tab(find(":")))
+               move(1)
+               nsc := integer(tab(0))
+               }
+ 
+            logDate := &dateline
+            logDate ? {
+               nday := tab(find(",")) #new activity day
+               move(1)
+               }
+            if aday == nday then
+               if (nhr - ahr) < 2 then
+                  atime := ntime
+            put(lst, aday||" "||atime||" "||missing_out)         
+            }
+         close(log1)
+         }
+      if log1 := open(USER_GLOBALPATH||PS||userID||
+         PS||"ide_3d_activity.log", "w") then {
+         every write(log1, !lst)
+         close(log1)
+         }
+   end
    #
    # removeUser: closes user's connection to the system
    #             and removes from active users list
@@ -9358,6 +9429,7 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\t}")
   }
 end
+
 
 
 
