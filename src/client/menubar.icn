@@ -594,14 +594,26 @@ $endif
    end
 
    method on_exit(ev)
-      local sqlstmt, s, s2, row, row1, s1, fout,
-         ts, u, i, projName, fileName
+      local sqlstmt, s, s2, row, row1, s1, fout, lst := [],
+         ts, u, i, projName, fileName, ct, out_mode := ""
+
+
+      world.nsh_dialog.ide_autosave(1)
+
       s2 := 0
       #s := view.courseslist.get_contents()
       / (view.clientIP) := "0.0.0.0"
 
+      ct := view.uide.CurrentTabItem().label
+     
+      if ct === MODEL_NAME | "Map" then out_mode := "3D"
+      else if find(".c"|".cpp"|".java"|".icn"|".uprj"|
+         "Untitled"|"(PF):", ct) then out_mode := "Editor"
+      else if find("Profile", ct) then out_mode := "Profile"
+      else if find("Group:"|"Project:", ct) then out_mode := "Wall"
+
      if \view.user_me then {
-        session.Write("\\updateMode "||view.user_me||" "||"3D")
+        session.Write("\\updateMode "||view.user_me||" "||out_mode)
         }
 
      ts := view.VCSC_tab
@@ -741,8 +753,8 @@ $endif
    end
 
    method on_open_web(ev)
-     view.opened_files_num:=0
-     view.new_browsing_tabitem(,"",1)
+      view.opened_files_num:=0
+      view.new_browsing_tabitem(,"",1)
    end
 
    method on_new_CProject(ev)
@@ -1565,6 +1577,8 @@ initially(newJavaProject, newCppProject, newUniconProject)
    chat_filter_flag := "low"
    voipdlg := VoIPDlg()
 end #Class ProjectMenubar
+
+
 
 
 
