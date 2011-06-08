@@ -363,28 +363,75 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       allprojlst := []
       avatar_status_ticker := Ticker()
 
-      iscrashed := session.loadSessionInfo(flst := [])
-      if \iscrashed then {
-         every i := 2 to *flst do {
+      iscrashed := loadSessionInfo(flst := [])
+      if /iscrashed then {
+         every i := 1 to *flst do {
             flst[i] ? {
-               usr := tab(find(" "))
-               &pos +:= 1
                floc := tab(find("$"))
                &pos +:= 1
                fn   := tab(0)
                }
             opened_files_locs[fn] := floc
-
-            if usr == world.userId then {
-               view.uide.handle_openfile(, floc||fn)
-               }
+            view.uide.handle_openfile(, floc||fn)
             }
          }
    end
 
+   #
+   # Remebers the connection userid, server, and port
+   #
+   method rememberSessionInfo(flst, isExit)
+      local f, r, L := [], fset := set()
+
+      if f := datopen(USER_GLOBALPATH||PS||user_me||PS||
+         "autosave.dat", "r") then {
+         while r := read(f) do
+            if find("$", r) then put(L, r)
+         close(f)
+         }
+
+      if f := datopen(USER_GLOBALPATH||PS||user_me||PS||
+         "autosave.dat", "w") then {
+         if \isExit then
+            write(f, "EXITOK")
+         if *L > 0 then
+            every put(flst, !L)
+         every insert(fset, !flst)
+         write(f,"IDE FILES:", *fset)
+         every write(f, !fset)
+
+         close(f)
+         }
+   end
+
+   method loadSessionInfo(flst)
+      local f, iscrashed, i, n, L := []
+
+      if f := datopen(USER_GLOBALPATH||PS||world.userId||PS||
+         "autosave.dat", "r") then {
+         while r := read(f) do {
+            put(L, r)
+            write("r : ", image(r))
+            }
+         close(f)
+         }
+      if *L >= 2 then {
+         if L[1] ~== "EXITOK" then {
+            iscrashed:=1;
+            n := 2
+            }
+         else n := 3
+         if (*L - n) > 0 then
+            every i:= n to *L do
+               put(flst, L[i])
+               
+         }
+      return \iscrashed
+   end
+
    method ide_autosave(isExit)
      local ts, i, tlbl, new_tlbl, chld,
-        lst := [], clst := []
+        fset := set(), lst := [], clst := []
      
      ts :=  world.nsh_dialog.VCSC_tab
      every i := 1 to *(ts.children) do {
@@ -397,23 +444,20 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                  clst := (chld.children[i]).get_contents() | []
               }
 
-           if find("~", tlbl) then {
-              #put(lst, user_me||" "||opened_files_locs[tlbl]||"$"||tlbl)
+           if find("~", tlbl) then
               new_tlbl :=  tlbl
-              }
            else {
-              put(lst,  user_me||" "||opened_files_locs[tlbl]||"$"||tlbl||"~")
+              put(lst,  opened_files_locs[tlbl]||"$"||tlbl||"~")
               new_tlbl :=  tlbl||"~"
               }
 
-           
            opened_files_locs[new_tlbl] := opened_files_locs[tlbl]
 
            ide.auto_save_file(new_tlbl, clst)
            }
         }
-     session.rememberSessionInfo(lst, isExit)
-     return lst
+
+     rememberSessionInfo(lst, isExit)
    end
 
    method on_br(ev)
@@ -2193,7 +2237,6 @@ $endif
 
          if \ustat ~== "Offline" then  {
             insert(onlineusers_set, usrid)
-            write("online --> ", image(usrid))
             }
          else insert(offlineusers_set, usrid)
          }
