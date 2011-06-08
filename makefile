@@ -39,7 +39,7 @@ distro:
 	mkdir uni-cve
 	mkdir uni-cve/unicon
 	mkdir uni-cve/cve
-	cp makefile configure README makedefs.in uni-cve/cve
+	cp makefile configure README.txt makedefs.in uni-cve/cve
 	cp -r src uni-cve/cve 
 	cp -r dat uni-cve/cve
 	cp -r ../unicon/* uni-cve/unicon
