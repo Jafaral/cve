@@ -13,6 +13,6 @@ cd bin
 DIR=$PWD
 echo $DIR
 export PATH=$PATH:$DIR
-cp iconx ../../cve
+cp iconx ../../cve/bin
 cd ../../cve
 make
