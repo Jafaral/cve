@@ -259,63 +259,6 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 
       return login( userid, passwd )
    end
-   #
-   # Remebers the connection userid, server, and port
-   #
-   method rememberSessionInfo(flst, isExit)
-      local f, l, L := []
-
-      if f := datopen(WDAT || PS || "lastlogin.dat", "r") then {
-         while l := read(f) do
-            if find("$", l) then put(L, l)
-         close(f)
-         }
-      if f := datopen(WDAT || PS || "lastlogin.dat", "w") then {
-         write(f, world.userId, "\n", server || ":" || port)
-         if \isExit then
-            write(f, "EXITOK")
-         write(f,"IDE FILES:", *flst + *L)
-         if *L > 0 then
-            every write(f, !L)  
-         every write(f, !flst)
-         
-         close(f)
-         }
-   end
-   
-   method loadSessionInfo(flst)
-      local f, iscrashed, i, n, L := []
-
-      if f := datopen(WDAT || PS || "lastlogin.dat", "r") then {
-         while put(L, read(f))
-         close(f)
-         if *L<=2 then fail
-         if L[3]~=="EXITOK" then{ iscrashed:=1; n:=3}
-         else n:=4
-         every i:=n to *L do
-          put(flst, L[i])
-         } 
-        return \iscrashed
-   end
-
-   method rememberUser(userid)
-      local f, L := []
-      if f := datopen(WDAT || PS || "lastlogin.dat", "r") then {
-         while put(L, read(f))
-         close(f)
-         }
-      if *L >= 2 then {
-         L[1] := userid
-         L[2] := server || ":" || port
-         }
-      else {
-         L := [userid, server || ":" || port]
-         }
-      if f := datopen(WDAT || PS || "lastlogin.dat", "w") then {
-         every write(f, !L)
-         close(f)
-         }
-   end
 
    method login(userid, passwd)
    local message, f
@@ -336,7 +279,11 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
 	 (\ world).write_chat("server replied " || message)
 
          if match("Valid", message) then {
-            rememberUser(userid)
+            if f := datopen(WDAT || PS || "lastlogin.dat", "w") then {
+               write(f, userid, "\n", server || ":" || port)
+               close(f)
+	       }
+            #rememberUser(userid)
 	    }
          return message
       }
