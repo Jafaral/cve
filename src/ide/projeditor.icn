@@ -153,13 +153,17 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    end
 
    method on_ok_btn(ev)
+      local cwd
+      cwd := chdir()
+
       createMakefile(pname)
       chdir(filedirectory)
 
       if not find(".uprj",projectname) then
          view.uide.handle_openproject(ev,projectname||".uprj")
       view.FileBrowser.addreplace(file_name(projectname), "Editor", 0)
-     self.dispose()
+      self.dispose()
+      chdir(cwd)
    end
 
    # createMakefile
@@ -169,7 +173,10 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    method createMakefile(pname)
       local l := "", resName := "",
         tfn := targetFile_name_txt.get_contents(),
-        compilerName := compiler_txt.get_contents()
+        compilerName := compiler_txt.get_contents(), cwd
+
+      cwd := chdir()
+
       if f := open(pname||"_uprjMakefile", "w") then {#where to write uprjMakefile
 
       if cc == "BCC32" then
@@ -494,7 +501,7 @@ $ifdef _MS_WINDOWS #implies Windows for now
     write(f,"#=======================================================")
     close(f)
     }
-
+    chdir(cwd)
    end
    #
    # needCFile
@@ -626,10 +633,14 @@ $endif
 
 
    method on_filesAdd_btn(ev)
+      local cwd
+      cwd := chdir()
+
       prjPath := chdir(filedirectory)
       selectedfile := view.uide.ProjectSave()
       put(fileslist, \file_name(selectedfile))
       sourcefiles_list.set_contents(\fileslist)
+      chdir(cwd)
    end
 
    method on_filesDel_btn(ev)
@@ -1551,3 +1562,4 @@ end
 #l|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|null|Parent Ch
 #eckBoxGroup|null|Parent Button Group|null|Internal Align|string|c|Init
 #ial Focus|null|Event Handlers|list|0|
+
