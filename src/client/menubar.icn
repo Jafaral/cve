@@ -80,7 +80,9 @@ class ProjectMenubar(new_Project,
 
    #not used, but keeped here for possible future use
    method on_ivib(ev)
-   local L := []
+   local L := [], cwd
+
+   cwd := chdir()
    if view.editor_tab()==="yes" then {
       if view.uide.CurrentTabItem().label==="Untitled" then {
          view.uide.CurrentTabItem().label:="untitled_ivibsession.icn"
@@ -96,6 +98,7 @@ class ProjectMenubar(new_Project,
        }
      }
     else view.write_to_chat_win("operation not allowed...")
+    chdir(cwd)
    end
 
    method system(s, lst, apnd)
@@ -111,17 +114,25 @@ class ProjectMenubar(new_Project,
    end
 
    method on_new_file(ev)
+     local cwd
+     cwd := chdir()
+
       projMenu.clear_isShaded()
       if \profile_subwin2d then
          profile_subwin2d.set_size("1", "1")
       view.uide.new_tabitem(,0,"","")
+      chdir(cwd)
    end
 
    method on_open_file(ev)
+     local cwd
+     cwd := chdir()
+
       projMenu.clear_isShaded()
       if \profile_subwin2d then
          profile_subwin2d.set_size("1", "1")
       view.uide.handle_openfile(ev)
+      chdir(cwd)
    end
 
    method on_print_file(ev)
@@ -172,13 +183,21 @@ $endif
    end
 
    method on_save_file(ev)
+      local cwd
+      cwd := chdir()
+
       if view.editor_tab()==="yes" then
 	 view.uide.save()
+      chdir(cwd)
    end
 
    method on_saveas_file(ev)
+      local cwd
+      cwd := chdir()
+
       if view.editor_tab()==="yes" then
 	 view.uide.saveas()
+      chdir(cwd)
    end
 
    method on_copy(ev)
@@ -758,7 +777,9 @@ $endif
    end
 
    method on_new_CProject(ev)
-      local newProject, pname, p_name
+      local newProject, pname, p_name, cwd
+
+      cwd := chdir()
 
       projectname := view.uide.ProjectSave()
       if \projectname then {
@@ -776,6 +797,7 @@ $endif
          }
       projecttype :="CPP"
       makeCPP_compileJava.set_label("Make C++")
+      chdir(cwd)
    end
 
    method on_open_Applet(ev)
@@ -784,7 +806,6 @@ $endif
       projectOpened := "TRUE"
       if \projectname then {
          pname:=file_name(projectname)
-         #view.uide.new_project_tabitem(,0,pname,"")
          view.uide.handle_openfile(ev, projectname)
          }
       projecttype :="Java"
@@ -798,7 +819,6 @@ $endif
       projectOpened := "TRUE"
       if \projectname then {
          pname:=file_name(projectname)
-         #view.uide.new_project_tabitem(,0,pname,"")
          view.uide.handle_openfile(ev, projectname)
          }
       projecttype :="Java"
@@ -812,7 +832,6 @@ $endif
       projectOpened := "TRUE"
       if \projectname then {
          pname:=file_name(projectname)
-         #view.uide.new_project_tabitem(,0,pname,"")
          view.uide.handle_openfile(ev, projectname)
          }
       projecttype :="Java"
@@ -821,48 +840,54 @@ $endif
    end
 
    method on_new_Applet(ev)
-      local newJPro, pname
+      local newJPro, pname, cwd
+      cwd := chdir()
+
       projectname := view.uide.ProjectSave()
       if \projectname then {
          newJPro := JProject(projectname,"applet")
          newJPro.show_modal()
          pname:=file_name(projectname)
          chdir(filedirectory)
-         #view.uide.handle_openfile(ev,filedirectory||pname||".uprj")
          }
       projecttype :="Java"
       makeCPP_compileJava.set_label("Compile Java")
       JavaType := "Applet"
+      chdir(cwd)
    end
 
    method on_new_WinApp(ev)
-      local newJPro, pname
+      local newJPro, pname, cwd
+      cwd := chdir()
+
       projectname := view.uide.ProjectSave()
       if \projectname then {
          newJPro := JProject(projectname,"winApp")
          newJPro.show_modal()
          pname:=file_name(projectname)
          chdir(filedirectory)
-         #view.uide.handle_openfile(ev,filedirectory||pname||".uprj")
          }
       projecttype :="Java"
       makeCPP_compileJava.set_label("Compile Java")
       JavaType := "WinApp"
+      chdir(cwd)
    end
 
    method on_new_ConsoleApp(ev)
-      local newJPro, pname
+      local newJPro, pname, cwd
+      cwd := chdir()
+
       projectname := view.uide.ProjectSave()
       if \projectname then {
          newJPro := JProject(projectname,"consoleApp")
          newJPro.show_modal()
          pname:=file_name(projectname)
          chdir(filedirectory)
-         #view.uide.handle_openfile(ev, filedirectory||pname||".uprj")
          }
       projecttype :="Java"
       makeCPP_compileJava.set_label("Compile Java")
       JavaType := "ConsoleApp"
+      chdir(cwd)
    end
 
    method on_new_UniconProject(ev)
@@ -963,7 +988,9 @@ $endif
    #
    method on_make_compile_Project()
       local console, pname, pname2, fdir,
-         scmd #shell command
+         cwd, scmd #shell command
+      cwd := chdir()
+
       lst :=[]
       pname := view.uide.CurrentTabItem().label
       pname2 := pname[1:*pname-4]
@@ -1006,12 +1033,15 @@ $endif
          ide.showanyerror(wiconlog, lst)
          }
       fileCompiled := "TRUE"
+      chdir(cwd)
    end
    #
    # Running a project and showing the output
    #
    method on_run_project()
-      local console, cmd, pname, pname2
+      local console, cmd, pname, pname2, cwd
+      cwd := chdir()
+
       lst :=[]
       pname := view.uide.CurrentTabItem().label
 
@@ -1060,12 +1090,15 @@ $else
          ide.showanyerror(filedirectory||"output.txt", lst)
 $endif
       }
+      chdir(cwd)
    end
    #
    #
    #
    method on_make_clean()
-      local pname, pname2
+      local pname, pname2, cwd
+      cwd := chdir()
+
       lst :=[]
       pname := view.uide.CurrentTabItem().label
       pname2 := pname[1:*pname-4] #||".exe"
@@ -1089,10 +1122,13 @@ $endif
          ide.showanyerror(wiconlog, lst)
          }
       else on_project_check()
+      chdir(cwd)
    end
 
    method on_make_clean_all()
-      local pname, pname2
+      local pname, pname2, cwd
+      cwd := chdir()
+
       lst :=[]
       pname := view.uide.CurrentTabItem().label
       pname2 := pname[1:*pname-4] #|| ".exe"
@@ -1116,6 +1152,7 @@ $endif
          ide.showanyerror(wiconlog, lst)
          }
       else on_project_check()
+      chdir(cwd)
    end
 
    ########## Avatar Creation Methods ##########
@@ -1577,6 +1614,7 @@ initially(newJavaProject, newCppProject, newUniconProject)
    chat_filter_flag := "low"
    voipdlg := VoIPDlg()
 end #Class ProjectMenubar
+
 
 
 
