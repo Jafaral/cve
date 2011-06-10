@@ -83,7 +83,9 @@ $endif
 # informations stored in project
 #
    method createMakefile()
-      local l:="", resName, f, i, file
+      local l:="", resName, f, i, file, cwd
+      cwd := chdir()
+
       resName:= ""
       projectCreated :="TRUE"
 
@@ -169,6 +171,7 @@ $endif
          write(f,"#=======================================================")
          close(f)
          }
+         chdir(cwd)
    end
    # getUFiles
    method getUFiles(f)
@@ -206,13 +209,16 @@ $endif
    end
 
    method on_filesAdd(ev)
-      local sav
+      local sav, cwd
+      cwd := chdir()
+
       files_added +:=1
       prjPath := chdir(filedirectory)
       selectedfile := (view.uide.ProjectSave())
 
       put(fileslist,\file_name(selectedfile))
       sourcefiles_list.set_contents(\fileslist)
+      chdir(cwd)
    end
 
    method on_filesDel(ev)
@@ -532,3 +538,4 @@ end
 #Img Width|null|Img Height|null|Is Checked Flag|null|Is Checkbox Flag|n
 #ull|Parent CheckBoxGroup|null|Parent Button Group|null|Internal Align|
 #string|c|Initial Focus|null|Event Handlers|list|0|
+
