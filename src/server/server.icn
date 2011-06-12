@@ -153,14 +153,14 @@ class Server(listen_UDP_sock,
    end
 
    method getUserAFKInfo(userID, flag)
-      local afkLDays, afkTDays, afk_rec, d, l, f, afk_str := "",
+      local afkTDays, afk_rec, d, l, f, afk_str := "",
          aday, astr, afk_time
 
-      afkLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
-                 "Thursday", "Friday", "Saturday"]
-      afkTDays := table()
 
-      every afkTDays[!afkLDays] := 0
+      afkTDays := table()
+      every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
+                  "Thursday"|"Friday"|"Saturday") do
+         afkTDays[d] := 0
 
       if f := open(USER_GLOBALPATH||PS||userID||
          PS||"afk_activity.log", "r") then {
@@ -183,11 +183,12 @@ class Server(listen_UDP_sock,
       if f := open(USER_GLOBALPATH||PS||userID||
                    PS||"afk_summary.log", "w") then {
          every d := ("Sunday"|"Monday"|"Tuesday "|
-            "Wednesday"|"Thursday"|"Friday"|"Saturday") do
+            "Wednesday"|"Thursday"|"Friday"|"Saturday") do {
              if \afkTDays[d] then
                 afkTDays[d] := round(afkTDays[d])
 
              write(f,  d||" "||round(afkTDays[d]))
+             }
          close(f)
          }
 
