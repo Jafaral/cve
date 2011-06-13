@@ -157,7 +157,7 @@ class Server(listen_UDP_sock,
          aday, astr, afk_time
 
 
-      afkTDays := table()
+      afkTDays := table(0)
       every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
                   "Thursday"|"Friday"|"Saturday") do
          afkTDays[d] := 0
@@ -181,28 +181,42 @@ class Server(listen_UDP_sock,
          }
 
       if f := open(USER_GLOBALPATH||PS||userID||
-                   PS||"afk_summary.log", "w") then {
+                   PS||"currWeek_afk_summary.log", "w") then {
          every d := ("Sunday"|"Monday"|"Tuesday "|
             "Wednesday"|"Thursday"|"Friday"|"Saturday") do {
-             if \afkTDays[d] then {
+             if \afkTDays[d] then
                 afkTDays[d] := round(afkTDays[d])
-                write(f,  d||" "||afkTDays[d])
-                }
-             else write(f,  d||" 0")
+             else
+                afkTDays[d] := 0
+             write(f,  d||" "||(afkTDays[d]/60))
              }
          close(f)
          }
 
       if f := open(USER_GLOBALPATH||PS||userID||
-                   PS||"afk_summary.log", "r") then {
+                   PS||"currWeek_afk_summary.log", "r") then {
          while l := read(f) do {
             afk_str ||:= l || "&&"
             }
          close(f)
          }
-      if flag = 0 then { 
+      if flag = 0 then {
          if f := open(USER_GLOBALPATH||PS||userID||
-                      PS||"afk_summary.log", "w") then {
+                      PS||"afk_summary.log", "a") then {
+            write(f, &dateline)
+            write(f, " ")
+            every d := ("Sunday"|"Monday"|"Tuesday "|
+               "Wednesday"|"Thursday"|"Friday"|"Saturday") do
+               write(f,  d||" "||afkTDays[d])
+            write(f, "--------------------------------------")
+            close(f)
+            }
+
+         if f := open(USER_GLOBALPATH||PS||userID||
+                      PS||"currWeek_afk_summary.log", "w") then {
+            every d := ("Sunday"|"Monday"|"Tuesday "|
+               "Wednesday"|"Thursday"|"Friday"|"Saturday") do
+               write(f,  d||" 0")
             close(f)
             }
          if f := open(USER_GLOBALPATH||PS||userID||
@@ -5700,21 +5714,25 @@ class Server(listen_UDP_sock,
          afk_time, uTMinutes, munit, uLDays, d, h, m, tspent, 
          tspent_1st_hr, tspent_last_hr, hrs_diff, hrs_between, 
          i, f, lst, lst_3d, lst_ide, lst_ide_old, lst_3d_old, k, in, 
-         out, lstmode, lMsg, aday
+         out, lstmode, lMsg, aday, lst_sn, lst_sn_old
 
       munit := 10 #meature unit
 
       uLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
                  "Thursday", "Friday", "Saturday"]
       tIDEDays := table(0)
-      t3DDays := table(0)
+      t3DDays  := table(0)
+      tSNDays  := table(0)
       every tIDEDays[!uLDays] := 0
       every t3DDays[!uLDays] := 0
+      every tSNDays[!uLDays] := 0
       
       lst_ide_old := list() #list to store IDE records
-      lst_3d_old  := list() #list to store 3D  records
+      lst_3d_old  := list() #list to store 3D records
+      lst_sn_old  := list() #list to store SN records
       lst_ide := list() #list to store IDE records
-      lst_3d  := list() #list to store 3D  records
+      lst_3d  := list() #list to store 3D records
+      lst_sn  := list() #list to store SN records
       lst := list()
   
       lMsg := &dateline
@@ -5727,16 +5745,22 @@ class Server(listen_UDP_sock,
          PS||"ide_3d_activity.log", "r") then {
 
          while l := read(log1) do {
+            if find("Map", l) then {
+               l ? {
+                  lday := tab(find(" "))
+                  move(1)
+                  ltime := tab(find(" "))
+                  move(1)
+                  lact := tab(find(" "))
+                  move(1)
+                  lmode := tab(0)
+                  }
+               l := lday||" "||ltime||" "||lact||" 3D"
+               }
             put(lst, l)
             }
 
-         every i := 1 to (*lst) do {
-            if find("In Editor" | "Out Editor", lst[i]) then
-               put(lst_ide, lst[i])
-            else put(lst_3d, lst[i])
-            }
-
-         if find("3D" | "Map", lst[*lst]) then
+         if find("3D", lst[*lst]) then
             put(lst_3d, aday||" "||&clock||" "||"Out 3D")
          else if find("Editor", lst[*lst]) then
             put(lst_ide, aday||" "||&clock||" "||"Out Editor")
@@ -5745,6 +5769,13 @@ class Server(listen_UDP_sock,
          else if find("Wall", lst[*lst]) then 
             put(lst_ide, aday||" "||&clock||" "||"Out Wall")
   
+         every i := 1 to (*lst) do {
+            if find("In Editor" | "Out Editor", lst[i]) then
+               put(lst_ide, lst[i])
+            else if find("In 3D" | "Out 3D", lst[i]) then
+               put(lst_3d, lst[i])
+            else put(lst_sn, lst[i])
+            }
          close(log1)
          }
  
@@ -5784,9 +5815,28 @@ class Server(listen_UDP_sock,
             out := 1
             }
          }
+      #
+      # Cleaning the SN in/out records
+      #       
+      in := 0
+      out := 0
+      k := 1
+      every l := !lst_sn do {
+         if find("In ", l) & in = 0 then {
+            put(lst_sn_old, l)
+            in := 1
+            out := 0
+            }
+         else if find("Out ", l) & in = 1 then {
+            put(lst_sn_old, l)
+            in := 0
+            out := 1
+            }
+         }
 
       lst_ide := copy(lst_ide_old)
       lst_3d  := copy(lst_3d_old)
+      lst_sn  := copy(lst_sn_old)
 
       #write("lst_ide elements after : ")
       #every write(!lst_ide)
@@ -5927,6 +5977,75 @@ class Server(listen_UDP_sock,
             }
          m +:= 2
          }
+
+      #
+      #Parsing the SN records
+      #
+      m := 1
+      while (m < *lst_sn) do {
+         # parse the Logged In line
+         lst_sn[m] ? {
+            in_day := tab(find(" "))
+            move(1)
+            start_t := tab(find(" "))
+            move(1)
+            lrem := tab(0)
+            }
+         start_t ? {
+            ahour_start := integer(tab(find(":")))
+            move(1)
+            amin_start  := integer(tab(find(":")))
+            move(1)
+            asec_start  := integer(tab(0))
+            }
+
+         # parse the Logged Out line
+         lst_sn[m+1] ? {
+            out_day := tab(find(" "))
+            move(1)
+            end_t := tab(find(" "))
+            move(1)
+            lrem := tab(0)
+            }
+         end_t ? {
+            ahour_end := integer(tab(find(":")))
+            move(1)
+            amin_end  := integer(tab(find(":")))
+            move(1)
+            asec_end  := integer(tab(0))
+            }
+         if in_day == out_day then { #in and out in same day
+            if ahour_start = ahour_end then { #in and out in the same hour
+               tspent := (amin_end - amin_start)
+               tSNDays[in_day] +:= tspent
+               }
+            else { #in and out in different hours
+               tspent_1st_hr := 60 - amin_start
+               tSNDays[in_day] +:= tspent_1st_hr
+               tspent_last_hr := 60 - amin_end
+               tSNDays[in_day] +:= tspent_last_hr
+               hrs_diff := ahour_end - ahour_start
+               if hrs_diff > 1 then {
+                  hrs_between := hrs_diff - 1
+                  every i := (ahour_start + 1) to (ahour_start + hrs_between) do
+                     tSNDays[in_day] +:= 60
+                  }
+               }
+            }
+         else { #in and out in different days
+            tspent_1st_hr := 60 - amin_start
+            tSNDays[in_day] +:= tspent_1st_hr
+            every i := (ahour_start + 1) to 24 do
+               tSNDays[in_day] +:= 60
+            every i := 1 to (ahour_end - 1) do
+               tSNDays[out_day] +:= 60
+
+            tspent_last_hr := 60 - amin_end
+            tSNDays[out_day] +:= tspent_last_hr
+            }
+         m +:= 2
+         }
+
          if flag = 0 then {
             if f := open(USER_GLOBALPATH||PS||userID||PS||
                "ide_3d_activity.log", "w") then {
@@ -5935,14 +6054,14 @@ class Server(listen_UDP_sock,
             }
          tAFKDays := table(0)
          if f := open(USER_GLOBALPATH||PS||userID||
-            PS||"afk_summary.log", "r") then {
+            PS||"currWeek_afk_summary.log", "r") then {
             while l := read(f) do {
                l ? {
                   d := tab(find(" "))
                   move(1)
                   afk_time := real(tab(0))
                   }
-               tAFKDays[d] := afk_time / 60
+               tAFKDays[d] := afk_time
                }
             close(f)
             }
@@ -5950,12 +6069,15 @@ class Server(listen_UDP_sock,
             if f := open(USER_GLOBALPATH||PS||userID||
                PS||"ide_3d_usage.log", "a") then {
                write(f, &dateline)
+               write(f, " ")
                write(f, left("Day", 11), left("IDE (min)", 11), 
-                           left("3D (min)", 11), left("AFK (min)", 11))
+                        left("3D (min)", 11), left("SN (min)", 11),
+                        left("AFK (min)", 11))
                every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
-                               "Thursday"|"Friday"|"Saturday") do 
+                           "Thursday"|"Friday"|"Saturday") do 
                   write(f, left(d, 11), left(tIDEDays[d], 11), 
-                               left(t3DDays[d], 11),  left(tAFKDays[d], 11))
+                           left(t3DDays[d], 11), left(tSNDays[d], 11), 
+                           left(tAFKDays[d], 11))
                write(f, "--------------------------------------")
                close(f)
                }
@@ -5963,13 +6085,16 @@ class Server(listen_UDP_sock,
          else {
             if f := open(USER_GLOBALPATH||PS||userID||
                PS||"currWeek_ide_3d_usage.log", "w") then {
-               write(f, &dateline) 
+               write(f, &dateline)
+               write(f, " ") 
                write(f, left("Day", 11), left("IDE (min)", 11), 
-                           left("3D (min)", 11), left("AFK (min)", 11))
+                        left("3D (min)", 11), left("SN (min)", 11),
+                        left("AFK (min)", 11))
                every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
-                               "Thursday"|"Friday"|"Saturday") do 
-                   write(f, left(d, 11), left(tIDEDays[d], 11), 
-                                left(t3DDays[d], 11),  left(tAFKDays[d], 11))
+                           "Thursday"|"Friday"|"Saturday") do 
+                  write(f, left(d, 11), left(tIDEDays[d], 11), 
+                           left(t3DDays[d], 11), left(tSNDays[d], 11), 
+                           left(tAFKDays[d], 11))
                write(f, "--------------------------------------")
                close(f)
                }
