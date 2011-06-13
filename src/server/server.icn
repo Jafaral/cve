@@ -8815,6 +8815,7 @@ $endif
       Tuser_sock[ new_user ] := driver.socket
       dynStHandler.TonlineUsers[uid] := uid
       logHandler.logit("addUser(): Added " || new_user.name)
+      checkLastAvailabilityRecord(new_user.name)
       logHandler.logUserActivity(new_user.name, "Logged In")
       checkLastUsageRecord(new_user.name)
       logHandler.logUserActivity(new_user.name, "In 3D")    
@@ -8832,7 +8833,8 @@ $endif
          PS||"ide_3d_activity.log", "r") then {
 
          while l := read(log1) do {
-            put(lst, l)
+            if l ~== "" then
+               put(lst, l)
             }
 
          if find("In ", lst[*lst]) then {
@@ -8869,14 +8871,84 @@ $endif
                move(1)
                }
             if aday == nday then
-               if (nhr - ahr) < 2 then
+               if nhr = ahr then {
+                  if nmn >= amn then
+                     atime := nhr||":"||nmn||":"||nsc
+                  }
+               else if (nhr - ahr) < 2 then { 
                   atime := ntime
+                  }
+
             put(lst, aday||" "||atime||" "||missing_out)         
             }
          close(log1)
          }
       if log1 := open(USER_GLOBALPATH||PS||userID||
          PS||"ide_3d_activity.log", "w") then {
+         every write(log1, !lst)
+         close(log1)
+         }
+   end
+   #
+   # Checks if the last record is a "Logged Out" record.
+   #
+   method checkLastAvailabilityRecord(userID)
+      local log1, l, lst := [], aday, atime, 
+         amode, missing_out
+       
+      if log1 := open(USER_GLOBALPATH||PS||userID||
+         PS||"availability.log", "r") then {
+
+         while l := read(log1) do {
+            if l ~== "" then
+               put(lst, l)
+            }
+
+         if find("Logged In", lst[*lst]) then {
+            lst[*lst] ? {
+               aday := tab(find(" "))
+               move(1)
+               atime := tab(find(" "))
+               move(1)
+               amode := tab(0)
+               }
+
+            ntime := &clock
+            atime ? {
+               ahr := integer(tab(find(":")))
+               move(1)
+               amn := integer(tab(find(":")))
+               move(1)
+               asc := integer(tab(0))
+               }
+            ntime ? {
+               nhr := integer(tab(find(":")))
+               move(1)
+               nmn := integer(tab(find(":")))
+               move(1)
+               nsc := integer(tab(0))
+               }
+ 
+            logDate := &dateline
+            logDate ? {
+               nday := tab(find(",")) #new activity day
+               move(1)
+               }
+
+            if aday == nday then
+               if nhr = ahr then {
+                  if nmn >= amn then
+                     atime := nhr||":"||nmn||":"||nsc
+                  }
+               else if (nhr - ahr) < 2 then { 
+                  atime := ntime
+                  }
+            put(lst, aday||" "||atime||" Logged Out")         
+            }
+         close(log1)
+         }
+      if log1 := open(USER_GLOBALPATH||PS||userID||
+         PS||"availability.log", "w") then {
          every write(log1, !lst)
          close(log1)
          }
