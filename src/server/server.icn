@@ -885,7 +885,7 @@ class Server(listen_UDP_sock,
          room_coords, sigPath, projPath, objPath, projDesc, sigDesc, datpath,
          seconds_time, postName, p_permission, frnds_set, frnds_set2, 
          ava_files, newlst, all_avastr, d, fpath, user_mode_table,
-         cmode,requestedUser, rmode, newfont, avaReport_str
+         cmode,requestedUser, rmode, newfont, avaReport_str, cTime
          
 
       local Tsock_user
@@ -4070,10 +4070,10 @@ class Server(listen_UDP_sock,
    #
    # handles the session records when logged in
    #
-   method handle_session_records(userID)
-      local f, lst := [], sUser, sTime, eTime,
+   method handle_session_records(userID, cTime)
+      local f, log1, lst := [], sUser, sTime, eTime,
             sOwner, action, t_spent, l, fName, coutput,
-            ctime, ts
+            ts
       #
       # Code to update the "activities.log"
       #
@@ -4086,7 +4086,7 @@ class Server(listen_UDP_sock,
                   move(5)
                   sUser  := tab(find(" --- "))
                   move(5)
-                  sTime := tab(find(" --- "))
+                  sTime := integer(tab(find(" --- ")))
                   move(5)
                   eTime   := tab(find(" --- "))
                   move(5)
@@ -4094,17 +4094,25 @@ class Server(listen_UDP_sock,
                   move(5)
                   coutput := tab(find(" --- "))
                   move(5)
-                  t_spent   := tab(0)
+                  t_spent   := integer(tab(0))
                   }
-               ctime := ClockToSec(&clock)
-               if (ctime - t_spent) <= 360 then
-                  eTime := ctime
-               else
-                  eTime := sTime
 
-               ts := ctime - t_spent
+               if cTime > 0 then {
+                  ts := cTime - sTime
+                  }
+               else if cTime = 0 then {
+                  cTime := ClockToSec(&clock)
+                  if (cTime - sTime) <= 360 then
+                     ts := cTime - sTime
+                  else
+                     ts := 0
+                  }
+write("sTime ", image(sTime))
+write("cTime ", image(cTime))
+write("ts    ", image(ts))
+
                l := fName||" --- "||sUser||" --- "||sTime||" --- "||
-                    eTime||" --- "||action||" --- "||coutput||" --- "||ts
+                    cTime||" --- "||action||" --- "||coutput||" --- "||ts
                }
             put(lst, l)
             }
@@ -4144,7 +4152,7 @@ class Server(listen_UDP_sock,
                   move(5)
                   t_spent   := tab(0)
                   }
-               l := fName||" --- "||sUser||" --- "||startTime||" --- "||&date||
+               l := fName||" --- "||sUser||" --- "||startTime||" --- "||ClockToSec(&clock)||
                   " --- "||action||" --- "||compile_output||" --- "||
                   (ClockToSec(&clock) - startTime)
                }
@@ -7128,7 +7136,10 @@ end
 #Send All users who has collaboration with logged out user
 #
 method Send_To_Remove_Logged_Out_User(user,sock_from)
-     local i,U,rec_obj,client,sock_to
+     local i,U,rec_obj,client,sock_to, eTime, client2
+
+     eTime := ClockToSec(&clock)
+     handle_session_records(user, eTime)
 
      if \Lusers_to_send then{
      every i:=1 to *Lusers_to_send do{
@@ -7136,8 +7147,10 @@ method Send_To_Remove_Logged_Out_User(user,sock_from)
          if rec_obj := getUser(U) then {
              client := Tsocket_drivers[sock_from].user.name
              sock_to := Tuser_sock[rec_obj]
+             client2 := Tsocket_drivers[sock_to].user.name
              sendtoOne(sock_to, "User "||user||
 		   " has exit the collaborative IDE session", "say", sock_from)
+             handle_session_records(client2, eTime)
              sendtoOne(sock_to, user, "CETLRemoveUser", sock_from)
            }
        } #end every
@@ -8990,9 +9003,6 @@ $endif
       Tuser_sock[ new_user ] := driver.socket
       dynStHandler.TonlineUsers[uid] := uid
       logHandler.logit("addUser(): Added " || new_user.name)
-
-      handle_session_records(new_user.name)
-
       checkLastAvailabilityRecord(new_user.name)
       logHandler.logUserActivity(new_user.name, "Logged In")
       checkLastUsageRecord(new_user.name)
