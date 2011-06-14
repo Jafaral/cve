@@ -431,7 +431,7 @@ class Server(listen_UDP_sock,
 
             if not stat("dat"||PS||"partner_stats.log") then {
 	       if fd := open("dat"||PS||"partner_stats.log", "w") then
-		  write(fd, "P:Project Partner ~ G:Group Partner")
+		  write(fd, "P:Project Partner ~ G:Group Partner ~ E:Expert")
 		  close(fd)
                }
 
@@ -4068,6 +4068,54 @@ class Server(listen_UDP_sock,
 		  client)
    end
    #
+   # handles the session records when logged in
+   #
+   method handle_session_records(userID)
+      local f, lst := [], sUser, sTime, eTime,
+            sOwner, action, t_spent, l, fName, coutput,
+            ctime, ts
+      #
+      # Code to update the "activities.log"
+      #
+      if f := open(SESSION_GLOBALPATH||PS||"activities.log", "r") then {
+         while l := read(f) do {
+            if find(userID||" --- ", l) &
+               find("Present", l) then {
+               l ? {
+                  fName  := tab(find(" --- "))
+                  move(5)
+                  sUser  := tab(find(" --- "))
+                  move(5)
+                  sTime := tab(find(" --- "))
+                  move(5)
+                  eTime   := tab(find(" --- "))
+                  move(5)
+                  action    := tab(find(" --- "))
+                  move(5)
+                  coutput := tab(find(" --- "))
+                  move(5)
+                  t_spent   := tab(0)
+                  }
+               ctime := ClockToSec(&clock)
+               if (ctime - t_spent) <= 360 then
+                  eTime := ctime
+               else
+                  eTime := sTime
+
+               ts := ctime - t_spent
+               l := fName||" --- "||sUser||" --- "||sTime||" --- "||
+                    eTime||" --- "||action||" --- "||coutput||" --- "||ts
+               }
+            put(lst, l)
+            }
+         close(f)
+         }
+      if f := open(SESSION_GLOBALPATH||PS|| "activities.log", "w") then {
+         every write(f, !lst)
+         close(f)
+         }
+   end
+   #
    #
    #
    method handle_session_activity(userID, fileName)
@@ -4303,8 +4351,9 @@ class Server(listen_UDP_sock,
                         update_session_activity(owner, f_name, compile_msg)
                         if \isPartner (recipient, owner, "project") then
                            update_partner_stats(table_index, "P", "Debug")
-                        if \isPartner (recipient, owner, "sig") then
+                        else if \isPartner (recipient, owner, "sig") then
                            update_partner_stats(table_index, "G", "Debug")
+                        else update_partner_stats(table_index, "E", "Debug")
 
                         store_compile_msg(compile_msg, f_name)
 
@@ -6816,8 +6865,9 @@ $endif
 
             if \isPartner (client, slave, "project") then
                update_partner_stats(file_name, "P", "Edit")
-            if \isPartner (client, slave, "sif") then
+            else if \isPartner (client, slave, "sig") then
                update_partner_stats(file_name, "G", "Edit")
+            else update_partner_stats(file_name, "E", "Edit")
             }
            return
          }
@@ -8940,6 +8990,9 @@ $endif
       Tuser_sock[ new_user ] := driver.socket
       dynStHandler.TonlineUsers[uid] := uid
       logHandler.logit("addUser(): Added " || new_user.name)
+
+      handle_session_records(new_user.name)
+
       checkLastAvailabilityRecord(new_user.name)
       logHandler.logUserActivity(new_user.name, "Logged In")
       checkLastUsageRecord(new_user.name)
