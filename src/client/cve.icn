@@ -14,7 +14,7 @@ global DAT, WDAT, CONFIG, MODEL_NAME
 
 procedure main(av)
 local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin,
-    modfilename, cmd
+    modfilename, cmd, cusr, cpw, cauth
 
    #
    # calculate the display width, so initial windows can open in the middle
@@ -137,9 +137,14 @@ local u, p, i, L, fn, cwd, w2, nopatch, d2, txt, f, fusername, fin,
    cmd ||:= " bin"|| PS ||"nsh.cmd"
 
    if not (/ (dl.user | dl.password)) then {
+      cusr := cypher(dl.user) | ""
+      cpw  := cypher(dl.password) | ""
+      cauth := cusr ||"~:~" || cpw
+
       cmd ||:=
-      " -user " || \ (dl.user) ||
-      " -password " || \ (dl.password) ||
+      " -cauth " || cauth ||
+      # " -user " || \ (dl.user) ||
+      # " -password " || \ (dl.password) ||
       " -server " || \ (dl.server)
       }
 $ifndef _MACOSX

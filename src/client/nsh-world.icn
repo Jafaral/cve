@@ -134,7 +134,7 @@ class World(
 
    # parse cmd line and set parms here
    method process_cmd_line( args )
-      local i := 1
+      local i := 1, cusr, cpw
       while i < *args do {
          case args[i] of {
             "-port": {
@@ -153,6 +153,17 @@ class World(
             "-user": { userId:= userId_backup := args[i+1]; i +:= 1 }
             "-password": { password := password_backup := args[i+1]; i +:= 1 }
             "-texsmall": { TexSmall := 1 }
+            "-cauth"   : {
+                      args[i+1] ? {
+                         if cusr := tab(find("~:~")) then{
+                            move(3)
+                            cpw := tab(0)
+                            }
+                         userId:= userId_backup := decypher(cusr)
+                         password := password_backup := decypher(cpw)
+                         i +:= 1 
+                       }
+                  }
          }
          i +:= 1
       }
