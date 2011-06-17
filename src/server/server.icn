@@ -70,7 +70,7 @@ class Server(listen_UDP_sock,
                fileHandler.xm_ports.getAvatarPort())
    end
 
-   method get_all_avability_str(userID, ava_files)
+   method get_all_availability_str(userID, ava_files)
       local f, d, h, myTDays := table(),
          myLDays, i, myTHours, l, ln, lday, lhrs,
          times, all_ava_str := "", newlst
@@ -78,7 +78,7 @@ class Server(listen_UDP_sock,
          myLDays := ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
 
          every i:= 1 to *myLDays do {
-            myTDays [myLDays[i]] := table()
+            myTDays [myLDays[i]] := table(0)
             }  
  
          every d := key(myTDays) do {
@@ -438,10 +438,8 @@ class Server(listen_UDP_sock,
             if not stat(USER_GLOBALPATH||PS||user_id||PS||"avaTable.log") then{
                if fd := open(USER_GLOBALPATH||PS||user_id||PS||
 			     "avaTable.log", "w") then {
-                   uLDays := ["Sunday", "Monday", "Tuesday", "Wednesday",
-                              "Thursday", "Friday", "Saturday"]
-                   every d := !uLDays do {
-                      writes(fd, d[1:4]||" ")
+                   every d := ("Sun"|"Mon"|"Tue"|"Wed"|"Thu"|"Fri"|"Sat") do {
+                      writes(fd, d||" ")
                       every i := 1 to 24 do
                          writes(fd, 0||" ")
                       write(fd)
@@ -654,13 +652,13 @@ class Server(listen_UDP_sock,
       local driver
       local listen_sock
       local backup_time, curr_time, curr_day, curr_mnthday,
-         currDayTime, userID, mylst, f, bhr, bmn, bsc,
+         currDayTime, userID, f, bhr, bmn, bsc,
          chr, cmn, csc, backup_day, currHour
 
       (\agents).startup()
 
       repeat {
-         backup_time := "Saturday 12:00:00"
+         backup_time := "Saturday 00:00:00"
 
          backup_time ? {
             backup_day := tab(find(" ")) #current day
@@ -696,19 +694,9 @@ class Server(listen_UDP_sock,
             if (csc <= 5 ) then {
                every userID :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==(
                   "cvs"~==(!open(USER_GLOBALPATH)))))))) do {
-                  mylst := []
-                  if f := open(USER_GLOBALPATH||PS||userID||PS||
-                     "avaTable.log", "r") then {
-                     while put(mylst, read(f))
-                     close(f)
-                     }
 
-                   if f := open(USER_GLOBALPATH||PS||userID||PS||
-                     "avaTable("||curr_mnthday||").log", "w") then {
-                     every write(f, !mylst)
-                     close(f)
-                     }
                   getUserAvailability(userID, 0)
+
                   # The following two function's calls generate 
                   # a weekly usage report for each user
                   # Day   IDE(min)  3D(min)  AFK(min)
@@ -1985,7 +1973,7 @@ class Server(listen_UDP_sock,
                all_avastr := ""
                every fname :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==("cvs"~==(
                  !open(USER_GLOBALPATH||PS||userID)))))))) do {
-                 if find("avaTable", fname) then {
+                 if find("avaTable(", fname) then {
                     ava_files +:= 1
                     if f := open(USER_GLOBALPATH||PS||userID||
                                  PS||fname, "r") then {
@@ -2007,11 +1995,10 @@ class Server(listen_UDP_sock,
                       write(f,  newlst[d])
                   close(f)
                   }
-               all_avastr := get_all_avability_str(userID, ava_files)
+               all_avastr := get_all_availability_str(userID, ava_files)
 
-
-               sendtoOne(userRequested, objType||" "||userID||"~"||all_avastr,
-                  "userAvailability", userRequested)
+               sendtoOne(userRequested, objType||" "||userID||"~"||
+                  all_avastr, "userAvailability", userRequested)
                }
             "avaReport" : {
                params := Cmds.SplitArgs(buffer)
@@ -4107,9 +4094,6 @@ class Server(listen_UDP_sock,
                   else
                      ts := 0
                   }
-write("sTime ", image(sTime))
-write("cTime ", image(cTime))
-write("ts    ", image(ts))
 
                l := fName||" --- "||sUser||" --- "||sTime||" --- "||
                     cTime||" --- "||action||" --- "||coutput||" --- "||ts
@@ -6161,8 +6145,8 @@ write("ts    ", image(ts))
    method getUserAvailability(userID, flag)
       local log1, l, u, in_day, out_day, ahour_start, ahour_end, lrem,
          trem, start_t, end_t, tperiod,amin_start, asec_start,
-         amin_end, asec_end,str, str2, uTMinutes,
-         Tdays := table(0)      # Table to store time spent
+         amin_end, asec_end,str, str2, uTMinutes, mylst := [],
+         curr_time, curr_day, curr_mnthday, uTdays := table(0) # Table to store time spent
 
       local munit, uLDays, d, h, lr_lst, m, new_lr_lst, tspent,
          tspent_1st_hr, tspent_last_hr, hrs_diff, hrs_between,
@@ -6264,7 +6248,7 @@ write("ts    ", image(ts))
                   }
                }
             }
-         else { #in and out in different days
+         else { #in and ou in different days
             tspent_1st_hr := 60 - amin_start
             uTDays[in_day][ahour_start] := tspent_1st_hr
             every i := (ahour_start + 1) to 24 do
@@ -6277,6 +6261,7 @@ write("ts    ", image(ts))
             }
          m +:= 2
          }
+
       if flag = 0 then {
          if f := open(USER_GLOBALPATH||PS||userID||PS||
             "availability.log", "w") then {
@@ -6298,26 +6283,51 @@ write("ts    ", image(ts))
                ava_str ||:= "&&"
                write(f)
                }
-            close(f)
-            }
-         }
-      else {
-         uTMinutes := table(0)
-         every d := key(uTDays) do {
-            every h := key(uTDays[d]) do {
-               if \((uTDays[d])[h]) then
-                  uTMinutes[d] +:= (uTDays[d])[h]
-               }
+           close(f)
             }
 
-         if f := open(USER_GLOBALPATH||PS||userID||
-            PS||"usage_summary.log", "w") then {
-            every d := ("Sunday"|"Monday"|"Tuesday"|"Wednesday"|
-                             "Thursday"|"Friday"|"Saturday") do 
-                 write(f,  d||" "||uTMinutes[d])
-            close(f)
-            }
+           if f := open(USER_GLOBALPATH||PS||userID||PS||
+              "avaTable.log", "r") then {
+              while put(mylst, read(f))
+              close(f)
+              }
+
+          curr_time := &dateline
+
+          curr_time ? {
+             curr_day := tab(find(", ")) #current day
+             move(2)
+             curr_mnthday := tab(find(", ")) #current day
+             move(2)
+             }
+                   
+          if f := open(USER_GLOBALPATH||PS||userID||PS||
+             "avaTable("||curr_mnthday||").log", "w") then {
+             every write(f, !mylst)
+             close(f)
+             }
+          #if f := open(USER_GLOBALPATH||PS||userID||PS||
+          #    "avaTable.log", "w") then {
+          #    close(f)
+          #    }         
          }
+#      else {
+#         uTMinutes := table(0)
+#         every d := key(uTDays) do {
+#            every h := key(uTDays[d]) do {
+#               if \((uTDays[d])[h]) then
+#                  uTMinutes[d] +:= (uTDays[d])[h]
+#               }
+#            }
+
+#         if f := open(USER_GLOBALPATH||PS||userID||
+#            PS||"usage_summary.log", "w") then {
+#            every d := ("Sun"|"Mon"|"Tue"|"Wed"|
+#                        "Thu"|"Fri"|"Sat") do 
+#                 write(f,  d||" "||uTMinutes[d])
+#            close(f)
+#            }
+#         }
    end
    #
    # Here objType is either
