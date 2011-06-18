@@ -132,21 +132,27 @@ class Commands(commands,   # list of valid commands
       return SplitArgs(parsed[2])
    end
 
-   method SplitArgs( string )
+   method SplitArgs( string, splitONspace )
       local  L, arg
 
       L := []
-
+      if /splitONspace then
       string ? while tab(upto(wchar)) do {
 	 if ="\"" then {  # quoted arg
 	     # go to closing quote
 	     put(L, tab(find("\"")))
 	     move(1) # throw away closing quote
 	 }
-	 else {
+	 else 
 	     put(L, tab(many(wchar)))
-	 }
       }
+      else
+      string ?{ 
+            while put(L, tab(find(" "))) do move(1)
+            put(L, tab(0))
+           }
+        
+        
 
       return L
    end
