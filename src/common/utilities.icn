@@ -138,26 +138,27 @@ procedure make_path(path[])
 end
 
 procedure hashc(ch,i)
-     return char(ord(ch)-i)
+     return char(ord(ch) + 62)
 end
 
 procedure dehashc(ch,i)
-     return  char(ord(ch)+i)
+     return  char(ord(ch) - 62)
 end
 
 procedure cypher(word)
    static ltr
    local word2, i, ch, ch2
-   initial ltr := &letters ++ &digits ++ '~!@#$*%^&;'
    \word | fail
   
    word2:=""
    i:=1
    every ch := !word do{
       ch2 := hashc(ch,i)
-      word2 ||:= ch2 || ?ltr
+      word2 ||:= ch2 || char(?(140)+93)
       i+:=1
       }
+
+  # write("word:", word,  "    word2:", word2 )
     
    return word2
 end
@@ -170,5 +171,7 @@ procedure decypher(word)
    every i:=1 to *word by 2 do{
      word2||:= dehashc(word[i],i/2+1)
      }
+
+  #write("word:", word,  "    word2:", word2 )
    return word2
 end
