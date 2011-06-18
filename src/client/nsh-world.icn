@@ -132,9 +132,28 @@ class World(
 
    end
 
+   method setAuth(cauth)
+      local cusr, cpw
+      \cauth | fail
+      cauth ? {
+        if cusr := tab(find("~:~")) then{
+           move(3)
+           cpw := tab(0)
+           }
+        userId:= userId_backup := decypher(cusr)
+        password := password_backup := decypher(cpw)
+        }
+   end
+
    # parse cmd line and set parms here
    method process_cmd_line( args )
-      local i := 1, cusr, cpw
+      local i := 1, cauth
+
+      if cauth := getenv("CVEAUTH", cauth) then{
+         setAuth(cauth)
+         setenv("CVEAUTH", "")
+      }
+
       while i < *args do {
          case args[i] of {
             "-port": {
@@ -154,16 +173,9 @@ class World(
             "-password": { password := password_backup := args[i+1]; i +:= 1 }
             "-texsmall": { TexSmall := 1 }
             "-cauth"   : {
-                      args[i+1] ? {
-                         if cusr := tab(find("~:~")) then{
-                            move(3)
-                            cpw := tab(0)
-                            }
-                         userId:= userId_backup := decypher(cusr)
-                         password := password_backup := decypher(cpw)
-                         i +:= 1 
-                       }
-                  }
+                      setAuth(args[i+1])
+                      i +:= 1 
+                      }
          }
          i +:= 1
       }

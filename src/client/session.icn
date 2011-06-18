@@ -261,13 +261,15 @@ class LoginSession:Session(uid, server, port, connID, commands, isP2P,
    end
 
    method login(userid, passwd)
-   local message, f
+   local message, f, cauth
       \userid | runerr(501, userid)
       \passwd | runerr(501, passwd)
 
+      cauth := "-cvecypher" ||  cypher(userid) || " " || cypher(passwd)
+
       if \connID then {
 	 (\ world).write_chat("logging in...")
-         Write("\\login " || userid || " " || passwd) |
+         Write("\\login " || cauth) |
 	    write("login write failed")
 
 	 (\ world).write_chat("waiting for reply...")
