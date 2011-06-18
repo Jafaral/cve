@@ -362,7 +362,7 @@ class Server(listen_UDP_sock,
          close(driver.socket)
          fail
       }
-      params := Cmds.SplitArgs(parsed[2])
+      params := Cmds.SplitArgs(parsed[2], "split on space only")
 
       # make sure there is a username and password to process
       if /params | (*params < 2) then {
@@ -374,8 +374,16 @@ class Server(listen_UDP_sock,
       }
 
       # login command seems valid so grab some info from it
-      user_id := params[1]
-      password := params[2]
+      params[1] ? {
+        if  = "-cvecypher" then{
+           user_id := decypher(tab(0))
+           password := decypher(params[2])
+         }
+        else{
+           user_id := params[1]
+           password := params[2]
+           }
+        }
 
       del_ide_invitations(user_id)
 
@@ -9228,9 +9236,8 @@ $endif
 
       close( net )
 
-      del_ide_invitations(user_to_go.name)
-      llst := [] #list to store all the pendings
       if \user_to_go then {
+         del_ide_invitations(user_to_go.name)
          logHandler.logit("removeUser(): Deleted " ||
             (if \user_to_go then user_to_go.name else image(net)))
          net := &null
