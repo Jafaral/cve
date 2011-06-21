@@ -133,6 +133,7 @@ class N3Dispatcher : Dispatcher(ptys,
          world.nsh_dialog.emails_menu_icn.display()
 
 	 world.nsh_dialog.write_to_user_chat_win( "Lost connection to the server...")
+         world.nsh_dialog.write_to_user_chat_win( "crashed .... ", image(world.userId))
 
 	 del_net(session.connID)
 
@@ -290,7 +291,8 @@ method do_netline(buffer)
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
       friends_str, others_str, number_of_posts, wall_contents, postName,
-      postContents, postsLst, npc_str, objInfo, ava_str, descr_lst
+      postContents, postsLst, npc_str, objInfo, ava_str, descr_lst,
+      isdisabled
 
    static glinfo_done
 
@@ -1496,7 +1498,18 @@ $endif
 
      "DeleteUser"     : {world.nsh_dialog.delete_user_usertab(parsed[2])}
 
-     "Whoami" 	      : {world.nsh_dialog.Whoami(parsed[2])}
+     "Whoami" 	      : {
+           parsed[2] ? {
+                 userID := tab(find(" "))
+                 move(1)
+                 isdisabled := integer(tab(0))
+                 }
+
+           if \isdisabled = 1 then
+              world.nsh_dialog.chat_input.set_is_shaded()
+
+           world.nsh_dialog.Whoami(userID)
+           }
 
      "CETLDeletefile" : {idesession.Remove_User_From_List(parsed[2])}
 
@@ -2583,6 +2596,7 @@ initially
    idle_sleep_max := 50
    compute_idle_sleep()
 end
+
 
 
 
