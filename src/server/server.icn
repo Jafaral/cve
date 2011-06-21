@@ -344,9 +344,7 @@ class Server(listen_UDP_sock,
       local currNodeName, fd
 
       local avatar   # To deal with agent avatars
-      local pinv
-
-      usersAvailability()
+      local pinv, isdisabled
 
       buffer := read(driver.socket) | {
          close(driver.socket)
@@ -420,6 +418,7 @@ class Server(listen_UDP_sock,
          if params[3] then
             driver.type := "npc"
          else {
+            usersAvailability()
             driver.type := \user_type | "user"
             if not stat(USER_GLOBALPATH||PS||user_id||PS||"stats.log") then {
 	       if fd := open(USER_GLOBALPATH||PS||user_id||PS||"stats.log","w")
@@ -462,7 +461,7 @@ class Server(listen_UDP_sock,
          # Tell the user user they logged in OK. Tell everyone
          # else about the new user. Tell everyone how many
          # users are online.
-
+         isdisabled := 0
          write(driver.socket, "Valid")
          sendtoOne(driver.user.name, "Login Completed.",
 		   "inform", driver.user.name)
@@ -471,7 +470,7 @@ class Server(listen_UDP_sock,
          sendtoMany(driver.socket, "There are " || *Tuser_sock ||
                     " user(s) online.", "inform", 0)
          sendtoMany( driver.socket,driver.user.name, "Addusers", 1)
-         sendtoOne(driver.user.name, driver.user.name,
+         sendtoOne(driver.user.name, driver.user.name||" "||isdisabled,
 		   "Whoami", driver.user.name)
          sendtoMany(driver.socket,driver.user.name, "c", 1)
 
@@ -9710,6 +9709,8 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\t}")
   }
 end
+
+
 
 
 
