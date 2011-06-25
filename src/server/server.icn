@@ -965,6 +965,8 @@ class Server(listen_UDP_sock,
             "allusers"  : { sendtoOne(username, all_users(username),
 				      "allusers", username)}
             "WEBopen" :{ Url_Send(sock, buffer) }
+            "query"   :{ query(username, parsed[2]) }
+
             "createroom":{
                roomStats := []
                tmpWord := ""
@@ -3950,7 +3952,20 @@ class Server(listen_UDP_sock,
       fail
    end
 
-
+   method query(username, args)
+      local params, msg, r
+      params := Cmds.SplitArgs(\args)
+      
+      if params[1] == "Room" then{ # someday we might query about other stuff
+         msg := "Room " || params[2] || " "
+         write(msg)
+         if r := dynStHandler.srvSceneGraph.getRoomByName(params[2]) then
+            msg ||:= r.str_xyzlwh()
+         else
+            msg ||:= "@Error don't know the room " || params[2]
+         sendtoOne(username, msg, "query", username)
+      }
+   end
 
 
    #
