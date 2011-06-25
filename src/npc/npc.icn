@@ -125,9 +125,10 @@ end
 # Query the server about the coordinates of my "room/location"
 # and wait for the response, then teleport
 #
-method prepare_to_go_home()
+method prepare_to_go_to_room(rname)
    local msg
-   if msg := build_action_command("query", "Room", get_home()) then
+   /rname := get_home()
+   if msg := build_action_command("query", "Room", rname ) then
        send_command(msg)
 end
 
@@ -138,8 +139,10 @@ end
 method teleport(xx, yy, zz)
    if ( x <- real(xx)) & 
       ( y <- real(yy)) &
-      ( z <- real(zz)) then
+      ( z <- real(zz)) then{
           move_relative(0.0, 0.0, 0.0)
+          handle_moves()
+          }
 end
 
 method reconnect()
@@ -266,7 +269,7 @@ method parse_id_field(s, a)
             data := remove_tags(tab(0))
          }
       }
-   /data | return data
+   /data | return trim(data,' \t', 0)
 end
 
 method parse_id(s)
@@ -324,7 +327,7 @@ method build_action_command(L[])
           }
       default: {
 	   args := ""
-	   every args ||:= !L
+	   every args ||:= !L || " "
 	   }
 	}
 
@@ -401,8 +404,11 @@ method do_cmd(s)
           move_relative(dx, dy, dz)
           return
           }
-      "teleport" :{ 
-          teleport(pop(cmdL), pop(cmdL), pop(cmdL))
+      "teleport" :{
+          if *cmdL=1 then
+             prepare_to_go_to_room(pop(cmdL))
+          else
+            teleport(pop(cmdL), pop(cmdL), pop(cmdL))
           return
           }
       "rotate" :{

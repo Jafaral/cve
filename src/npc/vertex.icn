@@ -54,9 +54,9 @@ procedure do_command(s)
              npc.y := real(pop(commandL))
              npc.z := real(pop(commandL))
              npc.angle := real(pop(commandL))
-	     handle_moves()
-	     delay(1000)
-	     npc.prepare_to_go_home()
+	     npc.get_home()
+	     delay(100)
+	     npc.prepare_to_go_to_room()  # triggers teleport home
              }
           else{
              npc.add_avatar(name, real(pop(commandL)),
@@ -65,7 +65,7 @@ procedure do_command(s)
                                   real(pop(commandL)),
                                   pop(commandL) )
 	     }
-	     npc.prepare_to_go_home()
+	     #npc.prepare_to_go_home()
           }
        "move" :{
           name := pop(commandL)
@@ -86,19 +86,26 @@ procedure do_command(s)
        "npcmsg" :{
            npc.npc_command(s[*cmd+2:0])
            }
-       "query" : { handle_query(commandL) }
+       "query" : { 
+	  s ?if tab(find("@Error") + 6) then{
+	    npc.say(tab(0))
+	    fail
+	    }
+	 handle_query(commandL)
+	 }
        }
 
 end
 
 procedure handle_query(cmdL)
    if pop(cmdL)=="Room" then{
-       if pop(cmdL)== npc.get_home() then{
-	   *cmdL=6 | fail
-           npc.teleport( cmdL[1]+cmdL[4]/2,   # center x
-                     cmdL[2],             # at the floor
-		     cmdL[3]+cmdL[6]/2)   # center z
-       }
+	pop(cmdL)
+        # if no error then it is the room name, usually it is my home unless 
+	# someone is trying to move me around
+      *cmdL=6 | fail
+      npc.teleport( real(cmdL[1])+real(cmdL[5])/2,   # center x
+                    real(cmdL[2]),             # at the floor
+		    real(cmdL[3])+real(cmdL[4])/2)   # center z
       }
 
 end
@@ -135,9 +142,9 @@ procedure handle_moves()
    else
       npc.move_relative(0, 0, step/4.0)
 
-   #s := ((?3-2) * ?50)/100.0
-   #if s~=0 then
-      #npc.rotatey(s)
+   s := ((?3-2) * ?50)/100.0
+   if s~=0 then
+      npc.rotatey(s)
       
 end
 
