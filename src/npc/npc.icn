@@ -121,10 +121,25 @@ method connect_to_server()
    return
 end
 
-method teleport_home()
-   local cmd
-   cmd := "teleport " || \(info_card.home)
-   do_cmd(cmd)
+#
+# Query the server about the coordinates of my "room/location"
+# and wait for the response, then teleport
+#
+method prepare_to_go_home()
+   local msg
+   if msg := build_action_command("query", "Room", get_home()) then
+       send_command(msg)
+end
+
+method get_home()
+   return \(info_card.home)
+end
+
+method teleport(xx, yy, zz)
+   if ( x <- real(xx)) & 
+      ( y <- real(yy)) &
+      ( z <- real(zz)) then
+          move_relative(0.0, 0.0, 0.0)
 end
 
 method reconnect()
@@ -386,11 +401,8 @@ method do_cmd(s)
           move_relative(dx, dy, dz)
           return
           }
-      "teleport" :{
-          x := real(pop(cmdL))
-          y := real(pop(cmdL))
-          z := real(pop(cmdL))
-          move_relative(0, 0, 0)
+      "teleport" :{ 
+          teleport(pop(cmdL), pop(cmdL), pop(cmdL))
           return
           }
       "rotate" :{
