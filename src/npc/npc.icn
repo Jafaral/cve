@@ -75,7 +75,7 @@ class NPCAvatar(
      Tactive_quests := table()
 end
 
-record InfoCard(name, title, home, visits, dob)
+record InfoCard(name, title, home, visits, dob, current_place)
 
 class externalNPC(userid, password,
 		  firstname, lastname,
@@ -125,10 +125,14 @@ end
 # Query the server about the coordinates of my "room/location"
 # and wait for the response, then teleport
 #
-method prepare_to_go_to_room(rname)
+method prepare_to_go_to_room(rname, is_rand)
    local msg
-   /rname := get_home()| fail
-   if rname == "" then fail
+   /rname := get_home()
+   if rname == "" then
+     if \is_rand then
+        rname := "@Random"
+      else
+        fail
    if msg := build_action_command("query", "Room", rname ) then
        send_command(msg)
 end
@@ -280,7 +284,7 @@ method parse_id(s)
 
    if d:=parse_id_field(s,"Name") then info_card.name := d
    else if d:=parse_id_field(s,"Title") then info_card.title := d
-   else if d:=parse_id_field(s,"Home") then info_card.home := d
+   else if d:=parse_id_field(s,"Home") then info_card.home := info_card.current_place := d
    else if d:=parse_id_field(s,"Visits") then info_card.visits := d
    else if \(d:=parse_id_field(s,"Dob")) | (d:=parse_id_field(s,"DOB")) then
       info_card.dob := d
@@ -745,12 +749,19 @@ method question(msg)
                else
                   return " I have no specific place at this moment "
                }
-            else if find("go") | find("visit") then
+            else if find("are") & find ("you") then {
+               if \npc.info_card.current_place then
+                  return "I'm in " || npc.info_card.current_place
+               else
+                  return " I'm lost!"
+               }
+            else if find("go") | find("visit") then{
                if \npc.info_card.visits then
                   return "I go to " || npc.info_card.visits
                else
                   return " sometimes, cve. No other place in my mind right now"
                }
+            }
         } # case
       } # msg
 

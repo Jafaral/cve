@@ -17,7 +17,7 @@ $define _sidhomepage "http://www2.cs.uidaho.edu/~hani/npc/Sid/"
 $define _doghomepage "http://www2.cs.uidaho.edu/~zsharif/npc/dog.html"
 
 
-global npc , username, isMoving
+global npc , username, isMoving, first_teleport
 
 procedure cmd_to_list(s)
    local commandL
@@ -56,7 +56,8 @@ procedure do_command(s)
              npc.angle := real(pop(commandL))
 	     npc.get_home()
 	     delay(100)
-	     npc.prepare_to_go_to_room()  # triggers teleport home
+             first_teleport := 1
+	     npc.prepare_to_go_to_room(,"don't fail")  # triggers teleport home
              }
           else{
              npc.add_avatar(name, real(pop(commandL)),
@@ -89,6 +90,10 @@ procedure do_command(s)
        "query" : { 
 	  s ?if tab(find("@Error") + 6) then{
 	    npc.say(tab(0))
+	    if \first_teleport then{
+	      first_teleport := &null
+	      npc.prepare_to_go_to_room("@Random") 
+	      }
 	    fail
 	    }
 	 handle_query(commandL)
@@ -99,7 +104,8 @@ end
 
 procedure handle_query(cmdL)
    if pop(cmdL)=="Room" then{
-	pop(cmdL)
+	npc.info_card.current_place := pop(cmdL)
+	write("room =", npc.info_card.current_place)
         # if no error then it is the room name, usually it is my home unless 
 	# someone is trying to move me around
       *cmdL=6 | fail
