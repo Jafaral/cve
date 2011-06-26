@@ -265,14 +265,15 @@ class CVESceneGraph(
 	 }
 
 	 every avtName := !usrRDirHandle do { # dat/users/username
-	    if not (avtName == ("."|".."|"CVS")) then {
+	    if not (avtName == ("."|".."|".svn")) then {
 	       usrDirName := USER_LOCALPATH||PS||avtName||PS||avtName||".state"
 	       fin := datopen(usrDirName, "r") | {
-		  #write(&errout, "loadAvatarStates:can't open ", usrDirName)
+		  write(&errout, "loadAvatarStates:can't open ", usrDirName)
 		  next
 		  }
-	       TavtInfo := \ (cveBuilder.parseplace("",fin)) | table()
+	       TavtInfo := \ (cveBuilder.parseplace("",fin))
 	       close(fin)
+               if /TavtInfo | /TavtInfo["node"] | /TavtInfo["name"] then next
 	       if find(" "|"-", TavtInfo["node"]) then
 		  TavtInfo["node"] := map(TavtInfo["node"], " -", "__")
 
@@ -286,8 +287,10 @@ class CVESceneGraph(
 	       #
 	       # Create the respective files per node
 	       #
+
 	       if not (fin := datopen(NODERPATH||PS||TavtInfo["node"]||PS||
 				   TavtInfo["name"]||".state", "c")) then {
+
                   mkdir(NODERPATH||PS||TavtInfo["node"]) 
                   if not (fin := datopen(NODERPATH||PS||TavtInfo["node"]||PS||
                                          TavtInfo["name"]||".state", "c")) then {
@@ -933,6 +936,8 @@ class CVESceneGraph(
    # @param rname is the name of the room
    #
    method getRoomByName(rname)
+      if \rname == "@Random" then
+        return \(?nodesTable)
       return \nodesTable[rname]
    end
 
