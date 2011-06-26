@@ -3957,11 +3957,11 @@ class Server(listen_UDP_sock,
       params := Cmds.SplitArgs(\args)
       
       if params[1] == "Room" then{ # someday we might query about other stuff
-         msg := "Room " || params[2] || " "
+         msg := "Room "
          if r := dynStHandler.srvSceneGraph.getRoomByName(params[2]) then
-            msg ||:= r.str_xyzlwh()
+            msg ||:= r.name || " " || r.str_xyzlwh()
          else
-            msg ||:= "@Error don't know the room " || params[2]
+            msg ||:= params[2] || " @Error don't know the room " || params[2]
          sendtoOne(username, msg, "query", username)
       }
    end
@@ -7514,7 +7514,7 @@ end
    # Version check: check the version of Unicron
    #
    method version_check(clientver)
-      if \clientver ~= cve_version() then
+      if \clientver ~== cve_version() then
           return "Invalid Version, wanted " || cve_version() ||
 	    " you gave " || image(clientver) || "\n" ||
             "To get a new version visit: " ||

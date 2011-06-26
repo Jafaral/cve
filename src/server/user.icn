@@ -344,12 +344,7 @@ class User(name,
       TAvatarRoom [name] := position[5]
    end
 
-   method loadState()
-      local db_fd, fd, coordinates, xtemp, ytemp, ztemp, angletemp, currnode
-      local tblAvatars := table()
-
-      if not (fd := open(state_f, "r")) then {
-           # no state file found, load defaults
+   method resetState()
            setPosition(AVATAR_ORIGIN_X, AVATAR_ORIGIN_Y, AVATAR_ORIGIN_Z,
 		       AVATAR_ANGLE, AVATAR_ORIGIN_NODE)
 
@@ -357,11 +352,23 @@ class User(name,
 	   stat(USER_LOCALPATH||PS||name)  | mkdir(USER_LOCALPATH||PS||name)
            saveState() # added here to maintain referential integrity
 	               # between state and user databases
+   end
+
+   method loadState()
+      local db_fd, fd, coordinates, xtemp, ytemp, ztemp, angletemp, currnode
+      local tblAvatars := table()
+
+      if not (fd := open(state_f, "r")) then {
+           # no state file found, load defaults
+           resetState()
 	   fail
 	   
       }
       
       tblAvatars := \(cveBuilder.parseplace("",fd))
+      if ( /tblAvatars | /tblAvatars["x"] | /tblAvatars["y"] | /tblAvatars["z"] |
+                   /tblAvatars["angle" | /tblAvatars["node"]] ) then resetState()
+
       setPosition( tblAvatars["x"], tblAvatars["y"], tblAvatars["z"],
                    tblAvatars["angle"], map(tblAvatars["node"]," -" ,"__"))
       close(fd)
