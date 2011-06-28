@@ -125,7 +125,9 @@ class Server(listen_UDP_sock,
             every d := key(myTDays) do {
                writes(f, d||" ")
                every h := 1 to 24 do {
-                  writes(f, ((myTDays[d])[h])/ava_files||" ")
+                  if ava_files > 0 then
+                     writes(f, ((myTDays[d])[h])/ava_files||" ")
+                  else writes(f, "0 ")
 	          }
                write(f)
                }
@@ -461,7 +463,7 @@ class Server(listen_UDP_sock,
          # Tell the user user they logged in OK. Tell everyone
          # else about the new user. Tell everyone how many
          # users are online.
-         isdisabled := 0
+         isdisabled := 1
          write(driver.socket, "Valid")
          sendtoOne(driver.user.name, "Login Completed.",
 		   "inform", driver.user.name)
@@ -3009,8 +3011,12 @@ class Server(listen_UDP_sock,
                         move(1)
                         lang_n := tab(0)
                         }
+                     to_user := getUser(uname)
+                     
                      if lang_n == lang_name then
-                        experts_str ||:= uname ||":"
+                        if \(usr := Tusername_user[u]) then
+                           if (usr.get_activity_status()) ~== "Offline" then
+                              experts_str ||:= uname ||":"
                      }
                   close(f)
                   }
@@ -3503,6 +3509,7 @@ class Server(listen_UDP_sock,
                   }
                 }
             "checkMode" : {
+               rmode := "3D"
                buffer ? {
                   command := tab(find(" "))
                   move(1)
@@ -4437,19 +4444,21 @@ class Server(listen_UDP_sock,
 	 while not(pos(0)) do {
 	    l := tab(find("^n"))
 	    move(2)
-            put(lst, l)
+            if \l ~=="" then
+               put(lst, l)
             }
          }
-      
+
       if f := open(SESSION_GLOBALPATH||PS||"session_output.log", "r") then {
          while l := read(f) do
             put(lst2, l)
          close(f)
          }
-
-      if lst[2] === lst2[1] then
-         if lst[*lst-1] === lst2[*lst2] then 
-            is_correct := "YES"
+      if *lst > 0 then
+      if find("512", lst[*lst-3]) &
+         find("1024", lst[*lst-2]) &
+         find("2048", lst[*lst-1]) then
+         is_correct := "YES"
 
       return is_correct
    end
@@ -4476,7 +4485,7 @@ class Server(listen_UDP_sock,
                t_spent   := tab(0)
                }
             if find(f_name||" --- "||userID, l) then {
-               if compare_compile_msg(compile_msg) == "YES" then {
+               if compare_compile_msg(compile_msg) === "YES" then {
                   l := fName||" --- "||sUser||" --- "||startTime||" --- "||
                        endTime||" --- "||action||" --- "||"YES"||" --- "||t_spent
                   }
