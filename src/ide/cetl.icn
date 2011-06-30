@@ -93,9 +93,14 @@ class CETL : EditableTextList (
 
    method create_msg()
       result:=Search_IDESession_Table()
-      pos:=find(" ",result)
-      found:=integer(result[1:pos])
-      counter:=integer(result[pos+1:0])
+      result ?  {
+         found := integer(tab(find(" ")))
+         move(1)
+         counter := integer(tab(0))
+         }
+      #pos:=find(" ",result)
+      #found:=integer(result[1:pos])
+      #counter:=integer(result[pos+1:0])
    end
 
    method handle_cetl_messages(case_name, e, key, shortcut, cetl_cmd, msg)
@@ -144,7 +149,9 @@ class CETL : EditableTextList (
                  if (idesession.Tidesession[counter-1].CIDE =="on") then{
                     if &shift then idesession.shift_pressed:=1
 	            else idesession.shift_pressed:=0
-                    session.Write(cetl_cmd ||  counter-1||" "||image(e))
+                    if case_name == "delete_line" then
+                       session.Write(cetl_cmd ||  counter-1||" delLine")
+                    else session.Write(cetl_cmd ||  counter-1||" "||image(e))
 	            }
                  }
            }
@@ -204,17 +211,14 @@ class CETL : EditableTextList (
    method handle_paste(e)
       self.EditableTextList.handle_paste(e)
       get_clipboard().set_content(clipboard_contents)
-#     get_systemclipboard().set_content(clipboard_contents)
-#      t := get_systemclipboard().get_content()
-#      get_systemclipboard().set_content(\t)
       create_msg()
       handle_cetl_messages("paste", e, "record", "\^v", "\\CETLevent ")
    end
 
    method on_vsb(ev,y_coor,enter_here)
       local m
+
       if /enter_here & \scroll_locked then fail #lock scrollbar
-      self.EditableTextList.on_vsb(ev)
       create_msg()
       if \enter_here=1 then{
 	 if \self.vsb then {
@@ -222,14 +226,15 @@ class CETL : EditableTextList (
 	    enter_here:=0
 	    }
 	 }
+      self.EditableTextList.on_vsb(ev)
       m :=  counter-1 ||" "||self.get_areay()||" "||ev.type||" "||image(ev.param)||" "||"v"
-      handle_cetl_messages("vsb", ev, "on_vsb", " ", "\\CETLscrol ", m)
+      if /enter_here then
+         handle_cetl_messages("vsb", ev, "on_vsb", " ", "\\CETLscrol ", m)
    end
 
    method on_hsb(ev,x_coor,enter_here)
       local m
       if /enter_here & \scroll_locked then fail#lock scrollbar
-      self.EditableTextList.on_hsb(ev)
       create_msg()
       if \enter_here=1 then {
 	 if \self.hsb then{
@@ -237,8 +242,10 @@ class CETL : EditableTextList (
 	    enter_here := 0
 	    }
 	 }
+      self.EditableTextList.on_hsb(ev)
       m :=  counter-1 ||" "||self.get_areax()||" "||ev.type||" "||image(ev.param)||" "||"h"
-      handle_cetl_messages("hsb", ev, "on_hsb", " ", "\\CETLscrol ", m)
+      if /enter_here then
+         handle_cetl_messages("hsb", ev, "on_hsb", " ", "\\CETLscrol ", m)
    end
 
    method handle_undo(e)
