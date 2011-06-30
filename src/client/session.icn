@@ -418,10 +418,10 @@ class IDESession(dialog ,
       }
    end
 
-#
-#Lock IDE file
-#
-method Lock_IDE(Tab, Msg)
+   #
+   #Lock IDE file
+   #
+   method Lock_IDE(Tab, Msg)
 
      if \Tab then{
        	Tab.init()
@@ -439,8 +439,7 @@ method Lock_IDE(Tab, Msg)
         Msg.mouse_locked:=1
         Msg.scroll_locked:=1
       }
-
- end
+   end
 
    #
    # Transfer file lock into another user
@@ -454,22 +453,21 @@ method Lock_IDE(Tab, Msg)
       if \Tidesession[index] then {
 	 Tidesession[index].CIDE:="off"
 	 }
- end
+   end
+   #
+   #Swap IDE table elemnt i with the last element
+   #
+   method Swap(i)
+      local Temp
 
-#
-#Swap IDE table elemnt i with the last element
-#
-method Swap(i)
- 	local Temp
+      Temp:=Tidesession[Table_Index]
+      Tidesession[Table_Index]:=Tidesession[i]
+      Tidesession[i]:=Temp
+   end
 
-        Temp:=Tidesession[Table_Index]
-        Tidesession[Table_Index]:=Tidesession[i]
-        Tidesession[i]:=Temp
-end
-
-#
-#remove user who closed the file from the IDE table
-#
+   #
+   #remove user who closed the file from the IDE table
+   #
    method Remove_User_From_List(args)
    local pos,counter,user,j,found
 
@@ -491,12 +489,12 @@ end
 		idesession.Tidesession[counter].IDEFile, user, 2)
          }
         }
-end
+   end
 
-#
-#Delete user entry from Tidesession table
-#
-method Delete_Tidesession_Entry(table_length,counter)
+   #
+   #Delete user entry from Tidesession table
+   #
+   method Delete_Tidesession_Entry(table_length,counter)
        local target:=0
 
        if (table_length>1)&(counter~=table_length) then{ #No need to swap
@@ -505,7 +503,7 @@ method Delete_Tidesession_Entry(table_length,counter)
       	   }
        delete(Tidesession,Table_Index)
        Table_Index:=Table_Index-1
-end
+   end
 
 #
 #Delete_File_IDESession
@@ -779,9 +777,6 @@ method Receive_CETL_Event(args,event_type,obj_type)
          tab_obj, pos1, tindex
 
    scroll_only := 0
-   #pos:=find(" ",args)
-   #table_index:=integer(args[1:pos])
-   #tmp:=args[pos+1:0]
 
    args ? {
       table_index:=integer(tab(find(" ")))
@@ -797,11 +792,6 @@ method Receive_CETL_Event(args,event_type,obj_type)
             if find("&", args) then {
                pos1 := find("&",args)
                e:=args[pos1+1:0]
-               #args ? {
-               #   tindex := tab(find("&"))
-               #   move(1)
-               #   e := tab(0)
-               #   }
                }
             else {
                args ? {
@@ -817,9 +807,6 @@ method Receive_CETL_Event(args,event_type,obj_type)
                move(1)
                shift_pressed:=integer(tab(0))
                }
-            #pos:=find(" ",tmp)
-            #e:=tmp[1:pos]
-            #shift_pressed:=integer(tmp[pos+1:0])
             }
          else if event_type = 1 then{ #mouse
             tmp ? {
@@ -829,12 +816,7 @@ method Receive_CETL_Event(args,event_type,obj_type)
                move(1)
                y_mouse := integer(tab(0))
                }
-            #pos:=find(" ",tmp)
-            #e:=integer(tmp[1:pos])
-            #tmp := tmp[pos+1:0]
-            #pos:=find(" ",tmp)
-            #x_mouse :=integer(tmp[1:pos] )
-            #y_mouse := integer(tmp[pos+1:0] )
+
             Enqueue(dialog.parent_dialog.win,e ,
                     x_mouse, y_mouse,"",0) #pending mouse to event queue
             L:=Pending(dialog.parent_dialog.win)
@@ -852,15 +834,6 @@ method Receive_CETL_Event(args,event_type,obj_type)
                move(1)
                scrol_type := tab(0)
                }
-            #pos:=find(" ",tmp)
-            #coord_value:=tmp[1:pos]
-            #tmp := tmp[pos+1:0]
-            #pos:=find(" ",tmp)
-            #ev_type:=integer(tmp[1:pos])
-            #tmp := tmp[pos+1:0]
-            #pos:=find(" ",tmp)
-            #ev_param :=integer(tmp[1:pos] )
-            #scrol_type := tmp[pos+1:0]
             if scrol_type =="v" then {
                new_scrol_event:=util::Event(s,ev_type,ev_param)
                new_scrol_event.set_source(mydest.vsb)
@@ -893,6 +866,7 @@ method Receive_CETL_Event(args,event_type,obj_type)
                Event(dialog.parent_dialog.win)
                }
             }
+            
          if e === (&lpress | &rpress | &mpress|-1) then#-1
             mydest.handle_press(e,1)
          else if e === (&ldrag | &rdrag | &mdrag|-12) then #-12
@@ -913,7 +887,7 @@ method Receive_CETL_Event(args,event_type,obj_type)
                Key_Right 		: mydest.handle_key_right(e)
                "\b" |"\\b"|"\"\\b\""	: mydest.handle_delete_left(e)
                "\r" |"\\r"| "\"\\r\""|"\l"|"\\l": mydest.handle_return(e)
-               "\^k" |"\\^k"|"\"\\^k\""	: mydest.handle_delete_line(e)
+               "delLine"|"\^k" |"\\^k"|"\"\\^k\""	: mydest.handle_delete_line(e)
                "\^a"|"\\^a"|"\"\\^a\""|"\"\\x01\""|"\\x01":
                mydest.handle_select_all(e)
                "\^e"|"\\^e" 		: mydest.handle_end_of_line(e)
@@ -931,7 +905,9 @@ method Receive_CETL_Event(args,event_type,obj_type)
                mydest.handle_redo(e)
                default : {
                   e:=string(e)
-                  mydest.handle_default(e)
+                  if e ~== "-162" &
+                     e ~== "-161" then #& e ~== "0" 
+                     mydest.handle_default(e)
                   } # this will handle all other
                     # things inclding keyboard typing
                     # and movement of the mouse
