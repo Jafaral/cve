@@ -1312,7 +1312,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method CETL_New(args, flag)
       local user,oldwindow,temp,file_name,ide_prop,index_counter,slave,
          Addcounter,found,str_users,Luser,gender,msg,msg_contents, sdp_flag,
-         mbox, ebox, m, font_size
+         mbox, ebox, m, font_size, lst_ln, lnum, cnum
 
       args ? {
          font_size := tab(find(" "))
@@ -1335,7 +1335,13 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          &pos +:= 1
          str_users:= tab(find(" "))
          &pos +:= 1
-         sdp_flag := integer(tab(0))
+         sdp_flag := integer(tab(find(" ")))
+         &pos +:= 1
+         lst_ln := integer(tab(find(" ")))
+         &pos +:= 1
+         lnum := integer(tab(find(" ")))
+         &pos +:= 1
+         cnum := integer(tab(0))
          }
 
       session.Write("\\setIDESession "||file_name||" "||hostuser||
@@ -1364,10 +1370,16 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                   MsgBox1.set_contents([" "])
                   }
                else {
-                  ide.new_tabitem(,1,file_name|"test",ide_file_contents)
+                  ide.new_tabitem(,1,(\file_name)|"test",ide_file_contents)
 
                   #Change the font to a compatible font
                   set_to_compatible_font(font_size)
+
+                  # lst_ln is the last line visible on the screen, it came to
+                  # us from the sender's network message.
+                  # lnum is the line number (cursor_x).
+                  view.uide.goto_line(1, 1)
+                  view.uide.goto_line(lnum, cnum)
 
                   msg_contents ? {
                      m := tab(find("X$~$X"))
@@ -1384,12 +1396,12 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                   }
                found:=idesession.Create_New_IDESession(index_counter,
                       user,slave,ide.EditBox1, MsgBox1, file_name,"off",
-                      user_me,Luser)
+                      user_me,Luser, lnum, cnum)
                Create_Session_Tree(user,slave,user_me,file_name,found)
 
                session.Write("\\CETLaccept " ||font_size||" "||user||
                              " "||index_counter||" "||file_name||" "||slave||
-                             " "||\sdp_flag) 
+                             " "||\sdp_flag||" "||lst_ln||" "||lnum||" "||cnum) 
                session.Write("\\tell "||user || 
                              " accepted to start the collaborative IDE")
                session.Write("\\addFeed "||user||
