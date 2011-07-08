@@ -657,7 +657,10 @@ end
 method Create_New_IDESession(table_index,owner,user,Ownertab, OwnerMsg, fileName,
    CETL,user_me,Luser)
 
-   local new_colored_tab,foundok,ide_prop
+   local new_colored_tab,foundok,ide_prop, cnum, lnum
+
+   /lnum := 1
+   /cnum := 1
 
    if \Ownertab then{
       Ownertab.set_attribs("bg=light yellow")
@@ -750,6 +753,12 @@ end
 #
 method Invite_to_IDE(user_name,file_name,hostuser, sdp_flag)
    #save tab to use it later
+   local lst_ln, cnum, lnum
+
+   lst_ln := ide.CurrentEditBox().get_last_line()
+   lnum := ide.CurrentEditBox().cursor_y
+   cnum := ide.CurrentEditBox().cursor_x
+
    Ownertab:=world.nsh_dialog.VCSC_tab.get_which_one().get_children()
    OwnerMsg := Ownertab[2]
    Ownertab := Ownertab[1]
@@ -762,9 +771,9 @@ method Invite_to_IDE(user_name,file_name,hostuser, sdp_flag)
    world.nsh_dialog.write_to_chat_win("An IDE session invitation "||
       "has been sent to "||user_name||".")
 
-   session.Write("\\CETLOpen "||mycompfont||" "||user_name||" "||file_name||"|"||
-      ide_file_contents||"@@"||ide_msgbox_contents||"$$"||hostuser||
-      " "||sdp_flag)
+   session.Write("\\CETLOpen "||mycompfont||" "||user_name||" "||file_name||
+      "|"||ide_file_contents||"@@"||ide_msgbox_contents||"$$"||hostuser||
+      " "||sdp_flag||" "||lst_ln||" "||lnum||" "||cnum)
 end
 
    #
@@ -924,7 +933,7 @@ method Receive_CETL_Event(args,event_type,obj_type)
    #
    method CETL_Received_Accept(args)
       local pos,owner,oldwindow,file_name,ide_prop,slave,user_me,found,
-         idesession_node, fsize
+         idesession_node, fsize, lnum, cnum, lst_ln
 
       args ? {
          fsize := tab(find(" "))
@@ -937,7 +946,13 @@ method Receive_CETL_Event(args,event_type,obj_type)
          move(1)
          slave := tab(find(" "))
          move(1)
-         sdp_flag := tab(0)
+         sdp_flag := tab(find(" "))
+         move(1)
+         lst_ln := integer(tab(find(" ")))
+         move(1)
+         lnum := integer(tab(find(" ")))
+         move(1)
+         cnum := integer(tab(0))
          }
       myide_sessions +:= 1
       idesession_node := view.ide_session_tree.get_root_node()
