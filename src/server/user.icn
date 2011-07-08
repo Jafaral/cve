@@ -154,9 +154,10 @@ class User(name,
       local fd_db, fd
 
       if \exists() then {
-         fd := open(auth_f, "w")
-         write(fd, newpass)
-         close(fd)
+         if fd := open(auth_f, "w") then {
+            write(fd, newpass)
+            close(fd)
+            }
          }
   end
 
@@ -207,7 +208,7 @@ class User(name,
       if fd := open(auth_f, "w") then {
         write(fd, new_password)
         close(fd)
-      }
+        }
       if fd := open(reg_f, "w") then {
 	 write(fd, firstname)
 	 write(fd, lastname)
@@ -221,6 +222,7 @@ class User(name,
          write(fd, "Email    = "||emailid)
          write(fd, "Password = "||new_password)
          write(fd, "Privacy  = "||"Public")
+         close(fd)
          }
       if fd := open(privacy_f, "w") then{
          write(fd, "Projects = EveryOne")
@@ -228,6 +230,7 @@ class User(name,
          write(fd, "NewsFeed = EveryOne")
          write(fd, "Groups   = EveryOne")
          write(fd, "Status   = EveryOne")
+         close(fd)
          }
 
       if fd := open(stats_f, "w") then {
@@ -261,6 +264,7 @@ class User(name,
                writes(fd, 0||" ")
             write(fd)
             }
+         close(fd)
          }
 
       saveState()
@@ -268,7 +272,7 @@ class User(name,
       if serverUpdateFile := open(DAT||PS||"ServerUpdate.tim", "wa") then {
          write(serverUpdateFile, &now||"\t"||USER_GLOBALPATH||PS||name||PS||name||".avt")
          close(serverUpdateFile)
-      }
+         }
       else
          write("writing new char to .tim file bombed")
    end
@@ -286,10 +290,11 @@ class User(name,
    method delDir(s)
      local f
 
-     f := open(s)
+     if f := open(s) then {
      # Empty the directory first
-     every remove(s || PS || ("." ~== (".." ~== !f)))
-     close (f)
+        every remove(s || PS || ("." ~== (".." ~== !f)))
+        close (f)
+        }
      # Delete the directory itself
      remove(s)
    end
@@ -672,9 +677,11 @@ class User(name,
       else
       {
 	 write(" It seems this is the first time to create summary for ", name)
-         fin := open(USER_GLOBALPATH||PS||name||PS||name||"_summary.log", "w")
-         msg := get_summary()
-         write(fin, msg)
+         if fin := open(USER_GLOBALPATH||PS||name||PS||name||"_summary.log", "w") then {
+            msg := get_summary()
+            write(fin, msg)
+            close(fin)
+            }
       }
 
    end
