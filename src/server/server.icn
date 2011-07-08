@@ -117,7 +117,8 @@ class Server(listen_UDP_sock,
                         }
                      }
                   }
-               } 
+               }
+            close(f) 
             }
       
          if f := open(USER_GLOBALPATH||PS||userID||
@@ -309,7 +310,7 @@ class Server(listen_UDP_sock,
       if f := open("dat"||PS||"availability.log", "w") then {
          every d := key(myTDays) do {
             writes(f, d||" ")
-            every h := 1 to 24 do { #key(sort(myTDays[d])) do {
+            every h := 1 to 24 do {
                writes(f, (myTDays[d])[h]||" ")
 	       }
             write(f)
@@ -423,8 +424,8 @@ class Server(listen_UDP_sock,
             usersAvailability()
             driver.type := \user_type | "user"
             if not stat(USER_GLOBALPATH||PS||user_id||PS||"stats.log") then {
-	       if fd := open(USER_GLOBALPATH||PS||user_id||PS||"stats.log","w")
-	       then {
+	       if fd := open(USER_GLOBALPATH||PS||user_id||PS||
+                  "stats.log","w") then {
 		  write(fd,
 			"Project/Add 0\nProject/Access 0\n_
 			 Project/Delete 0\nProject/Join 0\n_
@@ -439,9 +440,10 @@ class Server(listen_UDP_sock,
                }
 
             if not stat("dat"||PS||"partner_stats.log") then {
-	       if fd := open("dat"||PS||"partner_stats.log", "w") then
+	       if fd := open("dat"||PS||"partner_stats.log", "w") then {
 		  write(fd, "P:Project Partner ~ G:Group Partner ~ E:Expert")
 		  close(fd)
+                  }
                }
 
             if not stat(USER_GLOBALPATH||PS||user_id||PS||"avaTable.log") then{
@@ -643,10 +645,9 @@ class Server(listen_UDP_sock,
          sendtoOne(driver.user.name,message,"dynstate",driver.user.name)
       }
 
-      if not stat("dat"||PS|| "current_mode.log", "a") then {
-         if fd := open("dat"||PS|| "current_mode.log", "w") then {
-            }
-         close(fd)
+      if not stat("dat"||PS||"current_mode.log") then {
+         if fd := open("dat"||PS|| "current_mode.log", "w") then
+            close(fd)
          }
 
       return
@@ -1009,38 +1010,38 @@ class Server(listen_UDP_sock,
             {
                if not stat(DAT || PS || "ServerUpdate.tim") then
                {
-                  serverUpdateFile := open(DAT || PS || "ServerUpdate.tim", "w")
-                  close(serverUpdateFile)
+                  if serverUpdateFile := open(DAT || PS || "ServerUpdate.tim", "w") then
+                     close(serverUpdateFile)
                }
-               serverUpdateFile := open(DAT || PS ||"ServerUpdate.tim", "r")
                listUpdateFiles := []
-               while checkUpdate := read(serverUpdateFile) do
-               {
-                  tmpSplit := find("\t", checkUpdate)
-                  if /checkUpdate | /tmpSplit then break
-                  checkTime := checkUpdate[1:tmpSplit]
-                  checkFile := checkUpdate[tmpSplit+1:0]
-                  if parsed[2] < checkTime then
-                  {
-                     matched := 0
+
+               if serverUpdateFile := open(DAT || PS ||"ServerUpdate.tim", "r") then {
+                  while checkUpdate := read(serverUpdateFile) do {
+                     tmpSplit := find("\t", checkUpdate)
+                     if /checkUpdate | /tmpSplit then break
+                     checkTime := checkUpdate[1:tmpSplit]
+                     checkFile := checkUpdate[tmpSplit+1:0]
+                     if parsed[2] < checkTime then {
+                        matched := 0
 #Pretty sure I can use the member function to make this more elegant
-                     every checking := !listUpdateFiles do
-                        if checkFile === checking then matched := 1
-                     if matched = 0 then put(listUpdateFiles, checkFile)
+                        every checking := !listUpdateFiles do
+                           if checkFile === checking then matched := 1
+                        if matched = 0 then put(listUpdateFiles, checkFile)
+                        }
+                     }
+                  close(serverUpdateFile)
                   }
-               }
-               close(serverUpdateFile)
-               every checkFile := !listUpdateFiles do
-               {
+               every checkFile := !listUpdateFiles do {
                   saveDatPath := checkFile
                   if not stat(checkFile) then break
-                  serverUpdateFile := open(checkFile, "r")
-                  fileData := checkFile || "\t"
-                  while readingData := read(serverUpdateFile) do
-                     fileData ||:= readingData || "$"
-                  close(serverUpdateFile)
+                  if serverUpdateFile := open(checkFile, "r") then {
+                     fileData := checkFile || "\t"
+                     while readingData := read(serverUpdateFile) do
+                        fileData ||:= readingData || "$"
+                     close(serverUpdateFile)
+                     }
                   sendtoOne(username, fileData, "createDatFile", username)
-               }
+                  }
                sendtoOne(username, "BREAK", "createDatFile", username)
             }
 	    #
@@ -1065,10 +1066,11 @@ class Server(listen_UDP_sock,
                write(saveDatFile, saveDatFileData)
                close(saveDatFile)
                if includeListDat = 1 then {
-                  fone := open(DAT||PS|| "roomdat" ||PS|| "roomlist.dat", "wa")
-                  write(fone,"include roomdat" ||PS|| saveDatFileName || ".dat")
-                  close(fone)
-               }
+                  if fone := open(DAT||PS|| "roomdat" ||PS|| "roomlist.dat", "wa") then {
+                     write(fone,"include roomdat" ||PS|| saveDatFileName || ".dat")
+                     close(fone)
+                     }
+                  }
                if fone := open(DAT || PS || "ServerUpdate.tim", "wa") then {
                   if includeListDat = 1 then
                      write(fone, &now || "\t" || DAT || PS ||
@@ -1076,8 +1078,8 @@ class Server(listen_UDP_sock,
                   write(fone, &now || "\t" || DAT || PS ||
 			"roomdat" || PS || saveDatFileName || ".dat")
                   close(fone)
+                  }
                }
-            }
 
 # towards minigames as special collaborative sessions
 #	    "createsession": {
@@ -1114,16 +1116,16 @@ class Server(listen_UDP_sock,
 		     move(1)
 		     mpart_2 := tab(0)
 		     }
-                  if f := open(USER_GLOBALPATH||PS||userID||PS||"wall.log","a")
-		  then {
+                  if f := open(USER_GLOBALPATH||PS||userID||PS||
+                     "wall.log", "a") then {
                      write(f, userID || " " || msg)
                      write(f, &dateline)
                      write(f, "-------------------------")
                      write(f)
                      close(f)
                      }
-                  if f := open(USER_GLOBALPATH||PS||userID_2||PS||"wall.log",
-                     "a") then {
+                  if f := open(USER_GLOBALPATH||PS||userID_2||PS||
+                     "wall.log", "a") then {
                      write(f, userID || " " || mpart_1 || " " || userID_2 ||
                         " " ||mpart_2)
                      write(f, &dateline)
@@ -1253,25 +1255,22 @@ class Server(listen_UDP_sock,
                #   feed_lbl := userID || " " || feed_lbl
 
                if \flag = 0 then {
-                  f := open(NEWSFEED_GLOBALPATH||PS||
-                     userID||" "||feed_lbl||"["||who_is_allowed||"].log", "w") |
-                     {
-                     write("can not add feed")
-                     fail
-                     }
-                  write(f, "User: ", userID, "     Date/Time: ", &dateline)
-                  write(f, "==================================================")
-                  if who_is_allowed === "ALL" then {
-                     pcontents ? {
-                        while not (pos(0)) do {
-                           line := tab(find("$$"))
-                           move(2)
-                           write(f, line)
+                  if f := open(NEWSFEED_GLOBALPATH||PS||userID||" "||
+                     feed_lbl||"["||who_is_allowed||"].log", "w") then {
+                     write(f, "User: ", userID, "     Date/Time: ", &dateline)
+                     write(f, "==================================================")
+                     if who_is_allowed === "ALL" then {
+                        pcontents ? {
+                           while not (pos(0)) do {
+                              line := tab(find("$$"))
+                              move(2)
+                              write(f, line)
+                              }
                            }
                         }
+                     else write(f, userID || " " ||pcontents)
+                     close(f)
                      }
-                  else write(f, userID || " " ||pcontents)
-                  close(f)
                   }
 
                add_members_communication_record("Feed")
@@ -1279,7 +1278,6 @@ class Server(listen_UDP_sock,
                ## Check this later
                addFeed_nodes(sock, userID, feed_lbl, ppriority,
                              who_is_allowed, objName)
-               ##
                }
             "removeFeed" :{
                buffer ? {
@@ -1380,10 +1378,11 @@ class Server(listen_UDP_sock,
                   }
 
                fcontents := ""
-               f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "r")
-               while line := read(f) do {
-                 fcontents ||:= line ||"$$"
-                 }
+               if f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "r") then {
+                  while line := read(f) do
+                     fcontents ||:= line ||"$$"
+                  close(f)
+                  }
                update_stats("Feed/View")
                update_user_stats("Feed/View", userID)
                sendtoOne(userID, feed_lbl[1:-4]||"@@"||fcontents, "viewFeed",
@@ -1403,21 +1402,19 @@ class Server(listen_UDP_sock,
                every feed_name := !open(NEWSFEED_GLOBALPATH) do {
                   if \find(feed_lbl, feed_name) then feed_lbl := feed_name
                   }
-               f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "a") | {
-                    write("can not add feed reply")
-                    fail
-                    }
-               write(f,  " ")
-               write(f, "          "||"Replied >>>> "||userID||
-                     " Date/Time: ",&dateline)
-               rcontents ? {
-                  while not (pos(0)) do {
-                     line := tab(find("$$"))
-                     move(2)
-                     write(f, "          "||line)
+               if f := open(NEWSFEED_GLOBALPATH||PS||feed_lbl, "a") then {
+                  write(f,  " ")
+                  write(f, "          "||"Replied >>>> "||userID||
+                        " Date/Time: ",&dateline)
+                  rcontents ? {
+                     while not (pos(0)) do {
+                        line := tab(find("$$"))
+                        move(2)
+                        write(f, "          "||line)
+                        }
                      }
+                  close(f)
                   }
-               close(f)
                if *rcontents >= 30 then
                   reply_lbl := trim(rcontents[1:30], "$", 0)
                else reply_lbl := trim(rcontents, "$", 0)
@@ -1598,13 +1595,10 @@ class Server(listen_UDP_sock,
                      }
                   close(log1)
                   }
-               f := open(sigPath||PS||"msgs"||PS||"msgs.log",
-                  "w") | {
-                  write("can not create group")
-                  fail
+               if f := open(sigPath||PS||"msgs"||PS||"msgs.log",
+                  "w") then {
+                  close(f)
                   }
-               close(f)
-
                update_stats("Group/Add")
                update_user_stats("Group/Add", sigOwner)
                sendtoMany(sigOwner, sigName||" "||sigOwner, "makesig", 0)
@@ -2250,8 +2244,8 @@ class Server(listen_UDP_sock,
                   write(fout, "Email    = "||email)
                   write(fout, "Password = "||password)
                   write(fout, "Privacy  = "||privacy)
+                  close(fout)
                   }
-               close(fout)
                update_stats("Profile/Update")
                update_user_stats("Profile/Update", userID)
                }
@@ -2278,8 +2272,8 @@ class Server(listen_UDP_sock,
                   write(fout, "Groups   = "||groups_privacy)
                   write(fout, "NewsFeed = "||newsfeed_privacy)
                   write(fout, "Status   = "||status_privacy)
+                  close(fout)
                   }
-               close(fout)
                update_stats("Profile/Update")
                update_user_stats("Profile/Update", userID)
                }
@@ -2291,12 +2285,13 @@ class Server(listen_UDP_sock,
                if not stat(USER_GLOBALPATH||PS||userID||PS||
                   "account_settings.log") then {
                   if log1 := open(USER_GLOBALPATH||PS||userID||PS||
-                     "account_settings.log", "w") then{
+                     "account_settings.log", "w") then {
                      write(log1, "Name     = "||userID)
                      write(log1, "Username = "||userID)
                      write(log1, "Email    = "||"")
                      write(log1, "Password = "||"welcome")
                      write(log1, "Privacy  = "||"EveryOne")
+                     close(log1)
                      }
                   }
                if log1 := open(USER_GLOBALPATH||PS||userID||PS||
@@ -2314,12 +2309,13 @@ class Server(listen_UDP_sock,
                if not stat(USER_GLOBALPATH||PS||userID||PS||
                   "privacy_settings.log") then {
                   if log1 := open(USER_GLOBALPATH||PS||userID||PS||
-                     "privacy_settings.log", "w") then{
+                     "privacy_settings.log", "w") then {
                      #write(log1, "Privacy  = "||privacy_settings)
                      write(log1, "Projects = "||"EveryOne")
                      write(log1, "Groups   = "||"EveryOne")
                      write(log1, "NewsFeed = "||"EveryOne")
                      write(log1, "Status   = "||"EveryOne")
+                     close(log1)
                      }
                   }
 
@@ -2443,6 +2439,7 @@ class Server(listen_UDP_sock,
                   pdate := read(log1)
                   pdeadline := read(log1)
                   pprivacy := read(log1)
+                  close(log1)
                   }
                if pname ~== ("appropriate_partner.log") then {
                   if pname ~== "rooms_info.log" &
@@ -2829,7 +2826,7 @@ class Server(listen_UDP_sock,
                   }
 
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                  "files_activity"||PS||"files_activities.log") then {
+                  "files_activity"||PS||"files_activities.log", "r") then {
                   while l := read(f) do {
                      if find(fileName, l) then
                         previouslychangedrecords ||:= l || "\x1e"
@@ -4204,6 +4201,7 @@ class Server(listen_UDP_sock,
                }
             put(lst, l)
             }
+         close(f)
          }
       if f := open(SESSION_GLOBALPATH||PS||fileName||"_activity_summary.log",
          "w") then {
@@ -4511,8 +4509,7 @@ class Server(listen_UDP_sock,
       if f := open(SESSION_GLOBALPATH||PS||"activities.log", "w") then {
          every write(f, !lst)
          close(f)
-         }       
-       
+         }
    end
 
    method update_3D_interactions(username, type)
@@ -5352,10 +5349,12 @@ class Server(listen_UDP_sock,
                while u := read(f) do {
                   insert(partnerslst, u)
                   }
+               close(f)
                }
             if f := open(GROUP_GLOBALPATH||PS||objName||PS||"owner.log", "r")
 	    then {
                insert(partnerslst, u := read(f))
+               close(f)
                }
             }
          }
@@ -5369,10 +5368,12 @@ class Server(listen_UDP_sock,
                while u := read(f) do {
                   insert(partnerslst, u)
                   }
+               close(f)
                }
             if f := open(PROJECT_GLOBALPATH||PS||objName||PS||"owner.log", "r")
 	    then {
                insert(partnerslst, u:= read(f))
+               close(f)
                }
             }
          }
@@ -5704,8 +5705,8 @@ class Server(listen_UDP_sock,
          if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
                          "proj_info.log", "r") then {
             put(lst, l)
-            }
             close(log1)
+            }
 
          if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
                          "proj_info.log", "w") then {
@@ -5866,7 +5867,6 @@ class Server(listen_UDP_sock,
             }
          close(log1)
          }
- 
       #
       # Ordering the IDE in/out records
       #
@@ -5925,12 +5925,6 @@ class Server(listen_UDP_sock,
       lst_ide := copy(lst_ide_old)
       lst_3d  := copy(lst_3d_old)
       lst_sn  := copy(lst_sn_old)
-
-      #write("lst_ide elements after : ")
-      #every write(!lst_ide)
-      #write("lst_3d  elements after : ")
-      #every write(!lst_3d)
-
       #
       #Parsing the IDE records
       #
@@ -6330,7 +6324,7 @@ class Server(listen_UDP_sock,
                ava_str ||:= "&&"
                write(f)
                }
-           close(f)
+            close(f)
             }
 
            if f := open(USER_GLOBALPATH||PS||userID||PS||
@@ -6353,28 +6347,7 @@ class Server(listen_UDP_sock,
              every write(f, !mylst)
              close(f)
              }
-          #if f := open(USER_GLOBALPATH||PS||userID||PS||
-          #    "avaTable.log", "w") then {
-          #    close(f)
-          #    }         
          }
-#      else {
-#         uTMinutes := table(0)
-#         every d := key(uTDays) do {
-#            every h := key(uTDays[d]) do {
-#               if \((uTDays[d])[h]) then
-#                  uTMinutes[d] +:= (uTDays[d])[h]
-#               }
-#            }
-
-#         if f := open(USER_GLOBALPATH||PS||userID||
-#            PS||"usage_summary.log", "w") then {
-#            every d := ("Sun"|"Mon"|"Tue"|"Wed"|
-#                        "Thu"|"Fri"|"Sat") do 
-#                 write(f,  d||" "||uTMinutes[d])
-#            close(f)
-#            }
-#         }
    end
    #
    # Here objType is either
@@ -6825,7 +6798,7 @@ class Server(listen_UDP_sock,
          sock_to,file_contents,file_name:="",temp,wpos,
          found,i,index_counter,str_users, pinv,
          command, user, sdp_flag, msg_contents, hostuser, 
-         rec_obj, f, font_size
+         rec_obj, f, font_size, lst_ln, lnum, cnum
 
       if which_command = 1 then {
          args ? {
@@ -6841,7 +6814,13 @@ class Server(listen_UDP_sock,
             move(1)
             slave := tab(find(" "))
             move(1)
-            sdp_flag := integer(tab(0))
+            sdp_flag := integer(tab(find(" ")))
+            move(1)
+            lst_ln := integer(tab(find(" ")))
+            move(1)
+            lnum := integer(tab(find(" ")))
+            move(1)
+            cnum := integer(tab(0))
             }
          }
       if which_command = 2 then {
@@ -6860,7 +6839,13 @@ class Server(listen_UDP_sock,
             move(2)
             hostuser:= tab(find(" "))
             move(1)
-            sdp_flag := integer(tab(0))
+            sdp_flag:= integer(tab(find(" ")))
+            move(1)
+            lst_ln := integer(tab(find(" ")))
+            move(1)
+            lnum := integer(tab(find(" ")))
+            move(1)
+            cnum := integer(tab(0))
             }
          }
       params := Cmds.SplitArgs(args)
@@ -6910,14 +6895,15 @@ $endif
 
             new_pending_invitation(sock_from, pinv, sock_to)
             if \rec_obj then
-               sendtoOne(sock_to, font_size||" "||client||" "||IDE_Checked_Counter||" "||
-               recipient||" "||file_name||"|"||file_contents||"@@"||
+               sendtoOne(sock_to, font_size||" "||client||" "||IDE_Checked_Counter||
+               " "||recipient||" "||file_name||"|"||file_contents||"@@"||
                msg_contents||"$$"||hostuser||"$$"||Addcounter||" "||str_users||
-               " "||\sdp_flag, "CETLOpen", sock_from)
+               " "||\sdp_flag||" "||lst_ln||" "||lnum||" "||cnum, "CETLOpen", sock_from)
             }
          if which_command = 1 then{
             sendtoOne(sock_to, font_size||" "||recipient||" "||index_counter||
-               " "||file_name||" "||slave||" "||sdp_flag , "CETLaccept", sock_from)
+               " "||file_name||" "||slave||" "||sdp_flag||" "||lst_ln||" "||
+               lnum||" "||cnum, "CETLaccept", sock_from)
 
             Add_IDE(recipient,index_counter,file_name ,slave)
             if f := open(SESSION_GLOBALPATH||PS||"members.log", "a") then {
@@ -7842,11 +7828,12 @@ end
    method get_offline_user_summary(username)
       local fin, p, s
       # open the summary file and get the old data
-      fin := open(USER_GLOBALPATH||PS||username||PS|| username ||
-		  "_summary.log", "r") | fail
-      p := stat(fin) | fail
-      s := reads(fin, p.size) | fail
-      close(fin)
+      if fin := open(USER_GLOBALPATH||PS||username||PS|| username ||
+		  "_summary.log", "r") then {
+         p := stat(fin) | fail
+         s := reads(fin, p.size) | fail
+         close(fin)
+         }
       return s
    end
    #
@@ -8360,23 +8347,7 @@ end
                }
          close(f)
          }
-$ifdef later
-      if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-		   "files_activity"||PS||"files_activities.log", "r") then {
-         while l := read(f) do
-            if find(s_name, l) then {
-               l ? {
-                  fn := tab(find(" "))
-                  move(1)
-                  un := tab(find(" "))
-                  move(1)
-                  l2 := tab(0)
-                  }
-               fa_msg ||:= fn || " " || l2 || "\n"
-               }
-         close(f)
-         }
-$endif
+
       user_time_tbl := table(0)
       file_time_tbl := table(0)  # time user spent in each file
 
@@ -8457,12 +8428,15 @@ $endif
          "   Active : " || seconds_to_clock(t-rec_obj.afk_duration -
           rec_obj.afk_duration_total) ||"\n\n*AFK = Away from keyboard"
 
-      fd := open(PROJECT_GLOBALPATH||PS||projName||PS||s_name ||
-	 "_summary.log", "w") | 
-         {write("cannot open file ", PROJECT_GLOBALPATH||PS||projName||
-         PS||s_name ||"_summary.log") & fail}
-      write(fd, msg)
-      close(fd)
+      if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||s_name ||
+	 "_summary.log", "w") then {
+         write(fd, msg)
+         close(fd)
+         }
+      else { 
+         write("cannot open file ", PROJECT_GLOBALPATH||PS||projName||
+         PS||s_name ||"_summary.log")
+         }
 
       sendtoOne(userID, msg, "memberActivity", userID)
    end
