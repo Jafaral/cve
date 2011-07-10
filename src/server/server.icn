@@ -4768,7 +4768,7 @@ class Server(listen_UDP_sock,
 
       if not stat("dat"||PS||"communication_stats.log") then {
          if fd := open("dat"||PS||"communication_stats.log", "w") then {
-	    write(fd, "Email 0\nWall 0\nFeed 0\nChat 0")
+	    write(fd, "Email 0\nWall 0\nFeed 0\nChat 0\nSystemChat 0")
 	    close(fd)
 	    }
          }
@@ -8866,8 +8866,16 @@ end
             # is the user we are trying to talk to, ignoring us?
             if to_user.isIgnored(source) = 0 then
                return
-            if command == ("say" | "tell") then
-               add_members_communication_record("Chat")
+            if command == ("say" | "tell") then {
+               if find("is added", buffer) |
+                  find("has joined", buffer) |
+                  find("has accepted to join", buffer) |
+                  find("has rejected to join", buffer) |
+                  find("My Virtual Cell Phone", buffer) |
+                  find("is already there, try another name", buffer) then
+                  add_members_communication_record("SystemChat")
+                  }
+               else add_members_communication_record("Chat")
 
             # is the user we are trying to send to, away from the keyboard?
             if command=="tell" then {
