@@ -465,7 +465,7 @@ class Server(listen_UDP_sock,
          # Tell the user user they logged in OK. Tell everyone
          # else about the new user. Tell everyone how many
          # users are online.
-         isdisabled := 1
+         isdisabled := 0 # chat is enabled when 0
          write(driver.socket, "Valid")
          sendtoOne(driver.user.name, "Login Completed.",
 		   "inform", driver.user.name)
@@ -1876,7 +1876,7 @@ class Server(listen_UDP_sock,
                         write(log1, new_member)
                         close(log1)
                         }
-                     set_Member_Color(objName, new_member, "red")
+                     ####################set_Member_Color(objName, new_member, "red")
                      }
                   update_notification_record("Project/Join", new_member,
 					     objOwner)
@@ -2560,7 +2560,7 @@ class Server(listen_UDP_sock,
                         l ? {
                            uId := tab(find(":"))
                            move(1)
-                           time_spent := tab(0)
+                           time_spent := integer(tab(0))
                            }
                         user_time_tbl[uId] := time_spent
                         }
@@ -2577,14 +2577,14 @@ class Server(listen_UDP_sock,
 
                max_time_spent := 0
                min_time_spent := 0
-               every u := !user_time_tbl do {
-                  if u >= max_time_spent then
-                     max_time_spent := u
-                  if u <= min_time_spent then
-                     min_time_spent := u
+               every u := key(user_time_tbl) do {
+                  if user_time_tbl[u] >= max_time_spent then
+                     max_time_spent := user_time_tbl[u]
+                  if user_time_tbl[u] <= min_time_spent then
+                     min_time_spent := user_time_tbl[u]
                   }
                every u := key(user_time_tbl) do {
-                  if integer(user_time_tbl[u])===integer(max_time_spent) then {
+                  if integer(user_time_tbl[u]) === integer(max_time_spent) then {
                      most_active_member := u
                      }
                   }
@@ -3188,7 +3188,6 @@ class Server(listen_UDP_sock,
                   projName := tab(0)
                   }
                info_str := getMemberTimeList(projName)
-
                sendtoOne(userID, projName||"~"||info_str,
                      "userTimeSpent", userID)
                }
@@ -3219,7 +3218,7 @@ class Server(listen_UDP_sock,
                  }
 
                if \isOwner (userID, projName, "project") |
-                  \isMember(userID, projName, "project") then {
+                  \isMember(projName, userID, "project") then {
                   sendtoOne(userID, projName||" "||getMemberColorList(projName),
                      "membersColorList", userID)
                   }
@@ -3268,7 +3267,7 @@ class Server(listen_UDP_sock,
                   proj_file_activity(projName, fName, userID)
 
                if \isOwner (userID, projName, "project") |
-                  \isMember(userID, projName, "project") then {
+                  \isMember(projName, userID, "project") then {
                   sendtoOne(userID, flag||" "||projName||"$$"||pdeadline||
                      "$$"||getMemberColorList(projName)||"$$"||
                      proj_tooltip_msg,"projTooltip", userID)
@@ -3302,7 +3301,7 @@ class Server(listen_UDP_sock,
                   session_tooltip_msg,"sessionTooltip", userID)
                }
             "checkMemberColor" :{ # check if the user already
-                                 # have a color in the project
+                                  # have a color in the project
               colorfound := 0
               buffer ? {
                  command := tab(find(" "))
@@ -3311,8 +3310,9 @@ class Server(listen_UDP_sock,
                  move(1)
                  userID :=  tab(0)
                  }
-                 mc := getMemberColorList(projName)
-                 if find(userID, mc) then colorfound := 1
+
+              mc := getMemberColorList(projName)
+              if find(userID, mc) then colorfound := 1
               sendtoOne(userID, projName||" "||colorfound,
                                 "checkMemberColor", userID)
               }
@@ -4651,7 +4651,7 @@ class Server(listen_UDP_sock,
          write(fd,fileName||" "||userID||" "||file_access_time||" "||0)
          close(fd)
          }
-
+ 
       fbuffer := fileName || " " || projName || " "||project_access_time||
          " "||file_access_time||" "
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
@@ -6363,6 +6363,12 @@ class Server(listen_UDP_sock,
             while u := read(log1) do put(lst, u)
             close(log1)
             }
+         if log1 := open(GROUP_GLOBALPATH||PS||objName||PS||
+                         "owner.log", "r") then {
+            u := read(log1)
+            put(lst, u)
+            close(log1)
+            }
          }
       else if objType === "project" then {
          if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
@@ -6370,6 +6376,12 @@ class Server(listen_UDP_sock,
             while u := read(log1) do put(lst, u)
             close(log1)
            }
+         if log1 := open(PROJECT_GLOBALPATH||PS||objName||PS||
+                         "owner.log", "r") then {
+            u := read(log1)
+            put(lst, u)
+            close(log1)
+            }
          }
       return lst
    end
@@ -7924,11 +7936,11 @@ end
          "-----------------------------------------------\n"||
 
          "Users' Activity :"||
-         "\n\nName"||"\t"||"Time Spent"||"\t"||"Active Percent \n"||
+         "\n\nName"||"\t\t"||"Time Spent"||"\t\t"||"Active Percent \n"||
          "-----------------------------------------------\n"||
          user_active_str||"\n"||
          "\nMost Active Member :"||
-         "\n\nName"||"\t"||"Time Spent"||"\t"||"Active Percent \n"||
+         "\n\nName"||"\t\t"||"Time Spent"||"\t\t"||"Active Percent \n"||
          "-----------------------------------------------\n\n"||
          most_active_member||"\t\t"||
          seconds_to_clock(user_time_tbl[most_active_member])||
@@ -7969,14 +7981,15 @@ end
       local msg, t, afk_percent, rec_obj, fd, pt, l, cw_msg, fa_msgs, f, fn,
          l2, max_time_spent, min_time_spent, user_time_tbl, ln, tts, active_t,
          most_active_member := userID, fa_msg, f_name, t_start, t_end,
-         f_activity, uId, time_spent, u, active_percent,
-         total_time_members_spent, h1, h2, update_info_lst,
+         f_activity, uId, time_spent, u, active_percent, u_name, 
+         total_time_members_spent, h1, h2, update_info_lst, rec_found := &null
          s_time := ClockToSec(&clock) #current time in seconds
 
       rec_obj := getUser(userID)
 
       t := s_time - rec_obj.login_time_stamp
       pt := s_time #- project_access_time
+
       if t = 0 then t := 1
       if pt = 0 then pt := 1
       afk_percent := integer((real(rec_obj.afk_duration)/t)*10000)/100
@@ -7986,6 +7999,7 @@ end
 		   "members_activity"||PS||"currently_working.log", "r") then {
          while l := read(f) do
             if find(fileName, l) then {
+               if find(userID, l) then rec_found := 0
                if \fileName then {
                   l ? {
                      fn := tab(find(" "))
@@ -7993,15 +8007,18 @@ end
                      l2 := tab(0)
                      }
                   l2 ? {
-                      f_name := tab(find(" "))
+                      u_name := tab(find(" "))
                       move(1)
-                      t_start := seconds_to_clock(tab(0))
+                      t_start := tab(0)
                      }
-                  l2 := f_name || "\t\t" || t_start ||
-                     "\t\t" || "Present"
-                  cw_msg ||:= l2 ||"\n"
+                  l2 := u_name||"\t\t"|| seconds_to_clock(t_start)||"\t\t"||
+                     (s_time - t_start)||" sec."
+                  cw_msg ||:= l2||"\n"
                   }
                }
+         #if /rec_found then
+         #   cw_msg ||:= userID||"\t"||seconds_to_clock(s_time)||
+         #      "\t"||"Present\n"
          close(f)
          }
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
@@ -8015,7 +8032,7 @@ end
                      l2 := tab(0)
                      }
                   l2 ? {
-                      f_name := tab(find(" "))
+                      u_name := tab(find(" "))
                       move(1)
                       t_start := seconds_to_clock(tab(find(" ")))
                       move(1)
@@ -8025,8 +8042,8 @@ end
                       move(1)
                       f_activity := tab(0)
                      }
-                  l2 := f_name || "\t" || t_start|| "\t" ||
-                     t_end ||"\t" ||f_activity
+                  l2 := u_name||"\t\t"||t_start||"\t\t"||
+                     t_end||"\t\t"||f_activity
 
                   fa_msg ||:= l2 ||"\n"
                   }
@@ -8045,7 +8062,7 @@ end
                      l ? {
                         uId := tab(find(":"))
                         move(1)
-                        time_spent := tab(0)
+                        time_spent := integer(tab(0))
                         }
                      user_time_tbl[uId] +:= time_spent
                      }
@@ -8064,11 +8081,11 @@ end
       max_time_spent := 0
       min_time_spent := 0
       active_percent := 0
-      every u := !user_time_tbl do {
-         if u >= max_time_spent then
-            max_time_spent := u
-         if u <= min_time_spent then
-            min_time_spent := u
+      every u := key(user_time_tbl) do {
+         if user_time_tbl[u] >= max_time_spent then
+            max_time_spent := user_time_tbl[u]
+         if user_time_tbl[u] <= min_time_spent then
+            min_time_spent := user_time_tbl[u]
          }
       total_time_members_spent := 0
       every u := key(user_time_tbl) do {
@@ -8091,7 +8108,7 @@ end
       else {
          l := "Activity Summary \n File: " || fileName||"\n Project: "||
               projName || "\n"
-         h1 := "User"||"\t\t"||"Date" ||"\t\t"||"Time"
+         h1 := "User"||"\t\t"||"Start" ||"\t\t"||"Time"
          h2 := "User"||"\t\t"||"Start"||"\t\t"||"End"||"\t\t"||
             "Activity Type"
          }
@@ -8124,11 +8141,11 @@ end
          "\n-----------------------------------------------\n"||
          ""||fa_msg||"\n"||
          "Most Active Member :"||
-         "\nName"||"\t"||"Time Spent"||"\t"||"Active Percent \n"||
+         "\nName"||"\t\t"||"Time Spent"||"\t\t"||"Active Percent \n"||
          "-----------------------------------------------\n"||
          most_active_member||"\t\t"||
          seconds_to_clock(user_time_tbl[most_active_member])||
-         "\t\t"||active_percent||"% \n\n"||
+         "\t\t\t"||active_percent||"% \n\n"||
          "\nTime spent : \n"||"\n   In the cve     : " ||
          seconds_to_clock(pt)  ||" (h:m:s)\n" ||
          "   In the project : " ||
@@ -8140,13 +8157,13 @@ end
       t +:= rec_obj.time_in_cve_total
       afk_percent := integer((real(rec_obj.afk_duration +
          rec_obj.afk_duration_total)/t)*10000)/100
-      active_t := t-rec_obj.afk_duration-rec_obj.afk_duration_total
+      active_t := t - (rec_obj.afk_duration + rec_obj.afk_duration_total)
       msg ||:= "Other Info \n"||
          "Time spent : \n"||"\n   In the cve (total) : " ||
-         seconds_to_clock(t)||" (h:m:s)\n"||"   AFK (total) : " ||
-         seconds_to_clock(rec_obj.afk_duration+rec_obj.afk_duration_total) ||
+         SecToClock(t)||" (h:m:s)\n"||"   AFK (total) : " ||
+         seconds_to_clock(rec_obj.afk_duration + rec_obj.afk_duration_total) ||
          " ("  || afk_percent || "%)\n" ||
-         "   Active                     : "||seconds_to_clock(active_t)||
+         "   Active                     : "||SecToClock(active_t)||
          "\n\n*AFK = Away from keyboard"
 
       if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||projName ||
@@ -8292,11 +8309,11 @@ end
       max_time_spent := 0
       min_time_spent := 0
       active_percent := 0
-      every u := !user_time_tbl do {
-         if u >= max_time_spent then
-            max_time_spent := u
-         if u <= min_time_spent then
-            min_time_spent := u
+      every u := key(user_time_tbl) do {
+         if user_time_tbl[u] >= max_time_spent then
+            max_time_spent := user_time_tbl[u]
+         if user_time_tbl[u] <= min_time_spent then
+            min_time_spent := user_time_tbl[u]
          }
       total_time_members_spent := 0
       every u := key(user_time_tbl) do {
@@ -8343,7 +8360,7 @@ end
                   move(1)
                   l2 := tab(0)
                   }
-               cw_msg ||:= fn || " " || l2 || "\n"
+               cw_msg ||:= fn||"\t\t"||seconds_to_clock(l2)||" (h:m:s) \n"
                }
          close(f)
          }
@@ -8367,7 +8384,7 @@ end
                      l ? {
                         uId := tab(find(":"))
                         move(1)
-                        time_spent := tab(0)
+                        time_spent := integer(tab(0))
                         }
                      user_time_tbl[uId] +:= time_spent
                      fn ? {
@@ -8393,8 +8410,11 @@ end
       if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||
          s_name||"_file_time.log", "w") then {
          every f := key(file_time_tbl) do {
-            write(fd, f||":"||file_time_tbl[f])
-            fc_msg ||:= f || "\t\t" || file_time_tbl[f] || "\n"
+            if not find("time_spent", f) then 
+               {
+               write(fd, f||":"||file_time_tbl[f])
+               fc_msg ||:= f || "\t\t" || file_time_tbl[f] || " sec. \n"
+               }
             }
          close(fd)
          }
@@ -8421,11 +8441,11 @@ end
       afk_percent := integer((real(rec_obj.afk_duration +
       rec_obj.afk_duration_total)/t)*10000)/100
 
-      msg ||:= "   In the cve (total) : " || seconds_to_clock(t) ||
+      msg ||:= "   In the cve (total) : " || SecToClock(t) ||
          " (h:m:s)\n"||"   AFK (total) : "||
          seconds_to_clock(rec_obj.afk_duration+rec_obj.afk_duration_total)||
          " ("||afk_percent||"%)\n"||
-         "   Active : " || seconds_to_clock(t-rec_obj.afk_duration -
+         "   Active : " || SecToClock(t-rec_obj.afk_duration -
           rec_obj.afk_duration_total) ||"\n\n*AFK = Away from keyboard"
 
       if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||s_name ||
@@ -8433,10 +8453,10 @@ end
          write(fd, msg)
          close(fd)
          }
-      else { 
-         write("cannot open file ", PROJECT_GLOBALPATH||PS||projName||
-         PS||s_name ||"_summary.log")
-         }
+      #else { 
+      #   write("cannot open file ", PROJECT_GLOBALPATH||PS||projName||
+      #   PS||s_name ||"_summary.log")
+      #   }
 
       sendtoOne(userID, msg, "memberActivity", userID)
    end
