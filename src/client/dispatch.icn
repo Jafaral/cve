@@ -287,7 +287,7 @@ method do_netline(buffer)
    local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent,
       active_percent, sessionName, lineno, users_str, projDeadline,
       ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
-      hr, times_logged, margs, pName, info_lst,
+      hr, times_logged, margs, pName, info_lst, cw_tt, fa_tt, s_tt,
       uName, uLoc, rec_lst, friend_loc_lst := [], loc,
       rx, ry, rz, rw, rl, rh, room_coords,
       friends_str, others_str, number_of_posts, wall_contents, postName,
@@ -1200,12 +1200,12 @@ $endif
 	         userID := tab(find(":"))
 	         move(1)
 	         ucolor := tab(0)
-	         tooltip_msg ||:= userID||" : "||ucolor ||" "
+	         tooltip_msg ||:= userID||" : "||ucolor ||"\n"
 	         membersColorTable[projName||":"||userID]:= ucolor
 	         }
 	      }
 	   }
-	world.nsh_dialog.projects_tree.set_tooltip("Members: "||tooltip_msg)
+	world.nsh_dialog.projects_tree.set_tooltip("Members: \n"||tooltip_msg)
         #world.nsh_dialog.projects_tree.set_tooltip_end_delay(5000)
         #world.nsh_dialog.projects_tree.set_tooltip_end_delay(5000)
 	}
@@ -1254,7 +1254,7 @@ $endif
 	  }
 
 	if integer(flag) == 2 then {
-	   tooltip_msg := "Members: "
+	   tooltip_msg := "Members: \n"
 	   mem_color_lst ? {
 	      while not(pos(0)) do {
 	         l := tab(find(","))
@@ -1263,7 +1263,7 @@ $endif
 	            userID := tab(find(":"))
 	            move(1)
 	            ucolor := tab(0)
-	            tooltip_msg ||:= userID||" : "||ucolor ||" "
+	            tooltip_msg ||:= userID||" : "||ucolor ||"\n"
 	            membersColorTable[projName||":"||userID]:= ucolor
 	            }
 	         }
@@ -1274,24 +1274,51 @@ $endif
 	      time_spent := tab(find(" "))
 	      move(1)
 	      active_percent := tab(0)
-	      tooltip_msg ||:= "Most Active: "||userID||
-	                       " Spent : "||time_spent||
-	                       " Active: "||active_percent
+	      tooltip_msg ||:= "\n------------------------"||
+                               "\nMost Active: "||userID||
+	                       "\nSpent : "||time_spent||
+	                       "\nActive: "||active_percent
 	      }
-	   tooltip_msg ||:= " " || projDeadline
+	   tooltip_msg ||:= "\n" || projDeadline
 	   }
 	else if integer(flag) == 3 then {
-	   tooltip_msg := "Activity: "||cw_msg||" "||fa_msg
+           cw_tt := "\n----------------------\n"
+           fa_tt := "\n----------------------\n"
+	   cw_msg ? {
+	      while not(pos(0)) do {
+	         l := tab(find(" ~ "))
+	         move(3)
+                 cw_tt ||:= l || "\n"
+	         }
+	      }
+	   fa_msg ? {
+	      while not(pos(0)) do {
+	         l := tab(find(" ~ "))
+	         move(3)
+                 fa_tt ||:= l || "\n"
+	         }
+	      }           
+	   tooltip_msg := "Activity: \n"||cw_tt||fa_tt
 	   }
 	world.nsh_dialog.projects_tree.set_tooltip(tooltip_msg)
 	}
      "sessionTooltip": {
+        s_tt := ""
 	parsed[2] ? {
 	   sessionName := tab(find("$$"))
 	   move(2)
 	   tooltip_msg := tab(0)
 	   }
-	world.nsh_dialog.ide_session_tree.set_tooltip(tooltip_msg)
+
+	tooltip_msg ? {
+           while not(pos(0)) do {
+              l := tab(find("~"))
+	      move(3)
+              s_tt ||:= l || "\n"
+	      }
+	   }           
+        
+	world.nsh_dialog.ide_session_tree.set_tooltip(s_tt)
 	}
      "checkMemberColor": {
 	parsed[2] ? {
