@@ -135,7 +135,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       /s := (\ (world.curr_room)).name | "nowhere"
       if not (session.isUp()) then s ||:= " (offline)"
       if \user_me then      
-         return WAttrib(\win, "resize=off", 
+         return WAttrib(\win, #"resize=off", 
                               "label="||\s||" ["||user_me||"]"||" ~ ("||view.w||" x "||view.h||")")
    end
 
@@ -1503,7 +1503,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       else if find("(PF):", vt_lbl) then {
 	 winflag := 0
          projMenu.clear_isShaded()
-         activity_tab_teardown() #activity_tab_setup()
+         activity_tab_setup() #activity_tab_teardown()
 	 resize_3DView()
          tell_friend_activity("Editor")
 	 }
@@ -1779,12 +1779,12 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    end
 
    method activity_tab_setup()
-      activity_tabset.set_pos("71%+4", "1%")
-      activity_tabset.set_size("29%-8", "98%")
+      activity_tabset.set_pos("71%", "1")
+      activity_tabset.set_size("29%", "100%-2")
       activity_tabset.resize()
       view.VCSC_tab.set_pos("1", "1")
-      view.VCSC_tab.set_size("70%-4", "100%-2") #"98%", "98%")
-      activity_tabset.clear_is_shaded()
+      view.VCSC_tab.set_size("71%", "100%-2") #"98%", "98%")
+      #activity_tabset.clear_is_shaded()
       view.VCSC_tab.resize()
    end
 
@@ -1794,7 +1794,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       activity_tabset.resize()
       VCSC_tab.set_pos("1", "1")
       VCSC_tab.set_size("100%-2", "100%-2")
-      activity_tabset.set_is_shaded()
+      #activity_tabset.set_is_shaded()
       view.VCSC_tab.resize()
    end
 
@@ -2596,7 +2596,7 @@ $endif
                     move(1)
                     uColor := tab(find(":"))
                     move(1)
-                    time_spent := tab(0)
+                    time_spent := integer(tab(0))
                     }
                  user_time_tbl[uId] := time_spent
                  user_color_tbl[uId] := uColor
@@ -2652,12 +2652,10 @@ $endif
         drawing_shift := maxlength * WAttrib("fwidth") + 2
 
         k := 1
+        if total_spent > 0 then
         every u := key(user_time_tbl) do {
            #percentage time spent
            t_spent := round(((user_time_tbl[u] * 1.0) / (total_spent * 1.0)) * 100.0)
-           #FillRectangle(win2d, ((k-1)*xscale)+15, 152-t_spent*yscale, xscale/2, yscale*t_spent)
-           #CenterString(win2d, ((k-1)*xscale)+30, 157, u)
-           #CenterString(win2d, ((k-1)*xscale)+30, 145-t_spent*yscale, t_spent ||" %")
 
            WAttrib(win2d, "fg=black")
            DrawString(win2d, 1, 157-(k*(xscale/2)-(xscale/4)+15), u)
@@ -3276,9 +3274,140 @@ $endif
     self.connect(self, "on_close", CLOSE_BUTTON_EVENT)
   end
 
+   method activity_tabset_update()
+      local i, j, L, L1, firststop, secondstop, thirdstop, fourthstop,
+	 firststop2, secondstop2, thirdstop2, active_proj, user_id, 
+         color_lbl, name_lbl, k, fname, pname, usr, tlbl, m, pn, un
+      local firstlst := [], secondlst := [], thirdlst := [],
+	 fourthlst := [],  fifthlst := [], firstlst2 := [], 
+         secondlst2 := [], thirdlst2 := [], fourthlst2 := []
+
+      tlbl := (VCSC_tab.get_which_one()).label
+      tlbl ? {
+         fname := tab(find("(PF):"))
+         &pos +:= 5
+         pname := tab(0)
+         }
+      usr := view.user_me
+      session.Write("\\memberActivity "||usr||" "||pname||" "||usr)
+      session.Write("\\projActivity "||usr||" "||pname||" "||fname)
+      session.Write("\\membersColorList "||usr||" "||pname)
+      #
+      # General Activity
+      #
+      i := 1
+      every L := !projActivitylst do {
+	    if find("Currently Working", L) then {
+	       firststop := i
+	       every j:= 2 to firststop - 2 do {
+	          L1 := projActivitylst[j]
+	          if L1 ~== "" then {
+	             put(firstlst, L1)
+	             }
+	          }
+	       }
+	    if find("All File Activities", L) then {
+	       secondstop := i
+	       every j:= firststop + 1 to secondstop - 1 do {
+	          L1 := projActivitylst[j]
+	          if L1 ~== "" then
+	             put(secondlst, projActivitylst[j])
+	          }
+	       }
+	    if find("Most Active Member :", L) then {
+	       thirdstop := i
+	       every j:= secondstop + 1 to thirdstop - 1 do {
+	          L1 := projActivitylst[j]
+	          if L1 ~== "" then
+	             put(thirdlst, projActivitylst[j])
+	          }
+	       }
+	    if find("Other Info", L) then {
+	       fourthstop := i
+	       every j:= thirdstop + 1 to fourthstop - 1 do {
+	          L1 := projActivitylst[j]
+	          if L1 ~== "" then
+	             put(fourthlst, projActivitylst[j])
+	          }
+	       }
+	    i +:= 1
+	 }
+      #
+      # Adding the member(s) info.
+      #
+      put(fifthlst, "Member(s) Info.:")
+      put(fifthlst, "User\t\tColor")
+      put(fifthlst, "----\t\t-----")      
+      every m := key(membersColorTable) do {
+         m ? {
+            pn := tab(find(":"))
+            move(1)
+            un := tab(0)
+            }
+         put(fifthlst, un||"\t\t"||membersColorTable[m])
+         }
+      put(fifthlst, "----------------------------------")
+
+      if \fourthstop then
+      every j:= fourthstop + 1 to *projActivitylst do {
+	 L1 := projActivitylst[j]
+	 if L1 ~== "" then
+	   put(fifthlst, projActivitylst[j])
+	 }
+      #
+      # Member Activity
+      #
+      i := 1
+      every L := !memberActivitylst do {
+	    if find("Files Changed", L) then {
+	       firststop2 := i
+	       every j:= 1 to firststop2 - 1 do {
+	          L1 := memberActivitylst[j]
+	          if L1 ~== "" then
+	             put(firstlst2, memberActivitylst[j])
+	          }
+	       }
+	    if find("Currently Working On", L) then {
+	       secondstop2 := i
+	       every j:= firststop2 + 1 to secondstop2 - 1 do {
+	          L1 := memberActivitylst[j]
+	          if L1 ~== "" then
+	             put(secondlst2, memberActivitylst[j])
+	          }
+	       }
+	    if find("Other Info", L) then {
+	       thirdstop2 := i
+	       every j:= secondstop2 + 1 to thirdstop2 - 1 do {
+	          L1 := memberActivitylst[j]
+	          if L1 ~== "" then
+	             put(thirdlst2, memberActivitylst[j])
+	          }
+	       }
+	    i +:= 1
+	 }
+      if \thirdstop2 then
+      every j:= thirdstop2 + 1 to *memberActivitylst do {
+	 L1 := memberActivitylst[j]
+	 if L1 ~== "" then
+	   put(fourthlst2, memberActivitylst[j])
+	 }
+
+      general_info_txtlst.set_contents(firstlst)
+      currentlyworking_txtlst.set_contents(secondlst)
+      all_activities_txtlst.set_contents(thirdlst)
+      mostactive_txtlst.set_contents(fourthlst)
+      otherinfo_txtlst.set_contents(fifthlst)
+
+      general_info2_txtlst.set_contents(firstlst2)
+      fileschanged_txtlst.set_contents(secondlst2)
+      currentlyworking2_txtlst.set_contents(thirdlst2)
+      otherinfo2_txtlst.set_contents(fourthlst2)
+   end
+
    method projActivityTab_Setup()
-      local activity_border, label_0, label_1, label_2, label_3, 
-            label_4, label_5, label_6, label_7, label_8, label_9, label_10
+      local activity_border, update_btn, label_0, 
+         label_1, label_2, label_3, label_4, label_5, 
+         label_6, label_7, label_8, label_9, label_10
 
       activity_tabset := TabSet()
       activity_tabset.set_pos("2", "2")
@@ -3296,7 +3425,7 @@ $endif
 
       label_0 := Label()
       label_0.set_pos("2", "2")
-      label_0.set_size("100%-4", "5%")
+      label_0.set_size("50%-4", "5%")
       label_0.set_attribs("resize=on")
       label_0.set_attribs("bg=pale gray")
       label_0.set_internal_alignment("l")
@@ -3365,6 +3494,16 @@ $endif
       otherinfo_txtlst.set_attribs("resize=on", "bg=white", "font=serif, 13")
       otherinfo_txtlst.set_contents([""])
       activity_border.add(otherinfo_txtlst)
+ 
+      update_btn := TextButton()
+      update_btn.set_pos("50%", "2")
+      update_btn.set_size("50%-4", "5%")
+      update_btn.connect(self, "activity_tabset_update", ACTION_EVENT)
+      update_btn.clear_toggles()
+      update_btn.set_label("Update")
+      update_btn.set_attribs("font=serif, 12", "bg=light yellow")
+      update_btn.set_internal_alignment("c")
+      activity_border.add(update_btn)
 
       general_tab.add(activity_border)
       activity_tabset.add(general_tab)
@@ -3455,7 +3594,7 @@ $endif
       activity_tabset.add(member_tab)
       activity_tabset.set_which_one(general_tab)
       editarea.add(activity_tabset)
-      activity_tabset.set_is_shaded()
+      #activity_tabset.set_is_shaded()
    end
 
    method on_proj_members_lst()
@@ -3466,13 +3605,11 @@ $endif
    end
 
    method on_activity_tabset()
-     ##proj_members_lst.set_selection_list(members_accessed_file)
-      if (activity_tabset.get_which_one()).label === "Members Activity" then {
-         proj_members_lst.set_selection_list(members_accessed_file)
-         }
-       resize()
-       display()
-    end
+      #if (activity_tabset.get_which_one()).label === "Members Activity" then {
+      #   proj_members_lst.set_selection_list(members_accessed_file)
+      #   }
+   end
+
 initially
    self.Dialog.initially()
    cmds := Commands()
