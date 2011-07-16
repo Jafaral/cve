@@ -133,7 +133,7 @@ class Projects : Dialog(
          newfile, new_project_name, file_name, userID, ustat, active_usr, 
          delete_project_file, project_activity_summary, ucolor, uc, avat, 
          user_activity_summary, p, proj_Set := set(), selected_node_depth,
-         proj_wall_menu, view_desc_proj_menu, edit_desc_proj_menu
+         proj_wall_menu, view_desc_proj_menu, edit_desc_proj_menu, prjlst
 
       selectedProjFileID  := 1
       tree_pop := PopupMenu()
@@ -277,7 +277,10 @@ class Projects : Dialog(
 
       user_activity_summary := Menu()
       user_activity_summary.set_label("Member Activity")
-      every \userID := !projMembersSet do {
+
+      prjlst := []
+      every put(prjlst, !projMembersSet)
+      every userID := !prjlst do {
          active_usr := TextMenuItem()
          active_usr.set_label(userID)
          ucolor := membersColorTable[\changed_project||":"||userID]
@@ -475,6 +478,7 @@ class Projects : Dialog(
 
       projName := \view.projects_tree.object_get_cursor().get_label()
       session.Write("\\projectJoin " || view.user_me||" "||projName)
+      on_set_member_color(projName, 0)
    end
    #
    # Sends the server once the owner accepted the user request to join
@@ -491,7 +495,7 @@ class Projects : Dialog(
          move(1)
          projOwner:= tab(0)
          }
-
+      on_set_member_color(projName, 0)
       session.Write("\\sciAdduser "||"project"||" "||userID||" "||
          projName||" "||projOwner)
       session.Write("\\addFeed "||view.user_me||
@@ -585,10 +589,10 @@ class Projects : Dialog(
       active_projName := projName
       active_fileName := fileName
 
-      session.Write("\\projActivity " || view.user_me || " " ||projName ||
-                    " " ||fileName)
       session.Write("\\memberActivity " || view.user_me || " " ||
                     active_projName||" " ||view.user_me)
+      session.Write("\\projActivity " || view.user_me || " " ||projName ||
+                    " " ||fileName)
       session.Write("\\membersColorList " || view.user_me || " " ||projName)
 
       #store the previously changed lines in a table
