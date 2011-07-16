@@ -1029,26 +1029,28 @@ $endif
         }
      else if \find("(PF)", tab_label) then {
         every u := !sdprojfilesSet do {
-           u ? {
-              projName := tab(find(":"))
-              move(1)
-              fileName := tab(0)
+           if u ~=="" then {
+              u ? {
+                 projName := tab(find(":"))
+                 move(1)
+                 fileName := tab(0)
+                 }
+              tab_label ? fn := tab(find("(PF)"))
+
+              activity_tabset.set_pos("1%", "1%")
+              activity_tabset.set_size("5", "5")
+              view.VCSC_tab.set_pos("1%", "1%")
+              view.VCSC_tab.set_size("98%", "98%")
+              view.VCSC_tab.resize()
+
+              view.VCSC_tab.remove(c)
+              view.write_to_chat_win("closed " ||
+                 (view.VCSC_tab.get_which_one()).label)
+
+              if fileName == fn then
+                 session.Write("\\projfileClose "||projName||" "||
+                    fileName||" "||view.user_me)
               }
-           tab_label ? fn := tab(find("(PF)"))
-
-           activity_tabset.set_pos("1%", "1%")
-           activity_tabset.set_size("5", "5")
-           view.VCSC_tab.set_pos("1%", "1%")
-           view.VCSC_tab.set_size("98%", "98%")
-           view.VCSC_tab.resize()
-
-           view.VCSC_tab.remove(c)
-           view.write_to_chat_win("closed " ||
-              (view.VCSC_tab.get_which_one()).label)
-
-           if fileName == fn then
-              session.Write("\\projfileClose "||projName||" "||
-                 fileName||" "||view.user_me)
            }
         }
      else if \find("Profile"|"Project:"|"Group:", tab_label) then {
