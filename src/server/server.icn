@@ -8214,7 +8214,7 @@ end
 
    method proj_file_activity(projName, fileName, userID)
       local cw_msg, fa_msg, f, l, f_name, u_name, t_start, t_spent,
-         l2, fn, t_end, f_activity,
+         l2, fn, t_end, f_activity, cw_found := 0, fa_found := 0,
          s_time := ClockToSec(&clock) # time in seconds
 
       proj_tooltip_msg := ""
@@ -8223,8 +8223,9 @@ end
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
          "members_activity"||PS||"currently_working.log",
          "r") then {
-         while l := read(f) do
+         while l := read(f) do {
             if find(fileName, l) then {
+               cw_found := 1
                if \fileName then {
                   l ? {
                      f_name := tab(find(" "))
@@ -8238,12 +8239,16 @@ end
                   cw_msg ||:= l2 || " ~ "
                   }
                }
+            }
+         if cw_found = 0 then
+            cw_msg ||:= "No Activity" || " ~ "
          close(f)
          }
       if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
 		   "files_activity"||PS||"files_activities.log", "r") then {
-         while l := read(f) do
+         while l := read(f) do {
             if find(fileName, l) then {
+               fa_found := 1
                if \fileName then {
                   l ? {
                      fn := tab(find(" "))
@@ -8269,6 +8274,9 @@ end
                      }
                   }
                }
+            }
+         if fa_found = 0 then
+            fa_msg ||:= "No Activity" || " ~ "
          close(f)
          }
       proj_tooltip_msg := cw_msg||"$$"||fa_msg
