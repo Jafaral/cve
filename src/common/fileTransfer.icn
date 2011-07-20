@@ -72,13 +72,16 @@ class fileTransfer(commander, log, xm_ports, connection)
    #
    # listenOn(): open up a listener on the given port and
    #             read a predetermined amount of data.
+   #		 This is synchronous when it should be asynchronous!
    #
    method listenOn( port, amount_of_data )
       local listen, ready_when, ready_now, data ,destcont
       
       log.logit("listenOn(): opening listener and waiting for data")
-      listen := open(":" || port, "nl") |
-	 stop("Open failed for file transfer: ", sys_errstr(&errno))
+      listen := open(":" || port, "nl") | {
+	 write(&errout, "Open failed for file transfer: ", sys_errstr(&errno))
+	 fail
+	 }
 
       ready_when := select( listen )
       every ready_now := !ready_when do
@@ -95,15 +98,17 @@ class fileTransfer(commander, log, xm_ports, connection)
    end
 
    #
-   # listenOn(): open up a listener on the given port and
-   #             read a predetermined amount of data.
+   # listenAndWrite(): open up a listener on the given port and when (someone)
+   #             connects, write a predetermined amount of data.
    #
    method listenAndWrite( port, data )
       local listen, ready_when, ready_now, destcont
       
-      log.logit("listenOn(): opening listener and sending data")
-      listen := open(":" || port, "nl") |
-	 stop("Open failed for file transfer: ", sys_errstr(&errno))
+      log.logit("listenAndWrite(): opening listener and sending data")
+      listen := open(":" || port, "nl") | {
+	 write(&errout, "Open failed for file transfer: ", sys_errstr(&errno))
+	 fail
+	 }
 
       ready_when := select( listen )
       every ready_now := !ready_when do
@@ -147,7 +152,7 @@ class fileTransfer(commander, log, xm_ports, connection)
 
 	    # fix this getIP needs an argument
 	    if tolisten := ackonTransfer( filename, filesize, sname) then {
-	       packet := listenOn( tolisten, filesize )
+	       if not (packet := listenOn( tolisten, filesize )) then fail
                if createFile( filename, packet ) then
 		  log.logit("receiveFile(): file " || filename ||
 			    " received successfully")
@@ -190,28 +195,24 @@ class fileTransfer(commander, log, xm_ports, connection)
    # sendTransfer: issues a \transfer filename filesize
    #
    method sendTransfer( filename, srv)
-      local filesize, port, data
+      local filesize, port, data, xferstring
                        
+      if filesize := fileExists(filename) then {
+	 log.logit("sendTransfer(): the size of " || filename ||
+		   " is " || filesize || " bytes.")
+	 xferstring := "\\transfer " || filename || " " || filesize || " " ||srv
+	 connection.Write(xferstring)
+	 }
       if type(variable("server")) == ("Server"|"Server__state") then {
-
          port := xm_ports.getNextPort()
-
-         if filesize := fileExists(filename) then {
-	    log.logit("sendTransfer(): the size of " || filename ||
-		      " is " || filesize || " bytes.")
-	    connection.Write("\\transfer " || filename || " "||filesize||" "||srv)
+         if \filesize then {
 	    data := loadFile(filename, filesize)
-	    listenAndWrite(port, data)
-	    return
+	    return listenAndWrite(port, data)
 	    }
 	 log.logit("sendTransfer(): file " || filename || " is missing!")
 	 }
       else {
-
-         if filesize := fileExists(filename) then {
-	    log.logit("sendTransfer(): the size of " || filename ||
-		      " is " || filesize || " bytes.")
-	    connection.Write("\\transfer " || filename || " "||filesize||" "||srv)
+         if \filesize then {
 	    return
 	    }
 	 connection.Write("\\failure file doesn't exist. aborting transfer")
