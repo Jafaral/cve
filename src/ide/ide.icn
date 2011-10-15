@@ -282,6 +282,27 @@ class IDE (events,
    end
 
    #
+   # EditMsgBoxPair: helper method for new tab items. Create a new EditBox
+   # and a new MsgBox. Connect their events
+   #
+   method EditMsgBoxPair(ti, file_contents, fg)
+      EditBox := SCETL()
+      EditBox.set_pos("2", "8.5%")
+      EditBox.set_size("100%-4", "80%")
+      EditBox.set_attribs("bg=white","font=serif,13")
+      EditBox.set_contents(file_contents)
+      EditBox.connect(self, "on_editbox", CONTENT_CHANGED_EVENT)
+      ti.add(EditBox)
+      EditBox1 := EditBox
+      MsgBox := ShellETL()
+      MsgBox.set_pos("2", "88.5%")
+      MsgBox.set_size("100%-4", "12%")
+      if \fg then MsgBox.set_attribs("bg=white","fg="||fg)
+      else MsgBox.set_attribs("bg=white")
+      MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
+   end
+
+   #
    # New TabItem Method: Insert a New TabItem,  for a file, into the TabSet.
    #
    method new_tabitem(ev,x,filename,file_contents, projName)
@@ -308,22 +329,9 @@ class IDE (events,
          idesession.counter +:= 1
          }
 
-      EditBox := SCETL()
-      EditBox.set_pos("2", "8.5%")
-      EditBox.set_size("100%-4", "80%")
-      EditBox.set_attribs("bg=white","font=serif,13")
-      EditBox.set_contents(file_contents)
-      EditBox.connect(self, "on_editbox", CONTENT_CHANGED_EVENT)
-      tab_item_new.add(EditBox)
-      EditBox1:=EditBox
-      MsgBox := ShellETL()
+      EditMsgBoxPair(tab_item_new, file_contents, "red")
 
-      MsgBox.set_pos("2", "88.5%")
-      MsgBox.set_size("100%-4", "12%")
-      MsgBox.set_attribs("bg=white", "fg=red")
-      MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
-
-      filename := map(filename, '\\', '/')
+      filename := map(filename, "\\", "/")
 
       if \projName ~== "" then {
          MsgBox.set_contents(["Opened file "||filename||
@@ -368,19 +376,7 @@ class IDE (events,
 
       mtab_item_new := BufferTabItem()
 
-      EditBox := SCETL()
-      EditBox.set_pos("2", "8.5%")
-      EditBox.set_size("100%-4", "80%")
-      EditBox.set_attribs("bg=white","font=serif,13")
-      EditBox.set_contents(file_contents)
-      EditBox.connect(self, "on_editbox", CONTENT_CHANGED_EVENT)
-      mtab_item_new.add(EditBox)
-      EditBox1 := EditBox
-      MsgBox := ShellETL()
-      MsgBox.set_pos("2", "88.5%")
-      MsgBox.set_size("100%-4", "12%")
-      MsgBox.set_attribs("bg=white")
-      MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
+      EditMsgBoxPair(mtab_item_new, file_contents, &null)
       MsgBox.set_contents(["Opened file "||myfilename||
          ", project("||projName||")."])
       mtab_item_new.set_label(myfilename)
@@ -428,18 +424,7 @@ class IDE (events,
       	    tab_item_new.set_label("Untitled")
          else  tab_item_new.set_label(filename)
 	 }
-      EditBox := SCETL()
-      EditBox.set_pos("2", "8.5%")
-      EditBox.set_size("100%-4", "80%")
-      EditBox.set_attribs("bg=white","font=serif,13")
-      EditBox.set_contents(file_contents)
-      tab_item_new.add(EditBox)
-
-      MsgBox := ShellETL()
-      MsgBox.set_pos("2", "88.5%")
-      MsgBox.set_size("100%-4", "12%")
-      MsgBox.set_attribs("bg=white")
-      MsgBox.connect(self, "on_error_check", MOUSE_PRESS_EVENT)
+      EditMsgBoxPair(tab_item_new, file_contents, &null)
       MsgBox.set_contents([" "])
       tab_item_new.add(MsgBox)
 
