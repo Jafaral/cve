@@ -33,7 +33,8 @@ class logindialog : Dialog(QuitBtn_1, QuitBtn_2, UserLabel_1, label_10, label_11
 	    stop("no information on destination ", image(servername))
 	 }
       model := map(servername)
-      if servername ~=== "localhost" & f := open("dat" || PS || "config.cve", "w") then {
+      if servername ~=== "localhost" &
+	  f := open("dat" || PS || "config.cve", "w") then {
 	 write(f, "model ", model)
 	 close(f)
 	 }
@@ -54,8 +55,7 @@ class logindialog : Dialog(QuitBtn_1, QuitBtn_2, UserLabel_1, label_10, label_11
 		    (alias := line ?:= (="<dt> " & tab(0))) do {
 	       if (line2 := read(fservers)) &
 		    ( s := line2 ?:= (="<dd> " & tab(0))) then {
-		       
-	          if alias == servername then {
+	          if alias == (servername | ("U"||servername)) then {
 		     servername := s
 		     break
 		     }
@@ -64,11 +64,13 @@ class logindialog : Dialog(QuitBtn_1, QuitBtn_2, UserLabel_1, label_10, label_11
 	       }
 	    }
          }
-      if find("UIdaho" | "Idaho", ServerEditList.get_contents())  then
-	 servername:= UIDAHO_DSERVER
+      if find("UIdaho" | "Idaho", ServerEditList.get_contents()) then {
+	 if /servername := UIDAHO_DSERVER then {
+#	     write("...but then servername is ", UIDAHO_DSERVER)
+	 }
+	 }
       else if find("NMSU", ServerEditList.get_contents()) then
-	 servername:= NMSU_DSERVER
-	 
+	 /servername := NMSU_DSERVER
 
       servername  ? {
 	 if \(srv := tab(find(":")) ) then {
