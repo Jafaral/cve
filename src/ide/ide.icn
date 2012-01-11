@@ -1256,7 +1256,7 @@ $endif
         myfilename, edit_box_attribute := [], msg_box_attribute := [],
         attrib := "", attrib1 := "", eStatus
 
-     eRun := 1 # the program is not excuted yet
+     eRun := 1 # the program is not executed yet
 
      /targs := ""
      lst := []
@@ -1295,20 +1295,20 @@ $endif
            s := \CurrentTabItem().label #tab_label
            if \find(".icn", map(s))then {
               s[find(".icn", map(s)) : 0] := ".u"
-              if s[1] ~== "-" & (not find(".", s))then s ||:= ".u"
+              if s[1] ~== "-" & (not find(".", s)) then s ||:= ".u"
               }
            if \find(".c", map(s))then {
               s[find(".c", map(s)) : 0] := ".o"
-              if s[1] ~== "-" & (not find(".", s))then s ||:= ".o"
+              if s[1] ~== "-" & (not find(".", s)) then s ||:= ".o"
               }
 	   # why do .cpp and .java get replaced by .  ??
            if \find(".cpp", map(s))then {
               s[find(".cpp", map(s)) : 0] := "."
-              if s[1] ~== "-" & (not find(".", s))then s ||:= ".o"
+              if s[1] ~== "-" & (not find(".", s)) then s ||:= ".o"
               }
            if \find(".java", map(s))then {
               s[find(".java", map(s)) : 0] := "."
-              if s[1] ~== "-" & (not find(".", s))then s ||:= ".class"
+              if s[1] ~== "-" & (not find(".", s)) then s ||:= ".class"
               }
            arglist := quotes(s)
            }
@@ -1346,8 +1346,12 @@ $ifdef _UNIX
         if \find(".cpp",fname) then {
            eStatus := system(\compile_cmd_txt||" -c "||targs||" "||
                arglist||" > "||wiconlog||" 2>&1",lst,1)
-           system(\compile_cmd_txt||" "||quotes(icodename)||".o"||
-               " -o "||quotes(icodename))
+	   if eStatus = 0 then {
+	       eStatus := system(\compile_cmd_txt||" "||
+				 quotes(icodename)||".o"||
+				 " -o "||quotes(icodename)||
+				 " >> "||wiconlog,lst,1)
+	       }
            }
         else  {
            eStatus := system(\compile_cmd_txt||" -c "||targs||" "||
@@ -1440,7 +1444,7 @@ $endif
            if \eStatus = 0 then { #if exit status 0 then 0 errors
               /eRun := 0
               if eRun = 1 then
-                 put(\lst, "The file "||tab_label||" is compiled successfully.")
+                 put(\lst, "The file "||tab_label||" compiled successfully.")
               }
            put(\lst, "   ")
            every i := 1 to *lst do {
@@ -1628,7 +1632,7 @@ $ifdef _UNIX
      # path search, see if xterm exists on path, use it
      if /noconsole & pathfind("xterm", getenv("PATH")) then {
 $ifdef _MACOSX
-        cmd :="xterm -e bin/scriptandpause script " || "output.txt 2>&1"
+        cmd :="xterm -e bin/scriptandpause script " || "output.txt 2>&1" ||
               " " || \cmd || " "
 $else
         console :="xterm -hold -e script -c \""
