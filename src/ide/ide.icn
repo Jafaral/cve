@@ -797,9 +797,10 @@ class IDE (events,
               world.nsh_dialog.user_me||" "||expert_in)
         }
   end
-  #
-  #  Open File Menu Item Method
-  #
+
+   #
+   #  Open File Menu Item Method
+   #
   method handle_openfile(ev, filename, type, projName)
      local line, nchars, fd, file, found, which_tab, fin,
         tab_id, c
@@ -858,7 +859,8 @@ class IDE (events,
            put(file_contents, line)
            }
         line := tab(0)
-        put(file_contents, line)
+	if *line > 0 then
+	    put(file_contents, line)
         }
      close(file)
 
@@ -1427,69 +1429,79 @@ $endif
            }
         }
   end
-  #
-  #
-  #
-  method showanyerror(fn, lst, eStatus)
-     local log1, i, s, ln, nerrors := 0, output_msg := ""
+   #
+   #
+   #
+   method showanyerror(fn, lst, eStatus)
+      local log1, i, s, ln, nerrors := 0, output_msg := ""
 
-     delay(800)
+      delay(800)
 
-     tab_label := CurrentTabItem().label
-     last_compile_has_errors := &null
-     if log1 := open(fn, "r") then {
-        while put(\lst, read(log1))
-           close(log1)
-           remove(fn)
-           if \eStatus = 0 then { #if exit status 0 then 0 errors
-              /eRun := 0
-              if eRun = 1 then
-                 put(\lst, "The file "||tab_label||" compiled successfully.")
-              }
-           put(\lst, "   ")
-           every i := 1 to *lst do {
-              if \find(CurrentTabItem().label||":",lst[i]) then
-                 nerrors +:= 1
-              }
-           if \find(".icn",CurrentTabItem().label) then
-              nerrors -:= 1
-           if /find(".java",CurrentTabItem().label) then {
-              every i:=1 to *lst-1 do
-              lst[i]:=lst[i+1]
-              lst[*lst] := "****"|| CurrentTabItem().label||" - "||
-                           nerrors||" error(s) & warning(s)"
-              }
-            \CurrentMsgBox().set_contents(lst)
-            if ( \ (MsgBox.vsb)).set_value(*lst - MsgBox.vsb.page_size) then
-               MsgBox.refresh()
-            every s := !lst do s ? {
-               if (fn := ((tab(any(&letters))||=":")|"") ||
-                  tab(many(&letters++&digits++' .\\/-'))) &
-                  =":" &
-                  ln := integer(tab(many(&digits))) &
-                  = ":" then {
-                  handle_openfile( , fn)
+      tab_label := CurrentTabItem().label
+      last_compile_has_errors := &null
+      if log1 := open(fn, "r") then {
+	 while put(\lst, read(log1))
+	 close(log1)
+	 remove(fn)
+$ifdef _MACOSX
+	 if match("xterm -e bin/scriptandpause", lst[1]) then pop(lst)
+$endif
+	 if match("Script started ", lst[1]) then pop(lst)
+	 if match("Script done ", lst[-1]) then pull(lst)
+	 if \eStatus = 0 then { #if exit status 0 then 0 errors
+	    /eRun := 0
+	    if eRun = 1 then
+	       put(\lst, "The file "||tab_label||" compiled successfully.")
+	    }
+	 put(\lst, "   ")
+	 every i := 1 to *lst do {
+	    if \find(CurrentTabItem().label||":",lst[i]) then
+	       nerrors +:= 1
+	    }
+	 if \find(".icn",CurrentTabItem().label) then
+	    nerrors -:= 1
+	 if /find(".java",CurrentTabItem().label) then {
+	    every i := 1 to *lst-1 do
+	       lst[i] := lst[i+1]
+	    lst[*lst] := "****"|| CurrentTabItem().label||" - "||
+			nerrors||" error(s) & warning(s)"
+	    }
+	 nonascii := &cset -- &ascii
+	 every i := 1 to *lst do {
+	    while lst[i][upto(nonascii, lst[i])] := ""
+	    }
 
-                  goto_line(ln,1)
-                  CurrentEditBox().highlight_line(ln)
-                  last_compile_has_errors := ln
-                  return
-                  }
-               }
-            }
-         else {
-            put(lst, "Can't open logfile " || \fn || ": " || \i)
-            CurrentMsgBox().set_contents(lst)
-            \MsgBox.set_contents(lst)
-            }
-     
-     every l := !lst do {
-        output_msg ||:= l ||"^n"
-        }
-     if \(view.user_me) then
-        session.Write("\\CETLStoreOutput "||CurrentTabItem().label||
-           " "||output_msg)
-  end
+	 \CurrentMsgBox().set_contents(lst)
+	 if ( \ (MsgBox.vsb)).set_value(*lst - MsgBox.vsb.page_size) then
+	    MsgBox.refresh()
+	 every s := !lst do s ? {
+	    if (fn := ((tab(any(&letters))||=":")|"") ||
+		tab(many(&letters++&digits++' .\\/-'))) &
+		=":" &
+		ln := integer(tab(many(&digits))) &
+		= ":" then {
+	       handle_openfile( , fn)
+
+	       goto_line(ln,1)
+	       CurrentEditBox().highlight_line(ln)
+	       last_compile_has_errors := ln
+	       return
+	       }
+	    }
+	 }
+      else {
+	 put(lst, "Can't open logfile " || \fn || ": " || \i)
+	 CurrentMsgBox().set_contents(lst)
+	 \MsgBox.set_contents(lst)
+         }
+
+      every l := !lst do {
+	 output_msg ||:= l ||"^n"
+	 }
+      if \(view.user_me) then
+	 session.Write("\\CETLStoreOutput "||CurrentTabItem().label||
+			" "||output_msg)
+   end
   #
   # GotoErrorLine Method
   # Pick up the error from the selected line in the message window
@@ -1651,7 +1663,11 @@ $endif
 
      if system(cmd, L) then { # hope WICONLOG does trick?
 $ifdef _UNIX
+$ifdef _MACOSX
+        showanyerror("output.txt", L, 1)
+$else
         showanyerror(wiconlog, L, 1)
+$endif
 $else
         showanyerror("output.txt", L, 1)
 $endif
