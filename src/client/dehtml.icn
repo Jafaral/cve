@@ -4,7 +4,7 @@
 
 global whites, silent, titleist,cntr,web_result,c,enter_li,subtopic
 
-record node(tag,         # html tag
+record htmlnode(tag,         # html tag
            value,        # attributes/values, e.g. string text
            parent,
            children,
@@ -350,7 +350,7 @@ end
 
 procedure Node(tag, value)
    local self
-   self := node(tag, value)
+   self := htmlnode(tag, value)
    self.children := []
    return self
 end
@@ -406,52 +406,52 @@ end
 
 procedure read_tags(t, inpreformat)
    local s,tag,value,n
-    while s := tab(find("<")) do {
-        if /inpreformat then {
-            s ?:= (tab(many(whites)) & tab(0))
-            s := trim(s, whites)
-        }
-        if *s > 0 then {
-            n := Node("string", s)
-            insert_child(t, n)
-        }
-        move(1) # past <
-        tab(many(whites))
-        if ="!--" then {
-            tab(find("-->")+3) |stop("unterminated comment in ", image(tab(0)))
-            next
-        }
-        else if ="!DOCTYPE" then {
-            tab(find(">")+1) | stop("unterminated comment in ", image(tab(0)))
-            next
-        }
-        tag := map(tab(many(&letters++&digits++'/'))) | {
-            insert_child(t, Node("string", "<"))
-            write(&errout, "warning, no tag after <", &subject[&pos])
-            next
-        }
-        tab(many(whites))
-        value := Value(tab(find(">")))
-        move(1) # past >
-        
-	if tag[1] == "/" then {
-	    if map(tag[2:0]) == "li" then {
-		next
-	    }
-	    return
-	}
+   while s := tab(find("<")) do {
+      if /inpreformat then {
+	 s ?:= (tab(many(whites)) & tab(0))
+	 s := trim(s, whites)
+	 }
+      if *s > 0 then {
+	 n := Node("string", s)
+	 insert_child(t, n)
+	 }
+      move(1) # past <
+      tab(many(whites))
+      if ="!--" then {
+	 tab(find("-->")+3) |stop("unterminated comment in ", image(tab(0)))
+	 next
+	 }
+      else if ="!DOCTYPE" then {
+	 tab(find(">")+1) | stop("unterminated comment in ", image(tab(0)))
+	 next
+	 }
+      tag := map(tab(many(&letters++&digits++'/'))) | {
+	 insert_child(t, Node("string", "<"))
+	 write(&errout, "warning, no tag after <", &subject[&pos])
+	 next
+	 }
+      tab(many(whites))
+      value := Value(tab(find(">")))
+      move(1) # past >
 
-        n := Node(tag, value)
-        if (t.tag == tag) & (tag == ("li")) then
-            insert_child(t.parent, n)
-        else
-            insert_child(t, n)
-        if tag == ("img" | "br" | "hr") then next
-        if tag == ("html"|"body") then {        }
-        if tag == "pre" then
-            read_tags(n, 1)
-        else
-            read_tags(n, inpreformat)
-        if tag == "li" then return
-    }
+      if tag[1] == "/" then {
+	 if map(tag[2:0]) == "li" then {
+	    next
+	    }
+	 return
+	 }
+
+      n := Node(tag, value)
+      if (t.tag == tag) & (tag == ("li")) then
+	 insert_child(t.parent, n)
+      else
+	 insert_child(t, n)
+      if tag == ("img" | "br" | "hr") then next
+      if tag == ("html"|"body") then {        }
+      if tag == "pre" then
+	 read_tags(n, 1)
+      else
+	 read_tags(n, inpreformat)
+      if tag == "li" then return
+      }
 end
