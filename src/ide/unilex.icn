@@ -580,9 +580,15 @@ procedure do_star()
 end
 
 procedure do_and()
-    if yytext ||:= =":=" then { return AUGAND }
-    tokflags +:= Beginner
-    return AND
+   if yytext ||:= =":=" then { return AUGAND }
+   else if yytext ||:= ="&" then {
+$ifndef _PATTERNS
+      warning("pattern operator && is non-standard, did you mean & ?");
+$endif
+      return PAND 
+      }
+   tokflags +:= Beginner
+   return AND
 end
 
 procedure do_mod()
@@ -608,7 +614,11 @@ procedure do_literal()
 		     }
 		  }
 		  if yytext[-1] == "\n" then {
-		      if not (yytext[-2] == "_") then {
+		      # discard newline. discard trailing whitespace.
+		      yytext := trim(yytext[1:-1])
+		      yylineno +:= 1
+		      yycolno := 1
+		      if not (yytext[-1] == "_") then {
 			  yytext := yytext[1:-1]
 			  uni_error("unterminated string constant")
 			  break
@@ -633,6 +643,34 @@ procedure do_literal()
 		  return CSETLIT
 	      else return STRINGLIT
 
+end
+
+# PUNEVAL == Pattern unevaluated
+procedure do_backquote()
+   unallowedchars := &ascii --( &letters ++ "()`." ++ &digits)
+   if yytext ||:= ="`" then {
+      until yytext ||:= ="``" do {
+	 if not (yytext ||:= move(1)) then {
+	    uni_error(yytext)
+	    return PUNEVAL
+	    }
+	 }
+      }
+   else {
+      until yytext ||:= ="`" do {
+	 if not (yytext ||:= move(1)) then {
+	    uni_error(yytext)
+	    return PUNEVAL
+	    }
+	 }
+      }
+   yytext ? { 
+      if tab(find(unallowedchars)) then uni_error(yytext) 
+#			if *yytext = bal() then {}
+#			else uni_error(yytext)
+      }
+   tokflags +:= Ender
+   return PUNEVAL
 end
 
 global fName
@@ -669,7 +707,7 @@ procedure yylex()
     yytext := saved_yytext
     yylval := yytoken := token(rv, yytext, yylineno, yycolno, yyfilename)
     if \debuglex then
-      write("yylex() : ",tokenstr(rv), "\t", image(yytext))
+      write("yylex() : ", tokenstr(rv), "\t", image(yytext))
     return rv
   }
   ender := iand(tokflags, Ender)
@@ -704,6 +742,17 @@ procedure yylex()
    return rv
 end
 
+#
+# tell whether a token is a constant or not
+#
+procedure token_isconst(t)
+   return case t.tok of {
+     INTLIT | REALLIT | STRINGLIT | CSETLIT : {
+	 "const"
+     }
+     default: fail
+   }
+end
 
 #procedure main(argv)
 #  local i
