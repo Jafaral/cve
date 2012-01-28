@@ -14,6 +14,12 @@ global O, D, L, H, R, FS, IS, W, idchars
 # E                       [Ee][+-]?{D}+
 #
 
+#
+# tokens are records mainly for historical reasons at this point.
+# unilex.icn can probably still be compiled with icont, simplifying
+# bootstrapping, but if not for that, token should become a class.
+#
+
 record token(tok, s, line, column, filename)
 
 procedure init_csets()
@@ -57,6 +63,7 @@ initial {
    t["case"] := [Beginner, CASE]
    t["class"] := [0, CLASS]
    t["create"] := [Beginner, CREATE]
+   t["critical"] := [Beginner, CRITICAL]
    t["default"] := [Beginner, DEFAULT]
    t["do"] := [0, DO]
    t["else"] := [0, ELSE]
@@ -280,11 +287,12 @@ initial {
    punc_table[","] := do_comma
    punc_table[";"] := do_semi
    punc_table["$"] := do_dollar
+   punc_table["`"] := do_backquote
    every punc_table[!&digits] := do_digits
    every punc_table["_" | !&letters] := do_letters
    }
 
-yycolno +:= *yytext
+   yycolno +:= *yytext
 
    repeat {
        if pos(0) then fail
@@ -368,6 +376,7 @@ procedure do_dollar()
 	      if yytext ||:= =")" then { tokflags +:= Ender; return RBRACE }
 	      if yytext ||:= ="<" then { tokflags +:= Beginner; return LBRACK }
 	      if yytext ||:= =">" then { tokflags +:= Ender; return RBRACK }
+	      if yytext ||:= ="$" then { return PIMDASSN }
 	      return DOLLAR
 end
 
@@ -431,7 +440,7 @@ procedure do_or()
 		      return LCONCAT
 		  }
 		  if yytext ||:= =":=" then { return AUGCONCAT}
-		  tokflags +:= 1
+		  tokflags +:= Beginner
 		  return CONCAT
 	      }
 	      tokflags +:= Beginner
@@ -457,7 +466,8 @@ end
 
 procedure do_qmark()
 	      if yytext ||:= =":=" then { return AUGQMARK }
-	      tokflags +:= 1
+	      else if yytext ||:= = "?" then {return PMATCH }
+	      tokflags +:= Beginner
 	      return QMARK
 end
 
@@ -538,6 +548,12 @@ procedure do_dot()
 	tokflags +:= Beginner+Ender
 	return REALLIT
     }
+    else if yytext ||:= ="|" then {
+	return POR
+	}
+    else if yytext ||:= ="$" then {
+	return PSETCUR
+	}
     else {
 	tokflags +:= Beginner
 	return DOT
@@ -551,28 +567,41 @@ procedure do_minus()
     }
     if yytext ||:= ="-" then {
 	if yytext ||:= =":=" then { return AUGDIFF}
+	tokflags +:= Beginner # could be two unary prefix - operators
 	return DIFF
     }
+    if yytext ||:= =">" then {
+	return PASSNONMATCH
+	}
     tokflags +:= Beginner
     return MINUS
 end
 
 procedure do_plus()
-	      if yytext ||:= =":" then {
-		  if yytext ||:= ="=" then { return AUGPLUS }
-		  return PCOLON
-	      }
-	      if yytext ||:= ="+" then {
-		  if yytext ||:= =":=" then {return AUGUNION}
-		  return UNION
-	      }
-	      tokflags +:= Beginner
-	      return PLUS
+   # if we just saw a : and now a +, issue a warning.
+   if (\yytoken).s == ":" & yytoken.column + 1 = yycolno then {
+      yytext := ":+"
+      warning("token may be malformed, did you mean +: ?")
+      yytext := "+"
+      }
+   if yytext ||:= =":" then {
+      if yytext ||:= ="=" then { return AUGPLUS }
+      return PCOLON
+      }
+   if yytext ||:= ="+" then {
+      if yytext ||:= =":=" then {return AUGUNION}
+      tokflags +:= Beginner # could be two unary prefix + operators
+      return UNION
+      }
+   tokflags +:= Beginner
+   return PLUS
 end
+
 procedure do_star()
     if yytext ||:= =":=" then { return AUGSTAR }
     if yytext ||:= ="*" then {
 	if yytext ||:= =":=" then {return AUGINTER}
+	tokflags +:= Beginner # could be two unary prefix * operators
 	return INTER
     }
     tokflags +:= Beginner
@@ -622,7 +651,7 @@ procedure do_literal()
 			  yytext := yytext[1:-1]
 			  uni_error("unterminated string constant")
 			  break
-		      }
+			  }
 		      else {
 			  yytext := yytext[1:-2]
 			  yylineno +:= 1
