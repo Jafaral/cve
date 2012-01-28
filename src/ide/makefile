@@ -1,15 +1,15 @@
 include ../../makedefs
 
-UFILES=ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u idol.u preproce.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
+UFILES=ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u idol.u preproce.u yyerror.u unigram.u unilex.u unix.u unicon.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
 
-all: ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u idol.u preproce.u yyerror.u unigram.u unilex.u unix.u unicon.u tree.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
+all: ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffertabitem.u imgs.u cproject.u jproject.u uproject.u projeditor.u cetl.u configoptions.u hfiledialog.u idol.u preproce.u yyerror.u unigram.u unilex.u unix.u unicon.u matchparen.u shelletl.u langabstract.u syntaxetl.u scetl.u
 
-UNICONPACKAGE=idol.u preproce.u tree.u unicon.u unigram.u unilex.u yyerror.u
+UNICONPACKAGE=idol.u preproce.u unicon.u unigram.u unilex.u yyerror.u
 
-ide.u: ide.icn utags.u templates.u definitions.u cetl.u buffertabitem.u buffertabset.u uproject.u cproject.u jproject.u projeditor.u hfiledialog.u tree.u classbrowser.u imgs.u shelletl.u langabstract.u syntaxetl.u scetl.u
+ide.u: ide.icn utags.u templates.u definitions.u cetl.u buffertabitem.u buffertabset.u uproject.u cproject.u jproject.u projeditor.u hfiledialog.u classbrowser.u imgs.u shelletl.u langabstract.u syntaxetl.u scetl.u
 	unicon -c ide
 
-classbrowser.u: classbrowser.icn imgs.u tree.u
+classbrowser.u: classbrowser.icn imgs.u
 	unicon -c classbrowser
 
 buffertabset.u: buffertabset.icn
@@ -89,9 +89,6 @@ unix.u : unix.icn
 
 unicon.u: unicon.icn
 	unicon -c unicon
-
-tree.u: tree.icn
-	unicon -c tree
 
 clean:
 	$(DEL) $(UFILES) uniclass.dir uniclass.pag *~
