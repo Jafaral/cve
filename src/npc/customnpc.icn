@@ -1,0 +1,203 @@
+#
+# vertex.icn - an NPC to teach graphics.
+#
+
+#$include "keysyms.icn"
+
+$define _userid "vertex"
+$define _password "welcome"
+$define _firstname "Vertex"
+$define _lastname "Model"
+$define _emailid "to.jafar@gmail.com"
+$define _affiliation "Graphics"
+$define _vertexhomepage "http://www2.cs.uidaho.edu/~jafar/npc/vertex/"
+$define _taushahomepage "http://www2.cs.uidaho.edu/~jeffery/npc/tausha/"
+$define _tuxhomepage "http://www2.cs.uidaho.edu/~jeffery/npc/tux/"
+$define _sidhomepage "http://www2.cs.uidaho.edu/~hani/npc/Sid/"
+$define _doghomepage "http://www2.cs.uidaho.edu/~zsharif/npc/dog.html"
+
+
+
+class CustomNPC : ExternalNPC( isMoving, first_teleport, npcthread,
+  # statics
+   moves_range, moves_step, moves_dist
+	    )
+
+method  do_command(s)
+   local cmd , commandL, x, y, z, angle, avat, name
+    #s := image(s)
+
+    #DEBUG("received:", s)
+
+    s ? {
+       if ="\\" then
+	  commandL := cmd_to_list(tab(0))
+       else fail
+    }
+
+    cmd := pop(commandL)
+    case cmd of{
+       "avatar" :{   # new avatar in the cve
+          name := pop(commandL)
+          if name===userid then{  # if this is my npc then update its information
+             x := real(pop(commandL))
+             y := real(pop(commandL))
+             z := real(pop(commandL))
+             angle := real(pop(commandL))
+	     get_home()
+	     delay(100)
+             first_teleport := 1
+	     prepare_to_go_to_room(,"don't fail")  # triggers teleport home
+             }
+          else{
+             add_avatar(name, real(pop(commandL)),
+                                  real(pop(commandL)),
+                                  real(pop(commandL)),
+                                  real(pop(commandL)),
+                                  pop(commandL) )
+	     }
+	     #prepare_to_go_home()
+          }
+       "move" :{
+          name := pop(commandL)
+          if pop(commandL) ==="body" then
+          if name~==userid then{
+             x := real(pop(commandL))
+             y := real(pop(commandL))
+             z := real(pop(commandL))
+             angle := real(pop(commandL))
+             #d := distance_to(x, y, z)
+             avat := NPCAvatar(name, x, y, z, angle)
+             check_nearby(avat)
+             }
+          }
+       "tell" :{
+           conversation(cmd, s[*cmd+2:0])
+           }
+       "npcmsg" :{
+           npc_command(s[*cmd+2:0])
+           }
+       "query" : { 
+	  s ?if tab(find("@Error") + 6) then{
+	    say(tab(0))
+	    if \first_teleport then{
+	      first_teleport := &null
+	      prepare_to_go_to_room("@Random") 
+	      }
+	    fail
+	    }
+	 handle_query(commandL)
+	 }
+       }
+
+end
+
+method handle_query(cmdL)
+   if pop(cmdL)=="Room" then{
+	info_card.current_place := pop(cmdL)
+	#DEBUG("room =", info_card.current_place)
+        # if no error then it is the room name, usually it is my home unless 
+	# someone is trying to move me around
+      *cmdL=6 | fail
+      teleport( real(cmdL[1])+real(cmdL[5])/2,   # center x
+                    real(cmdL[2]),             # at the floor
+		    real(cmdL[3])+real(cmdL[4])/2)   # center z
+      }
+
+end
+
+method idlefunc(force_move)
+   if \isMoving | force_move then
+      handle_moves()
+   #DEBUG(_userid ||" is snoozing")
+   delay(100 * ?10 )
+end
+
+method handle_moves()
+   local s:=1.0 
+
+   if moves_dist > moves_range | moves_dist < -moves_range then{
+      moves_step := -moves_step
+      rotatey(&pi)
+      }
+   
+  
+   if not collide_with_avatar(x + moves_step, y, z) then{
+      moves_dist +:= moves_step
+      move_relative(moves_step, 0, 0)
+      }
+   else
+      move_relative(0, 0, moves_step/4.0)
+
+   s := ((?3-2) * ?50)/100.0
+   if s~=0 then
+      rotatey(s)
+      
+end
+
+method run()
+   login()
+   mainloop()
+end
+
+initially(argv, concurrent)
+   local i, arg, port, val
+   i:=1
+   while i < *argv do{
+      arg := argv[i]
+      val := trim(argv[i+1],' ',0)
+      case arg of{
+         "-server" : srvport := val
+	 "-p" | "-port" : port := val
+         "-user" : userid := val
+         "-home" | "-homepage" : homepage := val
+         "-password" | "-pw" : password := val
+	 "-move" : isMoving := 1
+         } # case
+         i +:=2 
+      } # while
+
+   /srvport := "localhost:4500"
+   if not(find(":",srvport)) then{
+      /port := "4500"
+      srvport ||:= port
+      }
+       
+   /userid := _userid
+   /password := _password
+   
+   if /homepage then
+      case map(userid) of {
+         "vertex" : homepage := _vertexhomepage
+         "tux"    : homepage := _tuxhomepage
+         "sid" 	  : homepage := _sidhomepage
+         "tausha" : homepage := _taushahomepage
+         "dog"    : homepage := _doghomepage
+         default : userid ? if ="npc" then  
+            homepage := _vertexhomepage
+         }
+
+
+
+   firstname := _firstname
+   lastname := _lastname
+
+   emailid := _emailid
+   affiliation := _affiliation
+
+   self.ExternalNPC.initially()
+
+
+   moves_range := 3.0
+   moves_dist := 0
+
+   if angle < &pi then 
+      moves_step := 0.3
+   else
+      moves_step := -0.3
+
+   if \concurrent & &features=="concurrent threads" then
+      npcthread := thread run()
+   else
+      run()
+end

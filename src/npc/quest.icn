@@ -5,7 +5,7 @@
 #
 
 
-
+$define DEBUG 1
 
 #
 # establishes and returns an http connection to "pagelink". or fails
@@ -14,17 +14,17 @@ procedure connect_http(pagelink)
    local con
    \pagelink | fail
    if not (con := open(pagelink, "m")) then {
-      write("can't open: ", image(pagelink))
+      DEBUG("can't open: ", image(pagelink))
       fail
       }
    if con["Status-Code"]>=300 then {   # failed to connect to homepage
-      write("Error:", con["Status-Code"],"  can't access page: ", pagelink," ",
+      DEBUG("Error:", con["Status-Code"],"  can't access page: ", pagelink," ",
 	    con["Reason-Phrase"] | "")
       close(con)
       fail
       }
    #else
-   #   write("connection to page is up :", pagelink )
+   #   DEBUG("connection to page is up :", pagelink )
 
    return con
 end
@@ -36,9 +36,9 @@ end
 procedure load_file(fname)
    local fin, p, buffer
    
-   fin := open(fname, "r") | (write("Can't open file:", image(fname)) & fail )
-   p := stat(fin) | ( write("Can't Stat file:", fname) & fail )
-   buffer := reads(fin, p.size) | ( write("Can't read file:", fname) & fail)
+   fin := open(fname, "r") | (DEBUG("Can't open file:", image(fname)) & fail )
+   p := stat(fin) | ( DEBUG("Can't Stat file:", fname) & fail )
+   buffer := reads(fin, p.size) | ( DEBUG("Can't read file:", fname) & fail)
    close(fin)
    return buffer   
 end
@@ -99,7 +99,7 @@ procedure replace_href(s)
          s2 ||:= tab(i)
 	 move(9)
 	 href := tab(find("\""))
-	 #write("^^^^^^^^^^^^^^^^^:", image(href))
+	 #DEBUG("^^^^^^^^^^^^^^^^^:", image(href))
          s2 ||:= " (" || href  || " ) "
          tab(find(">")+1)
          }
@@ -179,15 +179,14 @@ class Quiz(
    question_answer_list,
    current_question_index,
    current_question,
-   pass_score
+
+   # statics   
+   pass_score,
+   parsestate, question, answer, mcOption_list, mc_flag, ansOption
    )
 
 method parse(line)
    local i, s
-   static parsestate, question, answer, mcOption_list, mc_flag, ansOption
-   initial {
-      parsestate:=""
-      }
 
     if find("/dl" | "<dt>", line) then{
        if \question & ( \answer | \mcOption_list) then{
@@ -198,7 +197,7 @@ method parse(line)
 	 else{
 	    if \ansOption then{ 
 	       put(mcOption_list, ansOption)
-	       #write("MC Option : ", ansOption, "    *MC:", *mcOption_list)
+	       #DEBUG("MC Option : ", ansOption, "    *MC:", *mcOption_list)
 	       ansOption := &null
 	       }
 	    add_question_answer(QuestionAnswer(question,answer, "MC", mcOption_list))
@@ -218,7 +217,7 @@ method parse(line)
 	 parsestate := "answer"
       else if \ansOption then{ 
 	 put(mcOption_list, ansOption)
-	 #write("MC Option : ", ansOption, "    *MC:", *mcOption_list)
+	 #DEBUG("MC Option : ", ansOption, "    *MC:", *mcOption_list)
 	 ansOption := &null
          }
       }
@@ -238,7 +237,7 @@ method parse(line)
 		  question := question[1:i]
 		  mc_flag := 1
 		  mcOption_list := []
-		  #write("multiple choice question!!!!!!")
+		  #DEBUG("multiple choice question!!!!!!")
 		  }
 	       }
 	    }
@@ -438,6 +437,7 @@ end
       question_answer_list := []
       current_question_index := 0
       pass_score := -1
+      parsestate := ""
 end
 
 #
@@ -460,7 +460,10 @@ class Quest(
    program_output,
    quest_done,
    quest_source,	#  "quiz" or "demo" . "done" (default) if no source
-   sections		#  what section names could a quest possibly has
+   sections,		#  what section names could a quest possibly has
+
+   parse2_parsestate, parse2_answer
+
    )
 
 
@@ -499,14 +502,14 @@ end
 method check_program_output(L)  # jave quest
    local ans
    \quest_done := &null
-   #write("check answer-----")
-   #write("stored:", image(program_output))
+   #DEBUG("check answer-----")
+   #DEBUG("stored:", image(program_output))
    
    if type(L)~=="list" then fail
-   #write("new:", image(L[1]))
+   #DEBUG("new:", image(L[1]))
 
    every ans := !L do{
-      #write("ans:", ans)
+      #DEBUG("ans:", ans)
       if ans===program_output then{
 	 quest_done := "done"
 	 return "done" # need to be smarter than just string matching   
@@ -591,7 +594,7 @@ method import_html_file(fname, try_local)
    else
       buffer := load_file(fname) | fail
       
-   *buffer > 0 | ( write("No data was read from :", fname) & fail)
+   *buffer > 0 | ( DEBUG("No data was read from :", fname) & fail)
    
    page_link := fname
    
@@ -740,29 +743,24 @@ end
 #
 method parse2(line)
    local word, cat, d, s
-   static parsestate, answer
-   initial {
-      parsestate:=""
-      
-      }
 
    line ?{
    if find("<dt>") then{   # we might be entering a new section
-      #write ("########## : ", line)
+      #DEBUG ("########## : ", line)
       word := map(\get_first_word(line))
-      #write (" WORD is :", image(word))
+      #DEBUG (" WORD is :", image(word))
       if word ==="program" then word := map(\get_first_word(line, 2))
 
       if member(sections, word) then{
 	 delete(sections, word)
-         parsestate := word
-         #write( " parsing.................... ", parsestate)
-         case parsestate of{
+         parse2_parsestate := word
+         #DEBUG( " parsing.................... ", parsestate)
+         case parse2_parsestate of{
             "quiz" :{
                quiz := Quiz()
                tab(upto(&digits))
                d := tab(many(&digits))
-               #write("*************** pass score :", image(d) )
+               #DEBUG("*************** pass score :", image(d) )
                if \d then
                   quiz.pass_score := integer(d)
 	       which_type := "short answer"
@@ -777,32 +775,32 @@ method parse2(line)
       } # line
 
    line ? {
-      case parsestate of{
+      case parse2_parsestate of{
          "name" : {
             
 	    s := remove_tags(line, ' \t')
 	    if s~==="" then{
 	       title :=s
-	       #write("quest name: ", title )
+	       #DEBUG("quest name: ", title )
 	       }
 	    }
          "summary" : {
             s := remove_tags(line)
 	    s:=trim(s,' \t.',0)
 	    if \s & s~==""  then summary ||:= " " || s
-            #write("quest summary: ", summary )
+            #DEBUG("quest summary: ", summary )
             }
          "requires" : {
 	    s := remove_tags(line, ' \t.')
 	    s:=trim(s,' \t.',0)
 	    if \s & s~=="" then requires ||:= " " || s
-            #write("quest requires: ", requires )
+            #DEBUG("quest requires: ", requires )
             }
          "steps" : {
             if find("<li>") then{
 	       s:=replace_href(line)
 	       put(steps_list, remove_tags(s, ' \t'))
-               #write("quest step: ", steps_list[-1] )
+               #DEBUG("quest step: ", steps_list[-1] )
                }
             }
          "rewards" : {
@@ -814,7 +812,7 @@ method parse2(line)
                   Trewards[cat] := integer(tab(many(&digits))) | 0
 		  tab(find(";")+1 | 0)
 		  tab(many(' \t'))
-                  #write("quest rewards: ", cat, ":", Trewards[cat] )
+                  #DEBUG("quest rewards: ", cat, ":", Trewards[cat] )
 		  }
                }
             }
@@ -823,37 +821,38 @@ method parse2(line)
 	    s := remove_tags(s)
 	    if \s & s~=="" then
 	       put(reading, s)
-            #write("quest reading: ",s)
+            #DEBUG("quest reading: ",s)
             }
 
          "program output" | "session" : {
              if tab(find("<pre>")+5) then{
-		answer := remove_tags(line, ' \t')
-                /answer := ""
+		parse2_answer := remove_tags(line, ' \t')
+                /parse2_answer := ""
                 }
              if tab(find("</pre>")) then{
-                program_output := trim(answer, '\n', 0)
-		#write(parsestate || " output : ", answer )
-		#write(parsestate || " parsing done------------------------------------------")
-		parsestate := ""
+                program_output := trim(parse2_answer, '\n', 0)
+		#DEBUG(parsestate || " output : ", answer )
+		#DEBUG(parsestate || " parsing done------------------------------------------")
+		parse2_parsestate := ""
                 }
-             else if \answer then {
+             else if \parse2_answer then {
 		s := remove_tags(line, ' \t')
-                if \s & s~=="" & \answer then answer ||:= "\n" || s
+                if \s & s~=="" & \parse2_answer then 
+                   parse2_answer ||:= "\n" || s
                 }
             }            
          "quiz" : {
 	    if quiz.parse(line) === "done" then{
-	       #write("quiz parsing done----------------------------------------------------")
-	       parsestate :=""
+	       #DEBUG("quiz parsing done----------------------------------------------------")
+	       parse2_parsestate :=""
 	       if quiz.pass_score=-1 then 
 		  quiz.pass_score := quiz.question_count()
 	       }
             }
          "demo" : {
 	    if demo.parse(line) === "done" then{
-	       parsestate :=""
-	       #write("demo parsing done====================================================")
+	       parse2_parsestate :=""
+	       #DEBUG("demo parsing done====================================================")
 	    }
 	    }
           } # case
@@ -871,6 +870,9 @@ end
      which_type := "short answer"
      quest_source := "done"
      sections := set("name", "summary", "requires", "steps", "rewards", 
-		      "quiz", "demo", "program input", "program output", "reading", "session" )
+		     "quiz", "demo", "program input", "program output", 
+		     "reading", "session" )
+
+      parse2_parsestate := ""
 end
 # class Quest

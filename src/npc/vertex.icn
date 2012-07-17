@@ -1,204 +1,68 @@
 #
-# vertex.icn - an NPC to teach graphics.
+# vertex.icn - an NPC
 #
 
-#$include "keysyms.icn"
+global npcs
 
-$define _userid "vertex"
-$define _password "welcome"
-$define _firstname "Vertex"
-$define _lastname "Model"
-$define _emailid "to.jafar@gmail.com"
-$define _affiliation "Graphics"
-$define _vertexhomepage "http://www2.cs.uidaho.edu/~jafar/npc/vertex/"
-$define _taushahomepage "http://www2.cs.uidaho.edu/~jeffery/npc/tausha/"
-$define _tuxhomepage "http://www2.cs.uidaho.edu/~jeffery/npc/tux/"
-$define _sidhomepage "http://www2.cs.uidaho.edu/~hani/npc/Sid/"
-$define _doghomepage "http://www2.cs.uidaho.edu/~zsharif/npc/dog.html"
+# run n+5 npcs
+procedure run_threads(n)
+   local npc, user, concurrent
+   /n := 0
+   npcs := []
 
+   concurrent :=  &features=="concurrent threads"
 
-global npc , username, isMoving, first_teleport
+   if /concurrent then stop("Threads are not supported! shutting down...")
 
-procedure cmd_to_list(s)
-   local commandL
-   s ? {
-      tab(many(' '))
-      ="\\"
-      commandL := []
-      while not(pos(0)) do{
-	 put(commandL, tab(find(" ")|0))
-	 tab(many(' '))
-	 }
-     }
-  if *commandL>0 then return commandL
-end
+   every user := "vertex" | "tux" | "sid" | "dog" | "tausha" do
+      put(npcs, CustomNPC(["-user", user], concurrent ))
 
-procedure do_command(s)
-   local cmd , commandL, x, y, z, angle, avat, name
-    #s := image(s)
+   every i:=1 to n do 
+      put(npcs, CustomNPC(["-user", "npc"||i ], concurrent))
 
-    #write("received:", s)
-
-    s ? {
-       if ="\\" then
-	  commandL := cmd_to_list(tab(0))
-       else fail
-    }
-
-    cmd := pop(commandL)
-    case cmd of{
-       "avatar" :{   # new avatar in the cve
-          name := pop(commandL)
-          if name===username then{  # if this is my npc then update its information
-             npc.x := real(pop(commandL))
-             npc.y := real(pop(commandL))
-             npc.z := real(pop(commandL))
-             npc.angle := real(pop(commandL))
-	     npc.get_home()
-	     delay(100)
-             first_teleport := 1
-	     npc.prepare_to_go_to_room(,"don't fail")  # triggers teleport home
-             }
-          else{
-             npc.add_avatar(name, real(pop(commandL)),
-                                  real(pop(commandL)),
-                                  real(pop(commandL)),
-                                  real(pop(commandL)),
-                                  pop(commandL) )
-	     }
-	     #npc.prepare_to_go_home()
-          }
-       "move" :{
-          name := pop(commandL)
-          if pop(commandL) ==="body" then
-          if name~==username then{
-             x := real(pop(commandL))
-             y := real(pop(commandL))
-             z := real(pop(commandL))
-             angle := real(pop(commandL))
-             #d := npc.distance_to(x, y, z)
-             avat := NPCAvatar(name, x, y, z, angle)
-             npc.check_nearby(avat)
-             }
-          }
-       "tell" :{
-           npc.conversation(cmd, s[*cmd+2:0])
-           }
-       "npcmsg" :{
-           npc.npc_command(s[*cmd+2:0])
-           }
-       "query" : { 
-	  s ?if tab(find("@Error") + 6) then{
-	    npc.say(tab(0))
-	    if \first_teleport then{
-	      first_teleport := &null
-	      npc.prepare_to_go_to_room("@Random") 
-	      }
-	    fail
-	    }
-	 handle_query(commandL)
-	 }
-       }
+   every wait((!npcs).npcthread)       
 
 end
 
-procedure handle_query(cmdL)
-   if pop(cmdL)=="Room" then{
-	npc.info_card.current_place := pop(cmdL)
-	write("room =", npc.info_card.current_place)
-        # if no error then it is the room name, usually it is my home unless 
-	# someone is trying to move me around
-      *cmdL=6 | fail
-      npc.teleport( real(cmdL[1])+real(cmdL[5])/2,   # center x
-                    real(cmdL[2]),             # at the floor
-		    real(cmdL[3])+real(cmdL[4])/2)   # center z
-      }
+# run n+5 npcs
+procedure run_processes(n)
+   local npc, user
+    /n := 0
+   npcs := []
 
-end
+   every user := "vertex" | "tux" | "sid" | "dog" | "tausha" do
+      put(npcs, system( "./vertex -user " || user, , , , "nowait"))
 
-procedure idlefunc()
-   if \isMoving then
-      handle_moves()
-   #write(_userid ||" is snoozing")
-   delay(100 * ?10 )
-end
+   every i:=1 to n do 
+      put(npcs, system( "./vertex -user npc" || i , , , , "nowait"))
 
-procedure handle_moves()
-   local s:=1.0 
-   static range, step, dist
-   initial {
-      range := 3.0
-      if npc.angle < &pi then 
-	 step := 0.3
-      else
-	 step := -0.3
-      dist := 0
-   }
-   
-   if dist>range | dist < -range then{
-      step := -step
-      npc.rotatey(&pi)
-      }
-   
-  
-   if not npc.collide_with_avatar(npc.x+step, npc.y, npc.z) then{
-      dist +:= step
-      npc.move_relative(step, 0, 0)
-      }
-   else
-      npc.move_relative(0, 0, step/4.0)
-
-   s := ((?3-2) * ?50)/100.0
-   if s~=0 then
-      npc.rotatey(s)
-      
+   wait()
+   every kill(!npcs, 0)
 end
 
 procedure main(argv)
-   local i, srvport, password, home, port
-   i:=1
-   while i < *argv do{
-      arg := argv[i]
-      val := trim(argv[i+1],' ',0)
-      case arg of{
-         "-server" : srvport := val
-	 "-p" | "-port" : port := val
-         "-user" : username := val
-         "-home" | "-homepage" : home := val
-         "-password" | "-pw" : password := val
-	 "-move" : isMoving := 1
-         } # case
-         i +:=2 
-      } # while
-
-   /srvport := "virtual.cs.uidaho.edu:4500"
-   /username := _userid
-   /password := _password
-   
-   if /home then
-      case map(username) of {
-         "vertex" : home := _vertexhomepage
-         "tux"    : home := _tuxhomepage
-         "sid" : home := _sidhomepage
-         "tausha" : home := _taushahomepage
-         "dog"    : home := _doghomepage
-         }
-
-   npc := externalNPC(username, password,
-                         _firstname, _lastname,
-                         _emailid, _affiliation, home,
-			 srvport, do_command, idlefunc)
    trap("SIGINT", SIGINT_handler)
-   npc.login()
-   npc.mainloop()
 
-   write("npc loop finished, good bye")
+   if argv[1]=="-allp" then{
+      n := integer(argv[2])
+      run_processes(n)
+      }
+   if argv[1]=="-allt" then{
+      n := integer(argv[2])
+      run_threads(n)
+      }
+   else
+      CustomNPC(argv)
+
+   write( " Done : good bye!")
 end
-
 
 #
 # SIGINT_handler: handles CTRL-Cs to this process
 #
 procedure SIGINT_handler(s)
-   stop("\nnpc loop interrupted by user, good bye")
+   if \npcs & integer(npcs[1]) then
+         every kill(!npcs, 0)
+
+   stop("\nReceived <CTRL-C> Done : good bye!")
 end

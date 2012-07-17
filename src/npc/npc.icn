@@ -10,9 +10,13 @@ $else
    $define PS  "\\"
 $endif
 
+$define DEBUG 1
+$define DEBUGCON 1
+
 # The NPC's knowledge of other users' avatars 
 class NPCAvatar(
    name, x, y, z, angle, isNPC,  # from \move commands
+   npc,
    current_quest_id, current_quest, level, score,
    Tactive_quests,
    Tcompleted_quests  # key: quest_title    value: quest
@@ -59,13 +63,14 @@ class NPCAvatar(
       return q
    end
 
-   initially(av_name, ax, ay, az, ang, is_npc)
+   initially(av_name, ax, ay, az, ang, is_npc, npc)
      if \av_name then name := av_name
      if \ax then x := ax
      if \ay then y := ay
      if \az then z := az
      if \ang then angle := ang
      if \is_npc then isNPC := is_npc
+     self.npc := npc
      /x := 0
      /y := 0
      /z := 0
@@ -77,11 +82,10 @@ end
 
 record InfoCard(name, title, home, visits, dob, current_place)
 
-class externalNPC(userid, password,
+class ExternalNPC(userid, password,
 		  firstname, lastname,
 		  emailid, affiliation,
-		  homepage, srvport, netline,
-		  idlefunc,
+		  homepage, srvport,
 		  n,
 		  socket_list,
 		  x, y, z, angle,
@@ -91,7 +95,18 @@ class externalNPC(userid, password,
 		  Tavatars,
 		  info_card,
 		  chat,
-		  knowledge)
+		  knowledge,
+
+# These were statics before threads era. for some of them, the prefix of the
+# variable refers to the function where it is used to "live"
+
+   close_to_avatar_t,
+   reconnect_t, reconnect_t_sleep,
+   Tsock_pendingin,
+   profile_section, sections,
+   twoPI,
+   name_talking_to_me
+)
 
 method login()
    download_webpage()
@@ -101,21 +116,21 @@ end
 method connect_to_server()
    local reply, result   
    if not (n := open(srvport, "n")) then
-      write("can't connect to ", image(srvport)) & fail
+      DEBUGCON("can't connect to ", image(srvport)) & fail
    write(n, "\\login "||userid||" "||password|| " " || "npc")
    if not match("Valid", reply := read(n)) then {
-      if not (n := open(srvport, "n")) then write("can't connect") & fail
+      if not (n := open(srvport, "n")) then DEBUGCON("can't connect") & fail
       write(n, "\\login system unicron")
       if not match("Valid", read(n)) then write("can't login for NPC creation") & fail
 
       write(n, "\\newuser " || userid ||" "|| password ||" "|| firstname ||
 	    " " || lastname ||" "|| emailid ||" "|| affiliation)
       result := read(n)
-      write("attempted to create NPC ",userid, ": ", image(result))
-      write("can't login for NPC ", userid,": ", reply) & fail
+      DEBUGCON("attempted to create NPC ",userid, ": ", image(result))
+      DEBUGCON("can't login for NPC ", userid,": ", reply) & fail
       }
-   else write("Login to ", image(srvport)," ", reply)
-   if not match("Valid", reply) then write("I guess its not Valid...sorry!") & fail
+   else DEBUGCON("Login to ", image(srvport)," ", reply)
+   if not match("Valid", reply) then DEBUGCON("I guess its not Valid...sorry!") & fail
 
    put(socket_list, n)
    return
@@ -146,52 +161,52 @@ method teleport(xx, yy, zz)
       ( y <- real(yy)) &
       ( z <- real(zz)) then{
           move_relative(0.0, 0.0, 0.0)
-          handle_moves()
+          idlefunc()
           }
 end
 
 method reconnect()
    local t2
-   static t, t_sleep
-   initial {
-      t:=&now
-      t_sleep := 2
-      }
-   
    t2 := &now
-   if t2-t < t_sleep then{
-      writes(" " , t2-t, " ")
-      delay(t_sleep*50+1000)
+   if t2-reconnect_t < reconnect_t_sleep then{
+      if DEBUG~===1 then writes(" " , t2-reconnect_t, " ")
+      delay(reconnect_t_sleep*50+1000)
       return
       }
-   t:=t2
+   reconnect_t:=t2
    if connect_to_server() then{
       reconnect_counter := 0
-      t_sleep := 2 	# 2^(reconnect_counter+2)
+      reconnect_t_sleep := 2 	# 2^(reconnect_counter+2)
       return
       }
    else{      
       reconnect_counter +:=1
-      if t_sleep < 128 then t_sleep *:= 2
-	 write(reconnect_counter, " : trying to reconnect in ", t_sleep , " seconds" )
+      if reconnect_t_sleep < 128 then reconnect_t_sleep *:= 2
+	 DEBUG(reconnect_counter, " : trying to reconnect in ", 
+	       reconnect_t_sleep , " seconds" )
       }
    if reconnect_counter < 100 then return
 end
 
 method do_net()
    # cve connection
-   every netline( get_net_line(n))
+   every do_command( get_net_line(n))
 end
+
+#### should be implemented by the super class 
+method  do_command()
+end
+
+method idlefunc()
+end
+####
 
 # generator that returns all of the available lines on a given connection (con)
 method get_net_line(con)
    local L, buffer, buffer2
-   static Tsock_pendingin
-
-   initial { Tsock_pendingin := table("") }
 
    if not (buffer2 := Tsock_pendingin[con] || ready(con)) then {
-      write("failed network traffic :", image(con))
+      DEBUG("failed network traffic :", image(con))
       L := socket_list
       socket_list:=[]
       every put(socket_list, con~===!L)
@@ -231,11 +246,6 @@ end
 # Manages the data coming from the http server which has the npc homepage
 method handle_http(line)
    local word
-   static profile_section, sections
-   initial {
-      profile_section := ""  #
-      sections := set("id", "description", "knowledge", "behavior", "dialogue", "avatar")
-      }
 
    line ? { # parse line and look for a new section
       if (tab(find("<a" | "<A")+2) & tab(many(' ')) & tab(find("name=")+5)) then{
@@ -243,15 +253,15 @@ method handle_http(line)
          word:= map(tab(upto('"')))
          if member(sections, word) then{
             if profile_section == "id" & word~=="id" then{
-   		write("My info :")
-    		write("\tName  : ", info_card.name)
-   		write("\tTitle : ", info_card.title)
-   		write("\tHome  : ", info_card.home)
-   		write("\tVisits: ", info_card.visits)
-   		write("\tDob   : ", info_card.dob)
+   		DEBUG("My info :")
+    		DEBUG("\tName  : ", info_card.name)
+   		DEBUG("\tTitle : ", info_card.title)
+   		DEBUG("\tHome  : ", info_card.home)
+   		DEBUG("\tVisits: ", info_card.visits)
+   		DEBUG("\tDob   : ", info_card.dob)
                 }
             profile_section :=  word
-            write("---------- new section :", profile_section)
+            DEBUG("---------- new section :", profile_section)
             } # if profile
          } # if member
       } # parse line
@@ -279,8 +289,6 @@ end
 
 method parse_id(s)
    local d
-   static i
-   initial i:=1
 
    if d:=parse_id_field(s,"Name") then info_card.name := d
    else if d:=parse_id_field(s,"Title") then info_card.title := d
@@ -340,10 +348,22 @@ method build_action_command(L[])
 
 end
 
+method cmd_to_list(s)
+   local commandL
+   s ? {
+      tab(many(' '))
+      ="\\"
+      commandL := []
+      while not(pos(0)) do{
+	 put(commandL, tab(find(" ")|0))
+	 tab(many(' '))
+	 }
+     }
+  if *commandL>0 then return commandL
+end
+
 method rotatey(a)
    local msg
-   static twoPI
-   initial twoPI := 2 * &pi
    angle +:= a
    if angle >= twoPI then angle -:= twoPI
    else
@@ -371,7 +391,7 @@ method move_relative(dx, dy, dz)
    z +:= dz
    msg := build_action_command("move")
    
-   #write("msg:", image(msg))
+   #DEBUG("msg:", image(msg))
    send_command(msg)
    return
 end
@@ -387,13 +407,13 @@ end
 
 method add_avatar(av_name, ax, ay, az, ang, is_npc)
     if not member(Tavatars, av_name) then{
-      Tavatars[av_name] := NPCAvatar(av_name, ax, ay, az, ang, is_npc)
+      Tavatars[av_name] := NPCAvatar(av_name, ax, ay, az, ang, is_npc, self)
        }
        tell_npc_command(av_name, "Quest Halo" )
 end
 
 method tell_npc_command(avat_name, s)
-   write("npcmsg " || avat_name ||" " || s)
+   DEBUG("npcmsg " || avat_name ||" " || s)
    writen("\\npcmsg " || avat_name ||" " || s)
 end
 
@@ -440,13 +460,14 @@ method npc_command(s)
          } # s
    
    if /av_name then{
-      write("Error: no avatar name! should never be here!")
+      DEBUG("Error: no avatar name! should never be here!")
       fail
       }
    avat := Tavatars[av_name]
    /avat := Tavatars[av_name] := NPCAvatar(av_name)
+   avat.npc := self
 
-   #write("NEW MSG: ", cmd || msg)
+   #DEBUG("NEW MSG: ", cmd || msg)
 
    msg ? case cmd of {
       "RCcmd":{
@@ -459,7 +480,7 @@ method npc_command(s)
          (cmd := tab(0) )| fail
          tell(av_name, "Yes Sir! This is what I should do: " || cmd)
          do_cmd(cmd) | (reply := "dunno how to do:" || cmd)
-	 #write("-----cmd:", image(cmd))
+	 #DEBUG("-----cmd:", image(cmd))
 	 }
       "Help" :{
 	 tab(many(' \t'))
@@ -559,8 +580,6 @@ end
 
 method conversation(cmd, s2)
    local s, i, new_name_talking_to_me, msg, reply
-   static name_talking_to_me
-   initial name_talking_to_me:=""
 
    \s2 | fail
 
@@ -576,12 +595,12 @@ method conversation(cmd, s2)
    name_talking_to_me := new_name_talking_to_me
 
    
-   write( " name talking to me:")
-   write("---> ", name_talking_to_me)
+   DEBUG( " name talking to me:")
+   DEBUG("---> ", name_talking_to_me)
    
 
    if /name_talking_to_me then
-      write("whom should I talk to?!!!") & fail # say(msg)
+      DEBUG("whom should I talk to?!!!") & fail # say(msg)
 
       every reply := chat.update(name_talking_to_me, msg) do
          if \reply then{
@@ -603,7 +622,7 @@ method flush_commands()
    every m := pop(command_queue) do
       msg := msg || m || "\n"
    
-   #write("sending...:", msg)
+   #DEBUG("sending...:", msg)
    write(n, msg)
 end
 
@@ -623,12 +642,11 @@ end
 #
 method close_to_avatar(avat)
    local d
-   static t
-   initial t:=4
+   close_to_avatar_t := 4
    if  abs(y-avat.y) > 1.5 then fail
 
     d:= sqrt((x-avat.x)^2 + (z-avat.z)^2)
-    if t>d then
+    if close_to_avatar_t > d then
        return
     else fail
 end
@@ -653,14 +671,14 @@ method check_nearby(avat)
          delete(Tnearby_avatars, avat.name)
 
    
-      write("---------------------------update " || avat.name)
+      DEBUG("---------------------------update " || avat.name)
       }
    else
    if close_to_avatar(avat) then{
       Tnearby_avatars[avat.name] := avat
       if /(avat.isNPC) then
          tell("hello " || avat.name)
-         #write("---------------------------hello " || avat.name)
+         #DEBUG("---------------------------hello " || avat.name)
       }
 end
 
@@ -671,10 +689,24 @@ end
       reconnect_counter := 0
       Tnearby_avatars := table()
       Tavatars := table()
-      chat := Chat()
-      knowledge := Knowledge()
+      chat := Chat(self)
+      knowledge := Knowledge(self)
       info_card := InfoCard(userid,"","","","")
+
+      close_to_avatar_t := 4
+      reconnect_t := &now
+      reconnect_t_sleep := 2
+      Tsock_pendingin := table("")
+      profile_section := ""
+      sections := set("id", "description", "knowledge", 
+		      "behavior", "dialogue", "avatar")
+      twoPI := 2 * &pi
+      name_talking_to_me:=""
+
+
+
 end
+
 #
 #  End of NPC
 #
@@ -682,7 +714,7 @@ end
 
 record ChatMessage(msg, typ, info)
 
-class Chat(
+class Chat( npc,
    Tavatars_talked_to_me,
    avatar_talking_to_me,
    chat_state
@@ -845,16 +877,18 @@ end
 #
 #
 #
-class Knowledge(
+class Knowledge(npc,
    current_category,
    description,
-   Tcategory   #  table of all the categories that the npc knows about
+   Tcategory,   #  table of all the categories that the npc knows about
+
+# old statics
+   parsestate, category, oldstate, questlink, questtitle, 
+   new_quest_link, _quest
    )
    
 method load_quest(pagelink, questtitle)
    local quest, fname
-   
-
 
    #fname := ".." || PS || ".." || PS || "dat" || PS || "users"  || PS || npc.userid || PS ||
 #	    "quests" || PS ||file_name(pagelink)
@@ -876,15 +910,9 @@ end
 #
 method parse(line)
    local i, s, con
-   static parsestate, category, oldstate, questlink, questtitle, 
-	 new_quest_link, quest
-   initial {
-      parsestate:="description"
-      oldstate:=""
-      }
 
    if oldstate~==parsestate then{
-      write( " parsing.................... ", parsestate)
+      DEBUG( " parsing.................... ", parsestate)
       oldstate := parsestate
       }
 
@@ -892,7 +920,7 @@ method parse(line)
       case parsestate of{
          "questlink" :{
             if ="EOF" then{
-               write("============== end of quest parsing!!!")
+               DEBUG("============== end of quest parsing!!!")
                parsestate := "questend"   # looking for a new quest link
                }
             }
@@ -922,7 +950,7 @@ method parse(line)
             category := KnowledgeCategory()
             category.title := remove_tags(line)
             add_category(category)
-            write(" new category:", category.title)
+            DEBUG(" new category:", category.title)
             parsestate := "category"
             }
          }
@@ -935,14 +963,14 @@ method parse(line)
                questlink := tab(find("\""))
                tab(find(">")+1)
                questtitle := trim(tab(find("<")),' ', 0)
-               write(" NPC page, new quest:", questtitle)
-               write(" NPC page quest link :", questlink)
+               DEBUG(" NPC page, new quest:", questtitle)
+               DEBUG(" NPC page quest link :", questlink)
 	       
-	       if \(quest := load_quest(questlink)) then
-		  category.add_quest(quest)
+	       if \(_quest := load_quest(questlink)) then
+		  category.add_quest(_quest)
 	       
                #if \(con := connect_http(quest.page_link) ) then{
-               #   category.add_quest(quest)
+               #   category.add_quest(_quest)
                #   npc.push_http_connection(con)
 		#  parsestate := "questlink"
                 #  }
@@ -953,7 +981,7 @@ method parse(line)
 	 if ="EOF" then
 	    parsestate := "questend"   # looking for a new quest link
 	 else
-	    quest.parse(line)
+	    _quest.parse(line)
 	 }
       } # case
 
@@ -961,11 +989,11 @@ end
 
 method get_quest(id, cat_title)
    if \cat_title then{
-      write("cat found :", cat_title)
+      DEBUG("cat found :", cat_title)
       return Tcategory[cat_title].get_quest(id)
       }
    else if \current_category then{
-      write("cat found :", cat_title)
+      DEBUG("cat found :", cat_title)
       return current_category.get_quest(id)
       }
 end
@@ -985,5 +1013,8 @@ end
    initially
       Tcategory := table()
       description:=""
+
+      parsestate:="description"
+      oldstate:=""
 end
 # class Knowledge
