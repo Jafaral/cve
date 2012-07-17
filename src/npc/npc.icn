@@ -105,7 +105,10 @@ class ExternalNPC(userid, password,
    Tsock_pendingin,
    profile_section, sections,
    twoPI,
-   name_talking_to_me
+   name_talking_to_me,
+ 
+   localcon,    # local connection: I am running inside the server 
+   concurrent   # I am a concurrent npc
 )
 
 method login()
@@ -113,19 +116,43 @@ method login()
    connect_to_server()
 end
 
+method read_msg()
+   if /localcon then
+      return read(n)
+  else
+      return <<@                        
+end
+
+method ready_msg(con)
+   if /localcon then
+      return ready(con)
+   else
+      return <@
+end
+
+method myopen()
+   if /localcon then
+      return open(srvport, "n")
+   else
+      return &main
+end
+
 method connect_to_server()
    local reply, result   
-   if not (n := open(srvport, "n")) then
+   if not (n := myopen()) then
       DEBUGCON("can't connect to ", image(srvport)) & fail
-   write(n, "\\login "||userid||" "||password|| " " || "npc")
-   if not match("Valid", reply := read(n)) then {
-      if not (n := open(srvport, "n")) then DEBUGCON("can't connect") & fail
-      write(n, "\\login system unicron")
-      if not match("Valid", read(n)) then write("can't login for NPC creation") & fail
+   writen("\\login "||userid||" "||password|| " " || "npc")
+   flush_commands()
+   if not match("Valid", reply := read_msg()) then {
+      if not (n := myopen()) then DEBUGCON("can't connect") & fail
+      writen( "\\login system unicron")
+      flush_commands()
+      if not match("Valid", read_msg()) then DEBUGCON("can't login for NPC creation") & fail
 
-      write(n, "\\newuser " || userid ||" "|| password ||" "|| firstname ||
+      writen("\\newuser " || userid ||" "|| password ||" "|| firstname ||
 	    " " || lastname ||" "|| emailid ||" "|| affiliation)
-      result := read(n)
+      flush_commands()
+      result := read_msg(n)
       DEBUGCON("attempted to create NPC ",userid, ": ", image(result))
       DEBUGCON("can't login for NPC ", userid,": ", reply) & fail
       }
@@ -205,7 +232,7 @@ end
 method get_net_line(con)
    local L, buffer, buffer2
 
-   if not (buffer2 := Tsock_pendingin[con] || ready(con)) then {
+   if not (buffer2 := Tsock_pendingin[con] || ready_msg(con)) then {
       DEBUG("failed network traffic :", image(con))
       L := socket_list
       socket_list:=[]
@@ -623,7 +650,10 @@ method flush_commands()
       msg := msg || m || "\n"
    
    #DEBUG("sending...:", msg)
-   write(n, msg)
+  if /localcon then
+     write(n, msg)
+  else
+     msg @>> 
 end
 
 # emit a command

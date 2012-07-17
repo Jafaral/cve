@@ -5,7 +5,7 @@
 global npcs
 
 # run n+5 npcs
-procedure run_threads(n)
+procedure run_threads(n, com)
    local npc, user, concurrent
    /n := 0
    npcs := []
@@ -15,10 +15,10 @@ procedure run_threads(n)
    if /concurrent then stop("Threads are not supported! shutting down...")
 
    every user := "vertex" | "tux" | "sid" | "dog" | "tausha" do
-      put(npcs, CustomNPC(["-user", user], concurrent ))
+      put(npcs, CustomNPC(["-user", user], concurrent, com ))
 
    every i:=1 to n do 
-      put(npcs, CustomNPC(["-user", "npc"||i ], concurrent))
+      put(npcs, CustomNPC(["-user", "npc"||i ], concurrent, com))
 
    every wait((!npcs).npcthread)       
 
@@ -31,28 +31,31 @@ procedure run_processes(n)
    npcs := []
 
    every user := "vertex" | "tux" | "sid" | "dog" | "tausha" do
-      put(npcs, system( "./vertex -user " || user, , , , "nowait"))
+      put(npcs, system("./vertex -user " || user, , , , "nowait"))
 
    every i:=1 to n do 
-      put(npcs, system( "./vertex -user npc" || i , , , , "nowait"))
+      put(npcs, system("./vertex -user npc" || i , , , , "nowait"))
 
    wait()
    every kill(!npcs, 0)
 end
 
 procedure main(argv)
+   local com
    trap("SIGINT", SIGINT_handler)
+
+   if argv[1]=="-local" then com := pop(argv)
 
    if argv[1]=="-allp" then{
       n := integer(argv[2])
-      run_processes(n)
+      run_processes(n, com)
       }
    if argv[1]=="-allt" then{
       n := integer(argv[2])
       run_threads(n)
       }
    else
-      CustomNPC(argv)
+      CustomNPC(argv, com)
 
    write( " Done : good bye!")
 end
