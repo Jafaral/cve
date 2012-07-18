@@ -4,6 +4,8 @@
 # Date: 10/1/08
 #
 
+$include "threadh.icn"
+
 $ifdef _UNIX
    $define PS  "/"
 $else
@@ -116,23 +118,9 @@ method login()
    connect_to_server()
 end
 
-method read_msg()
-   if /localcon then
-      return read(n)
-  else
-      return <<@                        
-end
-
-method ready_msg(con)
-   if /localcon then
-      return ready(con)
-   else
-      return <@
-end
-
 method myopen()
    if /localcon then
-      return open(srvport, "n")
+      return n := open(srvport, "n")
    else{
       &current @>> localcon
       return localcon
@@ -141,27 +129,28 @@ end
 
 method connect_to_server()
    local reply, result   
-   if not (n := myopen()) then
+   if not myopen() then
       DEBUGCON("can't connect to ", image(srvport)) & fail
-   writen("\\login "||userid||" "||password|| " " || "npc")
-   flush_commands()
-   if not match("Valid", reply := read_msg()) then {
-      if not (n := myopen()) then DEBUGCON("can't connect") & fail
-      writen( "\\login system unicron")
-      flush_commands()
-      if not match("Valid", read_msg()) then DEBUGCON("can't login for NPC creation") & fail
 
-      writen("\\newuser " || userid ||" "|| password ||" "|| firstname ||
-	    " " || lastname ||" "|| emailid ||" "|| affiliation)
-      flush_commands()
-      result := read_msg(n)
+   ("\\login "||userid||" "||password|| " " || "npc") @>> n
+
+   if not match("Valid", reply := <<@n) then {
+      if not (myopen()) then DEBUGCON("can't connect") & fail
+      ( "\\login system unicron") @>> n
+
+      if not match("Valid", <<@n) then DEBUGCON("can't login for NPC creation") & fail
+
+      ("\\newuser " || userid ||" "|| password ||" "|| firstname ||
+	    " " || lastname ||" "|| emailid ||" "|| affiliation) @>> n
+
+      result := <<@n
       DEBUGCON("attempted to create NPC ",userid, ": ", image(result))
       DEBUGCON("can't login for NPC ", userid,": ", reply) & fail
-      }
+   }
    else DEBUGCON("Login to ", image(srvport)," ", reply)
    if not match("Valid", reply) then DEBUGCON("I guess its not Valid...sorry!") & fail
 
-   put(socket_list, n)
+   put(socket_list, \n)
    return
 end
 
@@ -234,15 +223,16 @@ end
 method get_net_line(con)
    local L, buffer, buffer2
 
-   if not (buffer2 := Tsock_pendingin[con] || ready_msg(con)) then {
+
+   if not (buffer2 := Tsock_pendingin[con] || (<@con) ) then {
       DEBUG("failed network traffic :", image(con))
+
       L := socket_list
       socket_list:=[]
       every put(socket_list, con~===!L)
       #n := &null
       fail
       }
-
    Tsock_pendingin[con] := ""
    buffer2 ? {
       while buffer := tab(find("\n")) do {
@@ -340,11 +330,12 @@ end
 method mainloop()
    local L
    repeat {
-      if *socket_list=0 then{
+      if /localcon & *socket_list=0 then{
 	 if reconnect() then next
 	 break # no more tries to reconnect. Just exit!
 	 }
-      if *(L := select(socket_list,1)) > 0 then {
+         
+      if *(L := select(socket_list,1)) > 0 | Attrib(INBOX_SIZE)>0 then {
 	 do_net()
          }
       else if *command_queue > 0 then{
@@ -652,10 +643,9 @@ method flush_commands()
       msg := msg || m || "\n"
    
    #DEBUG("sending...:", msg)
-  if /localcon then
-     write(n, msg)
-  else
-     msg @>> 
+
+    msg @>> n
+
 end
 
 # emit a command

@@ -41,24 +41,34 @@ procedure run_processes(n)
 end
 
 procedure main(argv)
-   local com
+   local com, npc_mode, npc_n
+
    trap("SIGINT", SIGINT_handler)
 
-   if argv[1]=="-local" then{
-      pop(argv)
-      com := &main
-      }
+   every i:=1 to *av do
+      case av[i] of {
+	 "-port" | "-p" : p := integer(av[i+1])
+	 "-LTnpc" : {
+	     com := &main
+	     npc_mode := "T"
+	     npc_n := integer(av[i+1])
+	     }
+	 "-Tnpc" : {
+	     npc_mode := "T"
+	     npc_n := integer(av[i+1])
+	     }
+	 "-Pnpc" :{
+	     npc_mode := "P"
+	     npc_n := integer(av[i+1])
+            }
+         } # case
 
-   if argv[1]=="-allp" then{
-      n := integer(argv[2])
-      run_processes(n, com)
+
+   case npc_mode of {
+      "T" :  run_threads(npc_n, com)
+      "P" :  run_processes(npc_n)
+      default: CustomNPC(argv, com)
       }
-   if argv[1]=="-allt" then{
-      n := integer(argv[2])
-      run_threads(n)
-      }
-   else
-      CustomNPC(argv, com)
 
    write( " Done : good bye!")
 end
