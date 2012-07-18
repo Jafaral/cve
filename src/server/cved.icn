@@ -15,7 +15,7 @@ global  FIRST_PORT
 global TDays, THours
 
 procedure main(av)
-   local cwd, i, fin, p, s, mod, LDays, d, h
+   local cwd, i, fin, p, s, mod, LDays, d, h, npc_mode, npc_n, com
 
    trap("SIGINT", SIGINT_handler)
 
@@ -30,10 +30,20 @@ procedure main(av)
   
    every i:=1 to *av do
       case av[i] of {
-	 "-port" | "-p" :
-         { 
-	    p := integer(av[i+1])
-	 }
+	 "-port" | "-p" : p := integer(av[i+1])
+	 "-LTnpc" : {
+	     com := &main
+	     npc_mode := "T"
+	     npc_n := integer(av[i+1])
+	     }
+	 "-Tnpc" : {
+	     npc_mode := "T"
+	     npc_n := integer(av[i+1])
+	     }
+	 "-Pnpc" :{
+	     npc_mode := "P"
+	     npc_n := integer(av[i+1])
+            }
 	 "-model" | "-m" : {
 	    s := av[i+1]
 	    if find("idaho",s) then {
@@ -75,7 +85,7 @@ procedure main(av)
    if /p then FIRST_PORT := DEFAULT_PORT
    else FIRST_PORT := integer(p)
 
-   server := Server(p) 
+   server := Server(p, npc_mode, npc_n, com) 
    LDays := ["Saturday", "Sunday", "Monday", "Tuesday", 
              "Wednesday", "Thursday", "Friday"]
    TDays := table()

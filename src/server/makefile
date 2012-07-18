@@ -23,6 +23,8 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/EchoActor.u ../model/GCActor.u ../model/Elevator.u \
 	../model/MarkovActor.u ../model/ScheduleActor.u ../model/Portal.u
 
+NPC= 	../npc/npc.u ../npc/customnpc.u ../npc/quest.u
+
 
 .SUFFIXES: .icn .u
 
@@ -39,6 +41,9 @@ shared:
 model: 
 	cd ../model && make
 
+npc: 
+	cd ../npc && make
+
 account_admin: shared account_admin.icn 
 	$(UC) account_admin.icn ../common/commands.u
 	$(COPY) account_admin$(EXE) ../../bin
@@ -50,8 +55,8 @@ watchdog: shared watchdog.icn
 create_db: create_db.icn general.u
 	$(UC) -G create_db.icn general.u
 
-cved: shared model $(UFILES) $(MODEL)
-	$(UC) -o cved $(UFILES) $(MODEL) $(SHARED)
+cved: shared model $(UFILES) $(MODEL) $(NPC)
+	$(UC) -o cved $(UFILES) $(MODEL) $(SHARED) $(NPC)
 	$(COPY) cved$(EXE) ../../bin
 #	cd service && make
 
@@ -85,6 +90,8 @@ sSceneGr.u: sSceneGr.icn ../common/SceneGraph.u
 AgentHandler.u: AgentHandler.icn
 	$(UC) -c -u AgentHandler
 
+../npc/customnpc.u: ../npc/customnpc.icn
+	cd ../npc && make
 
 zip: $(COMMON) $(SVR) makefile
 	zip cved.zip $(COMMON) $(SVR) makefile
@@ -92,4 +99,5 @@ zip: $(COMMON) $(SVR) makefile
 clean: 
 	$(DEL) $(UFILES) cved watchdog create_db account_admin uniclass.dir uniclass.pag ../../bin/cved ../uniclass.dir ../uniclass.pag tmp.log
 	cd service && make clean
-	cd ../model && make clean	
+	cd ../model && make clean
+	cd ../npc && make clean	

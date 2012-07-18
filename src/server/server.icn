@@ -4,7 +4,7 @@ link datetime
 link datecomp
 
 global ici_groups, proj_tooltip_msg, session_tooltip_msg,
-       uTDays, uTHours, currMode
+       uTDays, uTHours, currMode, npcs
 
 record SocketDriver(socket,
                     user,    # Associated user object, or &null if none
@@ -36,7 +36,8 @@ class Server(listen_UDP_sock,
              Addcounter,
              Lusers_to_send,
              agents,
-	     Tusername_user
+	     Tusername_user,
+	     local_npc_set
              )
 
    #
@@ -338,6 +339,11 @@ class Server(listen_UDP_sock,
          }     
    end
 
+   method write_msg(con, msg)
+   end
+
+
+
    method login(driver)
       local parsed, params, user_id, password
       local buffer, x, new_user, q, user_type
@@ -349,8 +355,8 @@ class Server(listen_UDP_sock,
       local avatar   # To deal with agent avatars
       local pinv, isdisabled
 
-      buffer := read(driver.socket) | {
-         close(driver.socket)
+      buffer := <<@driver.socket | {
+         if type(driver.socket)=="file" then close(driver.socket)
          fail
       }
 
@@ -358,19 +364,19 @@ class Server(listen_UDP_sock,
       if not (parsed := Cmds.LoginCommand(buffer)) then {
          logHandler.logit("Connection failed to login, sending command " ||
                           image(buffer))
-         write(driver.socket, "Failed" )  # NAK
-         write(driver.socket, "\\say Connection Not Made, invalid command")
-         close(driver.socket)
+         "Failed"@>>driver.socket   # NAK
+          "\\say Connection Not Made, invalid command"@>>driver.socket
+         if type(driver.socket)=="file" then close(driver.socket)
          fail
       }
       params := Cmds.SplitArgs(parsed[2], "split on space only")
 
       # make sure there is a username and password to process
       if /params | (*params < 2) then {
-         logHandler.logit("run(): "||
+         logHandler.logit("login(): "||
                           "login with not enough parameters.")
-         write(driver.socket, "Failed")
-         close(driver.socket)
+         "Failed" @>> driver.socket
+         if type(driver.socket)=="file" then close(driver.socket)
          fail
       }
 
@@ -389,12 +395,12 @@ class Server(listen_UDP_sock,
       del_ide_invitations(user_id)
 
       if not (user_type := authenticate(user_id,password,driver.socket)) then {
-         logHandler.logit("run(): Authentication failure for user " ||
+         logHandler.logit("login(): Authentication failure for user " ||
                           image(user_id))
 
-         write(driver.socket, "Failed")
-         write(driver.socket, "Authentication Failed.")
-         close(driver.socket)
+         "Failed"@>>driver.socket
+         "Authentication Failed."@>>driver.socket
+         if type(driver.socket)=="file" then close(driver.socket)
          fail
       }
 
@@ -405,7 +411,7 @@ class Server(listen_UDP_sock,
       if (user_id ~=== "system") & (x := getUser(user_id)) then {
          sendtoOne(user_id, "You are logging in on another machine!",
                    "inform", user_id)
-         writes(Tuser_sock[x], Tsocket_drivers[Tuser_sock[x]].pending_output)
+          Tsocket_drivers[Tuser_sock[x]].pending_output @> Tuser_sock[x]
          removeUser(Tuser_sock[x], "noconfirm")
       }
 
@@ -413,7 +419,7 @@ class Server(listen_UDP_sock,
                        user_id || " from IP " || getIP(driver.socket))
 
       if user_id == "system" then {
-         write(driver.socket, "Valid")
+         "Valid" @>> driver.socket
          addUser(driver, "system")
          driver.type := "admin"
          }
@@ -466,7 +472,7 @@ class Server(listen_UDP_sock,
          # else about the new user. Tell everyone how many
          # users are online.
          isdisabled := 0 # chat is enabled when 0
-         write(driver.socket, "Valid")
+         "Valid" @>> driver.socket
          sendtoOne(driver.user.name, "Login Completed.",
 		   "inform", driver.user.name)
          sendtoMany(driver.socket, "User " || driver.user.name ||
@@ -666,60 +672,77 @@ class Server(listen_UDP_sock,
       local listen_sock
       local backup_time, curr_time, curr_day, curr_mnthday,
          currDayTime, userID, f, bhr, bmn, bsc,
-         chr, cmn, csc, backup_day, currHour
+         chr, cmn, csc, backup_day, currHour, 
+         checktime := 0, npc_thread, timeout:=1000
 
       (\agents).startup()
 
-      repeat {
-         backup_time := "Saturday 00:00:00"
-
-         backup_time ? {
+      backup_time := "Saturday 00:00"
+      backup_time ? {
             backup_day := tab(find(" ")) #current day
             move(1)
-            bhr := tab(find(":")) #current day
+            bhr := tab(find(":")) #current hour
             move(1)
-            bmn := tab(find(":")) #current day
-            move(1)
-            bsc := integer(tab(0))
-            }
- 
-         curr_time := &dateline
-
-         curr_time ? {
-            curr_day := tab(find(", ")) #current day
-            move(2)
-            curr_mnthday := tab(find(", ")) #current day
-            move(2)
-            }
-         currHour := &clock
-         currDayTime := curr_day||" "||currHour
-         currHour ? {
-            chr := tab(find(":"))
-            move(1)
-            cmn := tab(find(":"))
-            move(1)
-            csc := integer(tab(0))
+            bmn := tab(find(":")|0) #current min
             }
 
-         if find(curr_day, backup_time) & 
-            chr === "00" &  
-            cmn === bmn then {
-            if csc <= 5 then {
-               every userID :=("."~==(".."~==(".SVN"~==(".svn"~==("CVS"~==(
-                  "cvs"~==(!open(USER_GLOBALPATH)))))))) do {
+      repeat {
 
-                  getUserAvailability(userID, 0)
+         checktime +:= 1
+         if checktime%50=0 & find(backup_day, &dateline) then{
+            checktime := 0
+            curr_time := &dateline
 
-                  # The following two function's calls generate 
-                  # a weekly usage report for each user
-                  # Day   IDE(min)  3D(min)  AFK(min)
-                  getUserAFKInfo(userID, 0)
-                  getUserUsage(userID, 0)
-                  }
+            curr_time ? {
+               curr_day := tab(find(", ")) #current day
+               move(2)
+               curr_mnthday := tab(find(", ")) #current day
+               move(2)
                }
-            }
+            currHour := &clock
+            currDayTime := curr_day||" "||currHour
+            currHour ? {
+               chr := tab(find(":"))
+               move(1)
+               cmn := tab(find(":"))
+               move(1)
+               csc := tab(0)
+               }
 
-         L := select( socket_list, SERVER_TIMEOUT*1000)
+            if find(curr_day, backup_time) & chr === bhr & cmn === bmn &
+                  csc <= 5 then {
+                  every userID :=("."~==(".."~==(".SVN"~==(".svn"~==(
+                      ==(!open(USER_GLOBALPATH))))))) do {
+                     getUserAvailability(userID, 0)
+
+                     #  The following two function's calls generate
+                     # a weekly usage report for each user
+                     # Day IDE-min 3D-min  AFK-min
+
+                     getUserAFKInfo(userID, 0)
+                     getUserUsage(userID, 0)
+                     }
+                  }
+             }
+
+
+         L := select( socket_list, SERVER_TIMEOUT*timeout)
+    
+         while npc_thread := <@ do{
+            timeout := 300
+            driver := SocketDriver(npc_thread, &null, "npc", "", "")
+            Tsocket_drivers[npc_thread] := driver
+            insert(local_npc_set, npc_thread)
+            if not login(driver) then {
+                     # If they can't log in, stop listening to them.
+                     # login() would have closed the socket already
+                     delete(Tsocket_drivers, npc_thread)
+                     delete(local_npc_set, npc_thread)
+                     }
+                  }
+        
+        every npc_thread:=!local_npc_set do
+           if *npc_thread>0 then put(L, npc_thread)
 
          every sock := !L do {
             driver := Tsocket_drivers[sock]
@@ -768,7 +791,7 @@ class Server(listen_UDP_sock,
 		      write(&errout, "what the heck Tsock_d fails on ", image(sock))
 		  }
                   if buffer2 := Tsocket_drivers[sock].pending_input ||
-                      ready( sock ) then {
+                      <@sock then {
                      Tsocket_drivers[sock].pending_input := ""
 
                      buffer2 ? {
@@ -798,7 +821,7 @@ class Server(listen_UDP_sock,
 
          every driver := !Tsocket_drivers do {
             if *(\ driver.pending_output) > 0 then {
-                writes(driver.socket, driver.pending_output)
+                driver.pending_output @> driver.socket
                 driver.pending_output := ""
              }
          }
@@ -3870,7 +3893,7 @@ class Server(listen_UDP_sock,
             default:  {
                if /UserCmd then return
                message := "Command " || UserCmd || " not implemented yet. "
-               write( sock, message )
+                message @>> sock
             }
          }
       }
@@ -8856,12 +8879,12 @@ end
       local i
       #logHandler.logit("sendtoOne(): trying to send \\"||command||" "||buffer)
 
-      if type(target) == "file" then {
+      if type(target) ~== "string" then {
          # change target to be a name
          target := Tsocket_drivers[target].user.name
       }
 
-      if type(source) == "file" then {
+      if type(source) ~== "string" then {
          # change source to be a name
          source := Tsocket_drivers[source].user.name
       }
@@ -9272,7 +9295,7 @@ end
 	    if /noconfirmflag then {
 
             sendtoOne(net, "You have logged out!", "logout", net)
-	    writes(net, Tsocket_drivers[net].pending_output)
+	    Tsocket_drivers[net].pending_output @> net
 	    }
 	 }
       } # \user.to_go
@@ -9287,10 +9310,14 @@ end
       every i := 1 to *socket_list do {
          if socket_list[i] === net then {
             delete(socket_list, i)
+            break
          }
       }
 
-      close( net )
+      if member(local_npc_set, net) then
+         delete(local_npc_set, net)
+
+      if type(net)=="file" then close( net )
 
       if \user_to_go then {
          del_ide_invitations(user_to_go.name)
@@ -9382,7 +9409,8 @@ end
 
       user_list := user_list || "<ADMIN END>"
 
-      write(curr_net, user_list)
+      user_list @>> curr_net
+
 
       logHandler.logit("admin: user listing completed")
       close(userdir)
@@ -9398,7 +9426,7 @@ end
 
       new_user := User(username,dynStHandler.srvSceneGraph.cveBuilder)
       if \new_user.exists() then {
-         write(curr_net, "<ADMIN BEGIN>\nFailure: User exists\n<ADMIN END>")
+         "<ADMIN BEGIN>\nFailure: User exists\n<ADMIN END>" @>> curr_net
          logHandler.logit("admin: user "|| username ||" exists in the user db")
          return
       }
@@ -9409,7 +9437,7 @@ end
                AVATAR_ORIGIN_Z, AVATAR_ANGLE, AVATAR_ORIGIN_NODE)
       new_user.saveState()
 
-      write(curr_net, "<ADMIN BEGIN>\nSuccess\n<ADMIN END>")
+       "<ADMIN BEGIN>\nSuccess\n<ADMIN END>" @>> curr_net
       logHandler.logit("admin: user " || username || " added to the user db")
       return
    end
@@ -9420,18 +9448,18 @@ end
    method userrem(curr_net)
       local username, new_user
 
-      username := read(curr_net)
+      username := <@curr_net
 
       new_user := User(username,dynStHandler.srvSceneGraph.cveBuilder)
       if \new_user.exists() then {
          # yes the user exists, remove him
          new_user.remove_user()
-         write(curr_net, "<ADMIN BEGIN>\nSuccess\n<ADMIN END>")
+         "<ADMIN BEGIN>\nSuccess\n<ADMIN END>" @>> curr_net
          logHandler.logit("admin: user "||username||" removed from user db")
          return
       }
-      write(curr_net, "<ADMIN BEGIN>\n",
-                  "Failure: User does not exist\n<ADMIN END>")
+       "<ADMIN BEGIN>\nFailure: User does not exist\n<ADMIN END>"  @>> curr_net
+                  
       logHandler.logit("admin: "|| username ||" does not exist in the user db")
       return
    end
@@ -9448,13 +9476,13 @@ end
          }
 
       if username := tab(find("\n")) then move(1)
-      else if not (username := read(curr_net)) then {
+      else if not (username := <@curr_net) then {
          write("userchange: net read failed on username")
          fail
          }
 
       if password := tab(find("\n")) then move(1)
-      else if not (password := read(curr_net)) then {
+      else if not (password := <@curr_net) then {
          write("userchange: net read failed on password")
          fail
          }
@@ -9464,14 +9492,14 @@ end
       if \new_user.exists() then {
          # go ahead and change the password
          new_user.setPassword(password)
-         write(curr_net, "<ADMIN BEGIN>\nSuccess\n<ADMIN END>")
+         "<ADMIN BEGIN>\nSuccess\n<ADMIN END>" @>> curr_net
          logHandler.logit("admin: password changed")
          write("...done")
          return
          }
 
-      write(curr_net,
-        "<ADMIN BEGIN>\nFailure: user does not exist\n<ADMIN END>")
+      "<ADMIN BEGIN>\nFailure: user does not exist\n<ADMIN END>" @>> curr_net
+
       logHandler.logit("admin: user does not exist")
       return
    end
@@ -9491,6 +9519,10 @@ end
          "inform")
          removeUser( existing_user )
       }
+
+      if \npcs & integer(npcs[1]) then
+         every kill(!npcs, 0)
+
 
       (\agents).shutdown()
 
@@ -9536,7 +9568,7 @@ end
 
       case type(credentials) of {
          "string": { net := Tuser_sock[getUser(credentials)] }
-         "file":   { net := credentials                      }
+         "file" | "thread":   { net := credentials           }
       }
 
       if /(temp := image(net)) then {
@@ -9546,28 +9578,32 @@ end
 
       #logHandler.logit("getIP(): image is " || temp)
       # here the output is of this format file(:4500:127.0.0.1:41774)
-      temp := trim(temp,'\n\r')
 
-      pos0 := find( ":", temp )
+      if (type(net)~=="thread") then{
+         temp := trim(temp,'\n\r')
 
-      if /pos0 then {
-          logHandler.logit("getIP(): missing : in " || temp)
-          return "undef"; fail
-      }
-      pos1 := pos0 + 1 + find( ":", temp[pos0+1:(*temp)+1])
+         pos0 := find( ":", temp )
 
-      if /pos1 then {
-          logHandler.logit("getIP(): missing 2nd : in " || temp)
-          return "undef"; fail
-      }
-      pos2 := pos1 + find( ":", temp[pos1+1:(*temp)+1])
+         if /pos0 then {
+           logHandler.logit("getIP(): missing : in " || temp)
+           return "undef"; fail
+           }
+         pos1 := pos0 + 1 + find( ":", temp[pos0+1:(*temp)+1])
 
-      if /pos2 then {
-          logHandler.logit("getIP(): missing third : in " || temp)
-          return "undef"; fail
-      }
+         if /pos1 then {
+            logHandler.logit("getIP(): missing 2nd : in " || temp)
+            return "undef"; fail
+            }
+         pos2 := pos1 + find( ":", temp[pos1+1:(*temp)+1])
 
-      temp := temp[pos1:pos2]
+         if /pos2 then {
+            logHandler.logit("getIP(): missing third : in " || temp)
+            return "undef"; fail
+          }
+
+         temp := temp[pos1:pos2]
+         }
+
       if \ (Tsocket_drivers[net].user) then
          logHandler.logit("getIP(): ip for user " ||
 			  Tsocket_drivers[net].user.name || ", is " || temp)
@@ -9576,7 +9612,43 @@ end
       return temp
    end
 
-   initially (p)
+
+# run n+5 npcs
+method run_threads(n, com)
+   local npc, user, concurrent
+   /n := 0
+   npcs := []
+
+   concurrent :=  &features=="concurrent threads"
+
+   if /concurrent then stop("Threads are not supported! shutting down...")
+
+   every user := "vertex" | "tux" | "sid" | "dog" | "tausha" do
+      put(npcs, CustomNPC(["-user", user], concurrent, com ))
+
+   every i:=1 to n do 
+      put(npcs, CustomNPC(["-user", "npc"||i ], concurrent, com))
+
+   #every wait((!npcs).npcthread)       
+
+end
+
+# run n+5 npcs
+method run_processes(n)
+   local npc, user
+    /n := 0
+   npcs := []
+   every user := "vertex" | "tux" | "sid" | "dog" | "tausha" do
+      put(npcs, system("bin/vertex -user " || user, , , , "nowait"))
+
+   every i:=1 to n do 
+      put(npcs, system("bin/vertex -user npc" || i , , , , "nowait"))
+
+   #wait()
+   #every kill(!npcs, 0)
+end
+
+   initially (p, npc_mode, npc_n, com)
       server := self
       trap("SIGPIPE", pipeHandler) # traps Broken Pipe errors
       logHandler := Logger() # initialize the logging mechanism
@@ -9606,6 +9678,14 @@ end
    fileHandler  := fileTransfer(logHandler) # Handling file transfers
    agents := AgentHandler(self)
    ici_groups := ICIGroups()
+
+   local_npc_set := set()
+
+   if \npc_mode=="T" then
+      run_threads(npc_n, com)
+   else if \npc_mode=="P" then
+      run_processes(npc_n)
+
 end # class Server
 
 #
