@@ -659,6 +659,10 @@ class Server(listen_UDP_sock,
             close(fd)
          }
 
+       every (usr := !Tusername_user).name ~== user_id do
+          if (usr.get_activity_status()) ~== "Offline" then
+              sendtoOne(usr.name, all_users(usr.name), "allusers", usr.name)
+
       return
    end
 
@@ -1579,14 +1583,10 @@ class Server(listen_UDP_sock,
                if \isPartner (newfriend, userID, "sig") then
                   update_partner_stats("Friend", "G", "Add")
 
-               #
-               # suspecious code, why we are doing all of this unnecessary IO
-               #  and send long msgs to everyone every time a user login!!
-               #
 
                every usr := !Tusername_user do
                   if (usr.get_activity_status()) ~== "Offline" then
-                     sendtoOne(u, all_users(u), "allusers", u)
+                     sendtoOne(usr.name, all_users(usr.name), "allusers", usr.name)
 
                }
             "makesig"        : { #create special interest group
@@ -4620,8 +4620,7 @@ class Server(listen_UDP_sock,
          else
             others_str ||:=  usr.name||":"||usr.getRoom()||"," 
 
-      if allfriends_str ~== "" |
-         others_str ~== "" then
+      if allfriends_str ~== "" | others_str ~== "" | npc_str~==""then
          return allfriends_str||"~~"||npc_str||"~~"||others_str
    end
 
