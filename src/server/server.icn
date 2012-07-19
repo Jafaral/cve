@@ -1543,18 +1543,16 @@ class Server(listen_UDP_sock,
                params := Cmds.SplitArgs(buffer)
                newfriend := params[2]
                userID  := params[3]
-               frnds_set := set()
-               if f := open(USER_GLOBALPATH||PS||userID||PS||
-                            "friends.log", "r") then {
-                  while l := read(f) do
-                     insert(frnds_set, l)
-                  insert(frnds_set, newfriend)
-                  close(f)
-                  }
+               if /(usr1 := Tusername_user[userID]) then  ## should handle this
+                 next
+               if /(usr2 := Tusername_user[userID]) then  ## should handle this
+                 next
+               insert(usr1.friends, newfriend)
+               insert(usr2.friends, userID)
 
                if f := open(USER_GLOBALPATH||PS||userID||PS||
                             "friends.log", "w") then {
-                  every write(f, !frnds_set)
+                  every write(f, usr1.friends)
                   close(f)
                   }
 
@@ -1569,7 +1567,7 @@ class Server(listen_UDP_sock,
 
                if f := open(USER_GLOBALPATH||PS||newfriend||PS||
                             "friends.log", "w") then {
-                  every write(f, !frnds_set2)
+                  every write(f, usr2.friends,)
                   close(f)
                   }
 
@@ -1581,14 +1579,15 @@ class Server(listen_UDP_sock,
                if \isPartner (newfriend, userID, "sig") then
                   update_partner_stats("Friend", "G", "Add")
 
-               every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | ".SVN" | ".svn" | "CVS" | "cvs" | 
-                     "system" | "availability.log"|".directory") then next
-                  if \(usr := Tusername_user[u]) then {
-                     if (usr.get_activity_status()) ~== "Offline" then
-                        sendtoOne(u, all_users(u), "allusers", u)
-                     }
-                  }
+               #
+               # suspecious code, why we are doing all of this unnecessary IO
+               #  and send long msgs to everyone every time a user login!!
+               #
+
+               every usr := !Tusername_user do
+                  if (usr.get_activity_status()) ~== "Offline" then
+                     sendtoOne(u, all_users(u), "allusers", u)
+
                }
             "makesig"        : { #create special interest group
                buffer ? {
@@ -1984,9 +1983,8 @@ class Server(listen_UDP_sock,
                }
             "avatlocation": {
                params := Cmds.SplitArgs(buffer)
-               new_user := User(params[2],dynStHandler.srvSceneGraph.cveBuilder)
-               new_user.updateAvatarTable()
-               roomName := new_user.TAvatarRoom[params[2]]
+               if /(new_user :=  Tusername_user[params[2]]) then next
+               roomName := new_user.getRoom()
                sendtoMany(params[3], roomName, "avatlocation", 0)
                }
 
@@ -2083,19 +2081,11 @@ class Server(listen_UDP_sock,
                      trim(alluserinfo, "&&", 0)
                   #get user's friend list
                   allfriendslst := ""
-                  if f := open(USER_GLOBALPATH||PS||profile_id||PS||
-			       "friends.log", "r") then {
-                     while u := read(f) do {
-                        allfriendslst ||:=  u || " "
-                        new_user := User(u,
-                           dynStHandler.srvSceneGraph.cveBuilder)
-                        new_user.updateAvatarTable()
-                        }
-                     close(f)
-                     }
-                 if /allfriendslst then
-                    allfriendslst := ""
-                  else trim(allfriendslst, " ", 0)
+
+                  if /(new_user := Tusername_user[userID]) then next
+                  every allfriendslst ||:= !(new_user.friends) || " "
+
+                  trim(allfriendslst, " ", 0)
 
                   allprojectslst := ""
                   allgroupslst   := ""
@@ -3684,15 +3674,10 @@ class Server(listen_UDP_sock,
                update_rooms_changed(username)
                update_3D_interactions(username, "ChangeLocation")
 
-               every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | ".SVN" | ".svn" | "CVS" | "cvs" | 
-                     "system" | "availability.log" | ".directory") then next
+               every usr := !Tusername_user do
+                  if (usr.get_activity_status()) ~== "Offline" then
+                     sendtoOne(usr.name, all_users(usr.name), "allusers", usr.name)
 
-                  if \(usr := Tusername_user[u]) then {
-                     if (usr.get_activity_status()) ~== "Offline" then
-                        sendtoOne(u, all_users(u), "allusers", u)
-                     }
-                  }
                }
             "interactionsIn3D" :{
                buffer ? {
@@ -3705,15 +3690,9 @@ class Server(listen_UDP_sock,
                update_rooms_changed(username)
                update_3D_interactions(username, interactionType)
 
-               every u :=!open(USER_GLOBALPATH) do {
-                  if u == ("." | ".." | ".SVN" | ".svn" | "CVS" |"cvs"| 
-                     "system" | "availability.log" | ".directory") then next
-
-                  if \(usr := Tusername_user[u]) then {
+               every usr := !Tusername_user do
                      if (usr.get_activity_status()) ~== "Offline" then
-                        sendtoOne(u, all_users(u), "allusers", u)
-                     }
-                  }
+                     sendtoOne(usr.name, all_users(usr.name), "allusers", usr.name)
                }
         ##
         ## Start pendings management commands
@@ -4582,9 +4561,8 @@ class Server(listen_UDP_sock,
          new_user, rname, log1, l, locs_changed := table(),
          room_name, times_visited
 
-      new_user := User(username, dynStHandler.srvSceneGraph.cveBuilder)
-      new_user.updateAvatarTable()
-      rname := new_user.TAvatarRoom[username]
+      if /(new_user := Tusername_user[username]) then fail
+      rname := new_user.getRoom()
 
       if log1 := open(USER_GLOBALPATH||PS||username||
          PS||"locations.log", "r") then {
@@ -4623,48 +4601,25 @@ class Server(listen_UDP_sock,
    # Returns a list of all friends and their locations
    #
    method all_users(userID)
-      local allfriends_str := "", f, u, new_user,
-         friend_loc_tbl := table(), others_loc_tbl := table(),
+      local allfriends_str := "", f, u, usr,
          others_str := "", npc_str := "", p
 
       if f := open(USER_GLOBALPATH||PS||userID||PS|| "friends.log", "r") then {
          while u := read(f) do {
-            new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
-            new_user.updateAvatarTable()
-            friend_loc_tbl[u] := new_user.TAvatarRoom[u]
+            if \(usr := Tusername_user[u]) then
+                allfriends_str ||:=  u||":"||usr.getRoom()||"," 
+            else
+                allfriends_str ||:=  u||":OFFLINE," 
             }
          close(f)
          }
 
-      new_user := User(userID,dynStHandler.srvSceneGraph.cveBuilder)
-      new_user.updateAvatarTable()
-      friend_loc_tbl[userID] := new_user.TAvatarRoom[userID]
+      every usr := !Tusername_user do
+         if usr.user_type == "npc" then
+            npc_str ||:=  usr.name||":"||usr.getRoom()||"," 
+         else
+            others_str ||:=  usr.name||":"||usr.getRoom()||"," 
 
-      every u := key(friend_loc_tbl) do
-         allfriends_str ||:=  u||":"||friend_loc_tbl[u]||","
-
-      every u :=!open(USER_GLOBALPATH) do {
-         if u == ("." | ".." | ".SVN" | ".svn" | "CVS" | "cvs" | 
-            "system" | "availability.log" | ".directory") then next
-
-         if find("|| uname ||"|"|| unamer ||", u) then next
-
-         p := stat(USER_GLOBALPATH||PS||u)
-         if (p.mode)[1] == "d" then {
-            if u ~== userID &
-               /isFriend(userID, u) then {
-               new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
-               new_user.updateAvatarTable()
-               others_loc_tbl[u] := new_user.TAvatarRoom[u]
-               if u == ("vertex" | "tux" | "dog" | "tausha" | "sid") then {
-               #if new_user.user_type == "npc" then
-                  npc_str ||:=  u||":"||others_loc_tbl[u]||","
-                  }
-               else
-                  others_str ||:=  u||":"||others_loc_tbl[u]||","
-               }
-            }
-         }
       if allfriends_str ~== "" |
          others_str ~== "" then
          return allfriends_str||"~~"||npc_str||"~~"||others_str
@@ -4972,20 +4927,18 @@ class Server(listen_UDP_sock,
    end
 
    method get_my_friendsLocations(userID)
-      local f, friend_loc_lst, u, new_user,
-         friend_loc_tbl := table()
+      local f, friend_loc_lst:="", u, usr
 
-      if f := open(USER_GLOBALPATH||PS||userID||PS||
-         "friends.log", "r") then {
-         friend_loc_lst := ""
+      if f := open(USER_GLOBALPATH||PS||userID||PS|| "friends.log", "r") then {
          while u := read(f) do {
-            new_user := User(u,dynStHandler.srvSceneGraph.cveBuilder)
-            new_user.updateAvatarTable()
-            friend_loc_lst ||:=  u || " "||new_user.TAvatarRoom[u]||"~"
-            friend_loc_tbl[u] := new_user.TAvatarRoom[u]
+            if \(usr := Tusername_user[u]) then
+                 friend_loc_lst ||:=  u||" "||usr.getRoom()||"~" 
+            else
+                 friend_loc_lst ||:=  u||" OFFLINE~" 
             }
          close(f)
          }
+
       if /friend_loc_lst then
          friend_loc_lst := ""
       else trim(friend_loc_lst, " ", 0)
@@ -5325,15 +5278,9 @@ class Server(listen_UDP_sock,
    end
 
    method isFriend(userID, newfriend)
-      local log1, u, isfriend := &null
-      if log1 := open(USER_GLOBALPATH||PS||userID||PS||"friends.log", "r")
-      then {
-         while u := trim(read(log1)) do {
-            if u == newfriend then isfriend := 1
-            }
-         close(log1)
-         }
-      return isfriend
+      local usr
+     if \(usr := Tusername_user[userID]) then
+        return usr.isFriend(newfriend)
    end
    #
    # Checks if the first user is in the
@@ -5354,13 +5301,11 @@ class Server(listen_UDP_sock,
    #
    #
    method friendsList(userID)
-      local log1, f, friendslst := []
-      if log1 := open(USER_GLOBALPATH||PS||userID||PS||"friends.log", "r")
-      then {
-         while f := trim(read(log1)) do
-            put(friendslst, f)
-         close(log1)
-         }
+      local usr, friendslst := []
+
+      if \(usr := Tusername_user[userID]) then
+         every put( friendlst,  !(usr.friends))
+
       return friendslst
    end
    #
@@ -9088,7 +9033,6 @@ end
 
       new_user := User(uid,dynStHandler.srvSceneGraph.cveBuilder, driver.type)
       Tusername_user[uid] := new_user
-
       new_user.init_login()
 
       driver.user := new_user

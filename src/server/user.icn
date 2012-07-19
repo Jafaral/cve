@@ -44,7 +44,7 @@ class User(name,
 	   activity_status,
 	   pending_inv_table,
            project_access_time,
-           TAvatarRoom
+	   friends
            )
 
    #
@@ -346,7 +346,12 @@ class User(name,
       T["y"] := position[2]
       T["z"] := position[3]
       T["angle"] := position[4]
-      TAvatarRoom [name] := position[5]
+   end
+
+   method getRoom()
+     local T
+      T := server.dynStHandler.srvSceneGraph.avatarTable[ name ]
+      return ( \T["node"] | "Underground")
    end
 
    method resetState()
@@ -798,8 +803,14 @@ class User(name,
       return msg
    end
 
+  method isFreind(u)
+     return member(friends, u)
+  end
+
    initially(this_name,cveBuilder, type_in)
+      local log1
       name := this_name
+
       self.cveBuilder := cveBuilder
       isLoggedIn := 0
       afk_duration := 0
@@ -809,7 +820,6 @@ class User(name,
       logins_count := 1 
       groups := table()
       pending_inv_table:=table()
-      TAvatarRoom := table()
       position := IgnoreList := list()
       def_cmd := def_user := def_group := ""
       user_db := USER_DB
@@ -830,5 +840,12 @@ class User(name,
       quests_path := USER_GLOBALPATH ||PS|| name ||PS|| INVENTORY_DIR ||PS|| QUESTS_DIR ||PS
       load_active_quests()
       load_pending_inv()      
-end
 
+      friends := set()
+
+      if log1 := open(USER_GLOBALPATH||PS||name||PS||"friends.log", "r")
+      then {
+         while  insert(friends, trim(read(log1)))
+         close(log1)
+         }
+end
