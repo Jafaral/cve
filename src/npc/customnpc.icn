@@ -16,7 +16,13 @@ $define _tuxhomepage "http://www2.cs.uidaho.edu/~jeffery/npc/tux/"
 $define _sidhomepage "http://www2.cs.uidaho.edu/~hani/npc/Sid/"
 $define _doghomepage "http://www2.cs.uidaho.edu/~zsharif/npc/dog.html"
 
+
+
 $define DEBUG 1
+#$define THREADS 1
+
+
+
 
 class CustomNPC : ExternalNPC( isMoving, first_teleport, npcthread,
   # statics
@@ -107,7 +113,7 @@ method handle_query(cmdL)
 end
 
 method idlefunc(force_move)
-   if \isMoving | force_move then
+   #if \isMoving | force_move then
       handle_moves()
    #DEBUG(_userid ||" is snoozing")
    delay(100 * ?10 )
@@ -122,12 +128,12 @@ method handle_moves()
       }
    
   
-   if not collide_with_avatar(x + moves_step, y, z) then{
+   #if not collide_with_avatar(x + moves_step, y, z) then{
       moves_dist +:= moves_step
       move_relative(moves_step, 0, 0)
-      }
-   else
-      move_relative(0, 0, moves_step/4.0)
+   #   }
+   #else
+   #   move_relative(0, 0, moves_step/4.0)
 
    s := ((?3-2) * ?50)/100.0
    if s~=0 then
@@ -156,7 +162,8 @@ initially(argv, concurrent, com)
          } # case
       } # while
 
-   /srvport := "localhost"
+
+   /srvport := "zapp.cs.uidaho.edu:4500"
    if not(find(":",srvport)) then{
       /port := "4500"
       srvport ||:= ":"||port
@@ -197,9 +204,12 @@ initially(argv, concurrent, com)
 
    self.localcon := com
    self.concurrent := concurrent 
-   
+
+$ifdef THREADS   
    if \concurrent & &features=="concurrent threads" then
       npcthread := thread run(concurrent)
    else
+$endif
+
       run()
 end

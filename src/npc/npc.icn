@@ -4,8 +4,6 @@
 # Date: 10/1/08
 #
 
-$include "threadh.icn"
-
 $ifdef _UNIX
    $define PS  "/"
 $else
@@ -14,6 +12,13 @@ $endif
 
 $define DEBUG 1
 $define DEBUGCON 1
+
+
+$ifdef THREADS
+$include "threadh.icn"
+$endif
+
+
 
 # The NPC's knowledge of other users' avatars 
 class NPCAvatar(
@@ -122,8 +127,10 @@ method myopen()
    if /localcon then
       return n := open(srvport, "n")
    else{
+$ifdef THREADS
       &current @>> localcon
       return localcon
+$endif
       }
 end
 
@@ -132,8 +139,8 @@ method connect_to_server()
    if not myopen() then
       DEBUGCON("can't connect to ", image(srvport)) & fail
 
+$ifdef THREADS
    ("\\login "||userid||" "||password|| " " || "npc") @>> n
-
    if not match("Valid", reply := <<@n) then {
       if not (myopen()) then DEBUGCON("can't connect") & fail
       ( "\\login system unicron") @>> n
@@ -144,6 +151,20 @@ method connect_to_server()
 	    " " || lastname ||" "|| emailid ||" "|| affiliation) @>> n
 
       result := <<@n
+$else
+   write(n,"\\login "||userid||" "||password|| " " || "npc")
+   if not match("Valid", reply := read(n)) then {
+      if not (myopen()) then DEBUGCON("can't connect") & fail
+      write(n, "\\login system unicron")
+
+      if not match("Valid", read(n)) then DEBUGCON("can't login for NPC creation") & fail
+
+      write(n,"\\newuser " || userid ||" "|| password ||" "|| firstname ||
+	    " " || lastname ||" "|| emailid ||" "|| affiliation)
+
+      result := read(n)
+$endif
+
       DEBUGCON("attempted to create NPC ",userid, ": ", image(result))
       DEBUGCON("can't login for NPC ", userid,": ", reply) & fail
    }
@@ -160,12 +181,13 @@ end
 #
 method prepare_to_go_to_room(rname, is_rand)
    local msg
-   /rname := get_home()
+   #/rname := get_home()
+   rname := "FLOOR1COOR" #get_home()
    if rname == "" then
      if \is_rand then
-        rname := "@Random"
-      else
-        fail
+        rname := "FLOOR1COR" #"@Random"
+      #else
+      #  fail
    if msg := build_action_command("query", "Room", rname ) then
        send_command(msg)
 end
@@ -224,7 +246,12 @@ method get_net_line(con)
    local L, buffer, buffer2
 
 
+$ifdef THREADS
    if not (buffer2 := Tsock_pendingin[con] || (<@con) ) then {
+$else
+   if not (buffer2 := Tsock_pendingin[con] || ready(con) ) then {
+$endif
+
       DEBUG("failed network traffic :", image(con))
 
       L := socket_list
@@ -335,7 +362,11 @@ method mainloop()
 	 break # no more tries to reconnect. Just exit!
 	 }
          
-      if *(L := select(socket_list,1)) > 0 | Attrib(INBOX_SIZE)>0 then {
+      if *(L := select(socket_list,1)) > 0 
+$ifdef THREADS
+		| Attrib(INBOX_SIZE)>0
+$endif
+	 then {
 	 do_net()
          }
       else if *command_queue > 0 then{
@@ -647,7 +678,11 @@ method flush_commands()
    
    #DEBUG("sending...:", msg)
 
-    msg @>> n
+$ifdef THREADS
+    msg@>>n
+$else
+    write(n, msg)
+$endif
 
 end
 
