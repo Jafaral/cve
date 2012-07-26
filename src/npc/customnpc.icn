@@ -2,6 +2,12 @@
 # vertex.icn - an NPC to teach graphics.
 #
 
+
+$ifdef THREADS
+import threads
+$include "threadh.icn"
+$endif
+
 #$include "keysyms.icn"
 
 $define _userid "vertex"
@@ -26,14 +32,59 @@ $define DEBUG 1
 
 class CustomNPC : ExternalNPC( isMoving, first_teleport, npcthread,
   # statics
-   moves_range, moves_step, moves_dist
-	    )
+   moves_range, moves_step, moves_dist,
+
+    latency, latency_timestamp,  totlat, totc,
+    tt, tms, tsec, lfname, lfin, tshut, skip1, TOPP, CVED, dir
+    )
+
+method clean_and_exit()
+   writen("\\logout")
+   flush_commands()
+   write("Done : good bye! serial=", serial())
+   exit(10101)
+end
+
+method do_latency()
+  local t
+  t := microseconds()
+  if userid ~== "vertex" then{
+    if t<tshut then fail
+    clean_and_exit()
+    }
+  if /lfname then{
+   lfname := 1
+   #write("writing to ", lfname)
+   #lfin := open(lfname, "w") | stop("can't create file", lfname )
+   tt := t
+   tshut := t + 50 * 1000 * 1000
+   totlat := 0
+   totc := 0
+
+   }
+
+    if t>tshut then{
+       write("average=", totlat/totc)
+       #write(lfin,"average=", totlat/totc)
+       #close(lfin)
+       clean_and_exit()
+       }
+
+    #s := image(s)
+      if t-tt> tsec * 15 then{
+       latency_timestamp := &null
+       write("no latency answer")
+       #totlat+:=(t-tt)/1000
+       }
+      if /latency_timestamp & t-tt>tsec*3 then{
+	 tt := latency_timestamp:=t
+	 writen("\\latency " || latency_timestamp )
+	 }
+
+end
 
 method  do_command(s)
    local cmd , commandL, x, y, z, angle, avat, name
-    #s := image(s)
-
-    DEBUG("received:", s)
 
     s ? {
        if ="\\" then
@@ -42,6 +93,9 @@ method  do_command(s)
     }
 
     cmd := pop(commandL)
+
+    #if userid=="vertex" & cmd~=="move" then write("-------------------received:", s)
+
     case cmd of{
        "avatar" :{   # new avatar in the cve
           name := pop(commandL)
@@ -94,7 +148,23 @@ method  do_command(s)
 	    }
 	 handle_query(commandL)
 	 }
+      "latency" : {
+         if \latency_timestamp then{
+            if /skip1 then{
+               latency_timestamp:=&null
+               skip1:=1
+               fail
+               }
+            latency := microseconds() - latency_timestamp
+            #write(lfin, latency/1000)
+            latency_timestamp:=&null
+            totlat+:=latency/1000
+            totc+:=1
+            write( "i=", totc, "   latency=", latency/1000, "     average=", totlat/totc)
+            
+	    }
        }
+}
 
 end
 
@@ -113,10 +183,10 @@ method handle_query(cmdL)
 end
 
 method idlefunc(force_move)
-   #if \isMoving | force_move then
+   if \isMoving then #| force_move then
       handle_moves()
    #DEBUG(_userid ||" is snoozing")
-   delay(100 * ?10 )
+   delay( 10 + ?10 )
 end
 
 method handle_moves()
@@ -142,6 +212,12 @@ method handle_moves()
 end
 
 method run()
+
+$ifdef THREADS
+   Attrib(INBOX_LIMIT, 1024*1024)
+   Attrib(OUTBOX_LIMIT, 4)
+$endif
+
    login()
    mainloop()
 end
@@ -171,7 +247,7 @@ initially(argv, concurrent, com)
        
    /userid := _userid
    /password := _password
-   
+
    if /homepage then
       case map(userid) of {
          "vertex" : homepage := _vertexhomepage
@@ -190,7 +266,6 @@ initially(argv, concurrent, com)
 
    emailid := _emailid
    affiliation := _affiliation
-
    self.ExternalNPC.initially()
 
 
@@ -204,6 +279,11 @@ initially(argv, concurrent, com)
 
    self.localcon := com
    self.concurrent := concurrent 
+
+  latency := 1
+  tshut := microseconds() + 120 * 1000 * 1000
+  tms := 1000
+  tsec := 1000000
 
 $ifdef THREADS   
    if \concurrent & &features=="concurrent threads" then

@@ -351,12 +351,17 @@ method send_command(msg)
    put(command_queue, msg)
 end
 
+
+method do_latency()
+end
+
 #
 # NPC's main loop.  Generally either a network read or an idlefunc.
 #
 method mainloop()
    local L
    repeat {
+      #do_latency()
       if /localcon & *socket_list=0 then{
 	 if reconnect() then next
 	 break # no more tries to reconnect. Just exit!
@@ -373,8 +378,10 @@ $endif
          flush_commands()
          }
        else {
-	 idlefunc()
+	  idlefunc()
          }
+
+      #idlefunc()
       }
 end
 
@@ -676,7 +683,7 @@ method flush_commands()
    every m := pop(command_queue) do
       msg := msg || m || "\n"
    
-   #DEBUG("sending...:", msg)
+   DEBUG("sending...:", msg, " to:", image(n))
 
 $ifdef THREADS
     msg@>>n

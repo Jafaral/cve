@@ -2,7 +2,7 @@
 # vertex.icn - an NPC
 #
 
-global npcs
+global npcs, one_npc
 
 # run n+5 npcs
 procedure run_threads(n, com)
@@ -11,14 +11,12 @@ procedure run_threads(n, com)
    npcs := []
 
    concurrent :=  &features=="concurrent threads"
-
    if /concurrent then stop("Threads are not supported! shutting down...")
 
-   every user := "vertex" do #| "tux" | "sid" | "dog" | "tausha" do
-      put(npcs, CustomNPC(["-user", user], concurrent, com ))
 
-   every i:=1 to n do 
-      put(npcs, CustomNPC(["-user", "npc"||i ], concurrent, com))
+   every usr := ("npc" || (1 to n)) |
+      "vertex" do #| "tux" | "sid" | "dog" | "tausha" do
+      put(npcs, CustomNPC(["-user", usr ], concurrent, com))
 
    every wait((!npcs).npcthread)       
 
@@ -29,15 +27,11 @@ procedure run_processes(n)
    local npc, user
     /n := 0
    npcs := []
-
-   every user := "vertex" do #| "tux" | "sid" | "dog" | "tausha" do
-      put(npcs, system("./vertex -user " || user, , , , "nowait"))
-
-   every i:=1 to n do 
-      put(npcs, system("./vertex -user npc" || i , , , , "nowait"))
+   every usr := ("npc" || (1 to n) | "vertex") do #| "tux" | "sid" | "dog" | "tausha" do
+      put(npcs, system("./vertex -user " || usr , , , , "nowait"))
 
    wait()
-   every kill(!npcs, 0)
+   #every kill(!npcs, 0)
 end
 
 procedure main(av)
@@ -45,6 +39,7 @@ procedure main(av)
 
    trap("SIGINT", SIGINT_handler)
 
+  
    every i:=1 to *av do
       case av[i] of {
 	 "-LTnpc" : {
@@ -66,18 +61,25 @@ procedure main(av)
    case npc_mode of {
       "T" :  run_threads(npc_n, com)
       "P" :  run_processes(npc_n)
-      default: CustomNPC(av, com)
+      default:{
+         one_npc := CustomNPC(av, com)
+         }
       }
 
-   write( " Done : good bye!")
+   write( " Done in main : good bye!")
 end
 
 #
 # SIGINT_handler: handles CTRL-Cs to this process
 #
 procedure SIGINT_handler(s)
-   if \npcs & integer(npcs[1]) then
+   if \npcs then{
+      if integer(npcs[1]) then
          every kill(!npcs, 0)
-
+      else
+         every (!npcs).clean_and_exit()
+     }
+   #else
+   #   one_npc.clean_and_exit()
    stop("\nReceived <CTRL-C> Done : good bye!")
 end
