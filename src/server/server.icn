@@ -1,5 +1,10 @@
 $include "../common/defaults.icn"
 $include "posix.icn"
+
+$ifdef THREADS
+$include "threadh.icn"
+$endif
+
 link datetime
 link datecomp
 
@@ -469,8 +474,9 @@ $endif
          if params[3] then
             driver.type := "npc"
          else {
-            usersAvailability()
             driver.type := \user_type | "user"
+$ifdef AAA 
+            usersAvailability()
             if not stat(USER_GLOBALPATH||PS||user_id||PS||"stats.log") then {
 	       if fd := open(USER_GLOBALPATH||PS||user_id||PS||
                   "stats.log","w") then {
@@ -485,28 +491,30 @@ $endif
 			 Feed/Add 0\nFeed/Delete 0\nFeed/View 0")
 		  close(fd)
 		  }
-               }
+             }
 
-            if not stat("dat"||PS||"partner_stats.log") then {
-	       if fd := open("dat"||PS||"partner_stats.log", "w") then {
-		  write(fd, "P:Project Partner ~ G:Group Partner ~ E:Expert")
-		  close(fd)
-                  }
-               }
 
-            if not stat(USER_GLOBALPATH||PS||user_id||PS||"avaTable.log") then {
-               if fd := open(USER_GLOBALPATH||PS||user_id||PS||
-			     "avaTable.log", "w") then {
-                   every d := ("Sun"|"Mon"|"Tue"|"Wed"|"Thu"|"Fri"|"Sat") do {
-                      writes(fd, d||" ")
-                      every i := 1 to 24 do
-                         writes(fd, 0||" ")
-                      write(fd)
-                      }
-                  close(fd)
-                  }
-               }
-            }
+             if not stat("dat"||PS||"partner_stats.log") then {
+	        if fd := open("dat"||PS||"partner_stats.log", "w") then {
+	     	  write(fd, "P:Project Partner ~ G:Group Partner ~ E:Expert")
+	     	  close(fd)
+                   }
+                }
+
+             if not stat(USER_GLOBALPATH||PS||user_id||PS||"avaTable.log") then {
+                if fd := open(USER_GLOBALPATH||PS||user_id||PS||
+	     		     "avaTable.log", "w") then {
+                    every d := ("Sun"|"Mon"|"Tue"|"Wed"|"Thu"|"Fri"|"Sat") do {
+                       writes(fd, d||" ")
+                       every i := 1 to 24 do
+                          writes(fd, 0||" ")
+                       write(fd)
+                       }
+                   close(fd)
+                   }
+                }
+$endif
+           }
 
          addUser(driver, user_id)
 
@@ -582,18 +590,22 @@ $endif
          #
          # Tell the user about his friends' locations
          #
-         if \(message := get_my_friendsLocations(driver.user.name)) then {
-            message:= "FRIENDLOCATION " || message
-  	    sendtoOne(driver.user.name, message,
-	    "inform", driver.user.name)
-            }
-	 #
+$ifdef AAA
+          if \(message := get_my_friendsLocations(driver.user.name)) then {
+             message:= "FRIENDLOCATION " || message
+  	     sendtoOne(driver.user.name, message,
+	     "inform", driver.user.name)
+             }
+$endif
+	 
+         #
 	 # Tell the user about all registered users
 	 #
 	 if \(message := all_users(driver.user.name)) then {
 	     sendtoOne(driver.user.name, message, "allusers", driver.user.name)
 	    }
 
+$ifdef AAA
          #
          # Tell the user about all newsfeeds
          #
@@ -629,6 +641,8 @@ $endif
             message:= "MYBLOCKLIST " || message
 	    sendtoOne(driver.user.name, message, "inform", driver.user.name)
             }
+
+$endif
          #
          # Create everyone else's avatar on new user's client
          #
@@ -696,18 +710,20 @@ $endif
             #
             message := "NOUPDATE"
             logHandler.logit("State not consistent at the moment.")
-         }
-         sendtoOne(driver.user.name,message,"dynstate",driver.user.name)
-      }
+            }
+        sendtoOne(driver.user.name,message,"dynstate",driver.user.name)
+        }
 
-      if not stat("dat"||PS||"current_mode.log") then {
-         if fd := open("dat"||PS|| "current_mode.log", "w") then
-            close(fd)
-         }
+$ifdef AAA
+       if not stat("dat"||PS||"current_mode.log") then {
+          if fd := open("dat"||PS|| "current_mode.log", "w") then
+             close(fd)
+          }
 
        every (usr := !Tusername_user).name ~== user_id do
           if (usr.get_activity_status()) ~== "Offline" then
               sendtoOne(usr.name, all_users(usr.name), "allusers", usr.name)
+$endif
 
       return
    end
@@ -716,7 +732,7 @@ $endif
    # run(): the main loop to service client requests
    #
    method run()
-      local i, sock, L
+      local i, sock, L, L2
       local buffer,buffer2
       local driver
       local listen_sock
@@ -776,12 +792,9 @@ $endif
              }
 
 
-         L := select( socket_list, SERVER_TIMEOUT*timeout)
-    
 $ifdef THREADS
-
          while npc_thread := <@ do{
-            timeout := 300
+            timeout := 0
             driver := SocketDriver(npc_thread, &null, "npc", "", "")
             Tsocket_drivers[npc_thread] := driver
             insert(local_npc_set, npc_thread)
@@ -792,12 +805,22 @@ $ifdef THREADS
                      delete(local_npc_set, npc_thread)
                      }
                   }
-        
-        every npc_thread:=!local_npc_set do
-           if *npc_thread>0 then put(L, npc_thread)
+               }
 $endif
 
-         every sock := !L do {
+         L2:=[]
+         every npc_thread:=!local_npc_set do
+            if *npc_thread>0 then {
+               put(L2, npc_thread)
+               timeout := 0
+               }
+
+         L := select( socket_list, SERVER_TIMEOUT*timeout)
+
+         if *L=*L2=0 & timeout < 250 then timeout +:=1
+
+
+         every sock := (!L | !L2) do {
             driver := Tsocket_drivers[sock]
 
             if /driver then {   # this should not happen
@@ -851,7 +874,6 @@ $else
                       ready(sock) then {
 $endif
                      Tsocket_drivers[sock].pending_input := ""
-
                      buffer2 ? {
                         while buffer := tab(find("\n")) do {
                            ExecuteCommand( Tsocket_drivers[sock].user.name,
@@ -1001,7 +1023,6 @@ $endif
 
       every parsed := Cmds.newParseCommand(buffer) do {
          UserCmd := parsed[1]
-
 	 if o_m := \ (Tcmds[UserCmd]) then {
 	    o_m[2](o_m[1], user, sock, UserCmd, parsed[2])
 	    }
@@ -4665,6 +4686,9 @@ $endif
    method all_users(userID)
       local allfriends_str := "", f, u, usr,
          others_str := "", npc_str := "", p
+
+### AAA  fail this fucntion for now
+      fail
 
       if f := open(USER_GLOBALPATH||PS||userID||PS|| "friends.log", "r") then {
          while u := read(f) do {
@@ -9587,8 +9611,13 @@ $endif
          removeUser( existing_user )
       }
 
-      if \npcs & integer(npcs[1]) then
-         every kill(!npcs, 0)
+      if \local_npc_set then{
+         if integer(!local_npc_set) then
+            every kill(!local_npc_set, 0)
+         else{
+            every (!local_npc_set).clean_and_exit()
+            }
+        }
 
 
       (\agents).shutdown()
@@ -9690,11 +9719,11 @@ method run_threads(n, com)
 
    if /concurrent then stop("Threads are not supported! shutting down...")
 
-   every user := "vertex" | "tux" | "sid" | "dog" | "tausha" do
-      put(npcs, CustomNPC(["-user", user], concurrent, com ))
-
    every i:=1 to n do 
       put(npcs, CustomNPC(["-user", "npc"||i ], concurrent, com))
+
+   every user := "vertex" do #| "tux" | "sid" | "dog" | "tausha" do
+      put(npcs, CustomNPC(["-user", user], concurrent, com ))
 
    #every wait((!npcs).npcthread)       
 
@@ -9705,11 +9734,13 @@ method run_processes(n)
    local npc, user
     /n := 0
    npcs := []
-   every user := "vertex" | "tux" | "sid" | "dog" | "tausha" do
-      put(npcs, system("bin/vertex -user " || user, , , , "nowait"))
 
    every i:=1 to n do 
       put(npcs, system("bin/vertex -user npc" || i , , , , "nowait"))
+
+   every user := "vertex" do #| "tux" | "sid" | "dog" | "tausha" do
+      put(npcs, system("bin/vertex -user " || user, , , , "nowait"))
+
 
    #wait()
    #every kill(!npcs, 0)
@@ -9747,6 +9778,12 @@ end
    ici_groups := ICIGroups()
 
    local_npc_set := set()
+
+$ifdef THREADS
+#   Attrib(INBOX_LIMIT, 1024*1024)
+#   Attrib(OUTBOX_LIMIT, 1024*1024)
+$endif
+
 
    if \npc_mode=="T" then
       run_threads(npc_n, com)
