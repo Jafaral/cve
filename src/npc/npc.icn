@@ -14,6 +14,8 @@ $define DEBUG 1
 $define DEBUGCON 1
 
 
+$define THREADS 1
+
 $ifdef THREADS
 $include "threadh.icn"
 $endif
@@ -182,7 +184,7 @@ end
 method prepare_to_go_to_room(rname, is_rand)
    local msg
    #/rname := get_home()
-   rname := "FLOOR1COOR" #get_home()
+   rname := "FLOOR1COR" #get_home()
    if rname == "" then
      if \is_rand then
         rname := "FLOOR1COR" #"@Random"
@@ -367,11 +369,11 @@ method mainloop()
 	 break # no more tries to reconnect. Just exit!
 	 }
          
-      if *(L := select(socket_list,1)) > 0 
 $ifdef THREADS
-		| Attrib(INBOX_SIZE)>0
+      if *(L := select(socket_list,1)) > 0 | Attrib(INBOX_SIZE)>0 then {
+$else
+      if *(L := select(socket_list,1)) > 0 then {
 $endif
-	 then {
 	 do_net()
          }
       else if *command_queue > 0 then{
@@ -405,7 +407,6 @@ method build_action_command(L[])
    cmd := "\\" || cmd || " " || args
    DEBUG("cmd=", image(cmd))
    return cmd
-
 end
 
 method cmd_to_list(s)
@@ -436,7 +437,7 @@ end
 
 method collide_with_avatar(xx, yy, zz)
    local avat, d
-   d := 0.75
+   d := 0.45
    /xx := x
    /yy := y
    /zz := z
