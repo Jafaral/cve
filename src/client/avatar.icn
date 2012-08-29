@@ -1,4 +1,7 @@
 import gui
+
+import graphics3d
+
 $include "../common/defaults.icn"
 $include "guih.icn"
 
@@ -104,32 +107,19 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       else if exists( model3d_path || model3d_filename) then {
          fullfilename := model3d_path ||model3d_filename
          }
-      else if exists( model3d_path || "run1.s3d") then {
+      else if exists( model3d_path || "warrior.x") then {
          write("3d model file was not found. _
 	       A standard model will be loaded instead ")
-         fullfilename := model3d_path || "run1.s3d"
+         fullfilename := model3d_path || "warrior.x"
          }
       else{
          write("3d model file is not available")
          fail
          }
 
-      model3d := umModel(a_name)
+      model3d := SkinnedModelObject3D(a_name, "bone_mesh_final")
       if model3d.load(fullfilename, "walk") then{
-         if find("run1.s3d",fullfilename) then{
-            model3d.setKeyFrame ( 1 )
-            every i:=2 to 5 do{
-               mdl3d := umModel("a"||string(i))
 
-	       #   file name template  ---1.s3d   replace 1 with i
-               fullfilename[-5]:=string(i)
-
-               mdl3d.load(fullfilename)
-               model3d.setKeyFrame ( 5*(i-1)+1, mdl3d.lsFrame[1], "walk")
-               #write("3d model loaded successfully: ",image(fullfilename))
-               }
-            model3d.morph()
-            }
          }
       else{
          write("error loading 3d model for avatar:",a_name,
@@ -137,7 +127,8 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
          model3d := &null
          fail
          }
-         model3d.normalize(2.5)
+         #model3d.set_size_to(3.4)
+         #model3d.normalize(2.5)
       return
    end
 
@@ -311,7 +302,11 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       world.NeedsRefresh()
 
       if /ro then fail
-      if \model3d then model3d.update()
+      if \model3d then{
+          model3d.calc_animation()
+	  if model3d.get_current_animation()~=="Walk" then return
+	  #model3d.update()
+	}
 
       degree := rtod(angle) # use internal fn for conversion
 
@@ -404,6 +399,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       avatarWS := WSection(select_id)
       PushMatrix()
       height := 0.5
+
       mv:=Translate(X , Y + 2*height , Z )
       ro:=Rotate(rtod(angle),0,1,0)
       Scale(xsize, height , zsize)
@@ -411,17 +407,15 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       renderHalo()
 
       if \model3d then {
-         #Translate(0.0, -0.2, 0.0)
-         #Scale(12, 12, 12)
-         if find("run1.s3d",model3d.fileName) then
-            Rotate(180.0, 0, 1, 0)
-         Translate(0.0, -1.50, 0.0)
+         Translate(0.0, -2.0, 0.0)
+         Scale(0.03, 0.04, 0.03)
 	 model3d.render()
+         model3d.pick_animation("Walk")
+         every 1 to 2 do model3d.animationc.faster()
+         #model3d.start_anim_thread()
          #Scale(1.0/12.0, 1.0/12.0, 1.0/12.0)
          Scale(0.01, 0.01, 0.01)
          }
-
-
 
       h.render(face_path || uid || PS || face, color, hdchoice)
       b.render(a_name, scolor, sex, pcolor,
@@ -496,6 +490,7 @@ method on3d_avatar_right()
          }
 
       pop3D.add_separator()
+      pop3D.add_menu_item("Animation ", self, "on_menu_animation")
       pop3D.add_menu_item("History ", self, "on_menu_history")
       pop3D.add_menu_item("Active Quests ", self, "on_menu_active_quests")
       pop3D.add_menu_item("Completed Quests ", self, "on_menu_completed_quests")
@@ -516,6 +511,13 @@ method on_menu_tell(e)
    session.Write("\\interactionsIn3D "||a_name||" "||"Greeting")
    world.nsh_dialog.write_to_chat_win("\\tell "|| a_name || " Hello " || a_name )
    session.Write("\\tell "|| a_name || " Hello " || a_name)
+
+  if \model3d then model3d.pick_animation("Idle")
+end
+
+method on_menu_animation(e)
+  if \model3d then
+     model3d.pick_animation()
 end
 
 method on_menu_active_quests(e)
@@ -1446,10 +1448,16 @@ initially(uid_in, x_in, y_in, z_in, ang, isNPC_in) #face_path_in)
    Z := z_in
 
 
-   if isNPC_in==="npc" then
+   if isNPC_in==="npc" then{
       isNPC:="npc"
-   else
+      model3d_filename := "warrior.x"
+    }
+   else{
      isNPC := &null
+     model3d_filename := &null
+      model3d_filename := "warrior.x"
+
+}
 
     xsize:=0
     ysize:=0
@@ -1460,7 +1468,6 @@ initially(uid_in, x_in, y_in, z_in, ang, isNPC_in) #face_path_in)
     face := "smily.gif"
     hdchoice:=1
     avatarWS:=&null
-    model3d_filename := &null
     model3d := &null
 $ifdef _UNIX
    ps := "/"

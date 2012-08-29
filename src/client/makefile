@@ -47,9 +47,9 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Obstacle.u ../model/Table.u ../model/Wall.u \
 	../model/TiledWall.u ../model/Windowblinds.u  ../model/WhiteBoard.u \
 	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u \
-	../model/Actor.u ../model/s3dparse.u ../model/xparse.u \
-	../model/Model3D.u ../model/Elevator.u ../model/Object3D.u \
+	../model/Actor.u ../model/Elevator.u ../model/Object3D.u \
 	../model/Attach.u ../model/Portal.u
+
 
 SRC= nsh.icn nsh-world.icn avatar.icn session.icn voip.icn camera.icn nshdlg.icn \
 	texture.icn pop3Ddlg.icn \
