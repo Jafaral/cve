@@ -1,20 +1,11 @@
 include ../../makedefs
 
-UFILES= Obstacle.u Chair.u Table.u Box.u Room.u Opening.u Door.u ToolsUtilities.u Pen.u Book.u  Wall.u WhiteBoard.u Computer.u Printer.u  Windowblinds.u TiledWall.u CVEBuilder.u Actor.u Attach.u Ramp.u EchoActor.u GCActor.u MarkovActor.u ScheduleActor.u Elevator.u xparse.u s3dparse.u Model3D.u Object3D.u Portal.u
+UFILES= Obstacle.u Chair.u Table.u Box.u Room.u Opening.u Door.u ToolsUtilities.u Pen.u Book.u  Wall.u WhiteBoard.u Computer.u Printer.u  Windowblinds.u TiledWall.u CVEBuilder.u Actor.u Attach.u Ramp.u EchoActor.u GCActor.u MarkovActor.u ScheduleActor.u Elevator.u Object3D.u Portal.u
 
-SRC= Obstacle.icn Chair.icn Table.icn Box.icn Room.icn Opening.icn Door.icn ToolsUtilities.icn Pen.icn Book.icn  Wall.icn Printer.icn  Computer.icn  WhiteBoard.icn Windowblinds.icn TiledWall.icn CVEBuilder.icn Actor.icn Attach.icn Ramp.icn EchoActor.icn GCActor.icn MarkovActor.icn ScheduleActor.icn Elevator.icn xparse.icn s3dparse.icn Model3D.icn Object3D.icn Portal.icn
+SRC= Obstacle.icn Chair.icn Table.icn Box.icn Room.icn Opening.icn Door.icn ToolsUtilities.icn Pen.icn Book.icn  Wall.icn Printer.icn  Computer.icn  WhiteBoard.icn Windowblinds.icn TiledWall.icn CVEBuilder.icn Actor.icn Attach.icn Ramp.icn EchoActor.icn GCActor.icn MarkovActor.icn ScheduleActor.icn Elevator.icn Object3D.icn Portal.icn
 
 all: $(UFILES)
 
-xparse.u: xparse.icn
-	$(UC) -c -u xparse
-
-s3dparse.u: s3dparse.icn
-	$(UC) -c -u s3dparse
-
-Model3D.u: Model3D.icn
-	$(UC) -c -u Model3D
-	
 Actor.u: Actor.icn
 	$(UC) -c -u Actor
 
@@ -97,5 +88,11 @@ MarkovActor.u: MarkovActor.icn Actor.u
 ScheduleActor.u: ScheduleActor.icn Actor.u
 	$(UC) -c -u ScheduleActor
 
+pure:
+	$(MAKE) clean
+	$(MAKE) all
+
+%.u:	%.icn
+	 $(UC) $(UFLAGS) $<
 clean:
 	$(DEL) $(UFILES) uniclass.*
