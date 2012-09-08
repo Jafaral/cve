@@ -68,7 +68,7 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
   #
   #
   method create_post(post_contents, repliesnum, flag, ppriority)
-     local r, pcontents := "", feed_lbl, cdir, f
+     local r, pcontents := "", feed_lbl, cdir, f, node
 
      if string(post_contents) then
         pcontents := post_contents
@@ -79,18 +79,9 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
      else feed_lbl := trim(pcontents, "$", 0)
 
      r := world.nsh_dialog.newsfeed_tree.get_root_node()
-     if /repliesnum then {
-        node:=Node("label="||feed_lbl||"[ALL]")
-        node.set_bmps([editorimgs("newsfeed_"||ppriority),
-           editorimgs("newsfeed_"||ppriority), 
-           editorimgs("newsfeed_"||ppriority)])
-        }
-     else {
-        node:=Node("label="||feed_lbl||"[ALL]")
-        node.set_bmps([editorimgs("newsfeed_"||ppriority),
-           editorimgs("newsfeed_"||ppriority),
-           editorimgs("newsfeed_"||ppriority)])
-        }
+     node := Node("label="||feed_lbl||"[ALL]")
+     node.set_bmps([editorimgs("newsfeed_"||ppriority),
+        editorimgs("newsfeed_"||ppriority), editorimgs("newsfeed_"||ppriority)])
      r.add(node)
 
      world.nsh_dialog.newsfeed_tree.expand()
@@ -102,20 +93,11 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
   #
   #
   method mycreate_post(feed_lbl, repliesnum, flag, ppriority)
-     local r, pcontents := "", p, cdir, f
+     local r, pcontents := "", p, cdir, f, node
      r := world.nsh_dialog.newsfeed_tree.get_root_node()
-     if /repliesnum then {
-        node:=Node("label="||feed_lbl)
-        node.set_bmps([editorimgs("newsfeed_"||ppriority),
-           editorimgs("newsfeed_"||ppriority),
-           editorimgs("newsfeed_"||ppriority)])
-        }
-     else {
-        node:=Node("label="||feed_lbl)
-        node.set_bmps([editorimgs("newsfeed_"||ppriority),
-           editorimgs("newsfeed_"||ppriority),
-           editorimgs("newsfeed_"||ppriority)])
-        }
+     node:=Node("label="||feed_lbl)
+     node.set_bmps([editorimgs("newsfeed_"||ppriority),
+        editorimgs("newsfeed_"||ppriority), editorimgs("newsfeed_"||ppriority)])
      r.add(node)
      world.nsh_dialog.newsfeed_tree.expand()
      world.nsh_dialog.newsfeed_tree.tree_structure_changed()
@@ -123,10 +105,8 @@ class ICINewsFeed (add_reply, del_reply, add_post, post_dlg,
   #
   #
   #
-  method on_add_reply(ev, post_lbl, reply_contents, flag)
-     local r, oldwindow, postnode, rcontents := "", f,
-        reply_lbl
-     /flag := 0
+  method on_add_reply(ev, post_lbl, reply_contents, flag:0)
+     local r, oldwindow, postnode, rcontents := "", f, reply_lbl
      dlg_type := "reply"
 
      if flag = 0 then {
