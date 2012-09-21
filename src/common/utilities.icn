@@ -14,6 +14,40 @@
 $include "defaults.icn"
 
 #
+# getserv - given a server name, go find that server
+# using the public (HTML-based) server directory.
+#
+procedure getserv(servername)
+   if fservers := open(SERVER_DIRECTORY,"m") then {
+	 if *select(fservers, 5000) = 0 then
+	    write("servers.html:Connection timed out.")
+	 else{
+	    while (line := read(fservers)) & (line ~== "<dl>")
+	    while (line := read(fservers)) &
+		    (alias := line ?:= (="<dt> " & tab(0))) do {
+	       if (line2 := read(fservers)) &
+		    ( s := line2 ?:= (="<dd> " & tab(0))) then {
+	          if alias == (servername | ("U"||servername)) then {
+		     servername := s
+		     break
+		     }
+	          else next
+	          }
+	       }
+	    }
+         }
+      if find("UIdaho" | "Idaho", ServerEditList.get_contents()) then {
+	 if /servername := UIDAHO_DSERVER then {
+#	     write("...but then servername is ", UIDAHO_DSERVER)
+	 }
+	 }
+      else if find("NMSU", ServerEditList.get_contents()) then
+	 /servername := NMSU_DSERVER
+
+   return servername
+end    
+
+#
 # Truncate Reals to only places to the right of decimal point
 # eg. 45.6896 -> 45.6 (places = 1)
 #

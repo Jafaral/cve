@@ -33,7 +33,7 @@ end
 
 procedure check_server( server_name, port )
    write("\nchecking cved server :" || server_name || "..." )
-   if heartbeat(port) then {
+   if heartbeat(port, getserv(server_name)) then {
       logHandler.logit("watchdog: " || server_name || " server is running and healthy")
    }
    else {
@@ -50,10 +50,11 @@ procedure check_server( server_name, port )
    }
 end
 
-procedure heartbeat(port)
+procedure heartbeat(port, machine : "localhost")
    local connID, uptime
    
-   if connID := open( "virtual.cs.uidaho.edu:"||port, "n" ) then {
+   write("heartbeat for ", machine, ":", port)
+   if connID := open( machine || ":" || port, "n" ) then {
       logHandler.logit("heartbeat(): some network entity responded")
 
       logHandler.logit("heartbeat(): probing to find out if it is cved")
