@@ -12,9 +12,9 @@ $include "guih.icn"
 link "../common/groups"
 
 
-record pending_invitation( pid, uname, psubject, ppriority, pdate, pcomment, pstatus)
+record pending_invitation(pid, uname, psubject,ppriority,pdate,pcomment,pstatus)
 
-global openedprojfileTable,  #stores the opened files associated with their projects
+global openedprojfileTable,  #stores opened files associated with their projects
        msgfrom, fwdrply_action, avatloc, latency, latency_timestamp, postsTbl,
        mouse_nav
 
@@ -137,7 +137,7 @@ class N3Dispatcher : Dispatcher(ptys,
 	 del_net(session.connID)
 
          # Try to reconnect when Lost connection to server
-         # Till serevr is Up.
+         # Till server is Up.
          session.connID := &null
          delay(4000)
          projMenu.on_network_connect()
@@ -265,7 +265,36 @@ method parse_username()
       }
 end
 
+   ####
+   #
+   # Network protocol command handlers, called by do_netline().
+   #
+   # All client protocol handlers receive two parameters: 
+   # cmd is the command name, rest is a string with any remaining arguments.
+   #
+   ###
+   method do_move(cmd, rest)
+	 userarglist := world.nsh_dialog.cmds.SplitArgs( rest )
+	 if \(avat := world.get_avatar( userarglist[1] )) then {
+	    u := userarglist
+	    if u[2] == "body" then {
+	       avat.move( real(u[3]), real(u[4]), real(u[5]), real(u[6]))
+	       }
+	    else if  u[2] == "part" then {
+	       avat.move_part( u[3], u[4], real(u[5]) )
+	       }
+	    else if u[2] == "part2" then
+	       avat.move_part_complex(u[3],u[4],u[5],u[6])
+	    else # u[2] == "mouth"
+	       avat.isTalking()
+	    }
+	 else {
+	    write("move for no avatar I know (",image(userarglist[1]),")")
+	    }
+   end
+
 method do_netline(buffer)
+   static Tcmds
    local TupdatedAvatars, TupdatedNodes, userarglist
    local UserCmd, parsed, avat, u, msg,whichDoor, doorName, dynStateString, t1
    local i, j, k, l
@@ -294,6 +323,16 @@ method do_netline(buffer)
       isdisabled
 
    static glinfo_done
+      initial {
+	 #
+	 # Tcmds is a table mapping command names to [object,method] pairs.
+	 # For those commands handled by this table, the method will be
+	 # called as o.m(cmd, restofargstring). Server uses
+	 # o.m(username, socket, cmd, argv) but client may need different.
+	 #
+	 Tcmds := table()
+	 Tcmds["move"] := [self, self.__m.do_move]
+	 }
 
    if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
         =": nobody to talk to.") then {
@@ -305,12 +344,13 @@ method do_netline(buffer)
    if parsed := world.nsh_dialog.cmds.ParseCommand( buffer ) then {
 
       UserCmd := parsed[1]
-
+      if o_m := \Tcmds[UserCmd] then {
+	 o_m[2](o_m[1], UserCmd, parsed[2])
+         }
+      else
       case UserCmd of {
       "move": {
 	 userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-	 # write( "chat network move parsed[2] ", parsed[2] )
-	 # write( "chat network move arglist[1] ", userarglist[1] )
 	 if \(avat := world.get_avatar( userarglist[1] )) then {
 	    u := userarglist
 	    if u[2] == "body" then {
