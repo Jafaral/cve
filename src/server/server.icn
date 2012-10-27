@@ -83,19 +83,15 @@ class Server(listen_UDP_sock,
  
          myLDays := ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
 
-         every i:= 1 to *myLDays do {
-            myTDays [myLDays[i]] := table(0)
-            }  
+         every myTDays [!myLDays] := table(0)
  
          every d := key(myTDays) do {
             myTHours := table()
-            every h := 1 to 24 do
-               myTHours[h] := 0
+            every myTHours[1 to 24] := 0
             myTDays[d] := myTHours
             }
 
-         if f := open(USER_GLOBALPATH||PS||userID||
-                      PS||"temp.log", "r") then {
+         if f := open(USER_GLOBALPATH||PS||userID||PS||"temp.log", "r") then {
             while l := read(f) do {
                l ? {
                   while not(pos(0)) do {
@@ -153,11 +149,9 @@ class Server(listen_UDP_sock,
                }
             close(f)
             }
-  
-         all_ava_str := newlst["Sun"]||"&&"||newlst["Mon"]||"&&"||
-                        newlst["Tue"]||"&&"||newlst["Wed"]||"&&"||
-                        newlst["Thu"]||"&&"||newlst["Fri"]||"&&"||
-                        newlst["Sat"]||"&&"
+         all_ava_str := ""
+         every all_ava_str ||:=
+	     newlst["Sun"|"Mon"|"Tue"|"Wed"|"Thu"|"Fri"|"Sat"]||"&&"
       return all_ava_str
    end
 
@@ -915,25 +909,51 @@ $endif
       } # end repeat
    end
 
+   ####
    #
-   # Implementation for "agents" command. To be called by ExecuteCommand().
+   # Network protocol command handlers, called by ExecuteCommand().
+   #
+   # All handlers receive four parameters: user is a User, sock is a network
+   # connection, cmd is the command name, rest is a list of parameters.
+   #
+   ###
+
+   #
+   # Implementation for "agents" command.  See preceding comment about
+   # network protocol command handlers called by ExecuteCommand().
    #
    method do_agents(user, sock, cmd, rest)
    local username := user.name, room, actor
 
-       sendtoOne(username, "Listing all agents", "say", username)
-       every room := !dynStHandler.srvSceneGraph.nodesTable do {
-	   every actor := !room.actors do {
-	       if \ (actor.public) then {
-		   sendtoOne(sock, image(actor), "say", sock)
+      sendtoOne(username, "Listing all agents", "say", username)
+      every room := !dynStHandler.srvSceneGraph.nodesTable do {
+	 every actor := !room.actors do {
+	    if \ (actor.public) then {
+	       sendtoOne(sock, image(actor), "say", sock)
 	       }
-	   }
-       }
+	    }
+        }
    end
 
    #
-   # all command handlers get called with username, socket, the
-   # command (often ignored), and the rest
+   # Implementation for "tellagent" command.  See preceding comment about
+   # network protocol command handlers called by ExecuteCommand().
+   #
+   method do_tellagent(user, sock, cmd, rest)
+   local room, actor
+      every room := !dynStHandler.srvSceneGraph.nodesTable do {
+	 every actor := !room.actors do {
+	    if actor.name === rest then {
+	       # sendtoOne(sock, image(actor), "say", sock)
+	       write("found the agent")
+	       }
+	    }
+	 }
+      write("User " || image(sock) || " is trying to tell an agent something")
+   end
+
+   #
+   # Implementation for "move" command.
    #
    method do_move(user, sock, cmd, rest)
    local TrecpUser_sock := table()
@@ -1010,6 +1030,8 @@ $endif
 	 #
 	 Tcmds := table()
 	 Tcmds["agents"] := [self, self.__m.do_agents]
+	 Tcmds["tellagent"] := [self, self.__m.do_tellagent]
+	 Tcmds["move"] := [self, self.__m.do_move]
          }
 
       # A temporary table going from sock -> user objects. This is only
@@ -1028,41 +1050,6 @@ $endif
 	    }
 	 else
          case UserCmd of {
-            "agents": {
-               sendtoOne(username, "Listing all agents", "say", username)
-               every room := !dynStHandler.srvSceneGraph.nodesTable do {
-                  every actor := !room.actors do {
-                     if \ (actor.public) then {
-                        sendtoOne(sock, image(actor), "say", sock)
-                     }
-                  }
-               }
-            }
-
-            "tellagent": {
-               every room := !dynStHandler.srvSceneGraph.nodesTable do {
-                  every actor := !room.actors do {
-                     if actor.name == parsed[2] then {
-                        # sendtoOne(sock, image(actor), "say", sock)
-                        write("found the agent")
-                     }
-                  }
-               }
-               write("User " || image(sock) ||
-		     " is trying to tell an agent something")
-            }
-
-            "move":   {
-               #
-               # save the temporary position in the user object in
-               # <Tsock_user> list and to the Scene Graph
-               #
-               dynStHandler.saveAvatarState(Cmds,sock,user, parsed[2])
-               dynStHandler.getRecipientUsers(Cmds, Tsock_user[sock],
-                                              Tuser_sock, TrecpUser_sock,
-                                              "AvtMove",parsed[2])
-               sendtoSelected(sock, TrecpUser_sock, parsed[2], "move", 1)
-               }
             "movedoor": {
                dynStHandler.saveDoorState(Cmds,parsed[2])
                # Obtain the avatars to send the door motion to.....
