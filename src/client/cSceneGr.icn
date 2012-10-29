@@ -26,6 +26,7 @@
 ##############################################################################
 
 $include "../common/defaults.icn"
+link basename
 
 class ClientSceneGraph : CVESceneGraph()
 #
@@ -323,7 +324,9 @@ procedure ApplyUpdates()
             close(saveDatFile)
 	    }
          else {
-            newFileName := file_name(saveDatFileName)
+	    # Couldn't open saveDatFileName in specified path.
+	    # Try making the requested directory first.
+            newFileName := basename(saveDatFileName)
             newFilePath := saveDatFileName[1:*saveDatFileName - *newFileName]
             mkdir(newFilePath)
             if saveDatFile := open(saveDatFileName, "w") then {
@@ -331,7 +334,7 @@ procedure ApplyUpdates()
                close(saveDatFile)
                }
             else
-	       view.write_to_chat_win("cannot update \"" || newFileName || "\"")
+	       view.write_to_chat_win("cannot update \"" || newFileName ||"\"")
          }
          rad := session.Read()
       }
