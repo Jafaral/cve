@@ -72,7 +72,7 @@ $(SHARED): shared
 shared:
 	cd ../common && make
 
-model: 
+model:
 	cd ../model && make
 
 ide: 
