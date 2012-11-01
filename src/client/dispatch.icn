@@ -274,129 +274,53 @@ end
    #
    ###
    method do_move(cmd, rest)
-	 userarglist := world.nsh_dialog.cmds.SplitArgs( rest )
-	 if \(avat := world.get_avatar( userarglist[1] )) then {
-	    u := userarglist
-	    if u[2] == "body" then {
-	       avat.move( real(u[3]), real(u[4]), real(u[5]), real(u[6]))
-	       }
-	    else if  u[2] == "part" then {
-	       avat.move_part( u[3], u[4], real(u[5]) )
-	       }
-	    else if u[2] == "part2" then
-	       avat.move_part_complex(u[3],u[4],u[5],u[6])
-	    else # u[2] == "mouth"
-	       avat.isTalking()
+   local userarglist, avat, u
+      userarglist := world.nsh_dialog.cmds.SplitArgs( rest )
+      if \(avat := world.get_avatar( userarglist[1] )) then {
+	 u := userarglist
+	 case u[2] of {
+	    "body":  avat.move(real(u[3]), real(u[4]), real(u[5]), real(u[6]))
+	    "part":  avat.move_part( u[3], u[4], real(u[5]) )
+	    "part2": avat.move_part_complex(u[3],u[4],u[5],u[6])
+	    "mouth": avat.isTalking()
+	    default: write("unknown move type")
 	    }
-	 else {
-	    write("move for no avatar I know (",image(userarglist[1]),")")
-	    }
+	 }
+      else {
+	 write("move for no avatar I know (",image(userarglist[1]),")")
+	 }
    end
 
-method do_netline(buffer)
-   static Tcmds
-   local TupdatedAvatars, TupdatedNodes, userarglist
-   local UserCmd, parsed, avat, u, msg,whichDoor, doorName, dynStateString, t1
-   local i, j, k, l
-   local shape, avtname, onn, nnn, msg_from, msg_in, quest_web_page, s
-   local quest_title, is_active_quest, word
-
-   local feedlst, replylst, feed_contents, reply_contents,rcontents, flag,
-      fileName, sigName, sigOwner, objName, objType, projName, projOwner,
-      project_access_time, file_access_time, currentlyworkingrecords,
-      previuoslychangedrecords, allfilesstr, difflst, pinv, userID, command,
-      objOwner, ustatus, openedFile_contents, removedFile, removedUser
-
-   local feed_lbl, reply_lbl, mem_color_lst, ucolor, colorfound,
-      updatedlines_str, cwfiles_msg, accessedfiles_msg, addedfiles_msg,
-      f, sav
-
-   local roomStats, tmpWord, tmpLetter, tmpRoom, avatar_to_halo
-   local tooltip_msg, most_active_info, cw_msg, fa_msg, time_spent,
-      active_percent, sessionName, lineno, users_str, projDeadline,
-      ppriority, str, str2, aday, a_start_hr, a_end_hr, a_t_spent,
-      hr, times_logged, margs, pName, info_lst, cw_tt, fa_tt, s_tt,
-      uName, uLoc, rec_lst, friend_loc_lst := [], loc,
-      rx, ry, rz, rw, rl, rh, room_coords,
-      friends_str, others_str, number_of_posts, wall_contents, postName,
-      postContents, postsLst, npc_str, objInfo, ava_str, descr_lst,
-      isdisabled
-
-   static glinfo_done
-      initial {
-	 #
-	 # Tcmds is a table mapping command names to [object,method] pairs.
-	 # For those commands handled by this table, the method will be
-	 # called as o.m(cmd, restofargstring). Server uses
-	 # o.m(username, socket, cmd, argv) but client may need different.
-	 #
-	 Tcmds := table()
-	 Tcmds["move"] := [self, self.__m.do_move]
+   method do_avatar(args)
+   local userarglist, avat, u, msg, shape
+      userarglist := world.nsh_dialog.cmds.SplitArgs( args )
+      u := userarglist
+      #THIS IS CALLED BEFORE CREATE AVATAR IN NSH-WORLD
+      # sysop is 'mute' user. No avatar needed.
+      if u[1] == "sysop" then
+	 fail
+      else if \(avat := world.get_avatar( u[1] )) then {
+	 # I have this avatar Already, Just update it position. This happen
+	 #after disconnect/connect after losing connection with the server
+	 avat.move( real(u[2]), real(u[3]), real(u[4]), real(u[5]))
+	 view.all_users()
+	 return
 	 }
-
-   if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
-        =": nobody to talk to.") then {
-      return
-      }
-
-   #write ("msg:", buffer)
-
-   if parsed := world.nsh_dialog.cmds.ParseCommand( buffer ) then {
-
-      UserCmd := parsed[1]
-      if o_m := \Tcmds[UserCmd] then {
-	 o_m[2](o_m[1], UserCmd, parsed[2])
-         }
-      else
-      case UserCmd of {
-      "move": {
-	 userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-	 if \(avat := world.get_avatar( userarglist[1] )) then {
-	    u := userarglist
-	    if u[2] == "body" then {
-	       avat.move( real(u[3]), real(u[4]), real(u[5]), real(u[6]))
-	       }
-	    else if  u[2] == "part" then {
-	       avat.move_part( u[3], u[4], real(u[5]) )
-	       }
-	    else if u[2] == "part2" then
-	       avat.move_part_complex(u[3],u[4],u[5],u[6])
-	    else # u[2] == "mouth"
-	       avat.isTalking()
+      # should this use world.avatar_create????
+      if /avat then {
+	 if \createavatarfile(u[1]) then {
+	    msg := " creating avatar " ||u[1]|| " from remote user."
+	    world.nsh_dialog.write_to_chat_win( msg )
 	    }
 	 else {
-	    write("move for no avatar I know (",image(userarglist[1]),")")
-	    }
-	 }
-      "avatar" : {
-	 userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-	 u := userarglist
-	 #THIS IS CALLED BEFORE CREATE AVATAR IN NSH-WORLD
-	 # sysop is 'mute' user. No avatar needed.
-	 if u[1] == "sysop" then
+	    msg :=" Cannot create avatar " ||u[1]|| " from remote user."
+	    world.nsh_dialog.write_to_chat_win( msg )
 	    fail
-	 else if \(avat := world.get_avatar( u[1] )) then {
-	    # I have this avatar Already, Just update it position. This happen
-	    #after disconnect/connect after losing connection with the server
-	    avat.move( real(u[2]), real(u[3]), real(u[4]), real(u[5]))
-	    view.all_users()
-	    return
-	 }
-         # should this use world.avatar_create????
-         if /avat  then {
-               if \createavatarfile(u[1]) then {
-		  msg := " creating avatar " ||u[1]|| " from remote user."
-	       	  world.nsh_dialog.write_to_chat_win( msg )
-		  }
-               else {
-		  msg :=" Cannot create avatar " ||u[1]|| " from remote user."
-	       	  world.nsh_dialog.write_to_chat_win( msg )
-	       	  fail
-	       	  }
+	    }
 
-	    shape:=world.parser(USER_GLOBALPATH||PS|| u[1] ||PS|| u[1]||".avt")
+	 shape := world.parser(USER_GLOBALPATH||PS|| u[1] ||PS|| u[1]||".avt")
 
-	    if not (avat := case shape of {
+	 if not (avat := case shape of {
 	       "dog": dog(u[1], real(u[2]), real(u[3]),
 			  real(u[4]), real(u[5]), u[6])
 	       "penguin": penguinj( u[1], real(u[2]), real(u[3]),
@@ -404,1009 +328,862 @@ method do_netline(buffer)
 	       "human": avatron( u[1], real(u[2]), real(u[3]),
 				  real(u[4]), real(u[5]),  u[6])
 		}) then {
-	       world.nsh_dialog.write_to_chat_win("no avatar for ",
-						  image(u[1]))
-	       fail
-	       }
-	    if /avat then {
-	       fail
-	       }
-	    avat.initialize()
-	    if /world.cam.avatar then {
-	       world.cam.avatar := avat
-	       world.setPos(avat.X, avat. Y+1.5, avat.Z)
-	       world.cam.looky := avat.Y + 1.5
-	       avat.cam_follows()
-	       #world.cam.angle := avat.angle
-               }
-	    else { # someone else's avatar; render immediately (for now)
-	       avat.render()
-               }
-	    world.TAvatars[avat.uid] := avat
+	    world.nsh_dialog.write_to_chat_win("no avatar for ", image(u[1]))
+	    fail
+	    }
+	 if /avat then fail
+	 avat.initialize()
+	 if /world.cam.avatar then {
+	    world.cam.avatar := avat
+	    world.setPos(avat.X, avat. Y+1.5, avat.Z)
+	    world.cam.looky := avat.Y + 1.5
+	    avat.cam_follows()
+	    }
+	 else { # someone else's avatar; render immediately (for now)
+	    avat.render()
             }
-	    view.all_users()
+	 world.TAvatars[avat.uid] := avat
          }
-      "transfer": {
-	 fileTransfer.receiveFile( parsed[2] )
-	 }
-      "avatlocation": {
-         avatloc := parsed[2]
-         #ici_groups.location.set_label("Location: "||parsed[2])
-         }
-      "possess": {
-         userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-         u := userarglist
-         every i := 1 to *u do {
-	    write("userarglistpossess[",i,"]: ", u[i])
+      view.all_users()
+   end
+   # known to be bogus : fileTransfer is a class not an instance!
+   method do_transfer(args)
+      fileTransfer.receiveFile(args)
+   end
+   method do_avatlocation(args)
+      avatloc := args
+      #ici_groups.location.set_label("Location: "||args)
+   end
+   method do_possess(args)
+   local u, k, j, userarglist
+      u := userarglist := world.nsh_dialog.cmds.SplitArgs( args )
+      every k := 1 to *(world.Rooms) do {
+	 if world.Rooms[k].name == u[3]||" "||u[4] then {
+            j := k
 	    }
-	 every k := 1 to *(world.Rooms) do {
-	    write("NUM ROOMS", *(world.Rooms))
-
-	    if world.Rooms[k].name == u[3]||" "||u[4] then {
-	       write("Room name,  k,  j  ",world.Rooms[k].name,k,j)
-               j := k
-	       }
-	    }
-	 world.TAvatars[u[2]].possess(world.Rooms[j].tools[u[1]])
 	 }
-      "unpossess": {
-         userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-         u := userarglist
-         every i := 1 to *u do {
-           write("userarglist[2]",u[i])
-	   }
-	 world.TAvatars[u[2]].unpossess()
-	 }
-      "switchobjectup": {
-         userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-         u := userarglist
-	 every i:=1 to *u do {
-	    write("userarglist[3]",u[i])
-	    }
-	 world.TAvatars[u[2]].switchObjectUp()
-	 }
-      "switchobjectdown": {
-         userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-         u := userarglist
-         every i := 1 to *u do {
-	    write("userarglist[4]",u[i])
-	    }
-	 world.TAvatars[u[2]].switchObjectDown()
-	 }
-      "dat": {
-	 DAT := parsed[2]
+      world.TAvatars[u[2]].possess(world.Rooms[j].tools[u[1]])
+   end
+   method do_unpossess(args)
+      world.TAvatars[(world.nsh_dialog.cmds.SplitArgs(args))[2]].unpossess()
+   end
+   method do_switchobjectup(args)
+      local u := (world.nsh_dialog.cmds.SplitArgs(args))
+      world.TAvatars[u[2]].switchObjectUp()
+   end
+   method do_switchobjectdown(args)
+      local u := world.nsh_dialog.cmds.SplitArgs(args)
+      world.TAvatars[u[2]].switchObjectDown()
+   end
+   method do_dat(args)
+      DAT := args
 $ifdef _MS_WINDOWS_NT
-	 DAT := map(DAT, "/", "\\")
+      DAT := map(DAT, "/", "\\")
 $endif
-	 world.change_world_model(DAT)
+      world.change_world_model(DAT)
+   end
+   method do_delavatar(args)
+      if *args > 0 then  {
+	 world.avatar_delete( args )
+	 view.all_users()
 	 }
-      "delavatar": {
-         if *parsed[2] > 0 then  {
-	    world.avatar_delete( parsed[2] )
-	    view.all_users()
-	    }
-         }
-      "latency" : {
-         if \latency_timestamp then{
-            latency := curr_time_of_day() - latency_timestamp
-            view.latency_label.set_label(string(latency)||" ms")
-            latency_timestamp:=&null
+   end
+   method do_latency(args)
+      if \latency_timestamp then {
+	 latency := curr_time_of_day() - latency_timestamp
+	 view.latency_label.set_label(string(latency)||" ms")
+	 latency_timestamp := &null
+	 }
+   end
+   method do_afk(args)
+   local msg_from, msg_in, avat
+      args ? {
+	 if \ (msg_from := parse_username()) then {
+	    if \ (avat := world.get_avatar(msg_from)) then {
+	       tab(upto(&letters)) # move(1)
+	       msg_in := tab(0)
+	       if msg_in == "Busy" then
+		  avat.set_activity_status(msg_in)
+	       else
+		  avat.set_afk()
+	       }
 	    }
 	 }
-      "afk" : {
-	 parsed[2] ? {
-	    if \(msg_from := parse_username()) then{
-	       if \(avat := world.get_avatar(msg_from) ) then
-		  tab(upto(&letters)) # move(1)
-		  msg_in := tab(0)
-		  if msg_in=="Busy" then
-		     avat.set_activity_status(msg_in)
-		  else
+   end
+   method do_back(args)
+   local msg_from, msg_in, avat
+      args ? {
+	 if \ (msg_from := parse_username()) then {
+	    if \ (avat := world.get_avatar(msg_from) ) then {
+	       tab(upto(&letters)) # move(1)
+	       msg_in := tab(0)
+	       # if the user is not afk but he wants others to think so
+	       if msg_in == "Away" then
 		     avat.set_afk()
-	       }
-	    } # parsed[2]
-	 }
-      "back" : {
-	 parsed[2] ? {
-	    if \(msg_from := parse_username()) then{
-	       if \(avat := world.get_avatar(msg_from) ) then
-		  tab(upto(&letters)) # move(1)
-		  msg_in := tab(0)
-		  # if the user is not afk but he wants others to think so
-		  if msg_in=="Away" then
-		     avat.set_afk()
 		  else
 		     avat.set_activity_status(msg_in)
 	       }
-	    } # parsed[2]
-	 }
-      "history"    : { world.nsh_dialog.write_to_chat_win(parsed[2] ) }
-      "say"    : { world.nsh_dialog.write_to_user_chat_win(parsed[2] ) }
-      "tell"    : {
-          parsed[2] ? {
-	     if \(msg_from := parse_username()) then{
-		# someone (msg_from) is telling me something (msg_in)
-		if msg_from ~== world.userId then
-		   msg_in := msg_from ||" whispers: "|| tab(0)
-		else
-		   msg_in:=tab(0)
-                }
-             else 					# Am I telling myself!!
-                msg_in:=tab(0)
-             }
-        if find("Editor mode" | "3D mode" | "Map mode" | 
-                  "Profile mode" | "Wall mode" | 
-                  "is currently in" | "no such user is online: ", msg_in) then
-           world.nsh_dialog.write_to_chat_win(msg_in)
-        else if \msg_in then world.nsh_dialog.write_to_user_chat_win(msg_in )
-       }
-      "npcmsg"    : {
-          parsed[2] ? {
-	     if \(msg_from := parse_username()) then {
-		if ="Quest " then {
-		   if ="Title(" then {	# we have a quest title in this msg
-		      quest_title := tab(find(")"))
-		      move(2)		# skip ") " after the quest title
-		      }
-		   /quest_title:=""
-		   case tab(many(&letters)) of { # get command and take action
-		      "Halo" :{
-			 msg_in := &null
-			 if \ (avatar_to_halo := world.TAvatars[msg_from]) then
-			    avatar_to_halo.showQuestHalo()
-			 else
-			    world.nsh_dialog.write_to_chat_win("no avatar for " || image(msg_from))
-			 return
-			 }
-		      "URL":{
-			 move(1)			# skip "="
-			 if ="Active "then
-			    is_active_quest := 1
-			 quest_web_page := tab(0)
-			 #write(image(quest_web_page))
-
-			 if not(get_quest(msg_from, quest_web_page,
-					  is_active_quest)) then
-			 world.nsh_dialog.write_to_chat_win(
-			    " error : the quest can't be retrieved!" )
-
-			 msg_in := &null
-			 return
-			 }
-		      "Accept" : {
-			 world.nsh_dialog.write_to_chat_win( msg_from ||
-			    " accepted the quest (" || quest_title || ")" )
-			 }
-		      "Cancel" : {
-			 world.nsh_dialog.write_to_chat_win( msg_from ||
-			    " declined the quest (" || quest_title || ")" )
-			 }
-		      "Done" : {
-			 world.nsh_dialog.write_to_chat_win( msg_from ||
-			    " completed the quest (" || quest_title || ")" )
-			 }
-		      default:{	# no need for this step, error checking for now
-
-			 #msg_in := msg_from ||" whispers: "|| msg_in
-			 #world.nsh_dialog.write_to_chat_win(" error :" ||
-			#				    msg_in )
-			 }
-		      } # case
-		   } # if "Quest "
-		} # if \(msg_from
-	     } # parsed[2]
-	 }
-      "createroom": {
-	 roomStats := []
-	 tmpWord := ""
-	 every tmpLetter := !parsed[2] do {
-	    if tmpLetter == " " then {
-	       put(roomStats, tmpWord)
-	       tmpWord := ""
-	       }
-	    else tmpWord ||:= tmpLetter
 	    }
-	 put(roomStats, tmpWord)
-	 tmpRoom := Room(WcveBuilder.opMode, WcveBuilder.world,
-	                 WcveBuilder.dispatcher, roomStats[1], roomStats[2],
-			 roomStats[3], roomStats[4], roomStats[5],
-			 roomStats[6], roomStats[7], roomStats[8])
-	 tmpRoom.make_default_left_wall(roomStats[8])
-	 tmpRoom.make_default_right_wall(roomStats[8])
-	 tmpRoom.make_default_front_wall(roomStats[8])
-	 tmpRoom.make_default_back_wall(roomStats[8])
-	 /tmpRoom.actors := []
-         WcveBuilder.sceneGraph.putRoomInWorld(tmpRoom)
-	 WcveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmpRoom
 	 }
-      "inform" : {
-	 #session.checkP2P(parsed[2])
-	 parsed[2] ? {
-	    if = "GROUPS" then{
-	       view.groups_tree.set_root_node(&null)
-	       ici_groups.on_login_groups_creation()
-	       }
-	    else if = "PROJECTS" then{
-	       view.projects_tree.set_root_node(&null)
-	       projectdlg.all_projects()
-	       }
-	    else if = "MYPROJECTS" then{
-	       myprojectslst := set()
-	       while not(pos(0)) do {
-	          pName := tab(find(","))
-	          move(1)
-	          if pName ~== "" then
-	             insert(myprojectslst, pName)
-	          }
-
-	       if *myprojectslst > 0 then {
-	          world.nsh_dialog.get_chart_info(?myprojectslst)
-                  }
-	       else {
-                  world.nsh_dialog.set_member_not_active()
-                  }
-	       }
-	    else if = "MYBLOCKLIST" then{
-	       myblocklst := set()
-	       while not(pos(0)) do {
-	          uName := tab(find(","))
-	          move(1)
-	          if uName ~== "" then
-	             insert(myblocklst, uName)
-	          }
-	       }
-            else if = "FRIENDLOCATION" then {
-               tab(find(" "))
-               move(1)
-               myfriendsslst := set()
-               while not(pos(0)) do {
-                  rec_lst := []
-                  uName := tab(find(" "))
-                  move(1)
-                  uLoc := tab(find("~"))
-                  move(1)
-                  insert(myfriendsslst, uName)
-                  put(rec_lst, uName)
-                  put(rec_lst, uLoc)
-                  put(friend_loc_lst, rec_lst)
-                  }
-               #view.friends_tbl.set_contents(friend_loc_lst)
-              }
-	    else if = "NEWSFEED" then{
-	       view.newsfeed_tree.set_root_node(&null)
-	       ici_newsfeed.on_login_newsfeed_creation()
-	       }
+   end
+   method do_tell(args)
+   local msg_from, msg_in
+      args ? {
+	 if \ (msg_from := parse_username()) then {
+	    # someone (msg_from) is telling me something (msg_in)
+	    if msg_from ~== world.userId then
+	       msg_in := msg_from ||" whispers: "|| tab(0)
 	    else
+	       msg_in := tab(0)
+	    }
+	 else 					# Am I telling myself!!
+	    msg_in := tab(0)
+	 }
+      if find((("Editor"|"3D"|"Map"|"Profile"|"Wall")||" mode") |
+		"is currently in" | "no such user is online: ", msg_in) then
+	 world.nsh_dialog.write_to_chat_win(msg_in)
+      else if \msg_in then world.nsh_dialog.write_to_user_chat_win(msg_in)
+   end
+   method do_npcmsg(args)
+   local msg_from, msg_in, q_title, avatar_to_halo, is_active_q, q_webpage
+      args ? {
+	 if \ (msg_from := parse_username()) then {
+	    if ="Quest " then {
+	       if ="Title(" then {	# we have a quest title in this msg
+		  q_title := tab(find(")"))
+		  move(2)		# skip ") " after the quest title
+		  }
+	       /q_title := ""
+	       case tab(many(&letters)) of { # get command and take action
+		  "Halo" : {
+		     msg_in := &null
+		     if \ (avatar_to_halo := world.TAvatars[msg_from]) then
+			avatar_to_halo.showQuestHalo()
+		     else
+			world.nsh_dialog.write_to_chat_win("no avatar for " ||
+							   image(msg_from))
+		     return
+		     }
+		  "URL": {
+		     move(1)			# skip "="
+		     if ="Active "then
+			is_active_q := 1
+		     q_webpage := tab(0)
+
+		     if not(get_quest(msg_from,q_webpage,is_active_q))
+		     then
+			world.nsh_dialog.write_to_chat_win(
+			   " error : the quest can't be retrieved!" )
+
+		     msg_in := &null
+		     return
+		     }
+		  "Accept" : {
+		     world.nsh_dialog.write_to_chat_win( msg_from ||
+			    " accepted the quest (" || q_title || ")" )
+		     }
+		  "Cancel" : {
+		     world.nsh_dialog.write_to_chat_win( msg_from ||
+			    " declined the quest (" || q_title || ")" )
+		     }
+		  "Done" : {
+		     world.nsh_dialog.write_to_chat_win( msg_from ||
+			    " completed the quest (" || q_title || ")" )
+		     }
+		  default: {	# no need for this step, error checking for now
+		 }
+		 } # case
+	       } # if "Quest "
+	    } # if \(msg_from
+	 }
+   end
+   method do_createroom(args)
+   local roomStats := [], tmpWord := "", tmpLetter, tmpRoom
+      every tmpLetter := !args do {
+	 if tmpLetter == " " then {
+	    put(roomStats, tmpWord)
+	    tmpWord := ""
+	    }
+	 else tmpWord ||:= tmpLetter
+	 }
+      put(roomStats, tmpWord)
+      tmpRoom := Room(WcveBuilder.opMode, WcveBuilder.world,
+		      WcveBuilder.dispatcher, roomStats[1], roomStats[2],
+		      roomStats[3], roomStats[4], roomStats[5],
+		      roomStats[6], roomStats[7], roomStats[8])
+      tmpRoom.make_default_left_wall(roomStats[8])
+      tmpRoom.make_default_right_wall(roomStats[8])
+      tmpRoom.make_default_front_wall(roomStats[8])
+      tmpRoom.make_default_back_wall(roomStats[8])
+      /tmpRoom.actors := []
+      WcveBuilder.sceneGraph.putRoomInWorld(tmpRoom)
+      WcveBuilder.sceneGraph.nodesTable[roomStats[1]] := tmpRoom
+   end
+   method do_inform(args)
+   local pName, uName, rec_lst, uLoc, friend_loc_lst, avtname, onn, nnn, parsed
+      args ? {
+	 if ="GROUPS" then {
+	    view.groups_tree.set_root_node(&null)
+	    ici_groups.on_login_groups_creation()
+	    }
+	 else if ="PROJECTS" then {
+	    view.projects_tree.set_root_node(&null)
+	    projectdlg.all_projects()
+	    }
+	 else if = "MYPROJECTS" then {
+	    myprojectslst := set()
+	    while not(pos(0)) do {
+	       pName := tab(find(","))
+	       move(1)
+	       if pName ~== "" then
+		  insert(myprojectslst, pName)
+	       }
+
+	    if *myprojectslst > 0 then {
+	       world.nsh_dialog.get_chart_info(?myprojectslst)
+	       }
+	    else {
+	       world.nsh_dialog.set_member_not_active()
+	       }
+	    }
+	 else if ="MYBLOCKLIST" then {
+	    myblocklst := set()
+	    while not (pos(0)) do {
+	       uName := tab(find(","))
+	       move(1)
+	       if uName ~== "" then
+		  insert(myblocklst, uName)
+	       }
+	    }
+	 else if = "FRIENDLOCATION" then {
+	    tab(find(" "))
+	    move(1)
+	    myfriendsslst := set()
+	    while not(pos(0)) do {
+	       rec_lst := []
+	       uName := tab(find(" "))
+	       move(1)
+	       uLoc := tab(find("~"))
+	       move(1)
+	       insert(myfriendsslst, uName)
+	       put(rec_lst, uName, uLoc)
+	       put(friend_loc_lst, rec_lst)
+	       }
+	    }
+	 else if ="NEWSFEED" then {
+	    view.newsfeed_tree.set_root_node(&null)
+	    ici_newsfeed.on_login_newsfeed_creation()
+	    }
+	 else
 	    if ="\\inform" & (avtname := tab(find(" leaves"))) &
 		=" leaves " & (onn := tab(find(" and enters "))) &
 		=" and enters " & (nnn := trim(tab(0))) then {
 	       }
 	    else
-		world.nsh_dialog.write_to_chat_win(parsed[2] )
+	       world.nsh_dialog.write_to_chat_win(args)
 	    }
+   end
+   #
+   # Start VoIP
+   #
+   method do_vwho(args)
+      world.nsh_dialog.Voice.UpdateDisplayList(args)
+   end
+   method do_vrequest(args)
+      if /session.VoiceSession then
+	 session.Write("\\tell " || args ||
+		       " Sorry, The Cell Phone is OFF !!!" )
+      else
+	 world.nsh_dialog.Voice.UpdateDialingInList(args)
+   end
+   method do_vaccept(args)
+      if find("undef", args) then {
+	 world.nsh_dialog.write_to_chat_win("vaccept : undef")
 	 }
-     "fetchip" : {world.nsh_dialog.fetchIP(parsed[2])}
-      #
-      # Start VoIP
-      #
-      "vwho"    :{  write("vwho= Parsed[2] ="|| parsed[2])
-      		    world.nsh_dialog.Voice.UpdateDisplayList( parsed[2] ) }
-      "vrequest":{
-	 if /session.VoiceSession then
-	    session.Write("\\tell " || parsed[2] ||
-			   " Sorry, The Cell Phone is OFF !!!" )
+      else {
+	 VAttrib(session.VoiceSession,"cast+="||args)
+	 world.nsh_dialog.write_to_chat_win("adding "||args||
+					    " to your voipcast")
+	 world.nsh_dialog.Voice.FromDialingOut_to_Linelist(args)
+      }
+   end
+   method do_vuhold(args)
+      if find("undef", args) then {
+	 world.nsh_dialog.write_to_chat_win("vuhold : undef")
+	 }
+      else {
+	 VAttrib(session.VoiceSession, "cast+=" || args)
+	 world.nsh_dialog.Voice.FromHoldlist_to_LineList(args)
+	 }
+   end
+   method do_vstate(args)
+      world.nsh_dialog.write_to_chat_win( "vstate=" || args)
+   end
+   method do_aftroom(args)
+      world.nsh_dialog.write_to_chat_win( "avtroom=" || args )
+      world.nsh_dialog.Voice.LocalRoom_UpdateUsers(args)
+   end
+   method do_vlend(args)
+      world.nsh_dialog.write_to_chat_win( "vlend=" || args )
+      world.nsh_dialog.Voice.LocalRoom_deleteActiveUser(args)
+   end
+   method do_vchroom(args)
+      if \session.VoiceSession then {
+	 if session.VoiceState === "Local" then {
+	    world.nsh_dialog.Voice.LocalRoom_Update(args)
+	    }
 	 else
-	    world.nsh_dialog.Voice.UpdateDialingInList(parsed[2])
+	    world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
 	 }
-      "vaccept":{ #write("vaccept= Parsed[2] ="|| parsed[2])
-	 if find("undef",parsed[2]) then{
-	    world.nsh_dialog.write_to_chat_win("vaccept : undef")
-	    }
-	 else {
-	    VAttrib(session.VoiceSession,"cast+="||parsed[2])
-	    world.nsh_dialog.write_to_chat_win("adding "||parsed[2]||
-					       " to your voipcast")
-	    world.nsh_dialog.Voice.FromDialingOut_to_Linelist(parsed[2])
-	    }
+      else
+	 if chat_filter_flag =="low" then
+	    world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
+   end
+   method do_vtalk(args)
+      if find("undef",args) then {
+	 world.nsh_dialog.write_to_chat_win("vaccept : undef ---"||args)
 	 }
-      "vreject":{ #write("vreject= Parsed[2] ="|| parsed[2])
-	          world.nsh_dialog.Voice.FromDialingOut_to_Holdlist(parsed[2])
-		}
-      "vhold"  :{ world.nsh_dialog.Voice.FromLineList_to_Holdlist(parsed[2]) }
-      "vuhold" :{
-	 write("vuhold= Parsed[2] ="|| parsed[2])
-	 if find("undef",parsed[2]) then {
-	    world.nsh_dialog.write_to_chat_win("vuhold : undef")
-	    }
-	 else {
-	    VAttrib(session.VoiceSession,"cast+="||parsed[2])
-	    world.nsh_dialog.Voice.FromHoldlist_to_LineList(parsed[2])
-	    }
+      else {
+	 world.nsh_dialog.Voice.Talkto(args)
 	 }
-      "vpend"   :{ world.nsh_dialog.Voice.FromLineList_to_Trash(parsed[2]) }
-      "vphone" :{  write("vphone : Parsed[2] ="|| parsed[2])
-      		    world.nsh_dialog.Voice.UpdateDisplayList( parsed[2] ) }
-      "vstate" :{ world.nsh_dialog.write_to_chat_win( "vstate=" || parsed[2]) }
-      "avtroom":{
-	          world.nsh_dialog.write_to_chat_win( "avtroom=" || parsed[2] )
-	          world.nsh_dialog.Voice.LocalRoom_UpdateUsers(parsed[2]) }
-      "vlocal" :{ world.nsh_dialog.Voice.LocalRoom_addActiveUser(parsed[2]) }
-      "vlend"  :{
-	 world.nsh_dialog.write_to_chat_win( "vlend=" || parsed[2] )
-	 world.nsh_dialog.Voice.LocalRoom_deleteActiveUser(parsed[2])
+   end
+   method do_vend(args)
+      world.nsh_dialog.write_to_chat_win(
+		" I just disconnected the VoIP with "|| args)
+      VAttrib(session.VoiceSession, "cast-=" || args)
+   end
+   method do_logout(args)
+      world.nsh_dialog.write_to_chat_win( args )
+      user_logout()
+   end
+   #
+   # NewsFeed commands
+   #
+   method do_addFeed(args)
+   local feedlst := [], userID, ppriority, feed_lbl
+      args ? {
+	 userID := tab(find(" "))
+	 move(1)
+	 ppriority := tab(find(" "))
+	 move(1)
+	 feed_lbl := tab(0)
 	 }
-      "vchroom":{
-	 if \session.VoiceSession then {
-	    if session.VoiceState === "Local" then {
-	       world.nsh_dialog.Voice.LocalRoom_Update(parsed[2])
+      if userID ~== view.user_me then
+	 ici_newsfeed.mycreate_post(feed_lbl, , 0, ppriority)
+   end
+   method do_removeFeed(args)
+   local feed_lbl, reply_lbl
+      args ? {
+	 feed_lbl := tab(find("@@"))
+	 move(2)
+	 reply_lbl := tab(find("@@"))
+	 move(2)
+	 flag := tab(0)
+	 }
+      ici_newsfeed.del_node(feed_lbl, reply_lbl, flag)
+   end
+   method do_groupInvite(args)
+      ici_pendings.ide_pendings(args)
+      ici_notifications.ide_pendings(args)
+   end
+   method do_addFriend(args)
+      ici_pendings.ide_pendings(args)
+      ici_notifications.ide_pendings(args)
+   end
+   method do_makesig(args)
+   local sigName, sigOwner
+      args ? {
+	 sigName := tab(find(" "))
+	 move(1)
+	 sigOwner:= tab(0)
+	 }
+      ici_groups.create_group(sigName, sigOwner, 0)
+   end
+   method do_groupremove(args)
+      ici_groups.delete_node_from_group_tree(args, "", 1)
+   end
+   method do_groupWall(args)
+   local objName, objType, objInfo, postName, postContents, postsLst, l,
+      wall_contents
+      args ? {
+	 objName := tab(find(" "))
+	 move(1)
+	 objType := tab(find(" "))
+	 move(1)
+	 number_of_posts := tab(find("{"))
+	 move(1)
+	 objInfo := tab(find("}"))
+	 move(1)
+	 wall_contents := tab(0)
+	 }
+      postsTbl := table()
+      wall_contents ? {
+	 while not (pos(0)) do {
+	    postName := tab(find("<<<")) | &null
+	    if /postName then break
+	    move(3)
+	    postContents := tab(find(">>>"))
+	    move(3)
+	    postsLst := []
+	    if \postContents then
+	       if *postContents > 3 then {
+		  postContents ? {
+		     while not(pos(0)) do {
+			l := tab(find("@@@")) | &null
+			if /l then break
+			move(3)
+			put(postsLst, l)
+			}
+		     }
+		  postsTbl[postName] := postsLst
+		  }
 	       }
-	    else
-	       world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
 	    }
-	 else
-	    if chat_filter_flag =="low" then
-	       world.nsh_dialog.write_to_chat_win("Nothing to do with Voice")
+	 if \number_of_posts then
+	    ici_groups.wall_tabitem(objName, objType, postsTbl,
+				    number_of_posts, objInfo)
+   end
+   method do_refreshWall(args)
+   local objName, objType, objInfo, wall_contents, postName, postContents,
+       postsLst, l
+      args ? {
+	 objName := tab(find(" "))
+	 move(1)
+	 objType := tab(find(" "))
+	 move(1)
+	 number_of_posts := tab(find("{"))
+	 move(1)
+	 objInfo := tab(find("}"))
+	 move(1)
+	 wall_contents := tab(0)
 	 }
-      "vroom" :{ world.nsh_dialog.write_to_chat_win( parsed[2] )  }
-      "vrtalk"  :{   world.nsh_dialog.Voice.Talkto_Request( parsed[2]) }
-      "vtalk" : {
-	 write("vtalk= Parsed[2] ="|| parsed[2])
-	 if find("undef",parsed[2]) then {
-	    world.nsh_dialog.write_to_chat_win("vaccept : undef ---"||
-					       parsed[2])
+      postsTbl := table()
+      wall_contents ? {
+	 while not (pos(0)) do {
+	    postName := tab(find("<<<")) | &null
+	    if /postName then break
+	    move(3)
+	    postContents := tab(find(">>>"))
+	    move(3)
+	    postsLst := []
+	    if \postContents then
+	       if *postContents > 3 then {
+		  postContents ? {
+		     while not(pos(0)) do {
+			l := tab(find("@@@")) | &null
+			if /l then break
+			move(3)
+			put(postsLst, l)
+			}
+		     }
+		  postsTbl[postName] := postsLst
+	       }
 	    }
-	 else {
-	    world.nsh_dialog.Voice.Talkto(parsed[2])
-	  }
 	 }
-      "vend" : {
-	 world.nsh_dialog.write_to_chat_win(
-		" I just disconnected the VoIP with "|| parsed[2])
-	 VAttrib(session.VoiceSession,"cast-="||parsed[2])
+      if \number_of_posts then
+	 ici_groups.wallRefresh(objName, objType, postsTbl,
+				number_of_posts, objInfo)
+   end
+   method do_groupJoin(args)
+   local margs
+      args ? {
+	 flag := integer(tab(find(" ")))
+	 move(1)
+	 margs := tab(0)
 	 }
-      "vgetip": {      world.nsh_dialog.GetLocalIP()      }
-	# End VoIP
-
-     "logout" : {
-	world.nsh_dialog.write_to_chat_win( parsed[2] )
-	user_logout()
-	}
-
-      "WEBopen":{
-	 world.nsh_dialog.Recieved_Url(parsed[2])
+      if flag = 0 then
+	 ici_groups.accept_group_join_request(margs)
+      else ici_pendings.ide_pendings(margs)
+   end
+   method do_groupLeave(args)
+   local userID, sigName
+      args ? {
+	 userID := tab(find(" "))
+	 move(1)
+	 sigName:= tab(0)
 	 }
-     #
-     # NewsFeed commands
-     #
-     "addFeed" :{
-	feedlst := []
-	parsed[2] ? {
-	   userID := tab(find(" "))
-	   move(1)
-	   ppriority := tab(find(" "))
-	   move(1)
-	   feed_lbl := tab(0)
-	   }
-	if userID ~== view.user_me then
-	   ici_newsfeed.mycreate_post(feed_lbl, , 0, ppriority)
-	}
-     "removeFeed" :{
-	parsed[2] ? {
-	   feed_lbl := tab(find("@@"))
-	   move(2)
-	   reply_lbl := tab(find("@@"))
-	   move(2)
-	   flag := tab(0)
-	   }
-	ici_newsfeed.del_node(feed_lbl, reply_lbl, flag)
-	}
-     "viewFeed" :{
-	buffer ? {
-	   command := tab(find(" "))
-	   move(1)
-	   feed_lbl := tab(find("@@"))
-	   move(2)
-	   feed_contents:= tab(0)
-	   }
-	ici_newsfeed.handle_openfeed(feed_lbl, feed_contents)
-	}
-     "replytoFeed" :{
-
-	replylst := []
-	buffer ? {
-	   command := tab(find(" "))
-	   move(1)
-	   userID := tab(find(" "))
-	   move(1)
-#          ppriority := tab(find(" "))
-#          move(1)
-	   feed_lbl := tab(find("@@"))
-	   move(2)
-	   reply_lbl:= tab(0)
-	   }
-
-	if userID ~== view.user_me then
-	   ici_newsfeed.add_reply_node(feed_lbl, reply_lbl)
-	}
-     #
-     # Group commands
-     #
-
-     "groupInvite"    : {
-	ici_pendings.ide_pendings(parsed[2])
-	ici_notifications.ide_pendings(parsed[2])
-	}
-     "addFriend"    : {
-	ici_pendings.ide_pendings(parsed[2])
-	ici_notifications.ide_pendings(parsed[2])
-	}
-     "makesig"	      : {
-	parsed[2] ? {
-	   sigName := tab(find(" "))
-	   move(1)
-	   sigOwner:= tab(0)
-	   }
-	ici_groups.create_group(sigName, sigOwner, 0)
-	}
-     "groupRemove"    : {
-	ici_groups.delete_node_from_group_tree(parsed[2], "", 1)
-	}
-     "groupWall"      : {
-        parsed[2] ? {
-           objName := tab(find(" "))
-           move(1)
-           objType := tab(find(" "))
-           move(1)
-           number_of_posts := tab(find("{"))
-           move(1)
-           objInfo := tab(find("}"))
-           move(1)
-           wall_contents := tab(0)
-           }
-
-        postsTbl := table()
-        wall_contents ? {
-           while not (pos(0)) do {
-              postName := tab(find("<<<")) | &null
-              if /postName then break
-              move(3)
-              postContents := tab(find(">>>"))
-              move(3)
-              postsLst := []
-              if \postContents then
-              if *postContents > 3 then {
-                 postContents ? {
-                    while not(pos(0)) do {
-                       l := tab(find("@@@")) | &null
-                       if /l then break
-                       move(3)
-                       put(postsLst, l)
-                       }
-                    }
-                  postsTbl[postName] := postsLst
-                 }
-              }
-           }
-        if \number_of_posts then
-           ici_groups.wall_tabitem(objName, objType,
-              postsTbl, number_of_posts, objInfo)
-        }
-     "refreshWall"      : {
-        parsed[2] ? {
-           objName := tab(find(" "))
-           move(1)
-           objType := tab(find(" "))
-           move(1)
-           number_of_posts := tab(find("{"))
-           move(1)
-           objInfo := tab(find("}"))
-           move(1)
-           wall_contents := tab(0)
-           }
-        postsTbl := table()
-        wall_contents ? {
-           while not (pos(0)) do {
-              postName := tab(find("<<<")) | &null
-              if /postName then break
-              move(3)
-              postContents := tab(find(">>>"))
-              move(3)
-              postsLst := []
-              if \postContents then
-              if *postContents > 3 then {
-                 postContents ? {
-                    while not(pos(0)) do {
-                       l := tab(find("@@@")) | &null
-                       if /l then break
-                       move(3)
-                       put(postsLst, l)
-                       }
-                    }
-                  postsTbl[postName] := postsLst
-                 }
-              }
-           }
-        if \number_of_posts then
-           ici_groups.wallRefresh(objName, objType,
-              postsTbl, number_of_posts, objInfo)
-        }
-     "groupJoin"      : {
-	parsed[2] ? {
-	   flag := integer(tab(find(" ")))
-	   move(1)
-	   margs := tab(0)
-	   }
-	if flag = 0 then
-	   ici_groups.accept_group_join_request(margs)
-	else ici_pendings.ide_pendings(margs)
-	}
-     "groupLeave"    : {
-	parsed[2] ? {
-	   userID := tab(find(" "))
-	   move(1)
-	   sigName:= tab(0)
-	   }
-	ici_groups.delete_node_from_group_tree(sigName, userID, 0)
-	}
-     "sciAdduser"   : {
-	parsed[2] ? {
-	   command := tab(find(" "))
-	   move(1)
-	   objType := tab(find(" "))
-	   move(1)
-	   userID  := tab(find(" "))
-	   move(1)
-	   objName := tab(find(" "))
-	   move(1)
-	   objOwner:= tab(0)
-	   }
-	if objType == "sig" then {
-	   ici_groups.on_add_user_to_group(objName, userID, "online")
-           }
-#        else if objType == "project" then
-#           projectdlg.on_add_user_to_project(objName, userID, "online")
-	}
-     "userRemove"    : {
-	buffer := parsed[2]
-	buffer ? {
-	   removedUser := tab(find(" "))
-	   move(1)
-	   sigName:= tab(0)
-	   }
-	ici_groups.delete_node_from_group_tree(sigName, removedUser, 0)
-	}
-     "changeStatus"    : {
-	parsed[2] ? {
-	   userID := tab(find(" "))
-	   move(1)
-	   ustatus := tab(0)
-	   }
-
-	world.all_registered_users [userID] := ustatus
-	}
-     "userAvailability" : {
-        parsed[2] ? {
-           objType := tab(find(" "))
-           move(1)
-           userID := tab(find("~"))
-           move(1)
-           ava_str := tab(0)
-           }
-        view.plot_availability(objType, userID, ava_str)
-	}
-     "avaReport" : {
-	   world.nsh_dialog.write_to_chat_win(parsed[2])
-        }
-     "usersAvailability" : {
-        view.plot_users_availability(parsed[2])
-        }
-     "userProfile"    : {
-	ici_profile.profile_tab(parsed[2])
-	}
-     "memberProjectsList" : {
-	parsed[2] ? {
-	   while not(pos(0)) do {
-	      if not (projName := tab(find("~~"))) then fail
-	      move(2)
-              if \projName & projName ~== "" then
-	         insert(member_proj_set, projName)
-	      }
-	   }
-	}
-     "myProjectsList" : {
-        myprojectslst := set()
-	parsed[2] ? {
-	   while not(pos(0)) do {
-	      projName := tab(find("~~"))
-	      move(2)
-              if \projName & projName ~== "" then
-	         insert(myprojectslst, projName)
-	      }
-	   }
-	}
-     "myFriendsList" : {
-        myfriendsslst := set()
-	parsed[2] ? {
-	   while not(pos(0)) do {
-	      uName := tab(find("~~"))
-	      move(2)
-              if \uName & uName ~== "" then
-	         insert(myfriendsslst, uName)
-	      }
-	   }
-	}
-     "myPartnersList" : {
-        mypartnersslst := set()
-	parsed[2] ? {
-	   while not(pos(0)) do {
-	      uName := tab(find("~~"))
-	      move(2)
-              if \uName & uName ~== "" then
-	         insert(mypartnersslst, uName)
-	      }
-	   }
-	}
-     "makeProject"	      : {
-	buffer := parsed[2]
-	buffer ? {
-	   projName := tab(find(" "))
-	   move(1)
-	   projOwner := tab(find(" "))
-	   move(1)
-	   room_coords := tab(0)
-	   }
-
-        #room_coords ? {
-        #   rx := tab(find(" "))
-        #   move(1)
-        #   ry := integer(tab(find(" "))) + 26
-        #   move(1)
-        #   rz := tab(find(" "))
-        #   move(1)
-        #   rw := tab(find(" "))
-        #   move(1)
-        #   rl := tab(find(" "))
-        #   move(1)
-        #   rh := tab(0)
-        #   }
-        projectdlg.create_project(projName, projOwner, 0)
-
-        #if projOwner === view.user_me then {
-        #   world.nsh_dialog.chat_input.set_contents("\\createroom "||projName||
-        #   " "||rx||" "||ry||" "||rz||" "||rw||" "||rl||" "||rh||" wall.gif")
-        #   world.nsh_dialog.on_chat(&null)
-        #   world.nsh_dialog.chat_input.set_contents("\\teleport "||projName)
-        #   world.nsh_dialog.on_chat(&null)
-        #   world.nsh_dialog.chat_input.set_contents("\\saveroom "||projName)
-        #   world.nsh_dialog.on_chat(&null)
-        #   world.nsh_dialog.chat_input.set_contents("\\say "||projOwner||
-        #      " is teleported to room "||projName)
-        #   world.nsh_dialog.on_chat(&null)
-        #   }
-	}
-     "projTeleport" : {
-	buffer := parsed[2]
-	buffer ? {
-	   userID := tab(find(" "))
-	   move(1)
-	   projName := tab(0)
-	   }
-       #world.nsh_dialog.chat_input.set_contents("\\teleport "||projName)
-       #world.nsh_dialog.on_chat(&null)
-       #world.nsh_dialog.chat_input.set_contents("\\say "||userID||
-       #   " is teleported to room "||projName)
-       #world.nsh_dialog.on_chat(&null)
-       }
-     "projectDelete"    : {
-	projectdlg.delete_node_from_project_tree(parsed[2], "", 1)
-	}
-
-     "getProjectInfo" : {
-	ici_profile.setProject_info(parsed[2])
-	}
-     "getAccountSettings" : {
-	ici_profile.myAccountSettings(parsed[2])
-	}
-     "getPrivacySettings" : {
-	ici_profile.myPrivacySettings(parsed[2])
-	}
-     "projfileOpen"   : {
-	openedFile_contents := []
-	parsed[2] ? {
-	   fileName := tab(find(" "))
-	   move(1)
-	   projName := tab(find(" "))
-	   move(1)
-	   project_access_time := tab(find(" "))
-	   move(1)
-	   file_access_time := tab(find(" "))
-	   move(1)
-	   file_contents    := tab(0)
-	   }
-	file_contents ? {
-	   while not (pos(0)) do {
-	      l := tab(find("xx1e"))
-	      put(openedFile_contents, l)
-	      move(4)
-	      }
-	   }
-
-	openedprojfileTable[fileName] := projName
-	updatedsdfilelines [projName||":"||fileName] := ""
-	ide.new_tabitem(, 1, fileName, openedFile_contents, projName)
-	activity_tabset_setup()
-	}
-     "projfileAdd"     :{
-	parsed[2] ? {
-	   projName := tab(find(" "))
-	   move(1)
-	   fileName := tab(0)
-	   }
-	projectdlg.on_add_file_to_project(projName, fileName)
-	}
-     "projfileDelete"     :{
-	buffer := parsed[2]
-	buffer ? {
-	   removedFile := tab(find(" "))
-	   move(1)
-	   projName := tab(0)
-	   }
-	projectdlg.on_delete_file_from_project(projName, removedFile)
-	}
-     "readytoCommit"   : {
-	parsed[2] ? {
-	   fileName := tab(find(" "))
-	   move(1)
-	   projName := tab(find(" "))
-	   move(1)
-	   currentlyworkingrecords := tab(find("^^^"))
-	   move(3)
-	   previuoslychangedrecords := tab(find("^^^"))
-	   move(3)
-	   allfilesstr := tab(0)
-	   }
-	projectdlg.readytoCheckOut(projName, fileName, currentlyworkingrecords,
-	   previuoslychangedrecords, allfilesstr)
-	}
-     "commitChanges"   : {
-	parsed[2] ? {
-	   fileName := tab(find(" "))
-	   move(1)
-	   projName := tab(find(" "))
-	   move(1)
-	   currentlyworkingrecords := tab(find("^^^"))
-	   move(3)
-	   previuoslychangedrecords := tab(0)
-	   }
-	}
-     "checkdiff"       : {
-	difflst := []
-	parsed[2] ? {
-	   while not (pos(0)) do {
-	      l := tab(find("\x1e"))
-	      put(difflst, l)
-	      move(1)
-	      }
-	   }
-	projectdlg.diff_results_etl.set_contents(difflst)
-	}
-     "projActivity": {
-	if parsed[2] === "PROJ_ACTIVITY" then {
-	   projActivitylst := []
-	   }
-	else {
-	   put(projActivitylst, parsed[2])
-	   world.nsh_dialog.write_to_chat_win(parsed[2])
-	   }
-	}
-     "objDescription": {
-        world.nsh_dialog.write_to_chat_win(parsed[2])
-        }
-     "getDescription": {
-        descr_lst := []
-        parsed[2] ? {
-           while not(pos(0)) do {
-              l := tab(find("NEWLINE"))
-              move(7)
-              put(descr_lst, l)
-              }
-        }
-        obj_desc.set_descr_contents(descr_lst)
-        }
-     "sessionActivity": {
-	if parsed[2] === "SESSION_ACTIVITY" then {
-	   sessionActivitylst := []
-	   }
-	else {
-	   put(sessionActivitylst, parsed[2])
-	   world.nsh_dialog.write_to_chat_win(parsed[2])
-	   }
-	}
-     "membersColorList": {
-	membersColorTable := table("")
-	tooltip_msg := ""
-
-	parsed[2] ? {
-	   projName := tab(find(" "))
-	   move(1)
-	   mem_color_lst := tab(0)
-	  }
-	mem_color_lst ? {
-	   while not(pos(0)) do {
-	      l := tab(find(","))
-	      move(1)
-	      \l ? {
-	         userID := tab(find(":"))
-	         move(1)
-	         ucolor := tab(0)
-	         tooltip_msg ||:= userID||" : "||ucolor ||"\n"
-	         membersColorTable[projName||":"||userID]:= ucolor
-	         }
-	      }
-	   }
-	world.nsh_dialog.projects_tree.set_tooltip("Members: \n"||tooltip_msg)
-        #world.nsh_dialog.projects_tree.set_tooltip_end_delay(5000)
-        #world.nsh_dialog.projects_tree.set_tooltip_end_delay(5000)
-	}
-     "userTimeSpent": {
-	parsed[2] ? {
-	   projName := tab(find("~"))
-	   move(1)
-	   info_lst := tab(0)
-	  }
-	if \projName then {
-	   world.nsh_dialog.activity_chart(parsed[2])
-           }
-        else {
-           world.nsh_dialog.set_member_not_active()
-           }
-	}
-     "userProgress": {
-	parsed[2] ? {
-	   userID := tab(find("~"))
-	   move(1)
-	   info_lst := tab(0)
-	  }
-        #There is an issue with the 3D overlaps the 2D subwindow
-	if \userID then
-	   ici_profile.progress_chart(parsed[2])
-	}
-     "projTooltip": {
-	membersColorTable := table("")
-	parsed[2] ? {
-	   flag := tab(find(" "))
-	   move(1)
-	   projName := tab(find("$$"))
-	   move(2)
-	   projDeadline := tab(find("$$"))
-	   move(2)
-	   mem_color_lst := tab(find("$$"))
-	   move(2)
-	   if integer(flag) == 2 then {
-	      most_active_info := tab(0)
-	      }
-	   if integer(flag) == 3 then {
-	      cw_msg := tab(find("$$"))
-	      move(2)
-	      fa_msg := tab(0)
-	      }
-	  }
-
-	if integer(flag) == 2 then {
-	   tooltip_msg := "Members: \n"
-	   mem_color_lst ? {
-	      while not(pos(0)) do {
-	         l := tab(find(","))
-	         move(1)
-	         \l ? {
-	            userID := tab(find(":"))
-	            move(1)
-	            ucolor := tab(0)
-	            tooltip_msg ||:= userID||" : "||ucolor ||"\n"
-	            membersColorTable[projName||":"||userID]:= ucolor
-	            }
-	         }
-	      }
-	   most_active_info ? {
-	      userID := tab(find(" "))
-	      move(1)
-	      time_spent := tab(find(" "))
-	      move(1)
-	      active_percent := tab(0)
-	      tooltip_msg ||:= "\n------------------------"||
-                               "\nMost Active: "||userID||
-	                       "\nSpent : "||time_spent||
-	                       "\nActive: "||active_percent
-	      }
-	   tooltip_msg ||:= "\n" || projDeadline
-	   }
-	else if integer(flag) == 3 then {
-           cw_tt := "\n----------------------\n"
-           fa_tt := "\n----------------------\n"
-	   cw_msg ? {
-	      while not(pos(0)) do {
-	         l := tab(find(" ~ "))
-	         move(3)
-                 cw_tt ||:= l || "\n"
-	         }
-	      }
-	   fa_msg ? {
-	      while not(pos(0)) do {
-	         l := tab(find(" ~ "))
-	         move(3)
-                 fa_tt ||:= l || "\n"
-	         }
-	      }           
-	   tooltip_msg := "Activity: \n"||cw_tt||fa_tt
-	   }
-	world.nsh_dialog.projects_tree.set_tooltip(tooltip_msg)
-	}
-     "sessionTooltip": {
-        s_tt := ""
-	parsed[2] ? {
-	   sessionName := tab(find("$$"))
-	   move(2)
-	   tooltip_msg := tab(0)
-	   }
-
-	tooltip_msg ? {
-           while not(pos(0)) do {
-              l := tab(find("~"))
-	      move(3)
-              s_tt ||:= l || "\n"
-	      }
-	   }           
-        
-	world.nsh_dialog.ide_session_tree.set_tooltip(s_tt)
-	}
-     "checkMemberColor": {
-	parsed[2] ? {
-	   projName := tab(find(" "))
-	   move(1)
-	   colorfound := integer(tab(0))
-	  }
-	projectdlg.on_set_member_color(projName, colorfound)
-	}
-     "setFont"   : {
-        world.nsh_dialog.set_to_compatible_font(parsed[2])
-        }
-     "checkMode" : {
-         #world.nsh_dialog.write_to_chat_win(parsed[2])
+      ici_groups.delete_node_from_group_tree(sigName, userID, 0)
+   end
+   method do_sciAdduser(args)
+   local command, objType, userID, objName, objOwner
+      args ? {
+	 command := tab(find(" "))
+	 move(1)
+	 objType := tab(find(" "))
+	 move(1)
+	 userID  := tab(find(" "))
+	 move(1)
+	 objName := tab(find(" "))
+	 move(1)
+	 objOwner:= tab(0)
+	 }
+      if objType == "sig" then {
+	 ici_groups.on_add_user_to_group(objName, userID, "online")
          }
-     "getUpdatedLines": {
-	changed_file_line_Table := table("")
-	parsed[2] ? {
-	   projName := tab(find(" "))
-	   move(1)
-	   fileName := tab(find(" "))
-	   move(1)
-	   updatedlines_str := tab(0)
-	  }
-	changed_file_line_Table[projName||":"||fileName]:= updatedlines_str
-	}
-     "getChangedLines": {
-	 parsed[2] ? {
-	    lineno := tab(find(" "))
-	    move(1)
-	    users_str := tab(0)
+   end
+   method do_changeStatus(args)
+   local userID, ustatus
+      args ? {
+	 userID := tab(find(" "))
+	 move(1)
+	 ustatus := tab(0)
+	 }
+      world.all_registered_users [userID] := ustatus
+   end
+   method do_userAvailability(args)
+   local objType, userID, ava_str
+      args ? {
+	 objType := tab(find(" "))
+	 move(1)
+	 userID := tab(find("~"))
+	 move(1)
+	 ava_str := tab(0)
+	 }
+      view.plot_availability(objType, userID, ava_str)
+   end
+   method do_memberProjectsList(args)
+   local projName
+      args ? {
+	 while not(pos(0)) do {
+	    if not (projName := tab(find("~~"))) then fail
+	    move(2)
+            if \projName & projName ~== "" then
+	       insert(member_proj_set, projName)
 	    }
-	self.set_tooltip("Line # "||lineno||" is modified by: "||users_str)
-	}
-     "memberActivity"  : {
-	if parsed[2] === "MEMBER_ACTIVITY" then {
-	   memberActivitylst := [""]
-	   }
-	else {
-	   put(memberActivitylst, parsed[2])
-	   world.nsh_dialog.write_to_chat_win(parsed[2])
-	   }
-	}
-     "getAccessedProjFiles"  : {
+	 }
+   end
+   method do_myProjectsList(args)
+   local projName
+      myprojectslst := set()
+      args ? {
+	 while not(pos(0)) do {
+	    projName := tab(find("~~"))
+	    move(2)
+	    if \projName & projName ~== "" then
+	       insert(myprojectslst, projName)
+	    }
+	 }
+   end
+   method do_myFriendsList(args)
+   local uName
+      myfriendsslst := set()
+      args ? {
+	 while not(pos(0)) do {
+	    uName := tab(find("~~"))
+	    move(2)
+            if \uName & uName ~== "" then
+	       insert(myfriendsslst, uName)
+	    }
+	 }
+   end
+   method do_myPartnersList(args)
+   local uName
+      mypartnersslst := set()
+      args ? {
+	 while not(pos(0)) do {
+	    uName := tab(find("~~"))
+	    move(2)
+            if \uName & uName ~== "" then
+	       insert(mypartnersslst, uName)
+	    }
+	 }
+   end
+   method do_projectDelete(args)
+	projectdlg.delete_node_from_project_tree(args, "", 1)
+   end
+   method do_projfileOpen(args)
+   local openedFile_contents := [], fileName, projName, l
+      args ? {
+	 fileName := tab(find(" "))
+	 move(1)
+	 projName := tab(find(" "))
+	 move(1)
+	 project_access_time := tab(find(" "))
+	 move(1)
+	 file_access_time := tab(find(" "))
+	 move(1)
+	 file_contents    := tab(0)
+	 }
+      file_contents ? {
+	 while not (pos(0)) do {
+	    l := tab(find("xx1e"))
+	    put(openedFile_contents, l)
+	    move(4)
+	    }
+	 }
+      openedprojfileTable[fileName] := projName
+      updatedsdfilelines [projName||":"||fileName] := ""
+      ide.new_tabitem(, 1, fileName, openedFile_contents, projName)
+      activity_tabset_setup()
+   end
+   method do_projfileAdd(args)
+   local projName, fileName
+      args ? {
+	 projName := tab(find(" "))
+	 move(1)
+	 fileName := tab(0)
+	 }
+      projectdlg.on_add_file_to_project(projName, fileName)
+   end
+   method do_readytoCommit(args)
+   local fileName, projName, currentlyworkingrecords, previouslychangedrecords,
+      allfilesstr
+   
+      args ? {
+	 fileName := tab(find(" "))
+	 move(1)
+	 projName := tab(find(" "))
+	 move(1)
+	 currentlyworkingrecords := tab(find("^^^"))
+	 move(3)
+	 previouslychangedrecords := tab(find("^^^"))
+	 move(3)
+	 allfilesstr := tab(0)
+	 }
+      projectdlg.readytoCheckOut(projName, fileName, currentlyworkingrecords,
+	   previouslychangedrecords, allfilesstr)
+   end
+   method do_commitChanges(args)
+   local fileName, projName, currentlyworkingrecords, previouslychangedrecords
+      args ? {
+	 fileName := tab(find(" "))
+	 move(1)
+	 projName := tab(find(" "))
+	 move(1)
+	 currentlyworkingrecords := tab(find("^^^"))
+	 move(3)
+	 previouslychangedrecords := tab(0)
+	 }
+      # obviously unimplemented
+   end
+   method do_checkdiff(args)
+   local l, difflst := []
+      args ? {
+	 while not (pos(0)) do {
+	    l := tab(find("\x1e"))
+	    put(difflst, l)
+	    move(1)
+	    }
+	 }
+      projectdlg.diff_results_etl.set_contents(difflst)
+   end
+   method do_projActivity(args)
+      if args === "PROJ_ACTIVITY" then {
+	 projActivitylst := []
+	 }
+      else {
+	 put(projActivitylst, args)
+	 world.nsh_dialog.write_to_chat_win(args)
+	 }
+   end
+   method do_getDescription(args)
+   local l, descr_lst := []
+      args ? {
+	 while not(pos(0)) do {
+	    l := tab(find("NEWLINE"))
+	    move(7)
+	    put(descr_lst, l)
+	    }
+	 }
+      obj_desc.set_descr_contents(descr_lst)
+   end
+   method do_sessionActivity(args)
+      if args === "SESSION_ACTIVITY" then {
+	 sessionActivitylst := []
+	 }
+      else {
+	 put(sessionActivitylst, args)
+	 world.nsh_dialog.write_to_chat_win(args)
+	 }
+   end
+   method do_membersColorList(args)
+   local tooltip_msg, projName, mem_color_lst, l, userID, ucolor
+      membersColorTable := table("")
+      tooltip_msg := ""
+
+      args ? {
+	 projName := tab(find(" "))
+	 move(1)
+	 mem_color_lst := tab(0)
+	 }
+      mem_color_lst ? {
+	 while not(pos(0)) do {
+	    l := tab(find(","))
+	    move(1)
+	    \l ? {
+	       userID := tab(find(":"))
+	       move(1)
+	       ucolor := tab(0)
+	       tooltip_msg ||:= userID||" : "||ucolor ||"\n"
+	       membersColorTable[projName||":"||userID]:= ucolor
+	       }
+	    }
+	 }
+      world.nsh_dialog.projects_tree.set_tooltip("Members: \n" || tooltip_msg)
+   end
+   method do_userTimeSpent(args)
+   local projName, info_lst
+      args ? {
+	 projName := tab(find("~"))
+	 move(1)
+	 info_lst := tab(0)
+	 }
+      if \projName then {
+	 world.nsh_dialog.activity_chart(args)
+         }
+      else {
+	 world.nsh_dialog.set_member_not_active()
+	 }
+   end
+   method do_userProgress(args)
+   local userID, info_lst, projName
+      args ? {
+	 userID := tab(find("~"))
+	 move(1)
+	 info_lst := tab(0)
+	 }
+      #There is an issue with the 3D overlaps the 2D subwindow
+      if \userID then
+	 ici_profile.progress_chart(args)
+   end
+   method do_projTooltip(args)
+   local projName, projDeadline, mem_color_lst, most_active_info, cw_msg,
+      fa_msg, tooltip_msg, l, userID, ucolor, time_spent, active_percent,
+      cw_tt, fa_tt
+
+      membersColorTable := table("")
+      args ? {
+	 flag := tab(find(" "))
+	 move(1)
+	 projName := tab(find("$$"))
+	 move(2)
+	 projDeadline := tab(find("$$"))
+	 move(2)
+	 mem_color_lst := tab(find("$$"))
+	 move(2)
+	 if integer(flag) == 2 then {
+	    most_active_info := tab(0)
+	    }
+	 if integer(flag) == 3 then {
+	    cw_msg := tab(find("$$"))
+	    move(2)
+	    fa_msg := tab(0)
+	    }
+	 }
+
+      if integer(flag) == 2 then {
+	 tooltip_msg := "Members: \n"
+	 mem_color_lst ? {
+	    while not(pos(0)) do {
+	       l := tab(find(","))
+	       move(1)
+	       \l ? {
+		  userID := tab(find(":"))
+		  move(1)
+		  ucolor := tab(0)
+		  tooltip_msg ||:= userID||" : "||ucolor ||"\n"
+		  membersColorTable[projName||":"||userID]:= ucolor
+		  }
+	       }
+	    }
+	 most_active_info ? {
+	    userID := tab(find(" "))
+	    move(1)
+	    time_spent := tab(find(" "))
+	    move(1)
+	    active_percent := tab(0)
+	    tooltip_msg ||:= "\n"||repl("-",25) || "\nMost Active: "||userID||
+		"\nSpent : "||time_spent|| "\nActive: "||active_percent
+	    }
+	 tooltip_msg ||:= "\n" || projDeadline
+	 }
+      else if integer(flag) == 3 then {
+	 cw_tt := "\n----------------------\n"
+	 fa_tt := "\n----------------------\n"
+	 cw_msg ? {
+	    while not(pos(0)) do {
+	       l := tab(find(" ~ "))
+	       move(3)
+               cw_tt ||:= l || "\n"
+	       }
+	    }
+	 fa_msg ? {
+	    while not(pos(0)) do {
+	       l := tab(find(" ~ "))
+	       move(3)
+               fa_tt ||:= l || "\n"
+	       }
+	    }           
+	  tooltip_msg := "Activity: \n"||cw_tt||fa_tt
+	  }
+	world.nsh_dialog.projects_tree.set_tooltip(tooltip_msg)
+   end
+   method do_sessionTooltip(args)
+   local s_tt, sessionName, tooltip_msg, l
+      s_tt := ""
+      args ? {
+	 sessionName := tab(find("$$"))
+	 move(2)
+	 tooltip_msg := tab(0)
+	 }
+      tooltip_msg ? {
+	 while not(pos(0)) do {
+	    l := tab(find("~"))
+	    move(3)
+	    s_tt ||:= l || "\n"
+	    }
+	 }           
+      world.nsh_dialog.ide_session_tree.set_tooltip(s_tt)
+   end
+   method do_checkMemberColor(args)
+   local projName, colorfound
+      args ? {
+	 projName := tab(find(" "))
+	 move(1)
+	 colorfound := integer(tab(0))
+	 }
+      projectdlg.on_set_member_color(projName, colorfound)
+   end
+   method do_checkMode(args)
+      write("unsupported checkMode network command.")
+   end
+   method do_getUpdatedLines(args)
+   local projName, fileName, updatedlines_str
+      changed_file_line_Table := table("")
+      args ? {
+	 projName := tab(find(" "))
+	 move(1)
+	 fileName := tab(find(" "))
+	 move(1)
+	 updatedlines_str := tab(0)
+	 }
+      changed_file_line_Table[projName||":"||fileName] := updatedlines_str
+   end
+   method do_getChangedLines(args)
+   local lineno, users_str, set_tooltip
+      args ? {
+	 lineno := tab(find(" "))
+	 move(1)
+	 users_str := tab(0)
+	 }
+      set_tooltip("Line # "||lineno||" is modified by: "||users_str)
+   end
+   method do_memberActivity(args)
+      if args === "MEMBER_ACTIVITY" then {
+	 memberActivitylst := [""]
+	 }
+      else {
+	 put(memberActivitylst, args)
+	 world.nsh_dialog.write_to_chat_win(args)
+	 }
+   end
+   method do_getAccessedProjFiles(args)
+   local f, accessedfiles_msg, addedfiles_msg, cwfiles_msg
 	cwfiles_set := set()
 	addedfiles_set := set()
 	accessedfiles_set := set()
 
-	parsed[2] ? {
+	args ? {
 	   cwfiles_msg := tab(find("&"))
 	   move(1)
 	   accessedfiles_msg := tab(find("&"))
@@ -1435,328 +1212,536 @@ $endif
 	      }
 	   }
 	on_selected_project_pop3D()
-	}
-     "projMembersLst"  : {
-	projMembersSet := set()
-	parsed[2] ? {
-	   while not(pos(0)) do {
-	      u := tab(find(","))
-	      move(1)
-	      if u ~== "" then
-	         insert(projMembersSet, u)
-	      }
-	   }
-	}
-     "getExpertsList" : {
-	expertsList := []
-	parsed[2] ? {
-	   while not(pos(0)) do {
-	      u := tab(find(":"))
-	      move(1)
-	      if u ~== "" then
-	         put(expertsList, u)
-	      }
-	   }
-	view.uide.on_add_experts_menu_items(expertsList)
-	}
-     "projectInvite": {
-	ici_pendings.ide_pendings(parsed[2])
-	ici_notifications.ide_pendings(parsed[2])
-	}
-     "projectJoin" : {
-	ici_pendings.ide_pendings(parsed[2])
-	ici_notifications.ide_pendings(parsed[2])
-	}
-     "sendtoGroup" : {
-	ici_pendings.ide_pendings(parsed[2])
-	ici_notifications.ide_pendings(parsed[2])
-	}
-     "getEmail" : {
-	\parsed[2] ? {
-	   msgfrom := tab(find(" --> "))
-	   move(5)
-	   fwdrply_action := tab(find(" --> "))
-	   move(5)
-	   msg := tab(0)
-	   msg ? {
-	      while line := tab(find("NEWLINE")) do {
-	         move(7)
-	         put(msg_txt, line)
-	         }
-	      line := tab(0)
-	      if line ~== "" then
-	         put(msg_txt, line)
-	      }
-	   }
-	&window  := &null
-	   showEmaildlg.show_modal()
-	   showEmaildlg.set_attribs("label=Read Email ("||msgfrom||")")
-	   showEmaildlg.sendto_msg_box.set_contents(msg_txt)
-	&window := sav
-	sav := &window
-	}
-     #
-     #
-     #
-     "ADDPending"    : {
-	pinv := pending_invitation()
-	parsed[2] ? {
-	   pinv.pid := tab(find(","))
-	   =", "
-	   pinv.uname := tab(find(","))
-	   =", "
-	   pinv.psubject := tab(find(","))
-	   =", "
-	   pinv.ppriority := tab(find(","))
-	   =", "
-	   pinv.pdate := tab(find(","))
-	   =", "
-	   pinv.pcomment := tab(0) | ""
-	   } # line
-        world.user_inventory.add_new_pinv(pinv)
+   end
+   method do_projMembersLst(args)
+   local u
+      projMembersSet := set()
+      args ? {
+	 while not(pos(0)) do {
+	    u := tab(find(","))
+	    move(1)
+	    if u ~== "" then
+	       insert(projMembersSet, u)
+	    }
+	 }
+   end
+   method do_getExpertsList(args)
+   local u
+      expertsList := []
+      args ? {
+	 while not(pos(0)) do {
+	    u := tab(find(":"))
+	    move(1)
+	    if u ~== "" then
+	      put(expertsList, u)
+	    }
+	 }
+      view.uide.on_add_experts_menu_items(expertsList)
+   end
+   method do_projectInvite(args)
+      ici_pendings.ide_pendings(args)
+      ici_notifications.ide_pendings(args)
+   end
+   method do_projectJoin(args)
+	ici_pendings.ide_pendings(args)
+	ici_notifications.ide_pendings(args)
+   end
+   method do_sendtoGroup(args)
+      ici_pendings.ide_pendings(args)
+      ici_notifications.ide_pendings(args)
+   end
+   method do_getEmail(args)
+   local msg, sav
+      \args ? {
+	 msgfrom := tab(find(" --> "))
+	 move(5)
+	 fwdrply_action := tab(find(" --> "))
+	 move(5)
+	 msg := tab(0)
+	 msg ? {
+	    while line := tab(find("NEWLINE")) do {
+	       move(7)
+	       put(msg_txt, line)
+	       }
+	    line := tab(0)
+	    if line ~== "" then
+	       put(msg_txt, line)
+	    }
+	 }
+      &window  := &null
+      showEmaildlg.show_modal()
+      showEmaildlg.set_attribs("label=Read Email ("||msgfrom||")")
+      showEmaildlg.sendto_msg_box.set_contents(msg_txt)
+      &window := sav
+   end
+   method do_ADDPending(args)
+   local pinv
+      pinv := pending_invitation()
+      args ? {
+	 pinv.pid := tab(find(","))
+	 =", "
+	 pinv.uname := tab(find(","))
+	 =", "
+	 pinv.psubject := tab(find(","))
+	 =", "
+	 pinv.ppriority := tab(find(","))
+	 =", "
+	 pinv.pdate := tab(find(","))
+	 =", "
+	 pinv.pcomment := tab(0) | ""
+	 } # line
+      world.user_inventory.add_new_pinv(pinv)
 $ifdef chech_later
-	if find("IDE Session" | "IDE: Take Turn" |
-	        "Forward IDE Session" , pinv.psubject) then {
+      if find("IDE Session" | "IDE: Take Turn" |
+	      "Forward IDE Session" , pinv.psubject) then {
 	   if \member(onlineusers_set, pinv.uname) then
 	      world.user_inventory.add_new_pinv(pinv)
 	   }
 	else world.user_inventory.add_new_pinv(pinv)
 $endif
-	}
-     "FWDPendingSuggest": {fwrddlg.fwd_suggest(parsed[2])}
+   end
 
-      #
-      # Start Collaborative IDE commands
-      #
-
-     "CETLOpen"       : {
-	ici_pendings.ide_pendings(parsed[2])
-	ici_notifications.ide_pendings(parsed[2])
-	}
-
-     "CETLaccept"     : {idesession.CETL_Received_Accept(parsed[2])}
-
-     "CETLevent"      : {idesession.Receive_CETL_Event(parsed[2], 0, 1)}
-
-     "SHLevent"       : {idesession.Receive_CETL_Event(parsed[2], 0, 2)}
-
-     "CETLmouse"      : {idesession.Receive_CETL_Event(parsed[2], 1, 1)}
-
-     "SHLmouse"       : {idesession.Receive_CETL_Event(parsed[2], 1, 2)}
-
-     "CETLkey"        : {idesession.Receive_CETL_Event(parsed[2], 1, 1)}
-
-     "SHLkey"         : {idesession.Receive_CETL_Event(parsed[2], 2, 2)}
-
-     "CETLscrol"      : {idesession.Receive_CETL_Event(parsed[2], 3, 1)}
-
-     "SHLscrol"       : {idesession.Receive_CETL_Event(parsed[2], 3, 2)}
-
-     "CETLCompile"    : {projMenu.on_msgs_50()
-	                 ide.Receive_Compile_message(parsed[2])}
-
-     "Addusers"       : {world.nsh_dialog.add_user_usertab(parsed[2])}
-
-     "DeleteUser"     : {world.nsh_dialog.delete_user_usertab(parsed[2])}
-
-     "Whoami" 	      : {
-           parsed[2] ? {
-                 userID := tab(find(" "))
-                 move(1)
-                 isdisabled := integer(tab(0))
-                 }
-
-           if \isdisabled = 1 then
-              world.nsh_dialog.chat_input.set_is_shaded()
-
-           world.nsh_dialog.Whoami(userID)
-           }
-
-     "CETLDeletefile" : {idesession.Remove_User_From_List(parsed[2])}
-
-     "CETLDeleteEntry": {idesession.Closed_File_Delete_IDE_Session(parsed[2])}
-
-     "CETLSendUser"   : {idesession.Add_User_To_IDE_Session(parsed[2])}
-
-     "CETLLock"       : {
-	ici_pendings.ide_pendings(parsed[2])
-	ici_notifications.ide_pendings(parsed[2])
-	}
-
-     "CETLLockTransfer":{
-        world.nsh_dialog.write_to_user_chat_win(
-           "Your Take Turn request is accepted.")
-        idesession.Transfer_IDE_Lock(parsed[2])
-        }
-
-     "CETLRemoveUser"  :{idesession.Delete_User_IDESession(parsed[2])}
-
-     "SHLResize"      : {projMenu.on_msgs_50()}
-
-     "SHLHighlight"   : {
-	msg := parsed[2]
-	s:=find(" ",msg)
-	highlightline := msg[s+1:0]
-	ide.CurrentEditBox().highlight_line(highlightline)
-	}
-     "CETLPaste"   : {
-	msg := parsed[2]
-	s:=find(" ",msg)
-	clipboard_contents := msg[s+1:0]
-
-	clipboard_list := ""
-	\msg ?{
-	   tab(find("\"")+1)
-	   while not(pos(-1)) do {
-	      l := tab(find("\\n" )|-1)
-	      move(2)
-	      if not(pos(-1)) then clipboard_list ||:= l || "\n"
-	      else clipboard_list ||:= l
-	      }
-	  }
-	get_clipboard().set_content(clipboard_list)
-	}
-
-      #
-      # end Collaborative IDE commands
-      #
-
-     "allusers"  :{
-        parsed[2] ? {
-           if not (friends_str := tab(find("~~"))) then {
-	      world.nsh_dialog.write_to_chat_win("allusers/friends_str " ||
-						 image(tab(0)))
-	      fail
-	      }
-           move(2)
-           npc_str := tab(find("~~"))
-           move(2)
-           if not (others_str := tab(0)) then {
-	      world.nsh_dialog.write_to_chat_win("allusers/others_str " ||
-						 image(tab(0)))
-	      fail
-	      }
-           }
-        if \friends_str then
-        friends_str ? {
-           while (l:= tab(find(","))) do{
-              l ? {
-                 u := tab(find(":"))
-                 move(1)
-                 loc := tab(0)
-                 }
-              insert(world.all_registered_users, u, u)
-              insert(world.all_friends_location, u, loc)
-              move(1)
-              }
-           }
-        if \npc_str then
-        npc_str ? {
-           while (l:= tab(find(","))) do{
-              l ? {
-                 u := tab(find(":"))
-                 move(1)
-                 loc := tab(0)
-                 }
-              insert(world.all_npc_users, u, u)
-              insert(world.all_npc_location, u, loc)
-              move(1)
-              }
-           }
-        if \others_str then
-        others_str ? {
-           while (l:= tab(find(","))) do{
-              l ? {
-                 u := tab(find(":"))
-                 move(1)
-                 loc := tab(0)
-                 #if world.userId==u then next
-                 }
-              insert(world.all_other_users, u, u)
-              insert(world.all_others_location, u, loc)
-              move(1)
-              }
-           }
-        /showonline_checked := 1
-        view.all_users()
-        }
-
-     "users"  :{ #  write("users : Parsed[2] ="|| parsed[2])
-      		    world.nsh_dialog.UpdateUserList( parsed[2] )    }
-      "update" : {  # create avatar on other logged users
-	           # this is discontinued; server sends avatar for you
-	# userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-	# world.avatar_create_remote(userarglist)
-	    }
-      "upload" : { # upload a file to the server
-	  session.fileXferPerform(parsed[2])
-	  }
-
-      #Handle Door motion due to  other user
-      "doorMotion":{
-	  userarglist := world.nsh_dialog.cmds.SplitArgs( parsed[2] )
-	  doorName := userarglist[1]
-	  #write("SERVER Moving door: ",doorName)
-	  # Determine which door from the door table
-	  whichDoor := cltSceneGraph.edgesTable[doorName]
-	  moveDoor(whichDoor)
-	  }
-      "dynstate" : {
-	 if chat_filter_flag =="low" then
-	    world.write_chat("received ",
-	    *parsed[2], " bytes dynamic state info from server")
-	 dynStateString := parsed[2]
-	 #
-	 # If no dynamic data received populate from the client scene graph
-	 #
-	 if dynStateString == "NOUPDATE" then
-	     dynStateString := cltSceneGraph.getAdjDynamicStateForNode(
-				    world.curr_room.name,MAX_RENDER_LEVEL,
-				    1,world.TAvatars)
-
-	 #
-	 # Update the dynamic state in the graph adjacency
-	 # This in the future could be made more intelligent if we could
-	 # determine if we need to update a node.
-	 #
-	 cltSceneGraph.updateDynamicState(dynStateString,
-		TupdatedNodes := table(), TupdatedAvatars := table())
-	 #
-	 # Now render the updated graph.
-	 #
-	 # Also add the current room for rendering. This is necessary or funny
-	 # things can occur.
-
-	 TupdatedNodes[world.curr_room.name] := world.curr_room
-	 if chat_filter_flag =="low" then
-	    world.write_chat("Rendering and loading textures...")
-	 t1 := &time
-         if \view.user_me then
-            session.Write("\\updatelocations " || view.user_me)
-         view.all_users()
-	 please(world.nsh_dialog.subwin.cwin,TupdatedNodes,TupdatedAvatars)
-	 if chat_filter_flag =="low" then
-	    world.write_chat("Rendering done, ", &time-t1, "ms")
-	 / (world.cam.avatar) := \ (world.TAvatars) [\ (world.userId)]
-	 if \ (world.cam.avatar) then {
-	    world.nsh_dialog.set_label(world.curr_room.name)
-	    gui::dispatcher.cam_turn(0.000001)
-	    world.cam.eye()
-	    }
-	 else world.write_chat("no avatar yet")
-
-      if /glinfo_done then{
-	world.write_chat("3D Graphics info:")
-        world.write_chat("      version : " || WAttrib("glversion"))
-        world.write_chat("      vendor  : " || WAttrib("glvendor"))
-        world.write_chat("      renderer: " || WAttrib("glrenderer"))
-        glinfo_done := "yes"
-        }
-
+   #
+   # Start Collaborative IDE commands
+   #
+   method do_CETLOpen(args)
+      ici_pendings.ide_pendings(args)
+      ici_notifications.ide_pendings(args)
+   end
+   method do_CETLevent(args)
+      idesession.Receive_CETL_Event(args, 0, 1)
+   end
+   method do_SHLevent(args)
+      idesession.Receive_CETL_Event(args, 0, 2)
+   end
+   method do_CETLmouse(args)
+      idesession.Receive_CETL_Event(args, 1, 1)
+   end
+   method do_SHLmouse(args)
+      idesession.Receive_CETL_Event(args, 1, 2)
+   end
+   method do_CETLkey(args)
+      idesession.Receive_CETL_Event(args, 1, 1)
+   end
+   method do_SHLkey(args)
+      idesession.Receive_CETL_Event(args, 2, 2)
+   end
+   method do_CETLscrol(args)
+      idesession.Receive_CETL_Event(args, 3, 1)
+   end
+   method do_SHLscrol(args)
+      idesession.Receive_CETL_Event(args, 3, 2)
+   end
+   method do_CETLcompile(args)
+      projMenu.on_msgs_50()
+      ide.Receive_Compile_message(args)
+   end
+   method do_Whoami(args)
+   local userID, isdisabled
+      args ? {
+	 userID := tab(find(" "))
+	 move(1)
+	 isdisabled := integer(tab(0))
 	 }
-     default : world.nsh_dialog.write_to_chat_win(buffer || " :: from server.")
+      if \isdisabled = 1 then
+	 world.nsh_dialog.chat_input.set_is_shaded()
+      world.nsh_dialog.Whoami(userID)
+   end
+   method do_CETLLock(args)
+      ici_pendings.ide_pendings(args)
+      ici_notifications.ide_pendings(args)
+   end
+   method do_CETLLockTransfer(args)
+      world.nsh_dialog.write_to_user_chat_win(
+           "Your Take Turn request is accepted.")
+      idesession.Transfer_IDE_Lock(args)
+   end
+   method do_SHLHighlight(args)
+   local msg, s
+      msg := args
+      s := find(" ",args)
+      highlightline := msg[s+1:0]
+      ide.CurrentEditBox().highlight_line(highlightline)
+   end
+   method do_CETLPaste(args)
+   local msg, s, l
+      msg := args
+      s := find(" ",msg)
+      clipboard_contents := msg[s+1:0]
+
+      clipboard_list := ""
+      \msg ? {
+	 tab(find("\"")+1)
+	 while not(pos(-1)) do {
+	    l := tab(find("\\n" )|-1)
+	    move(2)
+	    if not(pos(-1)) then clipboard_list ||:= l || "\n"
+	    else clipboard_list ||:= l
+	    }
+	 }
+      get_clipboard().set_content(clipboard_list)
+   end
+
+   #
+   # end Collaborative IDE commands
+   #
+   method do_allusers(args)
+   local l, u, loc, npc_str, others_str, friends_str
+      args ? {
+	 if not (friends_str := tab(find("~~"))) then {
+	    world.nsh_dialog.write_to_chat_win("allusers/friends_str " ||
+						image(tab(0)))
+	    fail
+	    }
+	 move(2)
+	 npc_str := tab(find("~~"))
+	 move(2)
+	 if not (others_str := tab(0)) then {
+	    world.nsh_dialog.write_to_chat_win("allusers/others_str " ||
+						image(tab(0)))
+	    fail
+	    }
+	 }
+      if \friends_str then
+	 friends_str ? {
+	    while l := tab(find(",")) do {
+	       l ? {
+		  u := tab(find(":"))
+		  move(1)
+		  loc := tab(0)
+		  }
+	       insert(world.all_registered_users, u, u)
+	       insert(world.all_friends_location, u, loc)
+	       move(1)
+	       }
+	    }
+      if \npc_str then
+	 npc_str ? {
+	    while l := tab(find(",")) do {
+	       l ? {
+		  u := tab(find(":"))
+		  move(1)
+		  loc := tab(0)
+		  }
+	       insert(world.all_npc_users, u, u)
+	       insert(world.all_npc_location, u, loc)
+	       move(1)
+	       }
+	    }
+      if \others_str then
+	 others_str ? {
+	    while l := tab(find(",")) do {
+	       l ? {
+		  u := tab(find(":"))
+		  move(1)
+		  loc := tab(0)
+		  }
+	       insert(world.all_other_users, u, u)
+	       insert(world.all_others_location, u, loc)
+	       move(1)
+	       }
+	    }
+      /showonline_checked := 1
+      view.all_users()
+   end
+   # known to be bogus -- who does fileXfers?  Not session!
+   method do_upload(args)
+       session.fileXferPerform(args)
+   end
+   # Handle Door motion due to  other user
+   method do_doorMotion(args)
+   local userarglist, doorName, whichDoor
+      userarglist := world.nsh_dialog.cmds.SplitArgs( args )
+      doorName := userarglist[1]
+      whichDoor := cltSceneGraph.edgesTable[doorName]
+      moveDoor(whichDoor)
+   end
+   method do_dynstate(args)
+   static glinfo_done
+   local t1, TupdatedAvatars := table(), TupdatedNodes := table()
+      if chat_filter_flag =="low" then
+	 world.write_chat("received ", *args,
+			  " bytes dynamic state info from server")
+      #
+      # If no dynamic data received populate from the client scene graph
+      #
+      if args == "NOUPDATE" then
+	 args := cltSceneGraph.getAdjDynamicStateForNode(
+		    world.curr_room.name,MAX_RENDER_LEVEL, 1, world.TAvatars)
+
+      #
+      # Update the dynamic state in the graph adjacency
+      # This in the future could be made more intelligent if we could
+      # determine if we need to update a node.
+      #
+      cltSceneGraph.updateDynamicState(args, TupdatedNodes, TupdatedAvatars)
+      #
+      # Now render the updated graph.
+      #
+      # Also add the current room for rendering. This is necessary or funny
+      # things can occur.
+
+      TupdatedNodes[world.curr_room.name] := world.curr_room
+      if chat_filter_flag =="low" then
+	 world.write_chat("Rendering and loading textures...")
+      t1 := &time
+      if \view.user_me then
+	 session.Write("\\updatelocations " || view.user_me)
+      view.all_users()
+       please(world.nsh_dialog.subwin.cwin,TupdatedNodes,TupdatedAvatars)
+      if chat_filter_flag =="low" then
+	 world.write_chat("Rendering done, ", &time-t1, "ms")
+      / (world.cam.avatar) := \ (world.TAvatars) [\ (world.userId)]
+      if \ (world.cam.avatar) then {
+	 world.nsh_dialog.set_label(world.curr_room.name)
+	 gui::dispatcher.cam_turn(0.000001)
+	 world.cam.eye()
+	 }
+      else world.write_chat("no avatar yet")
+
+      if /glinfo_done then {
+	 world.write_chat("3D Graphics info:")
+	 world.write_chat("      version : " || WAttrib("glversion"))
+	 world.write_chat("      vendor  : " || WAttrib("glvendor"))
+	 world.write_chat("      renderer: " || WAttrib("glrenderer"))
+	 glinfo_done := "yes"
+	 }
+   end
+   method do_viewFeed(args)
+   local feed_contents, feed_lbl
+      args ? {
+	 tab(many(' \t'))
+	 feed_lbl := tab(find("@@"))
+	 move(2)
+	 feed_contents := tab(0)
+	 }
+      ici_newsfeed.handle_openfeed(feed_lbl, feed_contents)
+   end
+   method do_replytoFeed(args)
+   local replylst := [], userID, feed_lbl, reply_lbl
+      args ? {
+	 tab(many(' \t'))
+	 userID := tab(find(" "))
+	 move(1)
+	 feed_lbl := tab(find("@@"))
+	 move(2)
+	 reply_lbl:= tab(0)
+	 }
+      if userID ~== view.user_me then
+	 ici_newsfeed.add_reply_node(feed_lbl, reply_lbl)
+   end
+   method do_userRemove(args)
+   local removedUser, sigName
+      args ? {
+	 removedUser := tab(find(" "))
+	 move(1)
+	 sigName:= tab(0)
+	 }
+      ici_groups.delete_node_from_group_tree(sigName, removedUser, 0)
+   end
+   method do_makeProject(args)
+   local projName, projOwner, room_coords
+      args ? {
+	 projName := tab(find(" "))
+	 move(1)
+	 projOwner := tab(find(" "))
+	 move(1)
+	 room_coords := tab(0)
+	 projectdlg.create_project(projName, projOwner, 0)
+	 }
+   end
+   method do_projTeleport(args)
+   local userID, projName
+      args ? {
+	 userID := tab(find(" "))
+	 move(1)
+	 projName := tab(0)
+	 }
+   end
+   method do_projfileDelete(args)
+   local removedFile, projName
+      args ? {
+	 removedFile := tab(find(" "))
+	 move(1)
+	 projName := tab(0)
+	 }
+      projectdlg.on_delete_file_from_project(projName, removedFile)
+   end
+
+method do_netline(buffer)
+   static Tcmds
+   local o_m, parsed, UserCmd
+      initial {
+	 #
+	 # Tcmds is a table mapping command names to [object,method] pairs.
+	 # For those commands handled by this table, the method will be
+	 # called as o.m(cmd, restofargstring). Server uses
+	 # o.m(username, socket, cmd, argv) but client may need different.
+	 #
+	 Tcmds := table()
+	 Tcmds["move"] := [self, self.__m.do_move]
+	 Tcmds["avatar"] := [self, self.__m.do_avatar]
+	 Tcmds["transfer"] := [self, self.__m.do_transfer]
+	 Tcmds["avatlocation"] := [self, self.__m.do_avatlocation]
+	 Tcmds["possess"] := [self, self.__m.do_possess]
+	 Tcmds["unpossess"] := [self, self.__m.do_unpossess]
+	 Tcmds["switchobjectup"] := [self, self.__m.do_switchobjectup]
+	 Tcmds["switchobjectdown"] := [self, self.__m.do_switchobjectdown]
+	 Tcmds["dat"] := [self, self.__m.do_dat]
+	 Tcmds["delavatar"] := [self, self.__m.do_delavatar]
+	 Tcmds["latency"] := [self, self.__m.do_latency]
+	 Tcmds["afk"] := [self, self.__m.do_afk]
+	 Tcmds["back"] := [self, self.__m.do_back]
+	 Tcmds["history"] := [world.nsh_dialog,
+				world.nsh_dialog.__m.write_to_chat_win]
+	 Tcmds["say"] := [world.nsh_dialog,
+				world.nsh_dialog.__m.write_to_user_chat_win]
+	 Tcmds["tell"] := [self, self.__m.do_tell]
+	 Tcmds["npcmsg"] := [self, self.__m.do_npcmsg]
+	 Tcmds["createroom"] := [self, self.__m.do_createroom]
+	 Tcmds["inform"] := [self, self.__m.do_inform]
+	 Tcmds["fetchip"] := [world.nsh_dialog, world.nsh_dialog.__m.fetchIP]
+	 Tcmds["vwho"] := [self, self.__m.do_vwho]
+	 Tcmds["vrequest"] := [self, self.__m.do_vrequest]
+	 Tcmds["vaccept"] := [self, self.__m.do_vaccept]
+	 Tcmds["vreject"] := [world.nsh_dialog.Voice,
+			world.nsh_dialog.Voice.__m.FromDialingOut_to_Holdlist]
+	 Tcmds["vhold"] := [world.nsh_dialog.Voice,
+			world.nsh_dialog.Voice.__m.FromLineList_to_Holdlist]
+	 Tcmds["vuhold"] := [self, self.__m.do_vuhold]
+	 Tcmds["vpend"] := [world.nsh_dialog.Voice, world.nsh_dialog.Voice.__m.FromLineList_to_Trash]
+	 Tcmds["vphone"] := [world.nsh_dialog.Voice,
+				world.nsh_dialog.Voice.__m.UpdateDisplayList]
+	 Tcmds["vstate"] := [self, self.__m.do_vstate]
+	 Tcmds["aftroom"] := [self, self.__m.do_aftroom]
+	 Tcmds["vlocal"] := [world.nsh_dialog.Voice, world.nsh_dialog.Voice.__m.LocalRoom_addActiveUser]
+	 Tcmds["vlend"] := [self, self.__m.do_vlend]
+	 Tcmds["vchroom"] := [self, self.__m.do_vchroom]
+	 Tcmds["vroom"] := [world.nsh_dialog, world.nsh_dialog.__m.write_to_chat_win]
+	 Tcmds["vrtalk"] := [world.nsh_dialog.Voice, world.nsh_dialog.Voice.__m.Talkto_Request]
+	 Tcmds["vtalk"] := [self, self.__m.do_vtalk]
+	 Tcmds["vend"] := [self, self.__m.do_vend]
+	 Tcmds["vgetip"] := [world.nsh_dialog, world.nsh_dialog.__m.GetLocalIP]
+
+	 Tcmds["logout"] := [self, self.__m.do_logout]
+	 Tcmds["WEBopen"] := [world.nsh_dialog, world.nsh_dialog.__m.Recieved_Url]
+	 Tcmds["addFeed"] := [self, self.__m.do_addFeed]
+	 Tcmds["removeFeed"] := [self, self.__m.do_removeFeed]
+	 Tcmds["groupInvite"] := [self, self.__m.do_groupInvite]
+	 Tcmds["addFriend"] := [self, self.__m.do_addFriend]
+	 Tcmds["makesig"] := [self, self.__m.do_makesig]
+	 Tcmds["groupremove"] := [self, self.__m.do_groupremove]
+	 Tcmds["groupWall"] := [self, self.__m.do_groupWall]
+	 Tcmds["refreshWall"] := [self, self.__m.do_refreshWall]
+	 Tcmds["groupJoin"] := [self, self.__m.do_groupJoin]
+	 Tcmds["groupLeave"] := [self, self.__m.do_groupLeave]
+	 Tcmds["sciAdduser"] := [self, self.__m.do_sciAdduser]
+	 Tcmds["userRemove"] := [self, self.__m.do_userRemove]
+	 Tcmds["changeStatus"] := [self, self.__m.do_changeStatus]
+	 Tcmds["userAvailability"] := [self, self.__m.do_userAvailability]
+	 Tcmds["avaReport"] := [world.nsh_dialog,
+					world.nsh_dialog.__m.write_to_chat_win]
+	 Tcmds["usersAvailability"] := [view, view.__m.plot_users_availability]
+	 Tcmds["userProfile"] := [ici_profile, ici_profile.__m.profile_tab]
+	 Tcmds["memberProjectsList"] := [self, self.__m.do_memberProjectsList]
+	 Tcmds["myProjectsList"] := [self, self.__m.do_myProjectsList]
+	 Tcmds["myFriendsList"] := [self, self.__m.do_myFriendsList]
+	 Tcmds["myPartnersList"] := [self, self.__m.do_myPartnersList]
+	 Tcmds["makeProject"] := [self, self.__m.do_makeProject]
+	 Tcmds["projTeleport"] := [self, self.__m.do_projTeleport]
+	 Tcmds["projectDelete"] := [self, self.__m.do_projectDelete]
+	 Tcmds["getProjectInfo"] := [ici_profile,
+					ici_profile.__m.setProject_info]
+	 Tcmds["getAccountSettings"] := [ici_profile,
+					ici_profile.__m.myAccountSettings]
+	 Tcmds["getPrivacySettings"] := [ici_profile,
+					 ici_profile.__m.myPrivacySettings]
+	 Tcmds["projfileOpen"] := [self, self.__m.do_projfileOpen]
+	 Tcmds["projfileAdd"] := [self, self.__m.do_projfileAdd]
+	 Tcmds["readytoCommit"] := [self, self.__m.do_readytoCommit]
+	 Tcmds["commitChanges"] := [self, self.__m.do_commitChanges]
+	 Tcmds["checkdiff"] := [self, self.__m.do_checkdiff]
+	 Tcmds["projActivity"] := [self, self.__m.do_projActivity]
+	 Tcmds["objDescription"] := [world.nsh_dialog,
+				 world.nsh_dialog.__m.write_to_chat_win]
+	 Tcmds["getDescription"] := [self, self.__m.do_getDescription]
+	 Tcmds["sessionActivity"] := [self, self.__m.do_sessionActivity]
+	 Tcmds["membersColorList"] := [self, self.__m.do_membersColorList]
+	 Tcmds["userTimeSpent"] := [self, self.__m.do_userTimeSpent]
+	 Tcmds["userProgress"] := [self, self.__m.do_userProgress]
+	 Tcmds["projTooltip"] := [self, self.__m.do_projTooltip]
+	 Tcmds["sessionTooltip"] := [self, self.__m.do_sessionTooltip]
+	 Tcmds["checkMemberColor"] := [self, self.__m.do_checkMemberColor]
+	 Tcmds["setFont"] := [world.nsh_dialog,
+				world.nsh_dialog.__m.set_to_compatible_font]
+	 Tcmds["checkMode"] := [self, self.__m.do_checkMode]
+	 Tcmds["getUpdatedLines"] := [self, self.__m.do_getUpdatedLines]
+	 Tcmds["getChangedLines"] := [self, self.__m.do_getChangedLines]
+	 Tcmds["memberActivity"] := [self, self.__m.do_memberActivity]
+	 Tcmds["getAccessedProjFiles"] := [self, self.__m.do_getAccessedProjFiles]
+	 Tcmds["projMembersLst"] := [self, self.__m.do_projMembersLst]
+	 Tcmds["getExpertsList"] := [self, self.__m.do_getExpertsList]
+	 Tcmds["projectInvite"] := [self, self.__m.do_projectInvite]
+	 Tcmds["projectJoin"] := [self, self.__m.do_projectJoin]
+	 Tcmds["sendtoGroup"] := [self, self.__m.do_sendtoGroup]
+	 Tcmds["getEmail"] := [self, self.__m.do_getEmail]
+	 Tcmds["ADDPending"] := [self, self.__m.do_ADDPending]
+	 Tcmds["FWDPendingSuggest"] := [fwrddlg, fwrddlg.__m.fwd_suggest]
+	 Tcmds["CETLOpen"] := [self, self.__m.do_CETLOpen]
+	 Tcmds["CETLaccept"] :=
+			 [idesession, idesession.__m.CETL_Received_Accept]
+	 Tcmds["CETLevent"] := [self, self.__m.do_CETLevent]
+	 Tcmds["SHLevent"] := [self, self.__m.do_SHLevent]
+	 Tcmds["CETLmouse"] := [self, self.__m.do_CETLmouse]
+	 Tcmds["SHLmouse"] := [self, self.__m.do_SHLmouse]
+	 Tcmds["CETLkey"] := [self, self.__m.do_CETLkey]
+	 Tcmds["SHLkey"] := [self, self.__m.do_SHLkey]
+	 Tcmds["CETLscrol"] := [self, self.__m.do_CETLscrol]
+	 Tcmds["SHLscrol"] := [self, self.__m.do_SHLscrol]
+	 Tcmds["CETLcompile"] := [self, self.__m.do_CETLcompile]
+	 Tcmds["Addusers"] := [world.nsh_dialog,
+				world.nsh_dialog.__m.add_user_usertab]
+	 Tcmds["DeleteUser"] := [world.nsh_dialog,
+				world.nsh_dialog.__m.delete_user_usertab]
+	 Tcmds["Whoami"] := [self, self.__m.do_Whoami]
+	 Tcmds["CETLDeletefile"] := [idesession,
+					idesession.__m.Remove_User_From_List]
+	 Tcmds["CETLDeleteEntry"] := [idesession,
+				 idesession.__m.Closed_File_Delete_IDE_Session]
+	 Tcmds["CETLSendUser"] := [idesession,
+					idesession.__m.Add_User_To_IDE_Session]
+	 Tcmds["CETLLock"] := [self, self.__m.do_CETLLock]
+	 Tcmds["CETLLockTransfer"] := [self, self.__m.do_CETLLockTransfer]
+	 Tcmds["CETLRemoveUser"] := [idesession,
+					idesession.__m.Delete_User_IDESession]
+	 Tcmds["SHLResize"] := [projMenu, projMenu.__m.on_msgs_50]
+	 Tcmds["SHLHighlight"] := [self, self.__m.do_SHLHighlight]
+	 Tcmds["CETLPaste"] := [self, self.__m.do_CETLPaste]
+	 Tcmds["allusers"] := [self, self.__m.do_allusers]
+	 Tcmds["users"] := [world.nsh_dialog,
+					world.nsh_dialog.__m.UpdateUserList]
+	 Tcmds["upload"] := [self, self.__m.do_upload]
+	 Tcmds["doorMotion"] := [self, self.__m.do_doorMotion]
+	 Tcmds["dynstate"] := [self, self.__m.do_dynstate]
+	 Tcmds["viewFeed"] := [self, self.__m.do_viewFeed]
+	 }
+
+   if buffer ? (="\\say " & tab(many(&letters++'_'++&digits)) &
+        =": nobody to talk to.") then {
+      return
       }
-   }
+
+   #write ("msg:", buffer)
+
+   if parsed := world.nsh_dialog.cmds.ParseCommand( buffer ) then {
+
+      UserCmd := parsed[1]
+      if o_m := \Tcmds[UserCmd] then {
+	 o_m[2](o_m[1], parsed[2])
+         }
+      else
+	 world.nsh_dialog.write_to_chat_win(buffer || " :: from server.")
+      }
    else
       fail
 end
