@@ -1,10 +1,6 @@
 import gui
 $include "guih.icn"
-link lists
-link getpaths
-link basename  #used for HTTP
-link strings
-link colormap
+link lists, getpaths, basename, strings, colormap
 
 $include "../common/defaults.icn"
 
@@ -15,7 +11,7 @@ $include "../common/defaults.icn"
 # a CVE view as a tab in a larger IDE window.
 #
 
-global idesession,ide, maxtime, projectCreated,
+global idesession, ide, maxtime, projectCreated,
        projectOpened, fileOpened, view, mynsh, projMenu, hostuser,
        onlineusers_set, showonline_checked, is_standalone, offlineusers_set,
        selected_user, selected_group, ici_groups, ici_newsfeed, new3dTab, 
@@ -116,9 +112,9 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       self.setup()
       if \world.moodle.return_moodle_conn() then {
 	 world.moodle.DisplayUsername(username)
-	 #-------------
-	 #for IP
-	 #-------------
+	 #
+	 # for IP
+	 #
 	 session.Write("\\fetchip " || world.userId)
 	 on_courses_btn()
 	 }
@@ -127,7 +123,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method on_courses_btn(ev)
       local L
       courseslist.set_size("125","27" )
-      L:=world.moodle.mdl_courses_btn()
+      L := world.moodle.mdl_courses_btn()
       courseslist.set_selection_list(L)
    end
 
@@ -136,7 +132,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       if not (session.isUp()) then s ||:= " (offline)"
       if \user_me then      
          return WAttrib(\win, #"resize=off", 
-                              "label="||\s||" ["||user_me||"]"||" ~ ("||view.w||" x "||view.h||")")
+                        "label="||\s||" ["||user_me||"]"||" ~ ("||view.w||" x "||view.h||")")
    end
 
    method reset_input_bufs()
@@ -275,39 +271,33 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          stop("can't open window")
 
       display()      
-      View_3D_overlay_item :=Science_Hall_overlay.children[1]
-      projectCreated :="FALSE"
-      projectOpened  :="FALSE"
+      View_3D_overlay_item := Science_Hall_overlay.children[1]
+      projectCreated := projectOpened := "FALSE"
       view := world.nsh_dialog
       projMenu.Menu_Bar() #call to generate the main menubar
       projMenu.set_isShaded()
-      
+
       # new VoIP things
       #Voice.VoIP_toolbar()
       Voice.VoIP_PhoneOverlay()
       Voice.VoIP_LocalOverlay()
-      VoicePhone_overlay_item :=Science_Hall_overlay.children[2]
-      VoiceLocal_overlay_item :=Science_Hall_overlay.children[3]
+      VoicePhone_overlay_item := Science_Hall_overlay.children[2]
+      VoiceLocal_overlay_item := Science_Hall_overlay.children[3]
 
       write_to_chat_win()
       restore_3DView()
 #      opened_files_set:= set()
-      tabs_num:=0
-      users_guide_file:=0
-      commands_file:=0
+      tabs_num := users_guide_file := commands_file := 0
 
       openedprojfileTable := table() #store the opened file 
                                      #associated with the project
 
       if &fail & fin := open ("dat"||PS||"last_session.ini") then {
 	 if (xpos := read(fin) & ypos := read(fin) &
-	     ww := read(fin) & wh := read(fin) ) then{
+	     ww := read(fin) & wh := read(fin) ) then {
 	       close(fin)
-	       #WAttrib(win, "pos=" || xpos ||","||ypos, "size="||ww||","||wh)
 	       self.set_pos(xpos, ypos)
 	       self.set_size(ww, wh)
-	       #self.init()
-	       #self.display()
 	       self.resize()
 	       
 	       restore_3DView()
@@ -315,7 +305,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 	       }
 	    }
 
-      if /no_reset then{
+      if /no_reset then {
 	 ww := WAttrib(win, "width")
 	 wh := WAttrib(win, "height")
 	 dw := WAttrib(win, "displaywidth")
@@ -331,19 +321,19 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       }
 
 # Initialize Session Tree and Users Tree
-      idesession_lbl:=Node("label=IDE Sessions("||0||")")
+      idesession_lbl := Node("label=IDE Sessions("||0||")")
       ide_session_tree.set_root_node(idesession_lbl)
 
       users_lbl := Node("label=Users")
       users_tree.set_root_node(users_lbl)
       r := users_tree.get_root_node()
-      friends_lbl:=Node("label=Friends("||0||")")
+      friends_lbl := Node("label=Friends("||0||")")
       r.add(friends_lbl)
-      npcs_lbl:=Node("label=NPCs("||0||")")
+      npcs_lbl := Node("label=NPCs("||0||")")
       r.add(npcs_lbl)
-      onlineUsers_lbl:=Node("label=Online("||0||")")
+      onlineUsers_lbl := Node("label=Online("||0||")")
       r.add(onlineUsers_lbl)
-      offlineUsers_lbl:=Node("label=Offline("||0||")")
+      offlineUsers_lbl := Node("label=Offline("||0||")")
       r.add(offlineUsers_lbl)
 
       groups_lbl := Node("label=SCI Groups")
@@ -416,12 +406,12 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          }
       if *L >= 2 then {
          if L[1] ~== "EXITOK" then {
-            iscrashed:=1;
+            iscrashed := 1
             n := 2
             }
          else n := 3
          if (*L - n) > 0 then
-            every i:= n to *L do
+            every i := n to *L do
                put(flst, L[i])
                
          }
@@ -431,7 +421,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method ide_autosave(isExit)
      local ts, i, tlbl, new_tlbl, chld,
         fset := set(), lst := [], clst := []
-     
+
      ts :=  world.nsh_dialog.VCSC_tab
      every i := 1 to *(ts.children) do {
         chld := ts.children[i]
@@ -444,13 +434,13 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
               }
 
            if find("~", tlbl) then
-              new_tlbl :=  tlbl
+              new_tlbl := tlbl
            else {
               if /opened_files_locs[tlbl] then
                  opened_files_locs[tlbl] := DAT
 
-              put(lst,  opened_files_locs[tlbl]||"$"||tlbl||"~")
-              new_tlbl :=  tlbl||"~"
+              put(lst, opened_files_locs[tlbl]||"$"||tlbl||"~")
+              new_tlbl := tlbl||"~"
               }
 
            opened_files_locs[new_tlbl] := opened_files_locs[tlbl]
@@ -475,13 +465,17 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method on_subwin(ev)
    end
 
+   #
+   # This handler serves as a dispatcher for the commands entered by the
+   # user at the chat prompt.
+   #
    method on_chat(ev)
    local input_line, parse, fheight, fwidth, userarglist, message, tmp
    local pw,t1, post_line, usr, trt, tId, minx, maxx, miny, maxy,
          minz, maxz, r, avat
    
    static last_told_user
-   initial last_told_user:=""
+   initial last_told_user := ""
       input_line := trim(chat_input.get_contents(), ' ', 0)
       chat_input.set_contents("")
 
@@ -509,12 +503,12 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       "say" : { post_line := world.userId || ": " || userargs }
       "tell" : {
 	 userargs ? {
-	    if \(usr:=tab(find(" ") | 0)) & world.get_avatar(usr) then{
+	    if \(usr := tab(find(" ") | 0)) & world.get_avatar(usr) then {
 	       last_told_user := usr
 	       tmp := tab(0) | ""
 	       }
 	    else{ 
-	       tmp:=userargs
+	       tmp := userargs
 	       userargs := last_told_user || " " || userargs
 	       input_line := "\\" || usercmd || " " || userargs
 	       }
@@ -564,11 +558,11 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 #   a saveroom is called. Should you log out before saving changes the room will revert back to it's 
 #   previous state.
    "editroom": {
-      userarglist :=cmds.SplitArgs(userargs)
+      userarglist := cmds.SplitArgs(userargs)
       EditRoomProc(userarglist)
       teleport_toroom(userarglist[1])
    }
-   "addopening":{
+   "addopening": {
       userarglist := cmds.SplitArgs(userargs)
       if *userarglist ~= 9 then {
          write_to_chat_win("Invalid Syntax!")
@@ -638,8 +632,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    if usercmd === "server" then {
       if userargs === "" then {
-	 write_to_chat_win( "Server: " || session.server ||
-			   ":" || session.port)
+	 write_to_chat_win( "Server: " || session.server ||":" || session.port)
 	 }
       else {
 	 if session.isUp() then {
@@ -649,8 +642,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 	    tmp := find(":", userargs)
 	    session.server := userargs[1:tmp]
 	    session.port   := userargs[(tmp+1):0]
-	    write_to_chat_win( "Server: " || session.server ||
-			      ":"|| session.port)
+	    write_to_chat_win( "Server: " ||session.server||":"|| session.port)
 	    }
 	 }
       reset_input_bufs()
@@ -679,8 +671,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       return
       }
 
-   if usercmd === "quit!" then 
-   { 
+   if usercmd === "quit!" then { 
       ### fix this to do a clean logout
       world.close_cve("closed from quit! command")
    }
@@ -711,7 +702,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    #deny login if already connected to server
    if usercmd === "login" then {
-      message:="Already logged into server as: " ||  session.uid
+      message := "Already logged into server as: " ||  session.uid
       write_to_chat_win( message)
       reset_input_bufs()
       return
@@ -733,15 +724,13 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       reset_input_bufs()
       return
       }
-   if usercmd === "saveopening" then
-   {
-      userarglist :=cmds.SplitArgs(userargs)
+   if usercmd === "saveopening" then {
+      userarglist := cmds.SplitArgs(userargs)
       SaveOpeningProc(userarglist)
       return
    }
 
-   if usercmd === "saveroom" then
-   {
+   if usercmd === "saveroom" then {
       trt := WcveBuilder.sceneGraph.nodesTable[userargs] 
       if \trt then  
          SaveRoomProc(userargs, trt, input_line)
@@ -750,11 +739,9 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       reset_input_bufs()
       return
    }
-   if usercmd === "createroom" then
-   {
-      userarglist :=cmds.SplitArgs(userargs)
-      if *userarglist ~= 8 then 
-      {
+   if usercmd === "createroom" then {
+      userarglist := cmds.SplitArgs(userargs)
+      if *userarglist ~= 8 then {
          write_to_chat_win("Create Room failed:invalid syntax... We think")
          write_to_chat_win("Should be '\createroom Name X Y Z W H L texture'")
          reset_input_bufs()
@@ -823,17 +810,14 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       CreateRoomProc(userarglist)
    }
 
-   if usercmd === "teleport" then
-   {
-      userarglist :=cmds.SplitArgs(userargs)
-      if *userarglist = 1 then 
-      {
+   if usercmd === "teleport" then {
+      userarglist := cmds.SplitArgs(userargs)
+      if *userarglist = 1 then {
          teleport_toroom(userargs)
          reset_input_bufs()
          return
       }
-      else if *userarglist = 3 then 
-      {
+      else if *userarglist = 3 then {
          world.cam.teleport(userarglist[1], userarglist[2], userarglist[3])
          reset_input_bufs()
          return
@@ -918,10 +902,10 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    #
    method Received_IDE_Lock_Request(args, flag)
       local index,user,pos,file_name,oldwindow
-      pos:=find(" ",args)
-      user:=args[1:pos]
-      index:=integer(args[pos+1:0])
-      file_name:=idesession.Tidesession[index].IDEFile
+      pos := find(" ",args)
+      user := args[1:pos]
+      index := integer(args[pos+1:0])
+      file_name := idesession.Tidesession[index].IDEFile
       if flag == 1 then {
          idesession.Change_IDE_Owner(user,index)
          session.Write("\\CETLLockTransfer "||user||" "||index)
@@ -935,7 +919,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    # Get Lock button
    #
    method on_get_lock_btn(ev)
-      local edit_box_attribute,found:=1,counter:=1,attrib,file_name, ftab
+      local edit_box_attribute,found := 1,counter := 1,attrib,file_name, ftab
 
       debugger := 1
 
@@ -943,19 +927,19 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          view.write_to_chat_win("Please Choose a file tab")
       else{# It is file Tab 
          ftab := view.VCSC_tab
-         edit_box_attribute:=ftab.get_which_one().get_children()[1].attribs
-      	 attrib:=edit_box_attribute[1]
-         file_name:=VCSC_tab.get_which_one().label
+         edit_box_attribute := ftab.get_which_one().get_children()[1].attribs
+      	 attrib := edit_box_attribute[1]
+         file_name := VCSC_tab.get_which_one().label
          if find("light yellow",attrib) then {
             #exit only if it is collaborative file
             while (found=1)&(counter <= idesession.Table_Index) do{
                if \idesession.Tidesession[counter] then {
                   if (idesession.Tidesession[counter].IDEFile==file_name) then{
                      #it maybe &null for some field for some users
-                     found:=0
+                     found := 0
                      }
                   }
-               counter:=counter+1
+               counter := counter+1
                }#end while
 
          if (found=0) then{
@@ -979,25 +963,25 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    #User exit IDE collaborative session
    #
    method on_exit_session_btn(ev)
-      local counter:=1,found:=1,attrib,edit_box_attribute,file_name
+      local counter := 1,found := 1,attrib,edit_box_attribute,file_name
 
       if (VCSC_tab.get_which_one()).label == (MODEL_NAME | "Map") then {
          view.write_to_chat_win("Please Choose a file tab")
          }
       else {# It is file Tab 
-         edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
-         attrib:=edit_box_attribute[1]
-         file_name:=VCSC_tab.get_which_one().label     
+         edit_box_attribute := view.VCSC_tab.get_which_one().get_children()[1].attribs
+         attrib := edit_box_attribute[1]
+         file_name := VCSC_tab.get_which_one().label     
          if find("light yellow",attrib) then{
 	    #exit only if it is collaborative file
             while (found=1)&(counter <= idesession.Table_Index) do{
                if \idesession.Tidesession[counter] then {
                   if (idesession.Tidesession[counter].IDEFile==file_name) then{
                      #it maybe &null for some field for some users
-                     found:=0
+                     found := 0
                      }
                   }
-                  counter:=counter+1
+                  counter := counter+1
                }#end while
             if (found=0) then{
                idesession.White_Background_And_Unlock(
@@ -1054,7 +1038,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    # return this user name
    #
    method Whoami(user)
-      user_me:=user
+      user_me := user
    end
    #
    # on_ide_user_invitation_btn
@@ -1083,16 +1067,16 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
             }
          else 
             {# It is file Tab
-            edit_box_attribute:=view.VCSC_tab.get_which_one().get_children()[1].attribs
-            attrib:=edit_box_attribute[1]
-            msg_box_attribute:=view.VCSC_tab.get_which_one().get_children()[2].attribs
-            attrib1:=msg_box_attribute[1]
+            edit_box_attribute := view.VCSC_tab.get_which_one().get_children()[1].attribs
+            attrib := edit_box_attribute[1]
+            msg_box_attribute := view.VCSC_tab.get_which_one().get_children()[2].attribs
+            attrib1 := msg_box_attribute[1]
 
             /file_name := VCSC_tab.get_which_one().label
-            found:=idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
+            found := idesession.Check_Session(user_name,file_name,idesession.index_counter,1)
             if find("light yellow",attrib) &
                find("light yellow",attrib1) then {#send events only to the yellow
-               is_owner:=idesession.Check_Owner(user_me,file_name,idesession.index_counter)
+               is_owner := idesession.Check_Owner(user_me,file_name,idesession.index_counter)
                #check if session already exist between these users
                if (found=0) &(is_owner=1) then {
                   hostuser := user_me
@@ -1146,14 +1130,14 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    # Search IDE tree for specific node label
    #
    method Search_Tree(file_name,root)
-      local found:=0,j:=1
+      local found := 0,j := 1
 
       while (j<=*root.subnodes) &(found=0) do{
          if root.subnodes[j].label == file_name |
             find(file_name, root.subnodes[j].label) then {
-            found:=1
+            found := 1
             }
-         j:=j+1
+         j := j+1
          }#end while
       return root.subnodes[j-1]
    end
@@ -1161,20 +1145,20 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    # Create IDE session subtree for new invited user
    #
    method Create_Session_SubTree(index,root,user)
-      local j:=1,child
+      local j := 1,child
 
       if \idesession.Tidesession[index] then{
          while (j<=*idesession.Tidesession[index].Lusers)  do{
             if idesession.Tidesession[index].Lusers[j]~==user_me then {
-               child:=Node("label="||idesession.Tidesession[index].Lusers[j])
+               child := Node("label="||idesession.Tidesession[index].Lusers[j])
                child.set_bmps([editorimgs("Online"),
                                editorimgs("Online"),
                                editorimgs("Online")])
                root.add(child)
                }
-            j:=j+1
+            j := j+1
             }#end while
-         child:=Node("label="||user)
+         child := Node("label="||user)
          child.set_bmps([editorimgs("Online"),
                          editorimgs("Online"),
                          editorimgs("Online")])
@@ -1185,32 +1169,32 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    # Create IDE session tree
    #
    method Create_Session_Tree(master,slave,user_me,file_name,found)
-      local root,child1,user,r,flag:=0,r2
+      local root,child1,user,r,flag := 0,r2
 
       r := ide_session_tree.get_root_node()
 
-      if user_me == master then user:=slave
-      else user:=master||" *"
+      if user_me == master then user := slave
+      else user := master||" *"
 
       if not (find(hostuser, user_me)) then
          user ||:= "(owner)"
 
       if (found=1) then {
-         root:=Node("label="||file_name)
+         root := Node("label="||file_name)
          r.add(root)
          }
       else if(found>1)&(user_me == master) then { #tree already exist
-         r2:=ide_session_tree.get_root_node()
-         root:=Search_Tree(file_name,r2)
+         r2 := ide_session_tree.get_root_node()
+         root := Search_Tree(file_name,r2)
          }
       else if(\found>1)&(user_me ~== master) then { #tree is not there
-         root:=Node("label="||file_name)
+         root := Node("label="||file_name)
          r.add(root)
          Create_Session_SubTree(found-10,root,user)
-         flag:=1
+         flag := 1
          }
       if flag=0 then {
-         child1:=Node("label="||user)
+         child1 := Node("label="||user)
          child1.set_bmps([editorimgs("Online"),
                          editorimgs("Online"),
                          editorimgs("Online")])
@@ -1223,9 +1207,9 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    # Remove $ from recieved user string
    #
    method Generate_Users_List(str_users)
-      local i, L:=[], k:=2, j, x
+      local i, L := [], k := 2, j, x
 
-      every i:=2 to *str_users do {
+      every i := 2 to *str_users do {
          if str_users[i]=="$" then {
             x := str_users[k:i]
             if x == hostuser then
@@ -1243,7 +1227,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method Send_user_to_all_IDE(user_me,index_counter,Luser)
       local i
 
-      every i:=1 to *Luser do {
+      every i := 1 to *Luser do {
          session.Write("\\CETLSendUser " || Luser[i]||" "||user_me||" "||
                        index_counter)
          }
@@ -1254,9 +1238,9 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method Add_Node_To_Tree(file_name,user)
       local root,child,r
 
-      r:=ide_session_tree.get_root_node()
-      root:=Search_Tree(file_name,r)
-      child:=Node("label="||user)
+      r := ide_session_tree.get_root_node()
+      root := Search_Tree(file_name,r)
+      child := Node("label="||user)
       child.set_bmps([editorimgs("Online"),
                       editorimgs("Online"),
                       editorimgs("Online")])
@@ -1269,14 +1253,14 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method Delete_Node_From_Tree(file_name,user,file_or_user)
       local root,child,r,r2
 
-      r:=ide_session_tree.get_root_node()
+      r := ide_session_tree.get_root_node()
       if file_or_user=1 then {#Remove the file from the tree
-         root:=Search_Tree(file_name,r)
+         root := Search_Tree(file_name,r)
          r.delete_node(root)
          }
       else {#Remove the user from the tree
-         root:=Search_Tree(file_name,r)
-         r2:=Search_Tree(user,root)
+         root := Search_Tree(file_name,r)
+         r2 := Search_Tree(user,root)
          root.delete_node(r2)
          }
       ide_session_tree.expand()
@@ -1332,11 +1316,11 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          &pos +:= 2
          msg_contents := tab(find("$$"))
          &pos +:= 2
-         hostuser:= tab(find("$$"))
+         hostuser := tab(find("$$"))
          &pos +:= 2
-         Addcounter:= integer(tab(find(" ")))
+         Addcounter := integer(tab(find(" ")))
          &pos +:= 1
-         str_users:= tab(find(" "))
+         str_users := tab(find(" "))
          &pos +:= 1
          sdp_flag := integer(tab(find(" ")))
          &pos +:= 1
@@ -1357,7 +1341,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 #         gender:=Check_Gender(user)
 #         if gender == "his" then msg:="him" else msg:="her"
          if flag == 1 then {
-            found:=idesession.Check_Session(slave,file_name,index_counter,2)
+            found := idesession.Check_Session(slave,file_name,index_counter,2)
             if found~=0 then{
                view.write_to_chat_win(" You have a file with the name "||
                                       file_name||" in collaboration session")
@@ -1394,10 +1378,10 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
                   }
                # If we have list of users already in the collaboration
                if str_users ~== "No" then {
-                  Luser:=Generate_Users_List(str_users)
+                  Luser := Generate_Users_List(str_users)
                   Send_user_to_all_IDE(user_me,index_counter,Luser)
                   }
-               found:=idesession.Create_New_IDESession(index_counter,
+               found := idesession.Create_New_IDESession(index_counter,
                       user,slave,ide.EditBox1, MsgBox1, file_name,"off",
                       user_me,Luser, lnum, cnum)
                Create_Session_Tree(user,slave,user_me,file_name,found)
@@ -1598,12 +1582,12 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    #
    method on_send_url()
       local url, url_process, url_name, html_file, pos, j, fname
-      local html_contents:=[]
-      url:=url_field.get_contents() #get the textbox contents
+      local html_contents := []
+      url := url_field.get_contents() #get the textbox contents
       # write("web mode",web_mode)
       if web_mode == 1 then {
-         url_process:="http://"||url
-         url_name:=url_process  #global variable
+         url_process := "http://"||url
+         url_name := url_process  #global variable
          #write("on_send_url  "||url_name)
          Get_Http_Page(url_name) 
          }
@@ -1613,7 +1597,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
          html_contents := localHTMLfiles(url)
          dehtml(\html_contents) #send web contents into dehtml.icn
          EditBox.set_contents(web_result) #web_result
-         #c:= view.VCSC_tab.get_tabitem(view.VCSC_tab.get_which_one().label)
+         #c :=  view.VCSC_tab.get_tabitem(view.VCSC_tab.get_which_one().label)
          #view.VCSC_tab.set_which_one(c)
          view.VCSC_tab.set_which_one(view.VCSC_tab.which_one)
          view.resize()
@@ -1650,12 +1634,12 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    # and then in the editable textbox
    #
    method Get_Http_Page(url_text)    
-      local w:=[],target:=0,f_read:="s",get_page,f2
+      local w := [],target := 0,f_read := "s",get_page,f2
       # write("Get_Http_Page  "||url_text)
-      get_page:=open(url_text,"m")
-      f2:=open(basename(url_text,"w")) 
+      get_page := open(url_text,"m")
+      f2 := open(basename(url_text,"w")) 
       while (f_read ~== "1") & (target=0) do {
-         f_read:=read(get_page) |  {target:=1}
+         f_read := read(get_page) |  {target := 1}
          if (f_read ~== "1") then put(w,f_read)
          }
       dehtml(w) #send web contents into dehtml.icn
@@ -1667,7 +1651,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    method new_browsing_tabitem(ev,url_txt,mode)
       local tab_item_new,send_url,http_label
 
-      web_mode:=mode
+      web_mode := mode
       tab_item_new := TabItem()  
       tab_item_new.set_label("Web Browser")
 
@@ -1715,7 +1699,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       local indx,url,url_text
 
       indx := find(" ",args)      #find first space to get url
-      url:= args[indx+1: 0] #length of string, save file name in global variable
+      url := args[indx+1: 0]
       write_to_chat_win(args)
       new_browsing_tabitem(,url)
       Get_Http_Page(url)
@@ -1802,14 +1786,14 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    end
 
    method editor_tab()
-      local editor:="yes"
+      local editor := "yes"
       if (VCSC_tab.get_which_one()).label===(MODEL_NAME | "Map") then {
          write_to_chat_win("operation not allowed during the 3D mode.")
-         editor:="no"
+         editor := "no"
          }
       else if (VCSC_tab.get_which_one()).label==="Voice" then {
          write_to_chat_win("operation not allowed during the Voice mode.")
-         editor:="no"
+         editor := "no"
          }
       return editor
    end
@@ -1836,7 +1820,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 		     move(1)
 		     duration := integer(tab(many(&digits)))
 		     }
-		  if \(avat:=world.get_avatar(name)) then {
+		  if \(avat := world.get_avatar(name)) then {
 		     if status=="afk" then
 			avat.set_afk(duration)
 		     else
@@ -1886,7 +1870,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    method who_users()
       #if \session.IDESession then {
-          session.usersList:=[]
+          session.usersList := []
 	  session.usersSet := set()
           #usersDisplayList.set_selections([*session.usersList])
           session.Write("\\users") 	
@@ -1895,7 +1879,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    end
 
    method GetLocalIP()
-      local fin, str, pos0, pos1, ip:="", substr:=""
+      local fin, str, pos0, pos1, ip := "", substr := ""
 
 $ifdef _UNIX
       #system("/sbin/ifconfig > ipconfig.txt")
@@ -1975,7 +1959,7 @@ $endif
 
    method on_activequeststl(ev)
       local questk, npc_name, quest, questinvdialog, questdialog
-      if (questk:= activequeststl.object_get_cursor())==="" then fail
+      if (questk := activequeststl.object_get_cursor())==="" then fail
 
       quest := world.user_inventory.get_active_quest(questk)
       if /quest then fail
@@ -2060,7 +2044,7 @@ $endif
             }
          }
       else if snode_depth = 3 then {
-         uNode :=  world.nsh_dialog.users_tree.object_get_cursor()
+         uNode := world.nsh_dialog.users_tree.object_get_cursor()
          nodeParent := (uNode.get_parent_node()).get_label()
 
          if not find("NPCs", nodeParent) then {
@@ -2367,15 +2351,8 @@ $endif
 
       if relation == "me" then {
          node := Node("label="||userid)
-         #userid ? {
-         #   usrid := tab(find(" "))
-         #   move(1)
-         #   usrloc := tab(0)
-         #   }
          if \ustat == "Online" then
-            node.set_bmps([editorimgs("me"),
-                           editorimgs("me"),
-                           editorimgs("me")])
+            node.set_bmps([editorimgs("me"),editorimgs("me"),editorimgs("me")])
          else
             node.set_bmps([editorimgs(map(ustat)),
                            editorimgs(map(ustat)),
@@ -4905,16 +4882,3 @@ end
 #nternal Alignment|string|c|Y Internal Alignment|string|c|Scale Up Flag
 #|integer|1|Which One|149|Title Obj|null|Initial Focus|null|Event Handl
 #ers|list|1|list|2|string|CLOSE_BUTTON_EVENT|string|on_close|
-
-
-
-
-
-
-
-
-
-
-
-
-
