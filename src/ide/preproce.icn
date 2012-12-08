@@ -1,5 +1,7 @@
 package UniconPackage
 
+link paths
+
 #  preprocessor.icn -- complete Icon preprocessor.
 
 #
@@ -37,27 +39,40 @@ procedure predefs()
     every s := &features do {
 	t[case s of {
 	    "Macintosh":"_MACINTOSH"
+	    "MacOSX":"_MACOSX"
 	    "MS Windows NT":"_MS_WINDOWS_NT"
 	    "UNIX":"_UNIX"
 	    "POSIX":"_POSIX"
 	    "DBM":"_DBM"
-	    "SQL connectivity":"_SQL"
 	    "ASCII":"_ASCII"
 	    "co-expressions":"_CO_EXPRESSIONS"
+	    "concurrent threads":"_CONCURRENT"
+	    "console window":"_CONSOLE_WINDOW"
 	    "dynamic loading":"_DYNAMIC_LOADING"
 	    "event montoring":"_EVENT_MONITOR"
 	    "large integers":"_LARGE_INTEGERS"
 	    "multiple programs":"_MULTITASKING"
+	    "pattern type":"_PATTERNS"
 	    "pipes":"_PIPES"
+	    "pseudo terminals":"_PTY"
 	    "system function":"_SYSTEM_FUNCTION"
 	    "graphics":"_GRAPHICS"
+	    "3D graphics":"_3D_GRAPHICS"
 	    "X Windows":"_X_WINDOW_SYSTEM"
 	    "MS Windows":"_MS_WINDOWS"
 	    "Win32":"_WIN32"
+	    "libz file compression":"_LIBZ_COMPRESSION"
+	    "JPEG images":"_JPEG"
+	    "PNG images":"_PNG"
+	    "SQL via ODBC":"_SQL"
+	    "Audio":"_AUDIO"
+	    "Voice Over IP":"_VOIP"
 	}] := "1"
     }
 
     # there is no predefn for "environment variables" feature
+    t["__DATE__"] := "\"" || &date || "\""
+    t["__TIME__"] := "\"" || &clock || "\""
     return t
 end
 
@@ -68,41 +83,8 @@ end
 #
 # Preprocesses a file, generating output lines.
 #
-#procedure preprocessor(fname,predefined_syms)
-#    local line,result
-#    static nonpunctuation
-#    initial {
-#        nonpunctuation := &letters ++ &digits ++ ' \t\f\r'
-#    }
-#
-#    preproc_new(fname,predefined_syms)
-#    
-#    while line := preproc_read() do line ? {
-#        preproc_space()
-#        if ="#" & match("line") then {
-#            suspend preproc_scan_directive()
-#        }
-#        if ="$" & any(nonpunctuation) then {
-#            suspend preproc_scan_directive()
-#        } else {
-#            &pos := 1
-#            suspend preproc_scan_text()
-#        }
-#    }
-#    preproc_line +:= 1
-#    suspend preproc_sync_lines()
-#    close(preproc_file)
-#    preproc_done()
-#    if preproc_err_count > 0 then {
-#        stop()      # force error exit (abruptly)
-#    }
-#end
-
-#
-# Preprocesses a file, generating output lines.
-#
 procedure preprocessor(fname,predefined_syms)
-    local line,result
+    local line, result, tmppos
     static nonpunctuation
     initial {
         nonpunctuation := &letters ++ &digits ++ ' \t\f\r'
@@ -112,7 +94,8 @@ procedure preprocessor(fname,predefined_syms)
     
     while line := preproc_read() do line ? {
         preproc_space()
-        if ="#" & match("line") then {
+        if ="#" & tmppos := &pos & ="line" & tab(any(' \t')) then {
+	    &pos := tmppos
             suspend preproc_scan_directive()
         }
         if ="$" & any(nonpunctuation) then {
@@ -124,67 +107,37 @@ procedure preprocessor(fname,predefined_syms)
     }
     preproc_line +:= 1
     suspend preproc_sync_lines()
-
     if type(fname) ~== "list" then
-    	close(preproc_file)
+      close(preproc_file)
     preproc_done()
-    if preproc_err_count > 0 then {
-        stop()      # force error exit (abruptly)
-    }
 end
-
-
-#
-# a_Initializes the preprocessor "object".
-#
-#procedure preproc_new(fname,predefined_syms)
-#    preproc_file := open(fname) |
-#            stop(&progname, ": cannot open ", image(fname))
-#    preproc_sym_table := \predefined_syms |table()
-#    preproc_if_stack := []
-#    preproc_file_stack := []
-#    preproc_include_set := set([fname])
-#    preproc_if_state := &null
-#    preproc_word_chars := &letters ++ &digits ++ '_'
-#    preproc_filename := preproc_include_name := fname
-#    preproc_line := preproc_print_line := 0
-#    preproc_print_filename := &null
-#    preproc_nest_level := 0
-#    preproc_err_count := 0
-#    return
-#end
 
 #
 # a_Initializes the preprocessor "object".
 #
 procedure preproc_new(fname,predefined_syms)
-    
-    if type(fname) == "list" then
-    {
-	preproc_file := fname
-	preproc_include_set := set([type(fname)])
-        preproc_filename := preproc_include_name := type(fname)
-    }
-    else
-    {
-	# Normal file execution
-	preproc_file := open(fname) |
-        	    stop(&progname, ": cannot open ", image(fname))
-	
-        preproc_include_set := set([fname])
-        preproc_filename := preproc_include_name := fname
-    }
-    
-    preproc_sym_table := \predefined_syms |table()
-    preproc_if_stack := []
-    preproc_file_stack := []
-    preproc_if_state := &null
-    preproc_word_chars := &letters ++ &digits ++ '_'
-    preproc_line := preproc_print_line := 0
-    preproc_print_filename := &null
-    preproc_nest_level := 0
-    preproc_err_count := 0
-    return
+   if type(fname) == "list" then {
+      preproc_file := fname
+      preproc_include_set := set([type(fname)])
+      preproc_filename := preproc_include_name := type(fname)
+      }
+   else {
+      # Normal file execution
+      preproc_file := open(fname) |
+	 stop(&progname, ": cannot open ", image(fname))
+      preproc_include_set := set([fname])
+      preproc_filename := preproc_include_name := fname
+      }
+   preproc_sym_table := \predefined_syms |table()
+   preproc_if_stack := []
+   preproc_file_stack := []
+   preproc_if_state := &null
+   preproc_word_chars := &letters ++ &digits ++ '_'
+   preproc_line := preproc_print_line := 0
+   preproc_print_filename := &null
+   preproc_nest_level := 0
+   preproc_err_count := 0
+   return
 end
 
 #
@@ -289,7 +242,7 @@ procedure preproc_scan_directive()
         }
         "include": {
             if /preproc_if_state then {
-                path_list := preproc_get_path_list()
+                path_list := lpaths_get()
                 if sym := preproc_qword() & *sym > 0 &
                         preproc_at_end() then {
                     if member(preproc_include_set,sym) then {
@@ -389,7 +342,7 @@ procedure preproc_scan_text(done_set)
                             suspend preproc_sync_lines()
                             suspend if q = 1 then .&subject else
                                     result || &subject[q:0]
-                            if not match("_",,-1) then {
+                            if not match("_",trim(&subject),-1) then {
                                 break
                             }
                             &subject := preproc_read() | fail
@@ -436,70 +389,35 @@ end
 # Reads an input line.  Manages end-of-file and reverting to including
 # file if appropriate, failing at end-of-input.
 #
-#procedure preproc_read()
-#    local result
-#    until result := read(preproc_file) do {
-#        if *preproc_if_stack ~= preproc_nest_level then {
-#            preproc_error("$if(s) without $endif(s): " ||
-#                    *preproc_if_stack - preproc_nest_level)
-#            until *preproc_if_stack <= preproc_nest_level do
-#                preproc_if_state := pop(preproc_if_stack)
-#        }
-#        close(preproc_file)
-#        delete(preproc_include_set,preproc_include_name)
-#        (preproc_nest_level := pop(preproc_file_stack) &
-#            preproc_line := pop(preproc_file_stack) &
-#            preproc_include_name := pop(preproc_file_stack) &
-#            preproc_filename := pop(preproc_file_stack) &
-#            preproc_file := pop(preproc_file_stack)) | fail
-#    }
-#    preproc_line +:= 1
-#    #write(&errout,"+++ ",image(preproc_filename),":",
-#    #              preproc_line," (",preproc_if_state,"): ",result)
-#    return result
-#end
-
-#
-# Reads an input line.  Manages end-of-file and reverting to including
-# file if appropriate, failing at end-of-input.
-#
 procedure preproc_read()
-    local result
-
-    until result := preproc_read_result( ) do 
-    {
-       	if *preproc_if_stack ~= preproc_nest_level then 
-       	{
-    		preproc_error("$if(s) without $endif(s): " || *preproc_if_stack - preproc_nest_level)
-        	until *preproc_if_stack <= preproc_nest_level do
-              	preproc_if_state := pop(preproc_if_stack)
-        }
-	if type(preproc_file) ~== "list" then
-		close(preproc_file)
-
-        delete(preproc_include_set,preproc_include_name)
-        (preproc_nest_level := pop(preproc_file_stack) &
-        preproc_line := pop(preproc_file_stack) &
-        preproc_include_name := pop(preproc_file_stack) &
-        preproc_filename := pop(preproc_file_stack) &
-        preproc_file := pop(preproc_file_stack)) | fail
-    }
-    preproc_line +:= 1
-    #write(&errout,"+++ ",image(preproc_filename),":",
-    #              preproc_line," (",preproc_if_state,"): ",result)
-    
-    return result
+   local result
+   until result := preproc_read_result() do {
+      if *preproc_if_stack ~= preproc_nest_level then {
+	 preproc_error("$if(s) without $endif(s): " ||
+		       *preproc_if_stack - preproc_nest_level)
+	 until *preproc_if_stack <= preproc_nest_level do
+	    preproc_if_state := pop(preproc_if_stack)
+	 }
+      if type(preproc_file) ~== "list" then
+	 close(preproc_file)
+      delete(preproc_include_set,preproc_include_name)
+      (preproc_nest_level := pop(preproc_file_stack) &
+       preproc_line := pop(preproc_file_stack) &
+       preproc_include_name := pop(preproc_file_stack) &
+       preproc_filename := pop(preproc_file_stack) &
+       preproc_file := pop(preproc_file_stack)) | fail
+      }
+   preproc_line +:= 1
+   return result
 end
 
-# Auxiliary read method
+# Auxiliary read method; "reads" from a file or an in-memory list of strings.
 procedure preproc_read_result( )
-  	if type(preproc_file) == "list" then
-		return pop(preproc_file)
-	else
-		return read(preproc_file)
+   if type(preproc_file) == "list" then
+      return pop(preproc_file)
+   else
+      return read(preproc_file)
 end
-
-
 
 #
 # a_Scans an identifier.
@@ -601,47 +519,6 @@ procedure preproc_error(msg)
         "$" || \preproc_command || ": " | "",msg)
     preproc_err_count +:= 1
     return
-end
-
-#
-# a_Returns the list of directories in the LPATH environment variable.
-#
-procedure preproc_get_path_list()
-    static the_list
-    initial {
-        the_list := preproc_compute_path_list()
-    }
-    return the_list
-end
-
-#
-# Computes the list of directories in the LPATH environment variable.
-#
-procedure preproc_compute_path_list()
-    local result,path_string,path_sep, f
-    result := []
-
-    path_string := getenv("LPATH") | "."
-
-    if (binpath := (&features ? (="Binaries at " & tab(0)))) |
-       ((f := open((binpath:=getpaths()) || ("iconx"|"iconx.exe"|"wiconx.exe")))) then{
-	close(\f)
-	path_string ||:= " " ||
-	    binpath || "../uni/gui " || binpath || "../uni/lib " ||
-	    binpath || "../ipl/gincl " ||
-	    binpath || "../ipl/mincl " || binpath || "../ipl/incl"
-       }
-
-    if \path_string ~== "" then {
-        path_sep := getenv("PATHSEP") | " "
-        path_string ? {
-            while put(result,tab(find(path_sep))) do {
-                move(1)
-            }
-            put(result,tab(0))
-        }
-    }
-    return result
 end
 
 #

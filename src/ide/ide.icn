@@ -20,7 +20,7 @@ global targs,browser,
    wiconlog,project,
    findstr,foundline,
    foundcol,height,
-   width,#font,
+   width,
    fontheight,msglines,
    linebreak,ui_ini,filename,
    flag,tmp,configdlg,MsgBox,
@@ -191,21 +191,20 @@ class IDE (events,
    end
 
    method on_procedure_btn(ev)
-      if view.editor_tab()==="yes" then
+      if view.editor_tab() === "yes" then
          InsertCode( templates("procedure"), definitions("procedure"))
    end
 
    method on_run_btn(ev)
-      local s,m
-      if view.editor_tab()==="yes" then {
+      if view.editor_tab() === "yes" then {
          projMenu.on_msgs_100()
          run()
          }
    end
 
    method nearestfont(fh)
-      if fh <10 then return "small"
-      else if fh <17 then return "medium"
+      if fh < 10 then return "small"
+      else if fh < 17 then return "medium"
       else if fh < 21 then return "large"
       else return "huge"
    end
@@ -306,11 +305,8 @@ class IDE (events,
    # New TabItem Method: Insert a New TabItem,  for a file, into the TabSet.
    #
    method new_tabitem(ev,x,filename,file_contents, projName)
-      local tab_item_new
-
-      tab_item_new := BufferTabItem()
-
-      if x=1 then {
+      local tab_item_new := BufferTabItem()
+      if x = 1 then {
          if filename === "" then {
             nullfilename := &window
             &window  := &null
@@ -357,8 +353,7 @@ class IDE (events,
       fileOpened := "TRUE"
       fileCompiled := "FALSE"
       tabs_num +:= 1
-      modified := &null
-      filefound := &null
+      modified := filefound := &null
 
       if not member(opened_files_set, filename) then {
 	 insert(opened_files_set,filename)
@@ -372,9 +367,7 @@ class IDE (events,
    # for a software development file, into the TabSet.
    #
    method new_tabitem_sdp(ev,x,myfilename,file_contents, projName)
-      local mtab_item_new, mytab_label
-
-      mtab_item_new := BufferTabItem()
+      local mtab_item_new := BufferTabItem(), mytab_label
 
       EditMsgBoxPair(mtab_item_new, file_contents, &null)
       MsgBox.set_contents(["Opened file "||myfilename||
@@ -406,11 +399,9 @@ class IDE (events,
    # New Project TabItem Method: Insert a New TabItem for a Project,
    # into the TabSet.
    #
-  method new_project_tabitem(ev,x,filename,file_contents)
-      local tab_item_new
-
-      tab_item_new := BufferTabItem()
-      if x=1 then {
+   method new_project_tabitem(ev,x,filename,file_contents)
+      local tab_item_new := BufferTabItem()
+      if x = 1 then {
 	 if filename === "" then {
 	    nullfilename := &window
       	    &window  := &null
@@ -445,9 +436,8 @@ class IDE (events,
   #IDE Tools Bar Method: Adds a simple toolbar into the IDE Tab.
   #
   method Toolbar(tab_item_new)
-     local save_btn, saveas_btn, makeexe_btn, run_btn
+     local save_btn, saveas_btn, makeexe_btn, run_btn, m_sep_1
      local viewfilesmsgs_btn, viewall_btn, viewfiles_btn, avat
-     local m_sep_1
 
      htoolbar := Panel()
      htoolbar.set_pos("2", "1%")
@@ -629,7 +619,6 @@ class IDE (events,
      run_btn.set_img("18,c1,~~~~~~~~~~~~~~~~~~~3333333333333333~SS444444444444430~S+SJJJJJJJJJJJJ30~S++SJJJJJ60606030~S+*+S333333333330~S+**+S66666666630~S+***+S6666666630~S+****+S666666630~SF*G*G*FS66666630~S+G*G*G+S66666630~SF*G*GFS666666630~SFGGGFS6666666630~SFGGFS66666666630~SFGFS666666666630~SFFS3333333333330~SFS00000000000000~SS~~~~~~~~~~~~~~~~")
      htoolbar.add(run_btn)
 
-
      session_menu_btn := MenuButton()
      session_menu_btn.set_pos("77%", "5%")
      session_menu_btn.set_size("9%-5", "90%")
@@ -665,24 +654,20 @@ class IDE (events,
      delete_btn.clear_accepts_focus()
      new_btn.clear_accepts_focus()
      open_btn.clear_accepts_focus()
-  end
-  #
-  #
-  method on_session_menu(ev)
-     /old_onlinefriends := 0
-     if \view.user_me then
-        session.Write("\\myPartnersList "||view.user_me)
+   end
 
-     if *onlinefriends_set > old_onlinefriends  then {
-#        i := *invite_menu_btn.children
-#        while i > 0 do {
-#           delete(invite_menu_btn.children, i)
-#           i -:= 1
-#           }
-        invite_menu_btn.children := []
-        on_invite_session_menu_btn()
-        old_onlinefriends := *onlinefriends_set
-        }
+   #
+   #
+   method on_session_menu(ev)
+      /old_onlinefriends := 0
+      if \view.user_me then
+	 session.Write("\\myPartnersList "||view.user_me)
+
+      if *onlinefriends_set > old_onlinefriends then {
+	 invite_menu_btn.children := []
+	 on_invite_session_menu_btn()
+	 old_onlinefriends := *onlinefriends_set
+	 }
   end
   #
   #
@@ -701,9 +686,7 @@ class IDE (events,
      invite_menu_btn.add(m_sep_1)
 
      if *(\onlinefriends_set) > 0 then
-     #if *(\myfriendsslst) > 0 then
      every userID := !onlinefriends_set do {
-     #every userID := !myfriendsslst do {
         if \(avat := world.get_avatar(userID)) then
            ustat := avat.get_activity_status()
         else ustat := "Offline"
@@ -747,11 +730,12 @@ class IDE (events,
      invite_menu_btn.add(m_sep_3)
      world.nsh_dialog.resize()
      #world.nsh_dialog.display()
-  end
-  #
-  #
-  #
-  method on_add_experts_menu_items(expertsList)
+   end
+
+   #
+   #
+   #
+   method on_add_experts_menu_items(expertsList)
      expertsSet := set()
      if \expertsList then {
         if *expertsList > 0 then {
@@ -772,6 +756,7 @@ class IDE (events,
      world.nsh_dialog.resize()
      world.nsh_dialog.display()
   end
+
   #
   #
   #
@@ -882,7 +867,7 @@ class IDE (events,
               }
 	   view.FileBrowser.addreplace(file_contents, tab_label, 0)
 
-           filename := map(filename, '\\', '/')
+           filename := map(filename, "\\", "/")
 
            if \view.user_me then
               session.Write("\\updateMode "||view.user_me||" "||"Editor")
@@ -895,7 +880,6 @@ class IDE (events,
            view.VCSC_tab.set_which_one(CurrentTabItem())
 	   handle_update()
 	   }
-        #insert(opened_files_set, file_name(filename))
         }
      else {
         c := view.VCSC_tab.get_tabitem(file_name(filename))
@@ -911,8 +895,7 @@ class IDE (events,
   #  Open Project Menu Item Method
   #
   method handle_openproject(ev, projectname)
-     local line, nchars, fd, file, found, which_tab, fin
-     local tab_id, c
+     local line, nchars, fd, file, found, which_tab, fin, tab_id, c
 
      if /projectname then {
 $ifdef _UNIX
@@ -953,7 +936,7 @@ $endif
 
      f := reads(file, nchars)
      f ? {
-        while line := tab(upto('\n\r')) do{
+        while line := tab(upto('\n\r')) do {
            = "\r"
            = "\n"
            put(file_contents, line)
@@ -1002,8 +985,8 @@ $endif
         session.Write("\\updateMode "||view.user_me||" "||"3D")
 
      tab_label := (view.VCSC_tab.get_which_one()).label
-
      if /c then c :=  CurrentTabItem()
+     
      if tab_label === "Science Hall" then {
         view.write_to_chat_win("3D View can't be closed")
         }
