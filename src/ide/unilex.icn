@@ -90,6 +90,7 @@ initial {
    t["static"] := [Beginner, STATIC]
    t["suspend"] := [Beginner+Ender, SUSPEND]
    t["then"] := [0, THEN]
+   t["thread"] := [Beginner, THREAD]
    t["to"] := [0, TO]
    t["until"] := [Beginner, UNTIL]
    t["while"] := [Beginner, WHILE]
@@ -460,6 +461,14 @@ end
 
 procedure do_at()
     if yytext ||:= =":=" then { return AUGAT }
+    if yytext ||:= =">>" then { 
+       tokflags +:= Beginner + Ender
+       return SNDBK 
+       }
+    if yytext ||:= =">" then {
+       tokflags +:= Beginner + Ender
+       return SND 
+       }
     tokflags +:= Beginner
     return AT
 end
@@ -505,12 +514,20 @@ procedure do_greater()
 end
 
 procedure do_less()
+   if yytext ||:= ="@" then {
+      tokflags +:= Beginner + Ender
+      return RCV
+      }
 	      if yytext ||:= =":=" then { return AUGNMLT }
 	      if yytext ||:= ="-" then {
 		  if yytext ||:= =">" then { return REVSWAP }
 		  return REVASSIGN
 	      }
 	      if yytext ||:= ="<" then {
+		  if yytext ||:= ="@" then {
+		     tokflags +:= Beginner + Ender
+		     return RCVBK 
+		     }
 		  if yytext ||:= =":=" then { return AUGSLT }
 		  if yytext ||:= ="=" then {
 		      if yytext ||:= =":=" then {return AUGSLE}
