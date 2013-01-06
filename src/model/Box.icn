@@ -3,20 +3,19 @@
 # this class should not merge with class Room;
 # it has a separate existence because of obstacles and such
 #
-class Box:Obstacle(opMode, walls, minx, miny, maxy, maxx, minz, maxz, collide, world)
-      #      dtexture, collide )
-
-   method mkwall( x[] )  ## Box
+class Box : Obstacle(opMode, walls, minx, miny, maxy, maxx, minz, maxz,
+		     collide, world)
+   method mkwall( x[] )
       local w, t
       if type(x[1]) == "string" then t := pop(x) 
-      else if self.opMode == ("c"|"C") then
-		t := self.world.d_wall_tex
+      else if map(opMode) == "c" then
+	 t := self.world.d_wall_tex
       w := Wall ! push(x, t,self.world,self.opMode)
       put(walls, w)
       return w
    end
 
-   method render()  ## Box
+   method render()
       every (!walls).render()
    end
 
@@ -35,26 +34,23 @@ class Box:Obstacle(opMode, walls, minx, miny, maxy, maxx, minz, maxz, collide, w
       maxy := miny := walls[1].coords[2]
       maxz := minz := walls[1].coords[3]
       every w := !walls do {
-     L := w.coords
-
-     every i := 1 to *L by 3 do {
-    #        write(" L[i,i+1,i+2] ",L[i]," ",L[i+1]," ",L[i+2] )
-        minx >:= L[i]
-        maxx <:= L[i]
-        miny >:= L[i+1]
-        maxy <:= L[i+1]
-        minz >:= L[i+2]
-        maxz <:= L[i+2]
-        }
-     }
+	 L := w.coords
+	 every i := 1 to *L by 3 do {
+	    minx >:= L[i]
+	    maxx <:= L[i]
+	    miny >:= L[i+1]
+	    maxy <:= L[i+1]
+	    minz >:= L[i+2]
+	    maxz <:= L[i+2]
+	    }
+	 }
    end
-
 
 initially(opMode,world)  ## Box
    self.opMode := opMode
    self.world := world
    walls     := []
-   if self.opMode == ("c"|"C") then {
+   if map(opMode) == "c" then {
       # distance to maintain camera from walls to keep textures unpixelated
       collide     := self.world.collide
       }

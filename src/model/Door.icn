@@ -1,66 +1,45 @@
-
-
-# class Door represents a closable connection between rooms
-# this will be sub-class of class Opening which itself has no door, but
-# provides the opening
+#
+# class Door represents a closable connection between rooms.
+# This is a sub-class of class Opening which itself has no door,
+# but provides the opening
 #
 
 global world
 
-class Door:Opening(x, y, z, thickness,
-                   rotator,
-                   openness, # 0<=o<=1: render angle must be >.67 to walk thru
-                   hinge_left, inwards,
-                   direction, 
-                   delt, 
-                   open_angle , 
-                   texturec, tx,
-                   renderedCounter,#a counter to determine rendering of doors
-                   dle,    #display list entry
-                   dirnum  #which tells the direction north,south,east or west
-		   
-		   )
+class Door : Opening(
+   x, y, z, thickness,
+   rotator,
+   openness, # 0<=o<=1: render angle must be >.67 to walk thru
+   hinge_left, inwards,
+   direction, 
+   delt, 
+   open_angle , 
+   texturec, tx,
+   renderedCounter,#a counter to determine rendering of doors
+   dle,    #display list entry
+   dirnum  #which tells the direction north,south,east or west
+   )
 
-
-   method add_room(r)  
-      put(rooms, r)
-   end
-
-   method other(room)  
-      local r
-      every r := !rooms do if r ~=== room then return r
-      write("other room failed")
-   end
-   
    method allows(px,pz)  
-#   local rv
-      #write("ROOM",rooms[1].name,"-",rooms[2].name,"      ", openness)     
       if openness < 0.67 then {
 #         write("door ",rooms[1].name,"-",rooms[2].name,
 #	       " disallows due to openness ", image(openness))
 	 fail
 	 }
       return self$Opening.allows(px,pz)
-#      if rv := self$Opening.allows(px,pz) then {
-#         write("door ",rooms[1].name,"-",rooms[2].name," says it allows this")
-#         return rv
-#         }
-#      else {
-#         write("door says ",rooms[1].name,"-",rooms[2].name," it does not allow")
-#        } 
    end
       
    method dist1( px, py, pz )  
-      return (  ( ( abs( px - x ) ^ 2.0 ) + ( abs ( pz - z ) ^ 2.0 ) ) ^ 0.50 )
+      return ((( abs( px - x ) ^ 2.0 ) + ( abs ( pz - z ) ^ 2.0 ) ) ^ 0.50 )
    end
 
    method distance(px,py,pz)   
 
       if plane = 3 then {    # zplane
-         return   min  ( dist1( px        , py, pz ),dist1( px + width, py, pz ) )
+         return min( dist1( px , py, pz ),dist1( px + width, py, pz ) )
          }
       else {                # plane = 1   x plane
-         return   min  ( dist1( px , py, pz ),dist1( px , py, pz + width ) )
+         return min( dist1( px , py, pz ),dist1( px , py, pz + width ) )
          }
    end 
 
@@ -144,7 +123,7 @@ class Door:Opening(x, y, z, thickness,
 
       dle := WSection(&window, "door" || id)
 
-      if self.opMode == ("c"|"C") then {
+      if map(opMode) == "c" then {
 	 if world.current_texture ~=== texturec then {
 	    world.current_texture := texturec
 	    }
@@ -209,7 +188,8 @@ class Door:Opening(x, y, z, thickness,
 # this is code for rendering  if its north
 
    method  render_zn()  ## Door
-      local turnon
+      local turnon, width_2 := width/2.0, height_2 := height/2.0,
+	  thick_2 := thickness/2.0
       PushMatrix()
       Translate(x,y,z)
       if /hinge_left then Translate(width,0,0)
@@ -218,19 +198,15 @@ class Door:Opening(x, y, z, thickness,
             rotator := Rotate(180 + (90.0 * openness), 0, 1, 0)
          else
             rotator := Rotate(-90.0 * openness, 0, 1, 0)
-      }
+         }
       if \hinge_left then {
          PushMatrix()
-         Translate( -width/2.0,  -height/2.0,  -thickness/2.0)
-         Translate( width , height/2.0 , thickness/2.0 )
-         FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
-		     width/2.0, -height/2.0,   -thickness/2.0,
-		     width/2.0, height/2.0, -thickness/2.0,
-		     -width/2.0, height/2.0,-thickness/2.0)
-         FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
-		     width/2.0, -height/2.0,   thickness/2.0,
-		     width/2.0, height/2.0, thickness/2.0,
-		     -width/2.0, height/2.0, thickness/2.0)
+         Translate( -width_2, -height_2, -thick_2)
+         Translate( width , height_2 , thick_2 )
+         FillPolygon(-width_2,-height_2,-thick_2, width_2, -height_2,-thick_2,
+		     width_2, height_2, -thick_2, -width_2, height_2,-thick_2)
+         FillPolygon(-width_2,-height_2,thick_2, width_2, -height_2,  thick_2,
+		     width_2, height_2, thick_2, -width_2, height_2, thick_2)
          PopMatrix()
 	 if WAttrib("texmode") == "on" then {
 	    WAttrib("texmode=off" )# this is not very general  ###
@@ -238,22 +214,18 @@ class Door:Opening(x, y, z, thickness,
 	    Fg("brown")
 	 } 
          else turnon := &null
-         DrawSphere(width*0.92, height/2.0, 0.08, 0.04)
-         DrawSphere(width*0.92, height/2.0, -0.08-thickness,0.04)
+         DrawSphere(width*0.92, height_2, 0.08, 0.04)
+         DrawSphere(width*0.92, height_2, -0.08-thickness,0.04)
 	 if \turnon then
 	    WAttrib("texmode=on")
       }
       else { # normal door = hinge right
          PushMatrix()
-         Translate( -width/2.0,  height/2.0,  -thickness/2.0)
-         FillPolygon(-width/2.0,-height/2.0,thickness/2.0,
-		     width/2.0, -height/2.0,   thickness/2.0,
-		     width/2.0, height/2.0, thickness/2.0,
-		     -width/2.0, height/2.0, thickness/2.0)
-         FillPolygon(-width/2.0,-height/2.0,-thickness/2.0,
-		     width/2.0, -height/2.0,   -thickness/2.0,
-		     width/2.0, height/2.0, -thickness/2.0,
-		     -width/2.0, height/2.0, -thickness/2.0) 
+         Translate( -width_2,  height_2,  -thick_2)
+         FillPolygon(-width_2,-height_2,thick_2, width_2, -height_2, thick_2,
+		     width_2, height_2, thick_2, -width_2, height_2, thick_2)
+         FillPolygon(-width_2,-height_2,-thick_2, width_2, -height_2, -thick_2,
+		     width_2, height_2, -thick_2, -width_2, height_2, -thick_2)
          PopMatrix()
 	 if WAttrib("texmode") == "on" then {
 	    WAttrib("texmode=off" )# this is not very general  ###
@@ -261,8 +233,8 @@ class Door:Opening(x, y, z, thickness,
 	    Fg("brown")
 	 } 
          else turnon := &null
-            DrawSphere(-width*0.92, height/2.0, 0.04, 0.04)
-            DrawSphere(-width*0.92, height/2.0,-0.04-thickness,0.04)
+            DrawSphere(-width*0.92, height_2, 0.04, 0.04)
+            DrawSphere(-width*0.92, height_2,-0.04-thickness,0.04)
 	    if \turnon then
 	       WAttrib("texmode=on")
       }
@@ -276,11 +248,6 @@ class Door:Opening(x, y, z, thickness,
       Translate(x,y,z)
       if /hinge_left then Translate(width,0,0)
       if \openness then {
-#         if /inwards then {
-#            Translate(0,height/2.0,0)
-#      	    Rotate(90.0,0,1,0)
-#            Translate(0,-height/2.0,0)
-#         }
          if \hinge_left then
             rotator := Rotate(180 + (-90.0 * openness), 0,1, 0)
          else
@@ -336,7 +303,6 @@ class Door:Opening(x, y, z, thickness,
 	    WAttrib("texmode=on")
       }
       PopMatrix()
-
    end 
 
 #this is code for renderin if direction is west
@@ -383,7 +349,6 @@ class Door:Opening(x, y, z, thickness,
 	 render_knob()
       }
       PopMatrix()
-
    end
          # 1,0,1,1,0,1,0,0
 
@@ -395,11 +360,6 @@ class Door:Opening(x, y, z, thickness,
      Translate(x,y,z)
      #  if /hinge_left then Translate(0.0, 0.0, width )
      if \openness then {
-#            if /inwards then {
-#                       Translate(0,height/2.0,0)
-#      		       Rotate(90.0,0,1,0)
-#                       Translate(0,-height/2.0,0)
-#        	             }
          if \hinge_left then
             rotator := Rotate(180.0 + (-90.0 * openness), 0,1, 0)
          else
