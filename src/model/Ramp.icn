@@ -41,8 +41,7 @@ local i, j, wstair, hstair, xback, x2, y2
       }
    # type 2 appears to be east-west
    else if type=2 then {
-      WAttrib("dim=3")
-      WAttrib("texmode=on")
+      WAttrib("dim=3", "texmode=on")
       WAttrib("texture=" || toptexture) |
 	 write("texture="|| toptexture ||" failed")
       Fg(color_ramp)
@@ -69,8 +68,7 @@ local i, j, wstair, hstair, xback, x2, y2
       }
    # type 3, flat ramp = a raised platform
    else if type=3 then {
-      WAttrib("dim=3")
-      WAttrib("texmode=on")
+      WAttrib("dim=3", "texmode=on")
       WAttrib("texture=" || DAT || "/textures/floor.gif") |
 	 write("texture=" || DAT || "/textures/floor.gif failed")
       Fg(color_ramp)
@@ -106,14 +104,12 @@ local i, j, wstair, hstair, xback, x2, y2
       }
    # type 4 = a (eastwest) stair
    else if type=4 then {
-      WAttrib("dim=3")
-      WAttrib("texmode=on")
+      WAttrib("dim=3", "texmode=on")
       WAttrib("texture=" || toptexture) |
 	  write("texture=" || toptexture||" failed")
       wstair := width/real(numsteps)
       hstair := height/real(numsteps)
-      i := 0
-      j := 0
+      i := j := 0
       x2 := x
       y2 := y
       while (i<numsteps-1 & j<numsteps-2) do {
@@ -138,51 +134,52 @@ end
 #
 method disallows(x,y,z)
 local tPercent, nHeight, xTotal, yTotal, zTotal
-if (minx > 0 & maxx < 0) | (minx < 0 & maxx > 0) then 
-   xTotal := abs(minx) + abs(maxx)
-else
-   xTotal := maxx - minx
-if (minz > 0 & maxz < 0) | (minz < 0 & maxz > 0) then 
-   zTotal := abs(minz) + abs(maxz)
-else 
-   yTotal := maxy - miny
-if (miny > 0 & maxy < 0) | (miny < 0 & maxy > 0) then 
-   yTotal := abs(miny) + abs(maxy)
-else
-   zTotal := maxz - minz
-   if ((minx<=x<=maxx) & (minz<=z<=maxz)  & (miny<=y<=maxy)) then {
+   if (minx > 0 & maxx < 0) | (minx < 0 & maxx > 0) then 
+      xTotal := abs(minx) + abs(maxx)
+   else
+      xTotal := maxx - minx
+   if (minz > 0 & maxz < 0) | (minz < 0 & maxz > 0) then 
+      zTotal := abs(minz) + abs(maxz)
+   else 
+      yTotal := maxy - miny
+   if (miny > 0 & maxy < 0) | (miny < 0 & maxy > 0) then 
+      yTotal := abs(miny) + abs(maxy)
+   else
+      zTotal := maxz - minz
+
+   if ((minx <= x <= maxx) & (minz <= z <= maxz) & (miny <= y <= maxy)) then {
       case type of {
          1: {
-               tPercent := (z - minz)/zTotal
-               nHeight := miny + (tPercent * (maxy - miny))
-               if height < 0 then
-                  nHeight := (yTotal - (nHeight- miny)) + miny
-               return [4, width, nHeight]
+	    tPercent := (z - minz)/zTotal
+	    nHeight := miny + (tPercent * (maxy - miny))
+	    if height < 0 then
+	       nHeight := (yTotal - (nHeight- miny)) + miny
+	    return [4, width, nHeight]
             }
          2: {
-               tPercent := (x - minx)/xTotal
-               nHeight := miny + (tPercent * (maxy - miny))
-               if height < 0 then
-                  nHeight := (yTotal - (nHeight- miny)) + miny
-               return [4, width, nHeight]
+	    tPercent := (x - minx)/xTotal
+	    nHeight := miny + (tPercent * (maxy - miny))
+	    if height < 0 then
+	       nHeight := (yTotal - (nHeight- miny)) + miny
+	    return [4, width, nHeight]
             }
          3: {
-               return [4, width, maxy]
+	    return [4, width, maxy]
             }
 	 4: {
-	      # suppose height is positive, that means: rising eastward
-	      # this kind of slope calculation is more correct for ramps.
-	      # for stairs we should calculate y changes in discrete steps.
-	       tPercent := (x - minx)/xTotal
-               nHeight := miny + (tPercent * (maxy - miny))
-               if height < 0 then
-                  nHeight := (yTotal - (nHeight- miny)) + miny
-	       return [4, width, nHeight]
+	    # suppose height is positive, that means: rising eastward
+	    # this kind of slope calculation is more correct for ramps.
+	    # for stairs we should calculate y changes in discrete steps.
+	    tPercent := (x - minx)/xTotal
+	    nHeight := miny + (tPercent * (maxy - miny))
+	    if height < 0 then
+		nHeight := (yTotal - (nHeight- miny)) + miny
+	    return [4, width, nHeight]
 	    }
-	  default: {
-	      return [type, width, height]
-	  }
-      }
+	 default: {
+	    return [type, width, height]
+	    }
+	 }
       }
    fail
 end

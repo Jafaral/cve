@@ -55,8 +55,7 @@ class Chair : Obstacle(
    method full_detail_draw()
       local i,flag,k,l,xtrans,ztrans, win3d
 
-      WAttrib("dim=3")
-      WAttrib("texmode=off")
+      WAttrib("dim=3", "texmode=off")
   
       win3d := !gui::dispatcher.subwins
       
@@ -251,17 +250,17 @@ class Chair : Obstacle(
 	 # repeating until 'incr'(parameter in line equation)
 	 # becomes equal to 1.
 
-         while incr <= 1  do {
-	    while j  <= 2 do {
+	 while incr <= 1 do {
+	    while j <= 2 do {
 	       if flag == 0 then {
 		  # parametric equation x := x1 + t (x2-x1)
-		  Tleg1.x :=  Tleg1.x + incr * (x_dest-x)
+		  Tleg1.x +:=  incr * (x_dest-x)
 		  # parametric equation z:= z1 + t (z2-z1)
-		  Tleg1.z :=  Tleg1.z + incr * (z_dest-z)
+		  Tleg1.z +:=  incr * (z_dest-z)
 	          }
 	       else {
-		  Tleg2.x :=  Tleg2.x + incr * (x_dest-x)
-		  Tleg2.z :=  Tleg2.z + incr * (z_dest-z)
+		  Tleg2.x +:= incr * (x_dest-x)
+		  Tleg2.z +:= incr * (z_dest-z)
 	          }
 	       flag := 1
 	       j +:= 1
@@ -271,12 +270,12 @@ class Chair : Obstacle(
 	    j := 1
             while j <= 2 do {
 	       if flag == 0 then {
-		  Tleg3.x :=  Tleg3.x + incr * (x_dest-x)
-		  Tleg3.z :=  Tleg3.z + incr * (z_dest-z)
+		  Tleg3.x +:= incr * (x_dest-x)
+		  Tleg3.z +:= incr * (z_dest-z)
 	          }
 	       else {
-		  Tleg4.x :=  Tleg4.x + incr * (x_dest-x)
-		  Tleg4.z :=  Tleg4.z + incr *  (z_dest-z)
+		  Tleg4.x +:= incr * (x_dest-x)
+		  Tleg4.z +:= incr * (z_dest-z)
 	          }
 	       j +:= 1
 	       flag := 1
@@ -318,19 +317,18 @@ class Chair : Obstacle(
             Ts4.z +:= incr * (z_dest-z)
 
             if distance < 1 then
-                incr +:= (1/(6*distance))
+               incr +:= (1/(6*distance))
             else
-                incr +:=  (1/(5*distance))
+               incr +:=  (1/(5*distance))
 
             delay(250)
             Refresh()
             }
-
-    }
-    else {
-        write("the chair cannot move")
-    }
- end
+	 }
+      else {
+	 write("the chair cannot move")
+      }
+   end
 
    method Rotate_Chair(dir)
    local theta := position_cube, x_trans, z_trans, ang_rad, i := 0
@@ -345,19 +343,19 @@ class Chair : Obstacle(
             x_trans :=   (-0.16) * sin(ang_rad)
             z_trans :=   (-0.16) * cos(ang_rad)
 
-            T1.x := 0 + x_trans
-            T1.z := 0 + z_trans
-            R1.angle := 0 + theta
+            T1.x := x_trans
+            T1.z := z_trans
+            R1.angle := theta
 
-            T2.x := 0 + x_trans
-            T2.z := 0 + z_trans
-            R2.angle := 0 + theta
+            T2.x := x_trans
+            T2.z := z_trans
+            R2.angle := theta
 
             delay(50)
             Refresh()
-        }
-     }
- end
+	    }
+	 }
+   end
 
    method disallows(x,z)  ## Box
       #calc_boundbox_chair()
@@ -366,12 +364,10 @@ class Chair : Obstacle(
          return
          }
       fail
-    end
+   end
 
 
 initially(coords,pos,col,kind,mov)
-   # write("OPMODE",opMode)
-    #self.opMode := opMode
     x := coords[1]
     y := coords[2]
     z := coords[3]

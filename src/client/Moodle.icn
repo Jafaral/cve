@@ -8,7 +8,7 @@ link regexp
 class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
 
    method  initialize_moodle(uID,Pwd)
-      moodle_db := open(dsn, "o", "moodle", \uID, \Pwd) | &null
+      moodle_db := (open(dsn, "o", "moodle", \uID, \Pwd) | &null)
     end
 
    # succeed if the db connection is open
@@ -32,16 +32,17 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
    method WritetoDB( sqlstmt )
       local SQL := variable("sql")
       if \ moodle_db then {
-	 SQL(moodle_db, sqlstmt) | write("Error in nshdlg.icn,176 ", sqlstmt)
+	 SQL(moodle_db, sqlstmt) | write("Error in SQL: ", image(sqlstmt))
 	 }
    end
 
    method DisplayUsername(username)
       local row1
+      if /moodle_db then fail
       WritetoDB(
        "select id,firstname,lastname from mdl_user where username='"||uid||"'")
       userID_mdl := 0
-      while row1 := fetch(. \moodle_db) do {
+      while row1 := fetch(moodle_db) do {
 	 userID_mdl := row1.id
 	 username.set_label(row1.firstname || " " || row1.lastname)
 	 }
@@ -62,7 +63,7 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
       if \ moodle_db then {
 	 WritetoDB("select description from mdl_assignment where course=3")
 	 L := [ ]
-	 while row := fetch(. \moodle_db) do {
+	 while row := fetch(moodle_db) do {
 	    put(L, row.description)
 	    }
 	 view.uide.CurrentTabItem().gradelist.set_contents(L)
@@ -74,8 +75,8 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
 
       if \ moodle_db then {
 	 WritetoDB("select name from mdl_resource")
-	 L := []
-	 while row := fetch(. \moodle_db) do {
+	 L := [ ]
+	 while row := fetch(moodle_db) do {
 	    put(L, row.name)
 	    }
 	 # missing code here: should do something with L
@@ -97,7 +98,7 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
 	 courseL := []
 	 every i := 1 to *L do {	  
 	    WritetoDB("select shortname from mdl_course where id='"||L[i]||"'")
-	    put(courseL,fetch(. \moodle_db).shortname)
+	    put(courseL,fetch(moodle_db).shortname)
 	    }
 	 }
       return courseL
@@ -108,7 +109,7 @@ class Moodle (moodle_db, uid, pwd, dsn, userID_mdl, coursedesc )
       if \ moodle_db then {
 	 WritetoDB("select chatid,groupid from mdl_chat_users where userid="||
 		    userID_mdl)
-	 while row := fetch(. \moodle_db) do {
+	 while row := fetch(moodle_db) do {
 	    WritetoDB("insert into mdl_chat_messages " ||
 		    "(chatid,groupid,userid,message,timestamp)values("||
 		      row.chatid ||","||row.groupid||","||userID_mdl||",'"||
@@ -182,7 +183,7 @@ $ifdef _UNIX
       filename := fd.get_result() | fail
       if filename ~=== "" then {
 	 fs := stat(filename)
-	 if fs.mode[1] ~== 'd' then {
+	 if fs.mode[1] ~== "d" then {
 	    upload_file(filename)
 	    }
 	 }
@@ -196,7 +197,7 @@ $endif
 
    method upload_file(filename)
    local sqlstmt,f,s,s2,s3,row2,s1,row1,fs,row3,numfiles
-      fs := stat(filename)
+      if not (fs := stat(filename)) then fail
       f := open(filename,"u") | stop("sqlpatch can't open ")
       s := reads(f, fs.size)
       *s = fs.size | stop("sizes don't match: ", *s, " vs. ", fs.size)
@@ -216,13 +217,13 @@ $endif
 	 s2 := row1.id
 	 sqlstmt := "select * from mdl_assignment where name='"||s1||"'"
 	 WritetoDB(sqlstmt)
-	 if row2 := fetch(. \moodle_db) then {
+	 if row2 := fetch(moodle_db) then {
 	    s3 := row2.id
 	    sqlstmt := "select * from mdl_assignment_submissions _
 			where assignment=" || s3
 	    WritetoDB(sqlstmt)
 	    numfiles := 0
-	    while row3 := fetch(. \moodle_db) do {
+	    while row3 := fetch(moodle_db) do {
 	       numfiles := row3.numfiles + 1
 	       sqlstmt := "insert into mdl_assignment_submissions _
 		(assignment, userid, filename, data1, timemodified, numfiles )_
@@ -441,9 +442,10 @@ end
    
    method FetchForums( s , forumlist)
    local L2
+      if /moodle_db then fail
       WritetoDB("select name from mdl_forum where course='" || s || "'")
       L2 := []
-      while put(L2, fetch(. \moodle_db).name)
+      while put(L2, fetch(moodle_db).name)
       forumlist.set_contents(L2)
    end
    

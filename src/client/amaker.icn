@@ -72,22 +72,21 @@ procedure newuser()
    result := &null
 
    # FILE1: CHECK FOR EXISTENCE OF uid.avt AND GET ITS SIZE
-   avatar_definition := output_path || username || ps ||
-       username || ".avt"      
-   avatar_definition := map(avatar_definition, '\\', '/')   
+   avatar_definition :=
+       map(output_path || username || ps || username ||".avt", "\\", "/")
 
    transmit.setConnection(connection) # setting the connection to user
 
    #
    # send \transfer filename filesize
    #
-   transmit.sendTransfer( avatar_definition,srv )
+   transmit.sendTransfer(avatar_definition, srv)
 
    result := connection.Read() # hopefully a \request...
    if \result then {
       if not match("\\request ", result) then {
          log.logit("newuser(): skipping face because the server returned " ||
-		   result)
+		   image(result))
 	 connection.logout() # do a logout
 	 connection.disconnect() # close the connection handle
 	 fail
@@ -102,12 +101,13 @@ procedure newuser()
       
       if \avatar_face :=
 	  transmit.getAvatarFaceFilename(avatar_definition, username ) then {
-         avatar_face := map(avatar_face, '\\', '/')
+         avatar_face := map(avatar_face, "\\", "/")
 	 # send \transfer filename filesize
          transmit.sendTransfer( avatar_face, srv )
          result := connection.Read() # hopefully a \request...
 	 if not match("\\request ", \result) then {
-	    log.logit("newuser(): the server returned, " || result)
+	    log.logit("newuser(): the server returned, " ||
+		      image(result))
 	    connection.logout() # do a logout
 	    connection.disconnect() # close the connection handle
 	    fail
@@ -126,6 +126,7 @@ procedure newuser()
    #else {
    #   write("Sorry, the server is down")
    #   }
+   return
 end
 
 

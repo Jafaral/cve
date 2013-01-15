@@ -4,7 +4,6 @@
 # Date: 02/14/09
 #
 
-
 $define DEBUG 1
 
 #
@@ -29,10 +28,10 @@ procedure connect_http(pagelink)
    return con
 end
 
-
 #
 # load a file from local disk
 # returns a string of all data or fails
+#
 procedure load_file(fname)
    local fin, p, buffer
    
@@ -59,7 +58,7 @@ procedure load_file_http(pagelink)
    
    while *(L:=select([con], 100 ))>0 & \buffer do {
       buffer := ready(L[1])
-      if \buffer then{
+      if \buffer then {
 	 if buffer == "" then break
 	 buffer2 ||:=  buffer
 	 buffer := ""
@@ -74,26 +73,23 @@ end
 #  removes html tags from s and returns the result trimmed if trim_set is given
 #
 procedure remove_tags(s, trim_set)
-   local s2, i
-   s2 := ""
+   local s2 := "", i
    s ||:="<>"
    s ? {
-      every i := find("<") do{
+      every i := find("<") do {
          s2 ||:= tab(i)
          tab(find(">"))
          move(1)
          }
-     } # s
+     }
 
    if \trim_set then return trim(s2,trim_set,0)
-
    return s2
 end
 
 procedure replace_href(s)
-   local s2, i, href
+   local s2:="", i, href
    if /s then fail
-   s2 := ""
    s ? {
       every i := find("<a href=\"") do{	 
          s2 ||:= tab(i)
@@ -104,10 +100,8 @@ procedure replace_href(s)
          tab(find(">")+1)
          }
 	 s2 ||:= tab(0)
-     } # s
-
+     }
    return s2
-
 end
 
 
@@ -119,26 +113,25 @@ procedure get_first_word(s, count)
    local w1, w2
        s ? {
          tab(many(' '))
-         while ="<" do{
+         while ="<" do {
             tab(find(">")+1)
             tab(many(' '))
             }
-            w1 := tab(many(&letters))
-            if /count then return w1
-             tab(upto(&letters))
-             w2 := tab(many(&letters))
-             
-             if /w1 then fail
-             if /w2 then return w1
-             return w1 || " " || w2             
-            
-         } # s
+	 w1 := tab(many(&letters))
+	 if /count then return w1
+	 tab(upto(&letters))
+	 w2 := tab(many(&letters))
+
+	 if /w1 then fail
+	 if /w2 then return w1
+	 return w1 || " " || w2             
+         }
 end
 
 #
-# Holds a question (Q) and an answer (A). (A) is a string in case of short answer
-# question, or an integer which points to the correct answer in mcOptions_list
-# in case of mulitple choice question
+# Holds a question (Q) and an answer (A). (A) is a string in case of short
+# answer question, or an integer which points to the correct answer in
+# mcOptions_list in case of mulitple choice question
 #
 class QuestionAnswer(Q, A,			# question and answer
 		     question_type, 		#  SA :short answer, MC: Multiple choice
@@ -188,13 +181,13 @@ class Quiz(
 method parse(line)
    local i, s
 
-    if find("/dl" | "<dt>", line) then{
-       if \question & ( \answer | \mcOption_list) then{
-	 if /mc_flag then{
+   if find("/dl" | "<dt>", line) then {
+       if \question & ( \answer | \mcOption_list) then {
+	 if /mc_flag then {
 	    if trim(question, ' \t')~==="" & trim(question, ' \t')~==="" then
 	       add_question_answer(QuestionAnswer(question,answer))
 	    }
-	 else{
+	 else {
 	    if \ansOption then{ 
 	       put(mcOption_list, ansOption)
 	       #DEBUG("MC Option : ", ansOption, "    *MC:", *mcOption_list)
@@ -212,10 +205,10 @@ method parse(line)
       if find("</dl>", line) then
 	 return "done"	 
       }
-   else if find("<dd>", line) & \question then{
+   else if find("<dd>", line) & \question then {
       if /mc_flag then
 	 parsestate := "answer"
-      else if \ansOption then{ 
+      else if \ansOption then {
 	 put(mcOption_list, ansOption)
 	 #DEBUG("MC Option : ", ansOption, "    *MC:", *mcOption_list)
 	 ansOption := &null
@@ -223,7 +216,7 @@ method parse(line)
       }
 
    line ? {
-      case parsestate of{
+      case parsestate of {
 	 "question" : {
 	    if /question then
 	       question := remove_tags(line, ' \t')
@@ -232,7 +225,7 @@ method parse(line)
 	    if question[-1] ===")" then{
 	       i:=*question-1
 	       while i>1 & question[i]~=="(" do i-:=1
-	       if map(question[i+1:-1])=="multiple choice" then{
+	       if map(question[i+1:-1])=="multiple choice" then {
 		  parsestate := "mc"
 		  question := question[1:i]
 		  mc_flag := 1
@@ -253,10 +246,10 @@ method parse(line)
 	    else 
 	       ansOption ||:= " " || remove_tags(line, ' \t')
 
-	    if ansOption[-1] ===")" then{
+	    if ansOption[-1] ===")" then {
 	       i:=*ansOption-1
 	       while i>1 & ansOption[i]~=="(" do i-:=1
-		  if map(ansOption[i+1:-1])=="true" then{
+	       if map(ansOption[i+1:-1])=="true" then {
 		     ansOption := ansOption[1:i]
 		     answer := *mcOption_list + 1
 		     }
@@ -468,9 +461,9 @@ class Quest(
 
 
 method set_quest_source( qsource )
-   case qsource of{
+   case qsource of {
       "quiz": {
-	 if \quiz then{
+	 if \quiz then {
 	    quest_source := quiz
 	    return "quiz"
 	    } 
@@ -522,7 +515,6 @@ method is_short_answer()
 end
 
 method is_completed()
-
    if \quest_done then return
 
    if which_type=="short answer" then
@@ -619,15 +611,10 @@ method export_html(fname)
    
    fout := open(fname, "w")
       
-   write(fout, "<title>", title, " Quest</title>")
-   
-   write(fout, "<dl>" )
-   write(fout)
+   write(fout, "<title>", title, " Quest</title>\n<dl>\n" )
    
    # Name section
-   write(fout, "<dt> Name")
-   write(fout, "<dd> ", title)
-   write(fout)
+   write(fout, "<dt> Name\n<dd> ", title, "\n")
    
    # Summary section
    write(fout, "<dt> Summary")
@@ -682,9 +669,7 @@ method export_html(fname)
    
    write(fout)
    write(fout, "</dl>")   
-   
    close(fout)
-   
 end
 
 #
@@ -698,9 +683,9 @@ method split(line)
 
    line ? {
       tmp := tab(upto('<') | 0)
-      while not(pos(0)) do{
+      while not(pos(0)) do {
 	 every sep := !linesep do
-	    if =sep then{ 
+	    if =sep then {
 	       tmp ||:= "\n" || sep
 	       is_sep := 1
 	       break
@@ -730,7 +715,7 @@ method parse(line)
       }
    line := split(line)
    line ? {
-      while not(pos(0)) do{
+      while not(pos(0)) do {
 	 line2 := tab(upto('\n') | 0)
          if \line2 then parse2(line2)
 	 move(1)
@@ -777,9 +762,8 @@ method parse2(line)
    line ? {
       case parse2_parsestate of{
          "name" : {
-            
 	    s := remove_tags(line, ' \t')
-	    if s~==="" then{
+	    if s~==="" then {
 	       title :=s
 	       #DEBUG("quest name: ", title )
 	       }
@@ -792,7 +776,7 @@ method parse2(line)
             }
          "requires" : {
 	    s := remove_tags(line, ' \t.')
-	    s:=trim(s,' \t.',0)
+	    s := trim(s,' \t.',0)
 	    if \s & s~=="" then requires ||:= " " || s
             #DEBUG("quest requires: ", requires )
             }
@@ -831,8 +815,6 @@ method parse2(line)
                 }
              if tab(find("</pre>")) then{
                 program_output := trim(parse2_answer, '\n', 0)
-		#DEBUG(parsestate || " output : ", answer )
-		#DEBUG(parsestate || " parsing done------------------------------------------")
 		parse2_parsestate := ""
                 }
              else if \parse2_answer then {
@@ -843,7 +825,6 @@ method parse2(line)
             }            
          "quiz" : {
 	    if quiz.parse(line) === "done" then{
-	       #DEBUG("quiz parsing done----------------------------------------------------")
 	       parse2_parsestate :=""
 	       if quiz.pass_score=-1 then 
 		  quiz.pass_score := quiz.question_count()
@@ -852,27 +833,21 @@ method parse2(line)
          "demo" : {
 	    if demo.parse(line) === "done" then{
 	       parse2_parsestate :=""
-	       #DEBUG("demo parsing done====================================================")
 	    }
 	    }
           } # case
        }
-
 end
 
-   initially
-     title := ""
-     summary := ""
-     requires := ""
-     steps_list := []
-     Trewards := table(0)
-     reading := []
-     which_type := "short answer"
-     quest_source := "done"
-     sections := set("name", "summary", "requires", "steps", "rewards", 
+initially
+   title := summary := requires := parse2_parsestate := ""
+   steps_list := []
+   Trewards := table(0)
+   reading := []
+   which_type := "short answer"
+   quest_source := "done"
+   sections := set("name", "summary", "requires", "steps", "rewards", 
 		     "quiz", "demo", "program input", "program output", 
 		     "reading", "session" )
-
-      parse2_parsestate := ""
 end
 # class Quest

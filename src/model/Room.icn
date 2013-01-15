@@ -1,4 +1,3 @@
-
 #
 # class Room would denote a block with bounding walls.
 # Inside it are obstacles (affect movement) and decorations.
@@ -12,29 +11,29 @@
 #
 
 class Room : Box(floor,
-    ceiling,
-    obstacles, # things that should stop movement
-    decorations, # things to just look at
-    tools, #things that can be held by an avatar
-    exits, # x-z ways to leave room
-    name,
-	nearest_door,   #  avatar picks this one to open
-    Tavatars,   #  The list of avatars in the room
-    isVisited,      #  Used for cltSceneGraph traversal when there could be
+   ceiling,
+   obstacles, # things that should stop movement
+   decorations, # things to just look at
+   tools, #things that can be held by an avatar
+   exits, # x-z ways to leave room
+   name,
+   nearest_door,   #  avatar picks this one to open
+   Tavatars,   #  The list of avatars in the room
+   isVisited,      #  Used for cltSceneGraph traversal when there could be
                     #  cycles where the children may traverse back to parent
-    isRendered,     #  Used to ensure that the same room is not rendered twice
+   isRendered,     #  Used to ensure that the same room is not rendered twice
 
        # Flag that determines whether the node is marked for derendering
-    debug,           #  switch for detailed debug info
-    dle,             # used for WSection
-    x,y,z,l,w,h,
-    dispatcher,
-directionTable, # This contains a table of nodes for each direction
-rangeTable,
-levelTable,      # This contains levels
-render_level,
-actors
-    )
+   debug,           #  switch for detailed debug info
+   dle,             # used for WSection
+   x,y,z,l,w,h,
+   dispatcher,
+   directionTable, # This contains a table of nodes for each direction
+   rangeTable,
+   levelTable,      # This contains levels
+   render_level,
+   actors
+   )
 
    # similar to disallows, except, no collide factor
    # used to keep the camera inside the walls
@@ -45,14 +44,8 @@ actors
    end
 
    method str_xyzlwh()
-     local str
-
-     return string(x) || "  " ||
-            string(y) || "  " ||
-            string(z) || "  " ||
-            string(l) || "  " ||
-            string(w) || "  " ||
-            string(h)
+     return string(x) || "  " || string(y) || "  " || string(z) || "  " ||
+            string(l) || "  " || string(w) || "  " || string(h)
    end
 
 
@@ -68,17 +61,15 @@ actors
 	 #
 	 # Send nodechange to the server to get the dynamic state for rendering
 	 #
-	 av := self.world.TAvatars[world.userId]
+	 av := world.TAvatars[world.userId]
 	 msg := "\\nodechange " || map(name," ","-")||
 		" " || map(new_room.name," ","-")||
-	       " " || av.X ||
-	       " " || av.Y ||
-	       " " || self.world.cam.lookx  ||
-	       " " || self.world.cam.lookz
+	       " " || av.X || " " || av.Y ||
+	       " " || world.cam.lookx  || " " || world.cam.lookz
 	 session.Write( msg )
       }
 
-      self.world.curr_room := new_room
+      world.curr_room := new_room
 
       if not (session.isUp()) then {
 	 gui::dispatcher.do_netline("\\dynstate NOUPDATE")
@@ -91,8 +82,6 @@ actors
 
       local msg, o, e, dl, ttatt
 
-#      write("checking if ", name, " disallows ",
-#	    image(x),",",image(y),",",image(z),", collide ", image(collide))
       if /minx then calc_boundbox()
 
       # if we are comfortably within the room...
@@ -107,7 +96,7 @@ actors
 	 # write("comfortably in the room and not an obstacle = allow = fail")
 	 fail
 	 }
-      else if self.opMode == ("c"|"C") then {
+      else if opMode == ("c"|"C") then {
          # write("not comfortably within room, allow only if an exit allows")
 	 every e := !exits do {
 	    if e.allows(x,z) then {
@@ -117,7 +106,7 @@ actors
 		  every o := !obstacles do
 		     if dl := o.disallows(x,y,z) then return dl
 	          }
-	       else if self.opMode == ("c"|"C") then {
+	       else if opMode == ("c"|"C") then {
                   if find("Portal", type(e)) then {
                      ttatt := e.other(self)
                      world.nsh_dialog.teleport_toroom(ttatt.name)
@@ -156,7 +145,7 @@ actors
       }
 
       win3d := !dispatcher.subwins
-      dle := WSection(win3d, self.name)
+      dle := WSection(win3d, name)
       # Set the rendered flag as true
       isRendered := 1
       WAttrib("texmode=on")
@@ -222,11 +211,10 @@ stop("deRender?")
 	 w := walls[jj]
 	 c := w.coords
 
-         if (w.plane = 1) & (d.plane=1) then { # x plane
+         if (w.plane = 1) & (d.plane = 1) then { # x plane
             if /(w.minx) then w.calc_boundbox()
             if ( abs(d.x - c[1]) < 0.08 &
-                 w.minz  <=   d.z  <= w.maxz &
-                 w.miny <= d.y <= w.maxy
+                 w.minz  <=   d.z  <= w.maxz & w.miny <= d.y <= w.maxy
                 ) then {  # opening is in an xplane wall
                if d.z+d.width > w.maxz then {
 		#  write("door/opening might be too wide for ", name, "\n\t z ",
@@ -246,15 +234,13 @@ stop("deRender?")
            # replace it with three segments:
            # w = above, w2 = left, and w3 = right of door
 
-               w2 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
-               w3 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
-           #    write( "room add_door x,y,w,h ",d.x," ",d.y," ",d.width,
-           #                                        " ",d.height)
+               w2 := Wall ! ([opMode, world, w.texture] ||| w.coords)
+               w3 := Wall ! ([opMode, world, w.texture] ||| w.coords)
                every i := 1 to *w.coords by 3 do {
 	          w.coords[ i+1] <:= d.y + d.height
 	          w.coords [i+2] <:= d.z; w.coords[i+2] >:= d.z + d.width
-	          w2.coords[i+2]   >:= d.z
-	          w3.coords[i+2]   <:= d.z + d.width
+	          w2.coords[i+2] >:= d.z
+	          w3.coords[i+2] <:= d.z + d.width
                }
 
                if check = 1 then {
@@ -274,28 +260,12 @@ stop("deRender?")
                d.plane := 1
                put(exits, d)
                d.add_room(self)
-
-           #    write( "room add_opening plane ", d.plane)
-
-           #  write( " adding wall  w ")
-           #  w.printwall()
-           #  write( " adding wall w2 ")
-           #  w2.printwall()
-           #  write( " adding wall w3 ")
-           #  w3.printwall()
-
                return
             }
          }
          else {
-            if (w.plane = 3) & (d.plane=3) then {
+            if (w.plane = 3) & (d.plane = 3) then {
                if /(w.minx) then w.calc_boundbox()
-
-              # write("checking a zplane wall ", image(d.z), " vs. ", c[3])
-              # write("w.miny ", image(w.miny), " w.maxy ", image(w.maxy))
-              # write("d.y ", image(d.y), " d.y+ht ", d.y+d.height)
-              # write("w.minx ", image(w.minx), " w.maxx ", image(w.maxx))
-              # write("d.x ", image(d.x), " d.x+width ", d.x+d.width)
 
            # allow .01 for floating point arithmetic errors
               if ((abs(d.z - c[3]) < 0.08)                &
@@ -313,10 +283,8 @@ stop("deRender?")
              # replace it with three segments:
              # w = above, w2 = left, and w3 = right of door
 
-                 w2 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
-                 w3 := Wall ! ([self.opMode, self.world, w.texture] ||| w.coords)
-             #    write( "room add_door x,y,w,h ",d.x," ",d.y," ",
-	      #       d.width," ",d.height)
+                 w2 := Wall ! ([opMode, world, w.texture] ||| w.coords)
+                 w3 := Wall ! ([opMode, world, w.texture] ||| w.coords)
                  every i := 1 to *w.coords by 3 do {
 		    w.coords [i] <:= d.x; w.coords[i] >:= d.x + d.width
                     w.coords[ i+1] <:= d.y + d.height
@@ -344,17 +312,7 @@ stop("deRender?")
                  return
 	      }
 	      else {
-	      #   write("wall rejected " || d.id || " from room " || self.name)
-              #   write("dz - c[3] was " || abs(d.z-c[3]) || " so " ||
-	      #        (if (abs(d.z - c[3]) < 0.08) then "ok," else "NO,"))
-              #   write(w.minx || " " || d.x || " " ||
-	      #        (if (w.minx <= d.x) then "ok," else "NO,"))
-              #   write((d.x + d.width) || " " || w.maxx || " " ||
-	      #        (if (d.x+d.width <= w.maxx) then "ok," else "NO,"))
-              #   write(w.miny || " " || d.y || " " ||
-	      #        (if (w.miny <= d.y) then "ok," else "NO,"))
-              #   write((d.y + d.height) || " " || w.maxy || " " ||
-	      #        (if (d.y+d.height <= w.maxy) then "ok" else "NO"))
+	      #   write("wall rejected " || d.id || " from room " || name)
 	      }
            }
         }
@@ -375,13 +333,13 @@ stop("deRender?")
       local i, idx, minval, tmp
 
       every i := 1 to *exits do {
-     if type(exits[i])[1:-7] ~== "Door" then next
-     tmp := exits[i].distance(obj.x, obj.y, obj.z)
-     if  /minval | (tmp < minval) then {
-        idx := i
-        minval := tmp
-        }
-     }
+	 if type(exits[i])[1:-7] ~== "Door" then next
+	 tmp := exits[i].distance(obj.x, obj.y, obj.z)
+	 if  /minval | (tmp < minval) then {
+	    idx := i
+	    minval := tmp
+	    }
+	 }
       nearest_door := exits[\idx]
    end # method select_nearest_door  ## Room
 
@@ -392,7 +350,7 @@ stop("deRender?")
    method add_decoration(d)  ## Room
       static i := 0
       if (type(d)[1:-7] == "WhiteBoard") then {
-	 d.name := "WB-"||self.name||"-"||i
+	 d.name := "WB-"||name||"-"||i
 	 #
 	 # Now tht name is there build the contents. Initialize the whiteboard
 	 # and the connections only after assigning a name to it
@@ -414,9 +372,9 @@ stop("deRender?")
 # create the default front (north) wall
 method make_default_front_wall(tex)
    if string(tex) then
-   mkwall(tex, x, y, z, x, y+h, z  ,   x+w, y+h, z  ,   x+w, y, z  )  # front wall
+      mkwall(tex, x, y, z, x, y+h, z  ,   x+w, y+h, z  ,   x+w, y, z  )
    else
-   mkwall(x, y, z, x, y+h, z  ,   x+w, y+h, z  ,   x+w, y, z  )  # front wall
+      mkwall(x, y, z, x, y+h, z  ,   x+w, y+h, z  ,   x+w, y, z  )
 end
 
 # create the default back (south) wall
@@ -430,54 +388,46 @@ end
 # create the default left (west) wall
 method make_default_left_wall(tex)
    if string(tex) then
-   mkwall(tex, x, y, z, x, y+h, z,   x  , y+h, z+l,   x  , y, z+l)  # left wall
+      mkwall(tex, x, y, z, x, y+h, z, x, y+h, z+l, x, y, z+l)
    else
-   mkwall(x, y, z, x, y+h, z,   x  , y+h, z+l,   x  , y, z+l)  # left wall
+      mkwall(x, y, z, x, y+h, z, x, y+h, z+l,   x  , y, z+l)
 end
 
 # create the default right (east) wall
 method make_default_right_wall(tex)
    if string(tex) then
-   mkwall(tex, x+w, y, z, x+w, y+h, z, x+w, y+h, z+l,   x+w, y, z+l)  # right wall
+      mkwall(tex, x+w, y, z, x+w, y+h, z, x+w, y+h, z+l, x+w, y, z+l)
    else
-   mkwall(x+w, y, z, x+w, y+h, z, x+w, y+h, z+l,   x+w, y, z+l)  # right wall
+      mkwall(x+w, y, z, x+w, y+h, z, x+w, y+h, z+l, x+w, y, z+l)
 end
 
    method rssify(sock)
       write(sock, "Foo")
    end
 
-
 initially(opMode,world,dispatcher,nam,x,y,z,w,h,l,tex)  ## Room
-   local theta, level
+   local theta, level, tmp
 
- /render_level := 0
-    rangeTable := table()
+   /render_level := 0
+   rangeTable := table()
    levelTable := table()
    directionTable := table()
    self.opMode := opMode
    self.world := world
    self.dispatcher := dispatcher
    self$Box.initially(self.opMode,self.world)
-   if self.opMode == ("c"|"C") then {
-      #   world := worl
-      #     dtexture := world.d_wall_tex
-      }
    nearest_door := &null
    name := nam
    self.x := x; self.y := y; self.z := z; self.w := w; self.h := h; self.l := l
-   if self.opMode == ("c"|"C") then {
-      floor  := Wall(self.opMode,self.world,self.world.d_floor_tex,
-		      x, y  , z, x, y  , z+l,  x+w, y  , z+l,  x+w, y  , z )
-      ceiling:= Wall(self.opMode,self.world,self.world.d_ceil_tex,
-		      x, y+h, z, x, y+h, z+l,  x+w, y+h, z+l,  x+w, y+h, z )
-      }
-
    exits       := []
    obstacles   := []
    decorations := []
    tools       := []
    if self.opMode == ("c"|"C") then {
+      floor  := Wall(self.opMode,self.world,self.world.d_floor_tex,
+		      x, y  , z, x, y  , z+l,  x+w, y  , z+l,  x+w, y  , z )
+      ceiling:= Wall(self.opMode,self.world,self.world.d_ceil_tex,
+		      x, y+h, z, x, y+h, z+l,  x+w, y+h, z+l,  x+w, y+h, z )
       collide     := self.world.collide
       }
    else {
@@ -485,19 +435,9 @@ initially(opMode,world,dispatcher,nam,x,y,z,w,h,l,tex)  ## Room
       }
    Tavatars    := table()
    isVisited   := 0
-   isRendered  := &null
-
-   debug       := &null
- rangeTable["north"]:="north"
-     rangeTable["south"]:="south"
-     rangeTable["east"]:="east"
-     rangeTable["west"]:="west"
-
-levelTable["one"] := "one"
-levelTable["two"] := "two"
-levelTable["three"] := "three"
-levelTable["four"] := "four"
-
+   isRendered  := debug := &null
+   every tmp := ("north"|"south"|"east"|"west") do rangeTable[tmp] := tmp
+   every tmp := ("one"|"two"|"three"|"four") do levelTable[tmp] := tmp
 
    every theta := !rangeTable do {
       directionTable[theta] := table()

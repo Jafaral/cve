@@ -70,23 +70,35 @@ class fileTransfer(commander, log, xm_ports, connection)
    end
 
    #
-   # listenOn(): open up a listener on the given port and
-   #             read a predetermined amount of data.
+   # listenOn(): open up a listener on the given port and read a
+   #             predetermined amount of data.
    #		 This is synchronous when it should be asynchronous!
    #
    method listenOn( port, amount_of_data )
       local listen, ready_when, ready_now, data ,destcont
       
       log.logit("listenOn(): opening listener and waiting for data")
-      listen := open(":" || port, "nl") | {
+      if listen := open(":" || port, "nl") then {
+	 write(&errout, "opened listener for file transfer.")
+	 }
+      else {
 	 write(&errout, "Open failed for file transfer: ", sys_errstr(&errno))
 	 fail
 	 }
 
-      ready_when := select( listen )
-      every ready_now := !ready_when do
-         data := reads(ready_now, amount_of_data)
-      close(ready_now)
+      if not (ready_when := select ( listen )) then {
+	 write(&errout, "select failed for file transfer: ",
+	       sys_errstr(&errno))
+      }
+
+      if *ready_when > 0 then {
+	 data := reads(ready_when[1], amount_of_data)
+	 close(ready_when[1])
+	 }
+      else {
+	 write(&errout, "select returned empty for file transfer ",
+	       sys_errstr(&errno))
+	 }
           # destcont:=select(listen)
           # data := reads(destcontent,amount_of_data)
 

@@ -970,6 +970,56 @@ $endif
    end
 
    #
+   # Implementation for "addFriendAccept" command.
+   #
+   method do_addFriendAccept(user, sock, cmd, rest)
+   local usr1, usr2
+      params := Cmds.SplitArgs(buffer)
+      newfriend := params[2]
+      userID  := params[3]
+      if /(usr1 := Tusername_user[userID]) then { ## should handle this
+	 fail
+	 }
+      if /(usr2 := Tusername_user[userID]) then { ## should handle this
+	 fail
+	 }
+      insert(usr1.friends, newfriend)
+      insert(usr2.friends, userID)
+
+      if f := open(USER_GLOBALPATH||PS||userID||PS||"friends.log", "w")
+      then {
+	 every write(f, usr1.friends)
+	 close(f)
+	 }
+
+      frnds_set2 := set()
+      if f := open(USER_GLOBALPATH||PS||newfriend||PS||"friends.log", "r")
+      then {
+	 while l := read(f) do insert(frnds_set2, l)
+	 insert(frnds_set2, userID)
+	 close(f)
+	 }
+
+      if f := open(USER_GLOBALPATH||PS||newfriend||PS|| "friends.log", "w")
+      then {
+	 every write(f, usr2.friends,)
+	 close(f)
+	 }
+
+      update_notification_record("Friend/Add", userID, newfriend)
+      update_stats("Friend/Add")
+      update_user_stats("Friend/Add", userID)
+      if \isPartner (newfriend, userID, "project") then
+	 update_partner_stats("Friend", "P", "Add")
+      if \isPartner (newfriend, userID, "sig") then
+	 update_partner_stats("Friend", "G", "Add")
+
+      every usr := !Tusername_user do
+	 if (usr.get_activity_status()) ~== "Offline" then
+	    sendtoOne(usr.name, all_users(usr.name), "allusers", usr.name)
+   end
+
+   #
    # ExecuteCommand(): validate command and service it
    #
    method ExecuteCommand( username, buffer )
@@ -1032,6 +1082,7 @@ $endif
 	 Tcmds["agents"] := [self, self.__m.do_agents]
 	 Tcmds["tellagent"] := [self, self.__m.do_tellagent]
 	 Tcmds["move"] := [self, self.__m.do_move]
+	 Tcmds["addFriendAccept"] := [self, self.__m.do_addFriendAccept]
          }
 
       # A temporary table going from sock -> user objects. This is only
@@ -1312,10 +1363,8 @@ $endif
                if f := open(datpath||PS||objName||PS||"Wall"||PS||
                   postName, "a") then {
                   write(f,  " ")
-                  write(f, "Replied : "||userID||
-                        " Date/Time: ",&dateline)
-                  write(f, "================================================"||
-                        "==============")
+                  write(f, "Replied : "||userID|| " Date/Time: ",&dateline)
+                  write(f, repl("=", 62))
                   rcontents ? {
                      while not (pos(0)) do {
                         line := tab(find("$$"))
@@ -1355,7 +1404,7 @@ $endif
                   if f := open(NEWSFEED_GLOBALPATH||PS||userID||" "||
                      feed_lbl||"["||who_is_allowed||"].log", "w") then {
                      write(f, "User: ", userID, "     Date/Time: ", &dateline)
-                     write(f, "==================================================")
+                     write(f, repl("=", 50))
                      if who_is_allowed === "ALL" then {
                         pcontents ? {
                            while not (pos(0)) do {
@@ -1608,52 +1657,6 @@ $endif
                   every write(f, !blockedUsersLst)
                   close(f)
                   }
-               }
-            "addFriendAccept" : {
-               params := Cmds.SplitArgs(buffer)
-               newfriend := params[2]
-               userID  := params[3]
-               if /(usr1 := Tusername_user[userID]) then  ## should handle this
-                 next
-               if /(usr2 := Tusername_user[userID]) then  ## should handle this
-                 next
-               insert(usr1.friends, newfriend)
-               insert(usr2.friends, userID)
-
-               if f := open(USER_GLOBALPATH||PS||userID||PS||
-                            "friends.log", "w") then {
-                  every write(f, usr1.friends)
-                  close(f)
-                  }
-
-               frnds_set2 := set()
-               if f := open(USER_GLOBALPATH||PS||newfriend||PS||
-                            "friends.log", "r") then {
-                  while l := read(f) do
-                     insert(frnds_set2, l)
-                  insert(frnds_set2, userID)
-                  close(f)
-                  }
-
-               if f := open(USER_GLOBALPATH||PS||newfriend||PS||
-                            "friends.log", "w") then {
-                  every write(f, usr2.friends,)
-                  close(f)
-                  }
-
-               update_notification_record("Friend/Add", userID, newfriend)
-               update_stats("Friend/Add")
-               update_user_stats("Friend/Add", userID)
-               if \isPartner (newfriend, userID, "project") then
-                  update_partner_stats("Friend", "P", "Add")
-               if \isPartner (newfriend, userID, "sig") then
-                  update_partner_stats("Friend", "G", "Add")
-
-
-               every usr := !Tusername_user do
-                  if (usr.get_activity_status()) ~== "Offline" then
-                     sendtoOne(usr.name, all_users(usr.name), "allusers", usr.name)
-
                }
             "makesig"        : { #create special interest group
                buffer ? {
@@ -1966,7 +1969,7 @@ $endif
                         write(log1, new_member)
                         close(log1)
                         }
-                     ####################set_Member_Color(objName, new_member, "red")
+                     ##########set_Member_Color(objName, new_member, "red")
                      }
                   update_notification_record("Project/Join", new_member,
 					     objOwner)
@@ -1984,9 +1987,9 @@ $endif
             "userRemove"        : { #Remove a user
                lst := [] #  store group members
                params := Cmds.SplitArgs(buffer)
-               removedUser := trim(params[2], " ", 0)
-               sigName:= trim(params[3], " ", 0)
-               userID := trim(params[4], " ", 0)
+               removedUser := trim(params[2], ' ', 0)
+               sigName:= trim(params[3], ' ', 0)
+               userID := trim(params[4], ' ', 0)
 
                if \isOwner(userID, sigName, "sig") then {
                   every u := !getMembers(sigName, "sig") do {
@@ -2002,7 +2005,7 @@ $endif
 			    getOwner(sigName, "sig")||" can remove users",
 			    "tell", userID)
                }
-            "changeStatus"        : {#change status away, busy, offline, online
+            "changeStatus" : {#change status away, busy, offline, online
                params := Cmds.SplitArgs(buffer)
                userID := params[2]
                ustatus:= params[3]
@@ -2084,9 +2087,9 @@ $endif
                  }
                if f := open(USER_GLOBALPATH||PS||userID||
                            PS||"temp.log", "w") then {
-                  every d := ("Sun"|"Mon"|"Tue"|"Wed"|
-                      "Thu"|"Fri"|"Sat") do
-                      write(f,  newlst[d])
+                  every write(f, newlst["Sun"|"Mon"|"Tue"|"Wed"|
+					"Thu"|"Fri"|"Sat"])
+                      
                   close(f)
                   }
                all_avastr := get_all_availability_str(userID, ava_files)
@@ -2308,7 +2311,7 @@ $endif
                   move(1)
                   userID   := tab(find("&&"))
                   move(2)
-                  profName     := tab(find("&&"))
+                  profName := tab(find("&&"))
                   move(2)
                   profuserID := tab(find("&&")) #profile user ID
                   move(2)
@@ -2320,11 +2323,9 @@ $endif
                   }
                if fout := open(USER_GLOBALPATH||PS||userID||PS||
                   "account_settings.log", "w") then {
-                  write(fout, "Name     = "||profName)
-                  write(fout, "Username = "||profuserID)
-                  write(fout, "Email    = "||email)
-                  write(fout, "Password = "||password)
-                  write(fout, "Privacy  = "||privacy)
+                  write(fout, "Name     = ",profName,
+			"\nUsername = ",profuserID, "\nEmail    = ", email,
+			"\nPassword = ",password, "\nPrivacy  = ",privacy)
                   close(fout)
                   }
                update_stats("Profile/Update")
@@ -2565,8 +2566,8 @@ $endif
                # files.
                lst := []
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
-                  "members_activity"||PS||"currently_working.log",
-                  "r") then {
+                  "members_activity"||PS||"currently_working.log", "r")
+	       then {
                    while l := read(f) do {
                       if find(fileName || " " || userID, l) then
                          closedfileinfo := l
@@ -2584,12 +2585,12 @@ $endif
 
 
                # Check the accessed file history
-               # and compute the time spent working in this file before closing
-               # and the total time spent working on this file
+               # and compute the time spent working in this file before
+               # closing and the total time spent working on this file
 
                lst := []
-               if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||projName ||
-                  "_access.log", "r") then {
+               if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||
+			     projName || "_access.log", "r") then {
                   while l := read(fd) do {
                       if find(fileName||" "||userID, l) then {
                          l ? {
@@ -2611,8 +2612,8 @@ $endif
                   close(fd)
                   }
                total_time_spent := 0
-               if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||projName ||
-                  "_access.log", "w") then {
+               if fd := open(PROJECT_GLOBALPATH||PS||projName||PS||
+			     projName || "_access.log", "w") then {
                   every l := !lst do {
                      if l ~== "" then
                         write(fd, l)
@@ -9606,7 +9607,6 @@ $endif
             }
         }
 
-
       (\agents).shutdown()
 
       logHandler.logit("shutdown(): CVE Network Server " ||
@@ -9771,11 +9771,8 @@ $ifdef THREADS
 #   Attrib(OUTBOX_LIMIT, 1024*1024)
 $endif
 
-
-   if \npc_mode=="T" then
-      run_threads(npc_n, com)
-   else if \npc_mode=="P" then
-      run_processes(npc_n)
+   if \npc_mode=="T" then      run_threads(npc_n, com)
+   else if \npc_mode=="P" then run_processes(npc_n)
 
 end # class Server
 
@@ -9796,15 +9793,14 @@ end
 
 procedure CheckIncludes(name, location)
    local filename, readline
-   filename := open(location, "r")
+   if not (filename := open(location, "r")) then fail
    while readline := read(filename) do {
       if find(name, readline) then {
          close(filename)
          return
-     }
-  }
+	 }
+      }
    close(filename)
-   fail
 end
 
 procedure ConvertTwo(tot, ftwo)
@@ -9930,19 +9926,3 @@ procedure ConvertTwo(tot, ftwo)
       write(ftwo, "\t\t}")
   }
 end
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

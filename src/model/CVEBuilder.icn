@@ -61,87 +61,51 @@ local b, w
    return b
 end
 
+#
+# Parse list elements. Normally this is a comma-separated list of strings.
+# However, if it starts with one of several recognized object types, parse
+# that instead.
+#
 method parselelems(L, s, f)
 local elem
    s ? {
       tab(many(' \t'))
-      if ="Box" then {
-	 elem := parsebox(tab(0), f)
-	 put(L, elem)
-      }
-      else if ="Wall" then {
-	 elem := parsewall(tab(0), f)
-	 put(L, elem)
-      }
+      if ="Box" then put(L, parsebox(tab(0), f))
+      else if ="Wall" then put(L, parsewall(tab(0), f))
       else if ="WhiteBoard" then {
 	 elem := parsewall(tab(0), f)
 	 elem := WhiteBoard ! (push(elem.coords, elem.texture,
 				    self.dispatcher,self, self.opMode))
 	 put(L, elem)
-      }
-      else if ="Windowblinds" then {
-      elem := parsewindowblinds(tab(0), f)
-      #write("parsewinblinds is calling")
-      put(L, elem)
-      }
-      else if ="Chair" then {
-      elem := parsechair(tab(0), f)
-      put(L, elem)
-      }
-      else if ="Table" then {
-      elem := parsetable(tab(0), f)
-      #write("parsetable called")
-      put(L, elem)
-      }
-      else if ="Pen" then {
-      #write("parsepen is calling")
-      elem := parsepen(tab(0), f)
-      put(L, elem)
-      }
-      else if ="Book" then {
-      #write("parsebook is calling")
-      elem := parsebook(tab(0), f)
-      put(L, elem)
-      }
-      else if ="Computer" then {
-      elem := parsecomputer(tab(0), f)
-      #write("parsecomputer is calling")
-      put(L, elem)
-      }
-      else if ="Printer" then {
-      elem := parseprinter(tab(0), f)
-      #write("parseprinter is calling")
-      put(L, elem)
-      }
-      else if ="Ramp" then {
-      elem := parseramp(tab(0), f)
-      #write("parseramp is calling")
-      put(L, elem)
-      }
-      else if ="Object3D" then {
-      elem := parseobject3D(tab(0), f)
-      #write("parseobject3D is calling")
-      put(L, elem)
-      }
+	 }
+      else if ="Windowblinds" then put(L, parsewindowblinds(tab(0), f))
+      else if ="Chair" then put(L, parsechair(tab(0), f))
+      else if ="Table" then put(L, parsetable(tab(0), f))
+      else if ="Pen" then put(L, parsepen(tab(0), f))
+      else if ="Book" then put(L, parsebook(tab(0), f))
+      else if ="Computer" then put(L, parsecomputer(tab(0), f))
+      else if ="Printer" then put(L, parseprinter(tab(0), f))
+      else if ="Ramp" then put(L, parseramp(tab(0), f))
+      else if ="Object3D" then put(L, parseobject3D(tab(0), f))
       else {
-      while elem := trim(tab(find(","))) do {
-          put(L, elem)
-          =","
-          tab(many(' \t'))
+	 while elem := trim(tab(find(","))) do {
+	    put(L, elem)
+	    =","
+	    tab(many(' \t'))
+	    }
+	 elem := trim(tab(0))
+	 if *elem>0 then put(L, elem)
+	 }
       }
-      elem := trim(tab(0))
-      if *elem>0 then put(L, elem)
-      }
-  }
 end
 method parselist(s,f)
 local L
 #write("parselist ", image(s))
-    L := []
-    while (*s=0) | (s[-1] ~== "]") do s ? {
-    parselelems(L, s, f)
-    s := readlin(f)
-    }
+   L := []
+   while (*s=0) | (s[-1] ~== "]") do s ? {
+      parselelems(L, s, f)
+      s := readlin(f)
+      }
    if s ~== "]" then parselelems(L, s[1:-1], f)
    return L
 end
@@ -188,15 +152,16 @@ method parsewindowblinds(s,f)
    }
 
    while (*s=0) | (s[-1] ~== "}") do s ? {
-       field_s := tab(find("}")|0)
-       if *field_s>0 then {
-       parsefield(t, field_s, f)
-       }
-       if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
-   }
+      field_s := tab(find("}")|0)
+      if *field_s>0 then {
+	 parsefield(t, field_s, f)
+	 }
+      if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+      }
    s ?:= (tab(many(' \t')) & tab(0))
    if s ~== "}" then parsefield(t, s[1:-1], f)
-   w := Windowblinds ( (\ (t["coords"]) | []), t["angle"], t["crod"], t["cblinds"],t["height"], t["width"])
+   w := Windowblinds ( (\ (t["coords"]) | []), t["angle"], t["crod"],
+		      t["cblinds"],t["height"], t["width"])
    return w
 end
 
@@ -295,8 +260,7 @@ method parsepen(s, f)
       }
    s ?:= (tab(many(' \t')) & tab(0))
    if s ~== "}" then parsefield(t, s[1:-1], f)
-   w := Pen (opMode, t["Id"], (\ (t["coords"]) | []),
-	     t["color"], t["Angle"])
+   w := Pen (opMode, t["Id"], (\ (t["coords"]) | []), t["color"], t["Angle"])
    return w
 end
 
