@@ -28,6 +28,7 @@ class Server(listen_UDP_sock,
              Tsocket_drivers, # socket to SocketDriver objects
              socket_list,
              Tuser_sock,      # user to socket mapping
+	     Tsock_user,      # socket to user mapping
              Cmds,            # commands object reference
              Tname_group,     # name to group obj ref mapping
              port,            # port to use
@@ -240,19 +241,13 @@ class Server(listen_UDP_sock,
 
       myLDays := ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]
 
-      every i:= 1 to *myLDays do {
-         myTDays [myLDays[i]] := table()
-         }
-
       every myTDays[!myLDays] := table()
 
       every d := key(myTDays) do {
          myTHours := table()
-         every h := 1 to 24 do
-            myTHours[h] := 0
+         every myTHours[1 to 24] := 0
          myTDays[d] := myTHours
          }
-
 
       logins_str := ""
       if f := open("dat"||PS|| "availability.log", "r") then {
@@ -309,10 +304,8 @@ class Server(listen_UDP_sock,
 
       if f := open("dat"||PS||"availability.log", "w") then {
          every d := key(myTDays) do {
-            writes(f, d||" ")
-            every h := 1 to 24 do {
-               writes(f, (myTDays[d])[h]||" ")
-	       }
+            writes(f, d, " ")
+	    every writes(f, myTDays[d][1 to 24], " ")
             write(f)
             }
          close(f)
@@ -331,17 +324,13 @@ class Server(listen_UDP_sock,
          }
   
       if f := open("dat"||PS||"availability.log", "w") then {
-         every d := ("Sun"|"Mon"|"Tue"|
-            "Wed"|"Thu"|"Fri"|"Sat") do
-            write(f,  newlst[d])
+         every write(f,  newlst["Sun"|"Mon"|"Tue"|"Wed"|"Thu"|"Fri"|"Sat"])
          close(f)
          }     
    end
 
    method write_msg(con, msg)
    end
-
-
 
    method login(driver)
       local parsed, params, user_id, password
@@ -398,8 +387,7 @@ $else
 
       # make sure there is a username and password to process
       if /params | (*params < 2) then {
-         logHandler.logit("login(): "||
-                          "login with not enough parameters.")
+         logHandler.logit("login(): login with not enough parameters.")
          write(driver.socket,"Failed")
          if type(driver.socket)=="file" then close(driver.socket)
          fail
@@ -962,8 +950,7 @@ $endif
       # <Tsock_user> list and to the Scene Graph
       #
       dynStHandler.saveAvatarState(Cmds, sock, user, rest)
-      dynStHandler.getRecipientUsers(Cmds, user,
-                                     Tuser_sock, TrecpUser_sock,
+      dynStHandler.getRecipientUsers(Cmds, user, Tuser_sock, TrecpUser_sock,
                                      "AvtMove", rest)
       sendtoSelected(sock, TrecpUser_sock, rest, "move", 1)
       return
@@ -1020,6 +1007,80 @@ $endif
    end
 
    #
+   # implementation of movedoor command.
+   # 
+   method do_movedoor(user, sock, cmd, rest)
+   local TrecpUser_sock
+      TrecpUser_sock := table()
+      dynStHandler.saveDoorState(Cmds,rest)
+      # Obtain the avatars to send the door motion to.....
+      dynStHandler.getRecipientUsers(Cmds, Tsock_user[sock], Tuser_sock,
+				     TrecpUser_sock, "EdgeMove", rest)
+      sendtoSelected(sock, TrecpUser_sock, rest, "doorMotion", 1)
+   end
+   method do_logwatch(user, sock, cmd, rest)
+      logHandler.subscribe( sock, getIP(sock) )
+   end
+   method do_avatar(user, sock, cmd, rest)
+      sendtoMany( sock, rest, "avatar", 1 )
+   end
+   method do_moveavatar(user, sock, cmd, rest)
+      moveAvatar(sock, rest)
+   end
+   method do_say(user, sock, cmd, rest)
+      sendtoMany(sock, rest, cmd, 1)
+   end
+   method do_users(user, sock, cmd, rest)
+      sendtoOne(user.name, who_is_up(), "users", user.name)
+   end
+   method do_latency(user, sock, cmd, rest)
+      sendtoOne(user.name, string(&clock) , "latency", user.name)
+   end
+   method do_allusers(user, sock, cmd, rest)
+      sendtoOne(user.name, all_users(user.name), "allusers", user.name)
+   end
+
+   #
+   # do_WEBopen was Url_Send: Invite user to (web) browsing session
+   #
+   method do_WEBopen(user, sock, cmd, rest)
+      local recipient, params, rec_obj,client ,sock_to,url
+
+      params := Cmds.SplitArgs(rest)
+      recipient := params[1]
+      url := params[2] || ":" || params[3]
+
+      if /recipient then {
+	 sendtoOne(sock, "No recipient provided. Usage: "||
+                   "\\tell user message", "say", sock)
+	 fail
+	 }
+
+      if rec_obj := getUser(recipient) then {
+	 client := Tsocket_drivers[sock].user.name
+	 sock_to := Tuser_sock[rec_obj]
+	 sendtoOne(sock_to, client ||" "||url , "WEBopen", sock)
+	 return
+	 }
+      sendtoOne(sock, "no such user is online: " || recipient, "say", sock)
+   end
+
+   method do_query(user, sock, cmd, rest)
+      local params, msg, r
+      params := Cmds.SplitArgs(\rest)
+      
+      if params[1] == "Room" then { # someday we might query about other stuff
+         msg := "Room "
+         if r := dynStHandler.srvSceneGraph.getRoomByName(params[2]) then
+            msg ||:= r.name || " " || r.str_xyzlwh()
+         else
+            msg ||:= params[2] || " @Error don't know the room " || params[2]
+         sendtoOne(user.name, msg, "query", user.name)
+      }
+   end
+
+
+   #
    # ExecuteCommand(): validate command and service it
    #
    method ExecuteCommand( username, buffer )
@@ -1070,8 +1131,6 @@ $endif
          cmode,requestedUser, rmode, newfont, avaReport_str, cTime, to_user
          
 
-      local Tsock_user
-
       initial {
 	 #
 	 # Tcmds is a table mapping command names to [object,method] pairs.
@@ -1083,13 +1142,25 @@ $endif
 	 Tcmds["tellagent"] := [self, self.__m.do_tellagent]
 	 Tcmds["move"] := [self, self.__m.do_move]
 	 Tcmds["addFriendAccept"] := [self, self.__m.do_addFriendAccept]
+	 Tcmds["movedoor"] := [self, self.__m.do_movedoor]
+	 Tcmds["logwatch"] := [self, self.__m.do_logwatch]
+	 Tcmds["avatar"] := [self, self.__m.do_avatar]
+	 Tcmds["moveavatar"] := [self, self.__m.do_moveavatar]
+	 Tcmds["say"] := [self, self.__m.do_say]
+	 Tcmds["users"] := [self, self.__m.do_users]
+	 Tcmds["latency"] := [self, self.__m.do_latency]
+	 Tcmds["allusers"] := [self, self.__m.do_allusers]
+	 Tcmds["WEBopen"] := [self, self.__m.do_WEBopen]
+	 Tcmds["query"] := [self, self.__m.do_query]
          }
 
-      # A temporary table going from sock -> user objects. This is only
+      # A "temporary" table going from sock -> user objects. This is only
       # necessary while CVESceneGraph/ServerCVESceneGraph expect this table --
       # it looks like they really only want a list of the active users.
+      #
+      # A major question at this point is whether this table has to be
+      # regenerated each call to ExecuteCommand as it historically was.
       Tsock_user  := table()
-
       every x := key(Tsocket_drivers) do {
          Tsock_user[x] := \ (Tsocket_drivers[x]).user
       }
@@ -1097,30 +1168,11 @@ $endif
       every parsed := Cmds.newParseCommand(buffer) do {
          UserCmd := parsed[1]
 	 if o_m := \ (Tcmds[UserCmd]) then {
+            # this looks like 5 parameters, but recall that #1 is "self"...
 	    o_m[2](o_m[1], user, sock, UserCmd, parsed[2])
 	    }
 	 else
          case UserCmd of {
-            "movedoor": {
-               dynStHandler.saveDoorState(Cmds,parsed[2])
-               # Obtain the avatars to send the door motion to.....
-               dynStHandler.getRecipientUsers(Cmds, Tsock_user[sock],
-                                              Tuser_sock, TrecpUser_sock,
-                                              "EdgeMove",parsed[2])
-               sendtoSelected(sock, TrecpUser_sock, parsed[2], "doorMotion", 1)
-               #sendtoMany( sock, parsed[2], "doorMotion", 1)
-               }
-            "logwatch"  : { logHandler.subscribe( sock, getIP(sock) ) }
-            "avatar"    : { sendtoMany( sock, parsed[2], "avatar", 1 )  }
-            "moveavatar": { moveAvatar ( sock, parsed[2] )          }
-            "say"       : { sendtoMany( sock, parsed[2], UserCmd, 1 )   }
-            "users"     : { sendtoOne(username, who_is_up(), "users", username)}
-            "latency"   : { sendtoOne(username,string(&clock) , "latency", username)}
-            "allusers"  : { sendtoOne(username, all_users(username),
-				      "allusers", username)}
-            "WEBopen" :{ Url_Send(sock, buffer) }
-            "query"   :{ query(username, parsed[2]) }
-
             "createroom":{
                roomStats := []
                tmpWord := ""
@@ -1149,9 +1201,9 @@ $endif
      		   nodesTable[roomStats[1]] := tmpRoom
                if log1 := open(PROJECT_GLOBALPATH||PS||
                   "rooms_info.log", "a") then {
-                  write(log1, roomStats[1]||" "||roomStats[2]||" "||
-                     roomStats[3]||" "||roomStats[4]||" "||roomStats[5]||" "||
-                     roomStats[6]||" "||roomStats[7])
+                  write(log1, roomStats[1]," ",roomStats[2]," ",
+                     roomStats[3]," ",roomStats[4]," ",roomStats[5]," ",
+                     roomStats[6]," ",roomStats[7])
                   close(log1)
                   }
 
@@ -1207,16 +1259,15 @@ $endif
                saveDatFileName := parsed[2][1:breakPoint]
                saveDatFileData := parsed[2][breakPoint + 2:0]
                includeListDat := parsed[2][breakPoint+1:breakPoint+2]
-               saveDatFileData := map(saveDatFileData, "@", "\n")
-               saveDatFileData := map(saveDatFileData, "#", "\t")
-               saveDatFileData := map(saveDatFileData, "~", " ")
+               saveDatFileData := map(saveDatFileData, "@#~", "\n\t ")
                saveDatFile := open(DAT||PS||"roomdat"||PS||
 				   saveDatFileName||".dat", "w")
                write(saveDatFile, saveDatFileData)
                close(saveDatFile)
                if includeListDat = 1 then {
-                  if fone := open(DAT||PS|| "roomdat" ||PS|| "roomlist.dat", "wa") then {
-                     write(fone,"include roomdat" ||PS|| saveDatFileName || ".dat")
+                  if fone := open(DAT||PS||"roomdat"||PS||"roomlist.dat","wa")
+		  then {
+                     write(fone,"include roomdat"||PS||saveDatFileName||".dat")
                      close(fone)
                      }
                   }
@@ -1248,12 +1299,10 @@ $endif
                   msg     := tab(0)
                   }
                if \find("collaboration session", msg) then {
-                  if f := open(USER_GLOBALPATH||PS||userID||PS||
-                     "wall.log", "a") then {
-                     write(f, userID || " " || msg)
-                     write(f, &dateline)
-                     write(f, "____________________________")
-                     write(f,"")
+                  if f := open(USER_GLOBALPATH||PS||userID||PS||"wall.log",
+			       "a") then {
+                     write(f, userID, " ", msg, "\n", &dateline,
+			   "\n", repl("-",28),"\n")
                      close(f)
                      }
 		  }
@@ -1267,19 +1316,14 @@ $endif
 		     }
                   if f := open(USER_GLOBALPATH||PS||userID||PS||
                      "wall.log", "a") then {
-                     write(f, userID || " " || msg)
-                     write(f, &dateline)
-                     write(f, "-------------------------")
-                     write(f)
+                     write(f, userID, " ", msg, "\n", &dateline,"\n",
+			   repl("-",25), "\n")
                      close(f)
                      }
                   if f := open(USER_GLOBALPATH||PS||userID_2||PS||
                      "wall.log", "a") then {
-                     write(f, userID || " " || mpart_1 || " " || userID_2 ||
-                        " " ||mpart_2)
-                     write(f, &dateline)
-                     write(f, "-------------------------")
-                     write(f)
+                     write(f, userID, " ", mpart_1, " ", userID_2," ",mpart_2,
+			   "\n", &dateline, "\n", repl("-",25), "\n")
                      close(f)
                      }
                   }
@@ -1337,8 +1381,7 @@ $endif
                   datpath := GROUP_GLOBALPATH
                else
                   datpath := PROJECT_GLOBALPATH
-               system("rm "||datpath||PS||objName||PS||
-                  "Wall"||PS||postName)
+               system("rm "||datpath||PS||objName||PS|| "Wall"||PS||postName)
                }
             "replyWallPost" : {
                buffer ? {
@@ -1360,8 +1403,8 @@ $endif
                else
                   datpath := PROJECT_GLOBALPATH
 
-               if f := open(datpath||PS||objName||PS||"Wall"||PS||
-                  postName, "a") then {
+               if f := open(datpath||PS||objName||PS||"Wall"||PS||postName,"a")
+                  then {
                   write(f,  " ")
                   write(f, "Replied : "||userID|| " Date/Time: ",&dateline)
                   write(f, repl("=", 62))
@@ -1466,11 +1509,11 @@ $endif
                   close(f)
                   }
                f_lbl := ""
-               every c := 0 to *feed_lbl do {
-                  if feed_lbl[c] === (" " | "[" | "]") then
-                     f_lbl ||:= "\\"||feed_lbl[c]
-                  else f_lbl ||:= feed_lbl[c]
-                  }
+	       feed_lbl ? {
+		  while f_lbl ||:= tab(upto(' []')) do
+		     f_lbl ||:= "\\"||move(1)
+		  f_lbl ||:= tab(0)
+		  }
                feed_name := feed_lbl
                feed_lbl := f_lbl
 
@@ -1493,8 +1536,7 @@ $endif
                                     }
                               }
                            else {
-                              put(fcontents_lst, line)
-                              put(fcontents_lst, line2)
+                              put(fcontents_lst, line, line2)
                               }
                            }
                         close(f)
@@ -1606,8 +1648,8 @@ $endif
 
                if /isBlocked(userID, newfriend) then {
                   if /isFriend(userID, newfriend) then {
-                     pinv := pending_invitation( SetUID(client[1]),
-                        client, "Friendship Request", 3 , ClockToSec(&clock), newfriend||
+                     pinv := pending_invitation( SetUID(client[1]), client,
+                        "Friendship Request", 3, ClockToSec(&clock),newfriend||
                         ", You got a friendship request from user "||client)
                      rec_obj := getUser(newfriend)
                      if \rec_obj then
@@ -1705,14 +1747,13 @@ $endif
                   sigName := params[3]
                   if userID === getOwner(sigName, "sig") then {
                      setPermission(sigName, permission, objType)
-                     sendtoOne(userID,
-                     "You changed the group("||sigName||") permissions to "||
-                     permission||".","tell", userID)
+                     sendtoOne(userID, "You changed the group("||sigName||
+			   ") permissions to "||permission||".","tell", userID)
                      }
                   else
                      sendtoOne(userID,
-                     "You cannot change this group permissions.",
-                     "tell", userID)
+			       "You cannot change this group permissions.",
+			       "tell", userID)
                   }
                else if objType === "profile" then {
                   profileName := params[3]
@@ -1762,9 +1803,9 @@ $endif
                objType := params[3]
                userID := params[4]
 
-               msg := "\n======================================\n"
+               msg := "\n"||repl("=",38)||"\n"
                msg ||:= "Description of "||"Group/Project ("||objName||")\n"
-               msg ||:= "--------------------------------------\n"
+               msg ||:= repl("-",38)||"\n"
                if objType == "sig" then
                   objPath := GROUP_GLOBALPATH||PS||objName
                else objPath := PROJECT_GLOBALPATH||PS||objName
@@ -1774,7 +1815,7 @@ $endif
                      msg ||:= l ||"\n"
                   close(log1)
                   }
-               msg ||:= "======================================\n"
+               msg ||:= repl("=",38)||"\n"
 
                sendtoOne(userID, msg, "objDescription", userID)
                }
@@ -1871,10 +1912,10 @@ $endif
                            }
                         else if getPermission(sigName, "sig") ===
                            "Private" then {
-                           sendtoOne(new_member, "You cannot join this group "||
+                           sendtoOne(new_member,"You cannot join this group "||
                               ", It is private", "tell", new_member)
                            }
-                        else if getPermission(sigName, "sig")=== "Public" then {
+                        else if getPermission(sigName, "sig")==="Public" then {
                            join_request(sock, new_member, sigName, sigOwner,
                               "sig")
                            }
@@ -3300,7 +3341,7 @@ $endif
 
                if \isOwner (userID, projName, "project") |
                   \isMember(projName, userID, "project") then {
-                  sendtoOne(userID, projName||" "||getMemberColorList(projName),
+                  sendtoOne(userID,projName||" "||getMemberColorList(projName),
                      "membersColorList", userID)
                   }
                else {
@@ -3312,7 +3353,7 @@ $endif
 				  "membersColorList", userID)
                         }
                      }
-                  else if getPermission(projName, "project") === "Public" then {
+                  else if getPermission(projName,"project") === "Public" then {
                      sendtoOne(userID, projName||" "||
 			       getMemberColorList(projName),
 			       "membersColorList", userID)
@@ -3487,7 +3528,7 @@ $endif
                                "_changedlines.log", "r") then {
                   if log2 := open(PROJECT_GLOBALPATH||PS||projName||PS||
                                "files_activity"||PS||fileName||
-                               "_changedlines_with_uncommitted.log", "a") then {
+                              "_changedlines_with_uncommitted.log", "a") then {
                      while l := read(log1) do {
                         if l ~== "" then {
                            write(log2, l)
@@ -3586,7 +3627,7 @@ $endif
 
                if log1 := open("dat"||PS|| "current_mode.log", "w") then {
                   every l := key(user_mode_table) do {
-                     write(log1, l||" "||user_mode_table[l])
+                     write(log1, l, " ", user_mode_table[l])
                      }
                   close(log1)
                   }
@@ -3923,9 +3964,7 @@ $endif
                   sendRaw(sock, "new user creation failed", "failure")
             }
             "admin:list":   { userlist(sock)    }
-            "admin:add":    {
-               useradd(sock, parsed[2])
-            }
+            "admin:add":    { useradd(sock, parsed[2]) }
             "admin:remove": { userrem(sock)     }
             "admin:change": { userchange(sock)  }
             "admin:quit":   { shutdown()        }
@@ -4034,21 +4073,6 @@ $endif
               "does not match.", "failure")
       fail
    end
-
-   method query(username, args)
-      local params, msg, r
-      params := Cmds.SplitArgs(\args)
-      
-      if params[1] == "Room" then { # someday we might query about other stuff
-         msg := "Room "
-         if r := dynStHandler.srvSceneGraph.getRoomByName(params[2]) then
-            msg ||:= r.name || " " || r.str_xyzlwh()
-         else
-            msg ||:= params[2] || " @Error don't know the room " || params[2]
-         sendtoOne(username, msg, "query", username)
-      }
-   end
-
 
    #
    # moveAvatar: reports avatar movement through UDP
@@ -7369,32 +7393,6 @@ end
 #
 #----------------------      IDE     -------------------------------#
 
-#Url_Send: Invite user to browsing session
-#
- method Url_Send(sock_from, args)
-        local recipient, params, rec_obj,client ,sock_to,url
-
-        params := Cmds.SplitArgs(args)
-        recipient := params[2]
-        url:=params[3]||":"||params[4]
-
-        if /recipient then {
-         sendtoOne(sock_from, "No recipient provided. Usage: "||
-                   "\\tell user message", "say", sock_from)
-         return
-        }
-
-        if rec_obj := getUser(recipient) then {
-                client := Tsocket_drivers[sock_from].user.name
-                sock_to := Tuser_sock[rec_obj]
-
-                sendtoOne(sock_to, client ||" "||url , "WEBopen", sock_from)
-                return
-        }
-        sendtoOne(sock_from, "no such user is online: " || recipient,
-                  "say", sock_from)
-   end
-
    #
    # newuser: creates the necessary entries for a new user
    #
@@ -8833,9 +8831,6 @@ end
       buffer := args
       every x := !TrecpUser_sock do
           if (exclude_me ~=== 1) | (sock_from ~=== x) then {
-             #logHandler.logit("sendtoSelected(): sending \"" || command ||
-             #  "\" from " || Tsock_user[sock_from].name || " to " ||
-             #  Tsock_user[x].name)
              sendtoOne(x, buffer, command, sock_from)
           }
       return
@@ -8860,9 +8855,6 @@ end
       every x := !Tuser_sock do {
 	 if \(Tsocket_drivers[x]).user.name=="system" then next
 	 if (exclude_me ~=== 1) | (sock_from ~=== x) then {
-            #logHandler.logit("sendtoMany(): sending \"" || command ||
-            #    "\" from " || Tsock_user[sock_from].name || " to " ||
-            #            Tsock_user[x].name)
             sendtoOne(x, buffer, command, sock_from)
          }
       }
@@ -9284,7 +9276,7 @@ end
 
 	 if user_to_go.name ~== "system" then {
 	    # Let the state handler know
-	    dynStHandler.removeUser(Cmds,net, Tsock_user,user_to_go)
+	    dynStHandler.removeUser(Cmds, net, Tsock_user, user_to_go)
 
 	    # for every group he was in remove him
 	    every this_group := key(user_to_go.groups) do {
