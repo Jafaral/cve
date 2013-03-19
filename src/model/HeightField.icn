@@ -1,0 +1,83 @@
+#
+# HeightField.icn - a flexible surface object. [NOT YET COMPLETE/USABLE]
+#
+# A HeightField is a non-flat piece of terrain, analogous to a Ramp.
+# It has a "world-coordinate embedding", within which it plots a grid
+# of varying heights, rendered using a regular mesh of triangles.
+# See [Rabin2010], Chapter 4.2, Figure 4.2.11. Compared with the Rabin
+# examples, we use a particular "alternating diagonal" layout:
+#
+# V-V-V
+# |\|/|
+# V-V-V
+# |/|\|
+# V-V-V
+#
+# Call the rectangular surface regions between adjacent vertices "cells".
+# Let HF be a list of list of heights. There are in fact *HF-1 cell rows,
+# and *(HF[1])-1 cell columns. In the above example *HF=3, *(HF[1])=3, and
+# although the heightfield matrix is a 3x3, the cell matrix is 2x2. The
+# cell row length is length/(*HF-1) and the
+# cell column width is width/(*(HF[1])-1).
+#
+# Vertex Vij, where i is the row and j is the column, starting at 0, is given
+# by x+(i*cell_column_width),y+HF[i+1][j+1],z+(j*cell_row_length).
+#
+class HeightField : Obstacle(
+   x, y, z,		# base position
+   width, length,	# x- and z- extents
+   HF			# list of lists of y-offsets.
+   rows, columns, row_length, column_width # derived/internal
+   )
+
+   #
+   # assumes 0-based subscripts
+   #
+   method calc_vertex(i,j)
+      return [x+i*column_width, y+HF[i+1][j+1], z+(j*row_length)]
+   end
+
+method render(render_level)
+   every row := 2 to *HF do {
+      every col := 2 to *(HF[1]) do {
+	 v1 := calc_vertex(col-1,row-1)
+	 v2 := calc_vertex(col-1,row)
+	 v3 := calc_vertex(col,row)
+	 v4 := calc_vertex(col,row-1)
+	 # there are two cases, triangle faces forward (cell row+col even)
+	 # and triangle faces backward (cell row+col odd)
+	 if row+col %2 = 0 then {
+	    # render a triangle facing the previous column
+	    FillPolygon(v1 ||| v2 ||| v3)
+	    FillPolygon(v1 ||| v3 ||| v4)
+	    }
+	 else {
+	    # render a triangle facing the next column
+	    FillPolygon(v1 ||| v2 ||| v4)
+	    FillPolygon(v2 ||| v3 ||| v4)
+	   }
+       }
+   }
+end
+initially(coords,coltex,w,l,heights)
+write("sanity check please...")
+if type(coords)~=="list" then stop("coords is not a list")
+   /x := coords[1]
+   /y := coords[2]
+   /z := coords[3]
+   /width := w
+   /length := l
+   if not find("cved", &progname) then {
+      /tex := world.find_texture("blue_tile.gif")
+      }
+   if type(heights) == "list" then {
+      stop("wow, heightfield providing its own data...")
+      }
+   else {
+      HF := list(3)
+      every !HF := list(3, 0.0)
+      HF[2,2] := 0.5
+      }
+   rows := *HF-1, columns := *(HF[1])-1
+   row_length := length/rows, column_width := width/columns
+end
