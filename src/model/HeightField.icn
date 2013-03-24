@@ -26,24 +26,35 @@
 class HeightField : Obstacle(
    x, y, z,		# base position
    width, length,	# x- and z- extents
-   HF			# list of lists of y-offsets.
+   HF,			# list of lists of y-offsets.
+   tex, color,
    rows, columns, row_length, column_width # derived/internal
    )
 
    #
-   # assumes 0-based subscripts
+   # assumes 1-based subscripts
    #
    method calc_vertex(i,j)
-      return [x+i*column_width, y+HF[i+1][j+1], z+(j*row_length)]
+      return [x+(i-1)*column_width, y+HF[i][j], z+((j-1)*row_length)]
    end
 
 method render(render_level)
+local row, col, v1, v2, v3, v4, oldtexmode, oldfg
+   write("HeightField render, rows ", *HF, " columns ", *(HF[1]))
+   oldtexmode := WAttrib("texmode")
+   oldfg := WAttrib("fg")
+   WAttrib("texmode=off")
+   Fg("green")
    every row := 2 to *HF do {
       every col := 2 to *(HF[1]) do {
-	 v1 := calc_vertex(col-1,row-1)
-	 v2 := calc_vertex(col-1,row)
-	 v3 := calc_vertex(col,row)
-	 v4 := calc_vertex(col,row-1)
+	 v1 := calc_vertex(col-1,row-1) | stop("can't calculate v1")
+	 v2 := calc_vertex(col-1,row) | stop("can't calculate v2")
+	 v3 := calc_vertex(col,row) | stop("can't calculate v3")
+	 v4 := calc_vertex(col,row-1) | stop("can't calculate v4")
+writes("v1: "); every writes(image(!v1), " "); write()
+writes("v2: "); every writes(image(!v2), " "); write()
+writes("v3: "); every writes(image(!v3), " "); write()
+writes("v4: "); every writes(image(!v4), " "); write()
 	 # there are two cases, triangle faces forward (cell row+col even)
 	 # and triangle faces backward (cell row+col odd)
 	 if row+col %2 = 0 then {
@@ -58,9 +69,16 @@ method render(render_level)
 	   }
        }
    }
+   WAttrib("texmode="||oldtexmode)
+   Fg(oldfg)
 end
+
+method disallows(x,y,z)
+   # insert code to calculate y here
+end
+
 initially(coords,coltex,w,l,heights)
-write("sanity check please...")
+local iii, jjj
 if type(coords)~=="list" then stop("coords is not a list")
    /x := coords[1]
    /y := coords[2]
@@ -71,13 +89,29 @@ if type(coords)~=="list" then stop("coords is not a list")
       /tex := world.find_texture("blue_tile.gif")
       }
    if type(heights) == "list" then {
-      stop("wow, heightfield providing its own data...")
+      HF := heights
+      if type(heights[1]) == "list" then {
+	 if type(heights[1]) ~== "list" then stop("bad heightfield")
+	 columns := *(heights[1])
+	 if columns < 2 then stop("bad heightfield columns: ", columns)
+	 every iii := 1 to *heights do {
+	    every jjj := 1 to columns do {
+	       if not numeric(heights[iii][jjj]) then stop("bad heightfield")
+	       }
+	    }
+         }
+      else {
+	 stop("heights is not a list of lists so forget it")
+      }
       }
    else {
       HF := list(3)
       every !HF := list(3, 0.0)
       HF[2,2] := 0.5
       }
-   rows := *HF-1, columns := *(HF[1])-1
-   row_length := length/rows, column_width := width/columns
+   rows := *HF-1
+   columns := *(HF[1])-1
+   row_length := length/rows
+   column_width := width/columns
+   write("heightfield initially complete")
 end

@@ -67,7 +67,8 @@ end
 # that instead.
 #
 method parselelems(L, s, f)
-local elem
+local elem, sublist, subliststr
+#write("parselelems ", image(s))
    s ? {
       tab(many(' \t'))
       if ="Box" then put(L, parsebox(tab(0), f))
@@ -86,15 +87,29 @@ local elem
       else if ="Computer" then put(L, parsecomputer(tab(0), f))
       else if ="Printer" then put(L, parseprinter(tab(0), f))
       else if ="Ramp" then put(L, parseramp(tab(0), f))
+      else if ="HeightField" then put(L, parseheightfield(tab(0), f))
       else if ="Object3D" then put(L, parseobject3D(tab(0), f))
+      else if match("[") then {
+	 if not (subliststr := tab(bal(' ,]','[',']'))) then {
+	    write("don't know what to do with ", image(tab(0)))
+	    subliststr := tab(0)
+	    }
+	 sublist := parselist(subliststr[2:0],f)
+	 put(L, sublist)
+	 if ="," then parselelems(L, tab(0), f)
+         }
       else {
 	 while elem := trim(tab(find(","))) do {
+	    elem := numeric(elem)
 	    put(L, elem)
 	    =","
 	    tab(many(' \t'))
 	    }
 	 elem := trim(tab(0))
-	 if *elem>0 then put(L, elem)
+	 if *elem>0 then {
+	    elem := numeric(elem)
+	    put(L, elem)
+	    }
 	 }
       }
 end
@@ -107,6 +122,8 @@ local L
       s := readlin(f)
       }
    if s ~== "]" then parselelems(L, s[1:-1], f)
+#write("after parsing lelems, L is ", image(L))
+#every write("\t", image(!L))
    return L
 end
 
@@ -283,6 +300,29 @@ method parsebook(s,f)
    s ?:= (tab(many(' \t')) & tab(0))
    if s ~== "}" then parsefield(t, s[1:-1], f)
    w := Book (self.opMode, (\ (t["coords"]) | []), t["color"], t["Angle"])
+   return w
+end
+
+method parseheightfield(s,f)
+   local w, field_s, t := table()
+   s ? {
+      tab(many(' \t'))
+      ="{"
+      tab(many(' \t'))
+      s := tab(0)
+      }
+
+   while (*s=0) | (s[-1] ~== "}") do s ? {
+      field_s := tab(find("}")|0)
+      if *field_s>0 then {
+	 parsefield(t, field_s, f)
+	 }
+      if (*s=0) | (s[-1] ~== "}") then s := readlin(f)
+      }
+   s ?:= (tab(many(' \t')) & tab(0))
+   if s ~== "}" then parsefield(t, s[1:-1], f)
+   w := HeightField ( (\ (t["coords"]) | []), (\ (t["color"|"texture"])|&null),
+		     t["width"], t["length"], t["heights"])
    return w
 end
 
