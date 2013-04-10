@@ -39,36 +39,52 @@ class HeightField : Obstacle(
    end
 
 method render(render_level)
-local row, col, v1, v2, v3, v4, oldtexmode, oldfg
-   write("HeightField render, rows ", *HF, " columns ", *(HF[1]))
+local row, col, v1, v2, v3, v4, oldtexmode, oldmeshmode, oldfg, vertexdata
    oldtexmode := WAttrib("texmode")
+   oldmeshmode := WAttrib("meshmode")
    oldfg := WAttrib("fg")
-   WAttrib("texmode=off")
-   Fg("green")
+   if \color & /tex then {
+      WAttrib("texmode=off")
+      /color := "green"
+      Fg(color)
+   } else if /color & \tex then {
+      WAttrib("texmode=on")
+      write("texture ", image(tex))
+      if not Texture(tex) then write("Texture() failed")
+      if not Texcoord(0.0,0.0,1.0,0.0,1.0,1.0) then write("Texcoord() failed")
+   } else {
+      stop("texture blend deferred for now")
+   }
+   vertexdata := []
    every row := 2 to *HF do {
       every col := 2 to *(HF[1]) do {
 	 v1 := calc_vertex(col-1,row-1) | stop("can't calculate v1")
 	 v2 := calc_vertex(col-1,row) | stop("can't calculate v2")
 	 v3 := calc_vertex(col,row) | stop("can't calculate v3")
 	 v4 := calc_vertex(col,row-1) | stop("can't calculate v4")
-writes("v1: "); every writes(image(!v1), " "); write()
-writes("v2: "); every writes(image(!v2), " "); write()
-writes("v3: "); every writes(image(!v3), " "); write()
-writes("v4: "); every writes(image(!v4), " "); write()
+#writes("v1: "); every writes(image(!v1), " "); write()
+#writes("v2: "); every writes(image(!v2), " "); write()
+#writes("v3: "); every writes(image(!v3), " "); write()
+#writes("v4: "); every writes(image(!v4), " "); write()
 	 # there are two cases, triangle faces forward (cell row+col even)
 	 # and triangle faces backward (cell row+col odd)
 	 if row+col %2 = 0 then {
 	    # render a triangle facing the previous column
+	    vertexdata |||:= v1 ||| v2 ||| v3 ||| v1 ||| v3 ||| v4
 	    FillPolygon(v1 ||| v2 ||| v3)
 	    FillPolygon(v1 ||| v3 ||| v4)
 	    }
 	 else {
 	    # render a triangle facing the next column
+	    vertexdata |||:= v1 ||| v2 ||| v4 ||| v2 ||| v3 ||| v4
 	    FillPolygon(v1 ||| v2 ||| v4)
 	    FillPolygon(v2 ||| v3 ||| v4)
 	   }
        }
    }
+#WAttrib("meshmode=triangles")
+#FillPolygon ! vertexdata
+#WAttrib("meshmode="||oldmeshmode)
    WAttrib("texmode="||oldtexmode)
    Fg(oldfg)
 end
@@ -86,7 +102,12 @@ if type(coords)~=="list" then stop("coords is not a list")
    /width := w
    /length := l
    if not find("cved", &progname) then {
-      /tex := world.find_texture("blue_tile.gif")
+      /coltex := "grass.png"
+      if find(".",coltex) then {
+	 tex := coltex
+	 tex := world.find_texture(tex)
+         }
+      else color := coltex
       }
    if type(heights) == "list" then {
       HF := heights
