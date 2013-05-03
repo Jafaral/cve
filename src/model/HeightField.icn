@@ -1,5 +1,5 @@
 #
-# HeightField.icn - a flexible surface object. [NOT YET COMPLETE/USABLE]
+# HeightField.icn - a flexible surface object.
 #
 # A HeightField is a non-flat piece of terrain, analogous to a Ramp.
 # It has a "world-coordinate embedding", within which it plots a grid
@@ -32,10 +32,10 @@ class HeightField : Obstacle(
    )
 
    #
-   # assumes 1-based subscripts
+   # assumes 1-based subscripts.
    #
    method calc_vertex(i,j)
-      return [x+(i-1)*column_width, y+HF[i][j], z+((j-1)*row_length)]
+      return [x+(i-1)*column_width, y+HF[j][i], z+((j-1)*row_length)]
    end
 
 method render(render_level)
@@ -43,13 +43,13 @@ local row, col, v1, v2, v3, v4, oldtexmode, oldmeshmode, oldfg, vertexdata
    oldtexmode := WAttrib("texmode")
    oldmeshmode := WAttrib("meshmode")
    oldfg := WAttrib("fg")
+
    if \color & /tex then {
       WAttrib("texmode=off")
       /color := "green"
       Fg(color)
    } else if /color & \tex then {
       WAttrib("texmode=on")
-      write("texture ", image(tex))
       if not Texture(tex) then write("Texture() failed")
       if not Texcoord(0.0,0.0,1.0,0.0,1.0,1.0) then write("Texcoord() failed")
    } else {
@@ -89,8 +89,35 @@ local row, col, v1, v2, v3, v4, oldtexmode, oldmeshmode, oldfg, vertexdata
    Fg(oldfg)
 end
 
-method disallows(x,y,z)
+method disallows(x2,y2,z2)
+local dx, dy, dz, thisrow, thiscol
    # insert code to calculate y here
+# first, we must figure out which row/column, and then which triangle
+   dx := x2 - x
+   dz := z2 - z
+   thisrow := integer(dz / row_length) + 1
+   thiscol := integer(dx / column_width) + 1
+
+   # based on row column, we could calculate y by averaging 4 surrounding
+   # vertices' y values
+   dy := y + (HF[thisrow][thiscol]+HF[thisrow+1][thiscol]+HF[thisrow][thiscol+1]+HF[thisrow+1][thiscol+1])/4
+#   write("y+= ", dy - y)
+
+   # a bit better would be to weight the contributions proportional to
+   # distance.
+
+
+   # better still, we can figure out which triangle we are in, per Rabin.
+   # if row+col is even we are in a slanting down square; if odd, slant up.
+   # in a slanting down square...
+   # in a slanting up square...
+#   if thisrow+thiscol % 2 = 0 then {
+#     write("even: slant down")
+#   } else {
+#     write("odd: slant up")
+#   }
+
+   return [4, 0, dy]
 end
 
 initially(coords,coltex,w,l,heights)
@@ -134,5 +161,4 @@ if type(coords)~=="list" then stop("coords is not a list")
    columns := *(HF[1])-1
    row_length := length/rows
    column_width := width/columns
-   write("heightfield initially complete")
 end
