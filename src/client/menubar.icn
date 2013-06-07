@@ -264,14 +264,17 @@ $endif
       oldwindow := &window
       &window := view.win
        if TextDialog("Replace what with what: ",,
-          [(\findstr | ""),""],60)=="Okay" then {
+          [((\findstr | "") \ 1),""],60) == "Okay" then {
+          &window := oldwindow
           findstr := dialog_value[1]
-          view.uide.findstring(findstr)
+          if view.uide.findstring(findstr) then {
+	      first_x := ceb.cursor_x-*findstr
+	      second_x := ceb.cursor_x
+	      wu_replace(ev, first_x, second_x, dialog_value[2])
+	     }
+	  else write(&errout, "findstring() failed")
           }
-       first_x := view.uide.CurrentEditBox().cursor_x-(*dialog_value[1])
-       second_x := view.uide.CurrentEditBox().cursor_x
-       wu_replace(ev, first_x, second_x, dialog_value[2])
-      &window := oldwindow
+       &window := oldwindow
    end
 
    method wu_replace(e, first_x, second_x, replace_str)
@@ -288,10 +291,9 @@ $endif
    end
 
    method InsertString(first_x, second_x, replace_str)
-      local l, oldy , m, e, p1, p2, wchar
+      local l, oldy , m, e, p1, p2
       l := view.uide.CurrentEditBox().get_contents()
       oldy := view.uide.CurrentEditBox().cursor_y
-      wchar := &letters
 
       m := l[oldy]
       e := *m
