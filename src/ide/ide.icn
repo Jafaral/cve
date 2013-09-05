@@ -31,7 +31,7 @@ global targs,browser,
    lst, dlst, web_mode, commands_file, ide,
    file_contents, pty, debugger, MsgBox1, dfound, dcounter,
    session_menu_btn, invite_menu_btn,
-   uproj_filedirectory, eRun, selectedtab_lbl,
+   uproj_filedirectory, eRun,
    old_onlinefriends, comp_font
 
 #
@@ -1252,8 +1252,7 @@ $endif
 	   filedirectory := opened_files_locs[lab]
 	}
      else {
-	saveas()
-	lab := selectedtab_lbl
+	lab := saveas()
 	}
 
 $ifdef _UNIX
@@ -1888,7 +1887,10 @@ $endif
      modified := &null
   end
   #
-  #  Save As Menu Item Method
+  #  Save As Menu Item Method. This solicits the user for a filename,
+  #  and then actually saves the file using that name.
+  #  Returns the filename (sans path).  The global filedirectory is
+  #  also set with the path/location at which the file was saved.
   #
   method saveas(ev)
      local fd, filename, foo, index := i, warntxt, fexist := &null, 
@@ -1912,12 +1914,13 @@ $else
 	filedirectory := tab(find(fname))
 	}
 $endif
-     selectedtab_lbl := file_name(filename)
 
      if /filename | filename=="" | filename[-1]==("\\"|"/") then {
 	\MsgBox.set_contents(["Enter File Name to save"])
-	return
+	fail
 	}
+
+     rv := file_name(filename)
 
      every i := 1 to *fileslist do
 	if file_name(filename) === fileslist[i] then {
@@ -1960,8 +1963,6 @@ $endif
 	   handle_update()
 	   # This code to check the name of the saved file
 	   # and replace it with another
-	   # This code to check the name of the saved file
-	   # and replace it with another
 	   if member(opened_files_set, CurrentTabItem().label) then {
 	      insert(opened_files_set,file_name(filename))
 	      }
@@ -1973,8 +1974,10 @@ $endif
 	      insert(opened_files_locs, file_name(filename), filedirectory)
 	      }
 	   }
-     chdir(cwd)
+      chdir(cwd)
+      return rv
   end
+
   #
   #  New Project save
   #
@@ -2023,9 +2026,7 @@ $endif
      chdir(filedirectory)
      tab_label := CurrentTabItem().label
      if not find(".", tab_label) then {
-	saveas()
-	tab_label := selectedtab_lbl
-	args1
+	tab_label := saveas()
 	}
      if find(".c",tab_label) then {
 $ifdef _UNIX
