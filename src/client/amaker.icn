@@ -276,7 +276,7 @@ class amaker : Dialog(quit_button,
    hdlist_,
    serverlist_,
    l0,l1,l2,l3,l4,l5,l6,l7,l8,l9,l10,l11,l12,l13,l14,l15,l16,l17,
-   l20,l21,l22,l23,l18,l19,label_valid,
+   l20,l21,l18,label_valid,
    subwin)
 
    method change(e)
@@ -1512,8 +1512,7 @@ class gif2avt : Dialog(quit_button,
       w2 := PL[*PL]-200
       xdiff := h2-h1
       ydiff := w2-w1
-      i := 0
-      j := 0
+      i := j := 0
       win3 := WOpen("size=512,512", "canvas=hidden")|stop("NO!!!!!")
       while i < 256 do { 
          while j < 256 do { 
@@ -1527,13 +1526,12 @@ class gif2avt : Dialog(quit_button,
          WAttrib(win3, "height"), 540,340)
    end
    method handle_face (ev)
-      local i
       Fg(cwin, "green")
       isSelecting := 1
       Zoom(img,cwin,0,0,WAttrib(img,"width"),WAttrib(img,"height"),
 	   200,200,128,128)
       count := 0
-      every i := !PL do { pull(PL) }
+      while pull(PL)
    end
    method handle_face_done(ev)
       local h1,w1,h2,w2,xdiff,ydiff
@@ -1570,10 +1568,7 @@ class gif2avt : Dialog(quit_button,
 	      200,200,128,128)
          if count = 0 then {
             if *PL = 0 then {
-               pull(PL)
-               pull(PL)
-               pull(PL)
-               pull(PL)
+               every 1 to 4 do pull(PL)
                } 
             put(PL, &x, &y, "-1", "-1")    
             }
@@ -1599,7 +1594,7 @@ class gif2avt : Dialog(quit_button,
  
       attrib("size=800,565", "font=sans", "bg=light gray","label=gif2avt", 
          "resize=on")
-      PL := list()
+      PL := [ ]
       txt1 := Label("pos=10%,10%","label=Select your picture: ")
       add(txt1)
       ftext := TextField("pos=10%,15%","size=170,","draw_border=t")

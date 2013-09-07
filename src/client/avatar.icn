@@ -26,14 +26,14 @@ global currObjsID
 
 procedure texture_or_color(tc)
    if /tc then fail
-   if map(tc[-4:0]) == ".gif" then{
+   if map(tc[-4:0]) == ".gif" then {
       WAttrib("texmode=on")
-      if not(Texture(tc)) then{
+      if not (Texture(tc)) then {
 	 WAttrib("texmode=off")
 	 Fg("white")
 	 }
       }
-      else{
+      else {
 	 WAttrib("texmode=off")
 	 Fg(tc)
       }
@@ -178,7 +178,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    method set_activity_status(act )
       /act := activity_status
       if is_afk() then{
-	 afk:=&null
+	 afk := &null
 	 activity_status := act
 	 view.all_users()
 	 }
@@ -200,7 +200,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
 
    method report_activity_status()
       local t
-      t:=&now
+      t := &now
       if (t-last_active_time > 30) then{
 	 set_afk()
 	 session.Write("\\afk " || activity_status)
@@ -217,13 +217,9 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
 
      if \avatarWS then
         avatarWS.skip := 1
-     #if (\h.headWS) then{
-     # 	h.headWS.skip:=1
-     #	b.bodyWS.skip:=1
-     #	la.armWS.skip:=1
-     # 	ra.armWS.skip:=1
-     # 	lg.legWS.skip:=1
-     #   rg.legWS.skip:=1
+     #if (\h.headWS) then {
+     # 	h.headWS.skip := b.bodyWS.skip := la.armWS.skip := 1
+     # 	ra.armWS.skip:= lg.legWS.skip := rg.legWS.skip := 1
      # }
      # If room is not rendered then return
      if /(isRendered) then return
@@ -309,7 +305,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       world.NeedsRefresh()
 
       if /ro then fail
-      if \model3d then{
+      if \model3d then {
           model3d.calc_animation()
 	  if model3d.get_current_animation()~=="Walk" then return
 	  #model3d.update()
@@ -356,7 +352,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    #           the body part
    #
    method setup(x,y,z,ang)
-      X:=x;Y:=y;Z:=z;angle:=ang
+      X := x; Y := y; Z := z; angle := ang
       h := head()
       b := body()
       la := arm()
@@ -385,7 +381,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
 
    method update()
       if \ROThalo then{
-         ROThalo.angle +:=4.0
+         ROThalo.angle +:= 4.0
          world.NeedsRefresh()
       }
    end
@@ -407,8 +403,8 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       PushMatrix()
       height := 0.5
 
-      mv:=Translate(X , Y + 2*height , Z )
-      ro:=Rotate(rtod(angle),0,1,0)
+      mv := Translate(X , Y + 2*height , Z )
+      ro := Rotate(rtod(angle),0,1,0)
       Scale(xsize, height , zsize)
 
       renderHalo()
@@ -440,9 +436,9 @@ method showQuestHalo()
    isHavingQuest := 1
    \ro | fail
    if /isNPC then
-      \questWS.skip:=0
+      \questWS.skip := 0
    else
-      \NPCQuestWS.skip:=0
+      \NPCQuestWS.skip := 0
 end
 
 ####################################################################
@@ -455,25 +451,24 @@ end
 # 3D selection event handling, click on avatar
 #
 method on3d_avatar()
-   local ev
-   ev := Event()
+   Event()
    world.nsh_dialog.write_to_chat_win("This is: ", image(a_name) )
    #on3d_avatar_right()
 end
 
 method on3d_avatar_right()
    local m, s, t, lbl_img
-   if \pop3D then{
-      if \(pop3D.is_open) then  pop3D.dispose()
+   if \pop3D then {
+      if \(pop3D.is_open) then pop3D.dispose()
          pop3D := &null
       }
 
-   if \pop3DP then{
-      if \(pop3DP.is_open) then  pop3DP.dispose()
+   if \pop3DP then {
+      if \(pop3DP.is_open) then pop3DP.dispose()
          pop3DP := &null
       }
-   if \pop3DF then{
-      if \(pop3DF.is_open) then  pop3DP.dispose()
+   if \pop3DF then {
+      if \(pop3DF.is_open) then pop3DP.dispose()
          pop3DF := &null
       }
 
@@ -484,14 +479,13 @@ method on3d_avatar_right()
       /pop3D := PopupMenu3D()
       pop3D.is_ready := 1
       if a_name ~== view.user_me then
-         pop3D.add_menu_item("Tell "  || a_name ||
-         " Hello", self, "on_menu_tell")
-      if is_afk() then{
-         t:=&now - last_active_time
+         pop3D.add_menu_item("Tell "  || a_name||" Hello", self, "on_menu_tell")
+      if is_afk() then {
+         t := &now - last_active_time
          m := t / 60
          s := t % 60
-         if m<10 then m:="0"||m
-         if s<10 then s:="0"||s
+         if m<10 then m := "0"||m
+         if s<10 then s := "0"||s
          pop3D.add_separator()
          pop3D.add_menu_item("Away for " ||m||":"||s )
          }
@@ -516,7 +510,7 @@ end
 
 method on_menu_tell(e)
    session.Write("\\interactionsIn3D "||a_name||" "||"Greeting")
-   world.nsh_dialog.write_to_chat_win("\\tell "|| a_name || " Hello " || a_name )
+   world.nsh_dialog.write_to_chat_win("\\tell "|| a_name || " Hello " || a_name)
    session.Write("\\tell "|| a_name || " Hello " || a_name)
 
   if \model3d then model3d.pick_animation("Idle")
@@ -542,7 +536,7 @@ end
 method on_avat_project_activity(ev)
    local u, p, plist := []
 
-   if \pop3D then{
+   if \pop3D then {
       if \(pop3D.is_open) then  pop3D.dispose()
          pop3D := &null
        }
@@ -553,7 +547,7 @@ method on_avat_project_activity(ev)
    if \view.user_me then
       session.Write("\\memberProjectsList "||a_name||" "||view.user_me)
    every p := !member_proj_set do
-      if \p & p ~== "" then put(plist, p)
+      if \p ~== "" then put(plist, p)
 
    if *plist > 0 then {
       pop3DP := PopupMenu3D()
@@ -572,18 +566,18 @@ end
 method on_invite_to_ide_session()
    local u, myflist, ti,i
    myflist := []
-   if \pop3D then{
-      if \(pop3D.is_open) then  pop3D.dispose()
+   if \pop3D then {
+      if \(pop3D.is_open) then pop3D.dispose()
          pop3D := &null
-       }
+      }
 
    session.Write("\\interactionsIn3D "||a_name||" "||"IDESession")
 
    # get the avatar projects' list
    ti := view.VCSC_tab | stop("no tab set")
    every i := 1 to *(ti.children) do {
-      if find(".icn"|".cpp" |".c"|
-         ".txt"|".log"|".java", (ti.children[i]).label) then {
+      if find(".icn"|".cpp" |".c"| ".txt"|".log"|".java",
+	      (ti.children[i]).label) then {
          put(myflist, (ti.children[i]).label)
          }
       }
@@ -591,20 +585,18 @@ method on_invite_to_ide_session()
    if *myflist > 0 then {
       pop3DP := PopupMenu3D()
       pop3DP.is_ready := 1
-      every i := 1 to *myflist do
-         pop3DP.add_menu_item(myflist[i], self,
-            "on_ide_session","")
+      every pop3DP.add_menu_item(!myflist, self, "on_ide_session","")
       }
 end
 
 method on_ide_session(ev)
-   local fileName, ti, i
+   local fileName, ti, ch
    fileName := trim((ev.get_source()).label, " ", 0)
 
    ti := view.VCSC_tab | stop("no tab set")
-   every i := 1 to *(ti.children) do {
-      if (ti.children[i]).label === fileName then
-         view.VCSC_tab.set_which_one(ti.children[i])
+   every ch := !(ti.children) do {
+      if ch.label === fileName then
+         view.VCSC_tab.set_which_one(ch)
       }
    view.resize_3DView()
    world.nsh_dialog.on_user_invitation_btn(ev, a_name, fileName, 0, 0)
@@ -612,7 +604,7 @@ end
 
 method on_teleport(ev)
    local u, p, plist := []
-   if \pop3D then{
+   if \pop3D then {
       if \(pop3D.is_open) then  pop3D.dispose()
          pop3D := &null
        }
@@ -641,24 +633,21 @@ method on_teleport(ev)
 end
 
 method on_teleport_to_project_room(ev)
-   local projRoom
-   projRoom := trim((ev.get_source()).label, " ", 0)
+   local projRoom := trim((ev.get_source()).label, " ", 0)
 
-   world.nsh_dialog.chat_input.set_contents("\\teleport "||projRoom)
+   world.nsh_dialog.chat_input.set_contents("\\teleport " || projRoom)
    world.nsh_dialog.on_chat(ev)
-   world.nsh_dialog.chat_input.set_contents("\\say "||
-      "Your have been teleported to room "||projRoom)
+   world.nsh_dialog.chat_input.set_contents("\\say " ||
+      "You have been teleported to room " || projRoom)
    world.nsh_dialog.on_chat(ev)
 end
 
 method on_selected_project_activity(ev)
-   local active_projName
-
-   active_projName := trim((ev.get_source()).label, " ", 0)
+   local active_projName := trim((ev.get_source()).label, " ", 0)
 
    if \view.user_me then
       session.Write("\\getAccessedProjFiles "||view.user_me||" "||
-      active_projName||" "||a_name)
+		    active_projName||" "||a_name)
 end
 
 #
@@ -676,10 +665,10 @@ end
 
 method on3d_dragnpchalo()
    static oldx, oldy
-   initial{
+   initial {
       oldx := npchaloT.x
       oldy := npchaloT.y
-   }
+      }
 
    npchaloT.x +:= (&x - oldx)/500.0
    npchaloT.y +:= (oldy-&y)/500.0
@@ -688,7 +677,6 @@ method on3d_dragnpchalo()
    oldy := &y
 
    #world.nsh_dialog.write_to_chat_win(" Dragging ", a_name )
-
 end
 
 #
@@ -758,12 +746,10 @@ method hideQuestHalo()
    isHavingQuest := &null
    \ro | fail
    if /isNPC then
-      \questWS.skip:=1
+      \questWS.skip := 1
    else
-      \NPCQuestWS.skip:=1
+      \NPCQuestWS.skip := 1
 end
-
-
 
    #
    # parse(File)
@@ -812,7 +798,7 @@ end
                    #write("facepic ", image(face))
 		   }
 	       default : {
-			self[nm] := val
+		   self[nm] := val
 		  }
 	       }
             }
@@ -935,7 +921,7 @@ $define MINDELTA 0.08
 		     }
 		  move_part("right_leg", "fb", 10)
 		  fint +:= 1
-		  if fint = 6 then { fint:=0 }
+		  if fint = 6 then fint := 0
 		  }
 	       }
             }
@@ -988,7 +974,7 @@ $define MINDELTA 0.08
 		     }
 		  move_part("right_leg", "fb", 10)
 		  fint +:= 1
-		  if fint = 6 then { fint:=0  }
+		  if fint = 6 then fint := 0
 		  }
 	       }
             }
@@ -1061,7 +1047,7 @@ $define MINDELTA 0.08
 	       else {
 		  move_part("right_leg", "s", 0)
 		  fint +:= 1
-		  if fint = 6 then { fint:=0 }
+		  if fint = 6 then { fint := 0 }
 		  }
 	       }
             }
@@ -1099,7 +1085,7 @@ $define MINDELTA 0.08
 	       else {
 		  move_part("left_leg", "s", 0)
 		  fint +:= 1
-		  if fint = 6 then { fint:=0 }
+		  if fint = 6 then fint := 0
 		  }
 	       }
             }
@@ -1117,8 +1103,8 @@ $define MINDELTA 0.08
 	    #
 	    angle +:= step
 
-	    if angle>= 2 * &pi then  angle -:= 2 * &pi
-	    else if angle< 0 then  angle +:= 2 * &pi
+	    if angle >= 2 * &pi then  angle -:= 2 * &pi
+	    else if angle < 0 then  angle +:= 2 * &pi
 
 	    move( X, Y, Z, angle)
 	    }
@@ -1129,8 +1115,8 @@ $define MINDELTA 0.08
 	    #
 	    angle +:= step
 
-	    if angle>= 2 * &pi then  angle -:= 2 * &pi
-	    else if angle< 0 then  angle +:= 2 * &pi
+	    if angle >= 2 * &pi then  angle -:= 2 * &pi
+	    else if angle < 0 then  angle +:= 2 * &pi
 
 	    move( X, Y, Z, angle)
 	    }
@@ -1231,13 +1217,14 @@ $define MINDELTA 0.08
       move_part("left_arm", "fb", 0)
       move_part("right_leg", "fb", 0)
 
-    if (self === world.cam.avatar) & session.isUp() then {
-        put(grouping, "\\possess " || self.object[currObjID].Id || " " || a_name || " " || world.curr_room.name)
-    }
+      if (self === world.cam.avatar) & session.isUp() then {
+	 put(grouping, "\\possess " || self.object[currObjID].Id || " " ||
+	     a_name || " " || world.curr_room.name)
+         }
       self.object[currObjID].setSize(xsize,height,zsize)
       self.object[currObjID].setPosAvatar(X, Y, Z,angle)
 
-     Objects := object
+      Objects := object
       currObjsID := currObjID
       move(X, Y, Z,angle)
       if *object > 0 then {
@@ -1249,12 +1236,9 @@ $define MINDELTA 0.08
       #write(" CURROBJID = ",currObjID)
       ownedObj := object[currObjID].name
       objCol :=   object[currObjID].color
-      world.nsh_dialog.write_to_chat_win( a_name, " possessed a ",objCol," color ", ownedObj)
+      world.nsh_dialog.write_to_chat_win( a_name, " possessed a ",objCol,
+					 " color ", ownedObj)
 
-      #write(" x,y,z ",self.object[currObjID].x || " " || self.object[currObjID].y || " " ||  self.object[currObjID].z)
-      #write(" x,y,z ",self.object[currObjID].mov.x || " " || self.object[currObjID].mov.y || " " ||  self.object[currObjID].mov.z)
-      #write(" x,y,z ",self.object[currObjID].mv.x || " " || self.object[currObjID].mv.y || " " ||  self.object[currObjID].mv.z)
-      #write(" x,y,z ",self.object[currObjID].mvDraw.x || " " || self.object[currObjID].mvDraw.y || " " ||  self.object[currObjID].mvDraw.z)
    end
 
    method unpossess()
@@ -1266,33 +1250,32 @@ $define MINDELTA 0.08
          object[currObjID].possessed:=0
          ownedObj := object[currObjID].name
          objCol :=   object[currObjID].color
-         world.nsh_dialog.write_to_chat_win( a_name, " unpossessed a ",objCol," color ", ownedObj)
-        case object[currObjID].getPlacedAt() of {
+         world.nsh_dialog.write_to_chat_win( a_name, " unpossessed a ",objCol,
+					    " color ", ownedObj)
+	 case object[currObjID].getPlacedAt() of {
             "hand" : { la.unpossess()}
             "back" : { b.unpossess() }
          }
-       if (self === world.cam.avatar) & session.isUp() then {
-        put(grouping, "\\unpossess " || self.object[currObjID].Id || " " || a_name)
-    }
-         i:=currObjID
+	 if (self === world.cam.avatar) & session.isUp() then {
+	    put(grouping, "\\unpossess " || self.object[currObjID].Id ||
+		" " || a_name)
+	    }
+         i := currObjID
          while i < *object do {
-            object[i]:=&null
-            object[i]:=object[i+1]
-            object[i].possessed := 1
-            i+:=1
-         }
-       if  currObjID > 0 then
-          currObjID := currObjID - 1
+            object[i] := object[i+1] | &null
+            (\(object[i])).possessed := 1
+            i +:= 1
+            }
+	 if  currObjID > 0 then
+            currObjID -:= 1
 
          #write("currObjID = ",currObjID)
-         object[i] := &null
          pull(object)
          object[currObjID].reRender(world.curr_room.render_level)
          case object[currObjID].getPlacedAt() of {
             "hand" : { la.possess(object[currObjID])}
             "back" : { b.possess(object[currObjID]) }
          }
-      currObjsID := currObjsID
       Objects := object
       move( X, Y, Z, angle)
       /object := []
@@ -1316,7 +1299,7 @@ $define MINDELTA 0.08
             put(grouping, "\\switchobjectup " || self.object[currObjID].Id ||
 		" " || a_name)
             }
-         currObjID:=currObjID+1
+         currObjID +:= 1
          object[currObjID].reRender(world.curr_room.render_level)
          switchFrom := object[currObjID-1].name
          switchFromCol := object[currObjID-1].color
@@ -1352,7 +1335,7 @@ $define MINDELTA 0.08
 	    put(grouping, "\\switchobjectdown " || self.object[currObjID].Id ||
 		" " || a_name)
 	    }
-         currObjID:=currObjID-1
+         currObjID -:= 1
          switchFrom := object[currObjID+1].name
          switchFromCol := object[currObjID+1].color
          switchTo :=  object[currObjID].name
@@ -1389,7 +1372,7 @@ $define MINDELTA 0.08
 
       if world.cam.view_mode = 3 then {
          r := h.headr
-	 # should modify hardwired 1.5's here and below to relate to avatar height
+	 # need:modify hardwired 1.5's here and below to relate to avatar height
 	 owcy := world.cam.y - world.cam.looky
 	 world.cam.y := Y + 1.5
          world.cam.x := X + r * sin(angle) * .6
@@ -1414,10 +1397,10 @@ $define MINDELTA 0.08
          world.cam.z     := (Z + 2.4 * lz )
          while not world.curr_room.isinside(world.cam.x, world.cam.z) do {
 	    lx *:= 0.9; lz *:= 0.9
-	    world.cam.x := (X + 2.4 * lx )
+	    world.cam.x := (X + 2.4 * lx)
 	    world.cam.y := Y
-	    world.cam.z := (Z + 2.4 * lz )
-         }
+	    world.cam.z := (Z + 2.4 * lz)
+	    }
          world.cam.lookx := X - lx
          /(world.cam.looky) := Y + 1.5
          world.cam.lookz := Z - lz
@@ -1431,51 +1414,40 @@ $define MINDELTA 0.08
    #    maybe this should be moved to  move????
    #     ###### cannot seem to access field uid from there - very strange
    method broadcast_string()
-      local msg
-      msg := moveuidbody || trncReal(X) || " " ||
+      return moveuidbody || trncReal(X) || " " ||
 	       trncReal(Y) || " " || trncReal(Z) || " " || trncReal(angle)
-      return msg
    end
 
    method broadcast_move()
-      local msg
-      msg := broadcast_string()
-      put(grouping, msg)
-      # WSync()
+      put(grouping, broadcast_string())
    end
 
 initially(uid_in, x_in, y_in, z_in, ang, isNPC_in) #face_path_in)
-    scolor:="red"
-    pcolor:="red"
-    shcolor:="red"
-    a_name:="guest"
+   scolor := pcolor := shcolor := "red"
+   a_name := "guest"
 
    X := x_in                   # avatar's cooridinates
    Y := y_in                   #   previously named origx, origy, origx
    Z := z_in
 
 
-   if isNPC_in==="npc" then{
-      isNPC:="npc"
+   if isNPC_in==="npc" then {
+      isNPC := "npc"
       model3d_filename := "warrior.x"
-    }
-   else{
-     isNPC := &null
-     model3d_filename := &null
+      }
+   else {
+      isNPC := &null
+      model3d_filename := &null
       model3d_filename := "warrior.x"
+      }
 
-}
-
-    xsize:=0
-    ysize:=0
-    zsize:=0
-    height:= 0
-    sex := "m"
-    face_path := &null #face_path_in
-    face := "smily.gif"
-    hdchoice:=1
-    avatarWS:=&null
-    model3d := &null
+   xsize := ysize := zsize := height:= 0
+   sex := "m"
+   face_path := &null #face_path_in
+   face := "smily.gif"
+   hdchoice := 1
+   avatarWS := &null
+   model3d := &null
 $ifdef _UNIX
    ps := "/"
 $else
@@ -1486,36 +1458,32 @@ $endif
    moveuid := "\\move " || uid || " "
    moveuidbody := moveuid || "body "
 
-
-   lx     := 0.0
-   lz     := 0.0
+   lx := lz := 0.0
 
    angle := ang #aky                 # avatar orientation angle
                                 #   previously named cam_angle
-   fint  := 0
-   rarm  := 0
-   larm  := 0
+   fint  := rarm  := larm  := 0
    render_set := set()           # capture display list elts for \delavatar
    isRendered := &null
    grouping := list()
 
-   isPointing:=0
-   vertical_ptr:=0
-   horizontal_ptr:=0        #  angles for pointing
+   isPointing := 0
+   vertical_ptr := 0
+   horizontal_ptr := 0        #  angles for pointing
 
    # for object interactions
-   /object:=[]        # object list
-   chair:=&null      # chair to sit on
-   sittingDown:=0
+   /object := []        # object list
+   chair := &null      # chair to sit on
+   sittingDown := 0
    body_part := ""
-   /currObjID:=0
+   /currObjID := 0
    /Objects := []
    /currObjsID := 0
 
    last_active_time := &now
    activity_status := "Online"
 
-   if uid==world.userId then{		# This is my avatar
+   if uid==world.userId then {		# This is my avatar
       if \ (world.nsh_dialog.avatar_status_ticker) then {
 	 world.nsh_dialog.avatar_status_ticker.connect(self,
 				     "report_activity_status", TICK_EVENT)
@@ -1540,9 +1508,9 @@ class head : avatarParts(
 )
 
    method render(face, color, choice)
-      local f, n, tmp, txcoords, coords, sz,win3d
+      local f, n, tmp, txcoords, coords, sz, win3d
 
-      ch:=choice
+      ch := choice
       win3d := !gui::dispatcher.subwins
       headWS := WSection(win3d, "head")
       texture_or_color(color)
@@ -1554,7 +1522,7 @@ class head : avatarParts(
             initRMatrix()
             WAttrib("texmode=on")
             if Texture(face) | Texture(USER_GLOBALPATH ||
-	       PS||"guest" || PS||"guest.gif") then
+				       PS||"guest" || PS||"guest.gif") then
 	       WAttrib("texcoord=auto")
 	    else
 	       WAttrib("texmode=off")
@@ -1596,8 +1564,8 @@ class head : avatarParts(
             PushMatrix()
                Translate( -sz, -heady/2, headr )
                WAttrib("texmode=on")
-               if Texture(face) then{
-		  WAttrib("texcoord="||tmp)
+               if Texture(face) then {
+		  WAttrib("texcoord=" || tmp)
 		  FillPolygon ! coords
 		  }
 	       WAttrib("texmode=off")
@@ -1621,13 +1589,13 @@ class head : avatarParts(
          #m1.z:=0.5 #m2.z:=0.55
          #m3.z:=0.6 #m4.z:=0.68
         SetTalkState("ON")
-        counter:=1
+        counter := 1
       }
       else {
          #m1.z:=0  #m2.z:=0
          #m3.z:=0 #m4.z:=0
          SetTalkState("OFF")
-          counter:=0
+         counter := 0
       }
    end
 
@@ -1637,22 +1605,22 @@ class head : avatarParts(
       if /m3 then fail
       if /m4 then fail
       if state === "ON" then {
-         m1.z:=0.5
-         m2.z:=0.55
-         m3.z:=0.6
-         m4.z:=0.68
-      }
-      else{  # if state === "OFF"
-         m1.z:=0
-         m2.z:=0
-         m3.z:=0
-         m4.z:=0
+         m1.z := 0.5
+         m2.z := 0.55
+         m3.z := 0.6
+         m4.z := 0.68
+         }
+      else {  # if state === "OFF"
+         m1.z := 0
+         m2.z := 0
+         m3.z := 0
+         m4.z := 0
      }
    end
 
 initially()
-   counter:=0
-   ch:=1
+   counter := 0
+   ch := 1
    headx := 0
    heady := 0.6
    headz := 0
@@ -1775,7 +1743,7 @@ class arm : avatarParts (
       return sholdz
    end
    method possess(object1)
-      self.object:=object1
+      self.object := object1
 .     object.setPosPart(sholdx-0.15,0,sholdz-0.04)
       #object.setPosPart(sholdx-0.15,sholdy,sholdz)
       #object.setPosObj(0,0,0)
