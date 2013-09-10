@@ -7,88 +7,88 @@ all: ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffe
 UNICONPACKAGE=idol.u preproce.u unicon.u unigram.u unilex.u yyerror.u
 
 ide.u: ide.icn utags.u templates.u definitions.u cetl.u buffertabitem.u buffertabset.u uproject.u cproject.u jproject.u projeditor.u hfiledialog.u classbrowser.u imgs.u shelletl.u langabstract.u syntaxetl.u scetl.u
-	unicon -c ide
+	unicon $(UFLAGS) ide
 
 classbrowser.u: classbrowser.icn imgs.u
-	unicon -c classbrowser
+	unicon $(UFLAGS) classbrowser
 
 buffertabset.u: buffertabset.icn
-	unicon -c buffertabset
+	unicon $(UFLAGS) buffertabset
 
 buffertabitem.u: buffertabitem.icn
-	unicon -c buffertabitem
+	unicon $(UFLAGS) buffertabitem
 
 templates.u: templates.icn
-	unicon -c templates
+	unicon $(UFLAGS) templates
 
 definitions.u: definitions.icn
-	unicon -c definitions
+	unicon $(UFLAGS) definitions
 
 utags.u: utags.icn
-	unicon -c utags
+	unicon $(UFLAGS) utags
 
 imgs.u: imgs.icn
-	unicon -c imgs
+	unicon $(UFLAGS) imgs
 
 matchparen.u: matchparen.icn
-	unicon -c  matchparen
+	unicon $(UFLAGS)  matchparen
 
 configoptions.u: configoptions.icn
-	unicon -c configoptions
+	unicon $(UFLAGS) configoptions
 
 cproject.u: cproject.icn
-	unicon -c cproject
+	unicon $(UFLAGS) cproject
 
 jproject.u: jproject.icn
-	unicon -c jproject
+	unicon $(UFLAGS) jproject
 
 uproject.u: uproject.icn
-	unicon -c uproject
+	unicon $(UFLAGS) uproject
 
 projeditor.u: projeditor.icn
-	unicon -c projeditor
+	unicon $(UFLAGS) projeditor
 
 hfiledialog.u: hfiledialog.icn
-	unicon -c hfiledialog
+	unicon $(UFLAGS) hfiledialog
 
 shelletl.u: shelletl.icn
-	unicon -c shelletl
+	unicon $(UFLAGS) shelletl
 
 syntaxetl.u: syntaxetl.icn
-	unicon -c syntaxetl
+	unicon $(UFLAGS) syntaxetl
 
 scetl.u: scetl.icn syntaxetl.u cetl.u
-	unicon -c scetl
+	unicon $(UFLAGS) scetl
 
 cetl.u: cetl.icn $(UNICONPACKAGE)
-	unicon -c cetl
+	unicon $(UFLAGS) cetl
 
 langabstract.u: langabstract.icn
-	unicon -c langabstract
+	unicon $(UFLAGS) langabstract
 
 #cetl.icn:
 #	cvs update cetl.icn
 
 idol.u: idol.icn
-	unicon -c idol
+	unicon $(UFLAGS) idol
 
 preproce.u: preproce.icn
-	unicon -c preproce
+	unicon $(UFLAGS) preproce
 
 yyerror.u: yyerror.icn
-	unicon -c yyerror
+	unicon $(UFLAGS) yyerror
 
 unigram.u: unigram.icn
-	unicon -c unigram
+	unicon $(UFLAGS) unigram
 
 unilex.u: unilex.icn
-	unicon -c unilex
+	unicon $(UFLAGS) unilex
 
 unix.u : unix.icn
-	unicon -c unix
+	unicon $(UFLAGS) unix
 
 unicon.u: unicon.icn
-	unicon -c unicon
+	unicon $(UFLAGS) unicon
 
 clean:
 	$(DEL) $(UFILES) uniclass.dir uniclass.pag *~
