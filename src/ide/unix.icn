@@ -13,6 +13,7 @@ end
 
 # find filename, truncate to 8 characters, but leave path intact
 procedure filename(s,ext)
+local i, path
   every i := find("/",s)
   if \i then { path := s[1:i+1]; s := s[i+1:0] }
 #  s[9:0] := ""
@@ -54,22 +55,23 @@ procedure uninstall(args)
 end
 
 procedure makeexe(args,i)
-  exe := args[i]
-  if icont(exe) = \sysok then {
+local exe := args[i]
+   if icont(exe) = \sysok then {
       mysystem("rm "||exe||".icn")
       if \exec then {
-	write("Executing:")
-	every i := exec+1 to *args do exe ||:= " "||args[i]
-	return mysystem(exe)
-      } else return
-  }
+	 write("Executing:")
+	 every i := exec+1 to *args do exe ||:= " "||args[i]
+	 return mysystem(exe)
+	 }
+      else return
+      }
 end
 #
 # system-dependent compilation of idolfile.icn
 #   (in the idol subdirectory, if there is one)
 #
 procedure cdicont(idolfiles)
-  local args
+  local args, rms, ifile, rv
   if comp = -2 then return                     # -t --> don't translate at all
   args := ""
   rms  := ""
