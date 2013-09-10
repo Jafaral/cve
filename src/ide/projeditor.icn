@@ -31,8 +31,8 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    end
 
    method init_dialog()
-   local cmp, lnk, cmpOpts, lnkOpts  #To identifiey the compiler and
-				     #linker respectivelly and their options
+   local cmp, cmpOpts, # identify the compiler and its options
+         lnk, lnkOpts  # identify the linker and its options
       cmp := lnk := "g++"
       cmpOpts :="-O"
       lnkOpts :="-s"
@@ -42,7 +42,7 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
 	 pname ? {
 	    p_name := tab(find("."))
 	    move(1)
-	    p_ext := tab(0)
+	    tab(0) # discard extension
 	    }
          pname := p_name
 	 }
@@ -170,7 +170,7 @@ class CProjEditor : Dialog(icon_1, advanced_tab, label_14, label_15,
    # informations stored in project
    #
    method createMakefile(pname)
-      local l := "", resName := "",
+      local l := "", resName := "", f, i, objn, targetfile, isDLL, lim, needc,
         tfn := targetFile_name_txt.get_contents(),
         compilerName := compiler_txt.get_contents(), cwd
 
@@ -500,6 +500,7 @@ $ifdef _MS_WINDOWS #implies Windows for now
    # findRule finds the rules to build object file pointed by name
    #
    method findRule(name, comp)
+   local i, incdir
      # add include directories
      every i := 1 to *incpathslist do {
         incdir := incpathslist[i]
@@ -547,7 +548,7 @@ $endif
    #
    method srcN2ObjN(name, ext)
       #replace .cpp with .o
-      local curExt
+      local curExt, objn, i
       objn := file_name(name[1:*name-3])  #||".o"
       every i := 1 to *name do {
 	 if name[i] == "." then {
@@ -568,6 +569,7 @@ $endif
    # getLibFiles
    #
    method getLibFiles(f)
+   local i
       #
       # This will take the list of libraries in the libFiles list and
       # convert them to a string of -l's with the lib part strip suitable
@@ -583,6 +585,7 @@ $endif
    # getSourceFiles
    #
    method getSourceFiles(f)
+   local i
       # Take the list of files in the SourceFiles list and convert them to a
       # string with the SRC part strip suitable for gnu ld input.
       every i := 1 to *fileslist do {
@@ -592,9 +595,8 @@ $endif
    #
    # txtDialog
    #
-   method txtDialog(text)
+   method txtDialog(text, inputstr : "")
       local oldwindow
-      /inputstr := ""
       oldwindow := &window
       &window := win
          TextDialog(text,,inputstr,18)
@@ -605,7 +607,7 @@ $endif
 
 
    method on_filesAdd_btn(ev)
-      local cwd
+      local cwd, prjPath, selectedfile
       cwd := chdir()
 
       prjPath := chdir(filedirectory)
@@ -622,13 +624,13 @@ $endif
    end
 
    method on_libsAddByBrowsing_btn(ev)
-      selectedfile := file_name(view.uide.ProjectSave())
+   local selectedfile := file_name(view.uide.ProjectSave())
       put(libslist, \selectedfile)
       libraryfiles_list.set_contents(\libslist)
    end
 
    method on_libsAdd_btn(ev)
-      selectedfile := txtDialog("Add Library Files: ")
+   local selectedfile := txtDialog("Add Library Files: ")
       put(libslist, \selectedfile)
       libraryfiles_list.set_contents(\libslist)
    end
@@ -639,7 +641,7 @@ $endif
    end
 
    method on_options_Add(ev)
-      selectedfile := txtDialog("Add Defines: ")
+   local selectedfile := txtDialog("Add Defines: ")
       put(optslist, \selectedfile)
       options_list.set_contents(\optslist)
    end
@@ -650,13 +652,13 @@ $endif
    end
 
    method on_addincpath_btn(ev)
-      selectedfile := txtDialog("Add Include Path: ")
+   local selectedfile := txtDialog("Add Include Path: ")
       put(incpathslist, \selectedfile)
       incpaths_list.set_contents(\incpathslist)
    end
 
    method on_addlibpath_btn(ev)
-      selectedfile := txtDialog("Add Library Path: ")
+   local selectedfile := txtDialog("Add Library Path: ")
       put(libpathslist, \selectedfile)
       libpaths_list.set_contents(\libpathslist)
    end
@@ -672,7 +674,7 @@ $endif
    end
 
    method on_userMakfileOptAdd_btn(ev)
-      selectedfile := txtDialog("Add User Makefile Options: ")
+   local selectedfile := txtDialog("Add User Makefile Options: ")
       put(userMakefilelist, \selectedfile)
       userMakefileOpts_list.set_contents(\userMakefilelist)
    end
@@ -1053,7 +1055,6 @@ $endif
 
 initially(isb,isd,btype,cmp,pname)
       isBorland := isb
-      isDLL := isd
       TypeOfBuild := btype
       Compiler := cmp
       projectname := pname
