@@ -210,10 +210,8 @@ class IDE (events,
    end
 
    method on_share_btn(ev)
-      local fileName, userID, userNode, sdp_flag := 0, 
-         fn, projName, ca, fh, fw, fnt
-      local fntTbl := table(), fszlst := list(0)
-      local lst_ln, cnum, lnum
+      local fileName, userID, userNode, sdp_flag := 0, fn, projName, ca, ceb,
+	 fh, fw, fnt, fntTbl := table(), fszlst := [], lst_ln, cnum, lnum, ts
 
       #
       #Change the font to a compatible font
@@ -305,7 +303,7 @@ class IDE (events,
    # New TabItem Method: Insert a New TabItem,  for a file, into the TabSet.
    #
    method new_tabitem(ev,x,filename,file_contents, projName)
-      local tab_item_new := BufferTabItem()
+      local tab_item_new := BufferTabItem(), nullfilename
       if x = 1 then {
          if filename === "" then {
             nullfilename := &window
@@ -400,7 +398,7 @@ class IDE (events,
    # into the TabSet.
    #
    method new_project_tabitem(ev,x,filename,file_contents)
-      local tab_item_new := BufferTabItem()
+      local tab_item_new := BufferTabItem(), nullfilename
       if x = 1 then {
 	 if filename === "" then {
 	    nullfilename := &window
@@ -438,6 +436,7 @@ class IDE (events,
    method Toolbar(tab_item_new)
       local save_btn, saveas_btn, makeexe_btn, run_btn, m_sep_1
       local viewfilesmsgs_btn, viewall_btn, viewfiles_btn, avat
+      local find_next_btn, taketurn_session_btn, leave_session_btn
 
       htoolbar := Panel()
       htoolbar.set_pos("2", "1%")
@@ -673,12 +672,13 @@ class IDE (events,
    #
    method on_invite_session_menu_btn()
       local available_header_lbl := TextMenuItem(), expert_header_lbl
+      local m_sep_1, m_sep_2, m_sep_3, userID, avat, ustat, invited_user_lbl
 
       available_header_lbl.set_label("~~Available~~")
       invite_menu_btn.add(available_header_lbl)
 
       if \view.user_me then
-	 session.Write("\\myPartnersList "||view.user_me)
+	 session.Write("\\myPartnersList " || view.user_me)
 
       m_sep_1 := MenuSeparator()
       m_sep_1.set_is_shaded()
@@ -735,7 +735,7 @@ class IDE (events,
    #
    #
    method on_add_experts_menu_items(expertsList)
-     expertsSet := set()
+      local expertsSet := set(), userID, expert_user_lbl
      if \expertsList then {
 	if *expertsList > 0 then {
 	   every insert(expertsSet, !expertsList)
@@ -766,6 +766,7 @@ class IDE (events,
   #
   #
   method create_experts_list(openedFile)
+   local expert_in
      if find(".icn", openedFile) then
 	expert_in := "Unicon"
      else if find(".java", openedFile) then
@@ -786,8 +787,8 @@ class IDE (events,
    #  Open File Menu Item Method
    #
   method handle_openfile(ev, filename, type, projName)
-     local line, nchars, fd, file, found, which_tab, fin,
-	tab_id, c
+     local line, nchars, fd, file, found, which_tab, fin, f, msg,
+	tab_id, c, file_stat
 
      if \view.user_me then {
 	session.Write("\\myFriendsList "||view.user_me)
@@ -894,7 +895,8 @@ class IDE (events,
   #  Open Project Menu Item Method
   #
   method handle_openproject(ev, projectname)
-     local line, nchars, fd, file, found, which_tab, fin, tab_id, c
+     local line, nchars, fd, file, found, which_tab, fin, tab_id, c, f,
+	file_stat
 
      if /projectname then {
 $ifdef _UNIX
@@ -978,7 +980,7 @@ $endif
   #
   method handle_closefile(ev, c)
      local myfilename, counter := 1, found := 1, t, u, projName, fileName, fn,
-	   edit_box_attribute := [], attrib := "", ix := 1
+	   edit_box_attribute := [], attrib := "", ix := 1, user_me
      
      if \(view.user_me) then
 	session.Write("\\updateMode "||view.user_me||" "||"3D")
@@ -1098,8 +1100,8 @@ $endif
   #  special character that represents end of line
   #
   method Check_shared_file_contents(EditBox, MsgBox)
-     local pos1:=0,pos2:=1,new_file_contents, file_contents:="",ide_prop,
-	   new_msgbox_contents, msgbox_contents:=""
+     local pos1:=0, pos2:=1, new_file_contents, file_contents:="", ide_prop,
+	   new_msgbox_contents, msgbox_contents:="", i
 
      new_file_contents   := EditBox.get_contents() | []
      new_msgbox_contents := MsgBox.get_contents() | []
@@ -1125,7 +1127,7 @@ $endif
   # special character "^n" that represents end of line
   #
   method Change_Compile_Msg_contents(dlst, index)
-     local pos1 := 0, pos2 := 1, compile_Msg_contents := "", msgboxSize
+     local pos1 := 0, pos2 := 1, compile_Msg_contents := "", msgboxSize, i
      every i := 1 to *dlst do
 	compile_Msg_contents ||:= dlst[i] || "^n"
 
@@ -1237,7 +1239,7 @@ $endif
   method complink()
      local x, arglist, logf, i, s, fname, compile_cmd_txt, lab,
 	myfilename, edit_box_attribute := [], msg_box_attribute := [],
-	attrib := "", attrib1 := "", eStatus
+	attrib := "", attrib1 := "", eStatus, fdir, dot
 
      eRun := 1 # the program is not executed yet
 
@@ -1376,7 +1378,8 @@ $endif
   #
   #
   method show_compile_message_to_collaboration(lst)
-     local counter := 1, found := 1, kids, myfilename
+     local counter := 1, found := 1, kids, myfilename, edit_box_attribute,
+	msg_box_attribute, attrib, attrib1, user_me
 
      kids := view.VCSC_tab.get_which_one().get_children()
      edit_box_attribute := kids[1].attribs
@@ -1406,7 +1409,7 @@ $endif
    #
    #
    method showanyerror(fn, lst, eStatus)
-      local log1, i, s, ln, nerrors := 0, output_msg := ""
+      local log1, i, s, ln, nerrors := 0, output_msg := "", nonascii
 
       delay(800)
       tab_label := CurrentTabItem().label
@@ -1467,9 +1470,7 @@ $endif
 	 \MsgBox.set_contents(lst)
 	 }
 
-      every l := !lst do {
-	 output_msg ||:= l ||"^n"
-	 }
+      every output_msg ||:= (!lst) ||"^n"
       if \(view.user_me) then
 	 session.Write("\\CETLStoreOutput "||CurrentTabItem().label||
 			" "||output_msg)
@@ -1480,8 +1481,8 @@ $endif
   # and open that file, going to the error line
   #
   method GotoErrorLine(errors_list)
-     local curLine, fileBase, cLineNum, ix, index
-     index := 1
+     local curLine, fileBase, cLineNum, ix, index := 1, fn, ln
+
      curLine := \lst[\index]
 
      if ( \ (MsgBox.vsb)).set_value(*lst - MsgBox.vsb.page_size) then
@@ -1562,9 +1563,8 @@ $endif
   # Run Method
   #
   method run(noconsole)
-     local L, cmd, s, fdir, which,
-	ctlab := CurrentTabItem().label, cwd
-     cwd := chdir()
+     local L, cmd, s, fdir, which, console,
+	ctlab := CurrentTabItem().label, cwd := chdir()
 
      if find(".c"|".cpp"|".icn"|".java", ctlab) then
 	eRun := 0 # the program is excuted
@@ -1575,9 +1575,8 @@ $ifdef _UNIX
 $else # implies Windows for now
      console:="cmd /C"
 $endif
-     fdir:=chdir(filedirectory)
-     if \modified == 1 |
-	fileCompiled === "FALSE" then complink()
+     fdir := chdir(filedirectory)
+     if \modified == 1 | fileCompiled === "FALSE" then complink()
      L := copy(\MsgBox.contents)
      if /icodename then fail
 
@@ -1660,35 +1659,23 @@ $endif
   #  Compile Method
   #
   method compile()
-     local command, str, compile_options, log1, cwd
-     cwd := chdir()
+     local command, str, compile_options, log1, cwd := chdir()
 
      /targs := ""
-     /arglist := ""
-     fdir := chdir(filedirectory)
+     chdir(filedirectory)
      MsgBox.set_contents([""])
      lst := []
-     if find(".icn",tab_label) then
-$ifdef _UNIX
-     compile_cmd_txt := "unicon"
-$else
-     compile_cmd_txt := "wunicon"
-$endif
-     else if find(".cpp",tab_label) then
-	compile_cmd_txt := "g++"
-     else if find(".java",tab_label) then
-	compile_cmd_txt := "javac"
 
      if CurrentTabItem().label ==="Untitled" then {
 	\MsgBox.set_contents(["Open a file to compile "])
 	return
 	}
 
-     fname:= CurrentTabItem().label
+     fname := CurrentTabItem().label
 
 $ifdef _UNIX
      if find(".java",fname) then {
-	system("javac "||fname||" &> "||"output.txt"||" 2>&1",lst,1)
+	system("javac "||fname||" &> output.txt 2>&1",lst,1)
 	wiconlog :="output.txt"
 	}
      else if find(".icn",fname) then {
@@ -1696,7 +1683,7 @@ $ifdef _UNIX
 	       " > "||wiconlog||" 2>&1", lst, 1)
 	}
      else {
-	system("g++ -c "||quotes(fname)||" "||targs||" "||arglist||
+	system("g++ -c "||quotes(fname)||" "||targs||" "||
 	       " > "||wiconlog||" 2>&1",lst,1)
 	}
 $else
@@ -1709,7 +1696,7 @@ $else
 	       " "||comp1file(fname), lst, 1)
 	}
      else {
-	system("g++ -c "||quotes(fname)||" "||targs||" "||arglist||
+	system("g++ -c "||quotes(fname)||" "||targs||" "||
 	       " > "||wiconlog||" 2>&1",lst,1)
 	}
 $endif
@@ -1748,8 +1735,8 @@ $endif
   #
   #
   #
-  method handle_files()
-     local oldwindow
+  method handle_files(e)
+     local oldwindow, first_x, second_x
      /findstr := ""
      oldwindow := &window
      &window := view.win
@@ -1769,8 +1756,8 @@ $endif
   #
   #
   #
-  method find_next()
-     local ceb
+  method find_next(e)
+     local ceb, first_x, second_x
      findstring(findstr)
      ceb := CurrentEditBox()
      first_x :=  ceb.cursor_x - \(*dialog_value[1])
@@ -1893,9 +1880,9 @@ $endif
   #  also set with the path/location at which the file was saved.
   #
   method saveas(ev)
-     local fd, filename, foo, index := i, warntxt, fexist := &null, 
-     cwd := chdir()
-     fileslist := []
+     local fd, filename, foo, i, warntxt, fexist := &null,
+	oldwindow, cwd := chdir(), f, rv, fileslist := []
+
      if f := open(".") then {
 	while line := read(f) do
 	   put(fileslist,line)
@@ -2020,7 +2007,7 @@ $endif
   #
   #
   method debuggIt()
-     local p, which, pth, cwd
+     local p, which, pth, cwd, args1, args2
      cwd := chdir()
 
      chdir(filedirectory)
@@ -2182,7 +2169,7 @@ class compFontDialog : Dialog(clist, f_lbl, ok_btn, sfont)
    end
 
    method get_ide_session_users_list(sfont)
-      local root, fnode, tlbl, j := 1
+      local root, fnode, tlbl, j := 1, usr
 
       root := view.ide_session_tree.get_root_node()
       tlbl := (view.VCSC_tab.get_which_one()).label
@@ -2204,7 +2191,7 @@ class compFontDialog : Dialog(clist, f_lbl, ok_btn, sfont)
    end
 
    method on_ok_btn(ev)
-      local ceb
+      local ceb, ts
 
       comp_font := mpfont(sfont)
 

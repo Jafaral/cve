@@ -20,12 +20,14 @@ global line
 #
 
 procedure utags(contents, parentfile)
-   local  lineno, outlines, notid, word, javaKeywords:=[], x, gword
-      CKeywords :=["bool", "char", "class", "const", "const_cast",
-		   "double", "explicit", "extern", "float", "friend", "inline",
-                   "int", "long", "namespace", "private", "protected",
-		   "public", "short", "signed",
-                   "static", "string", "template", "unsigned", "using", "void"]
+   local  lineno, outlines, notid, word, javaKeywords, x, gword, CKeywords,
+      ch1, index, g
+
+      CKeywords := ["bool", "char", "class", "const", "const_cast",
+		   "double", "explicit", "extern", "float", "friend",
+		   "inline", "int", "long", "namespace", "private",
+		   "protected", "public", "short", "signed", "static",
+		   "string", "template", "unsigned", "using", "void"]
 
       javaKeywords := ["abstract", "boolean", "byte",
                        "char", "class", "const", "double",
@@ -38,7 +40,7 @@ procedure utags(contents, parentfile)
                        "super", "synchronized", "void"]
 
 
-   notid := &cset -- &ucase -- &digits -- &lcase -- '_'
+   notid := &cset -- &letters -- &digits -- '_'
 
    lineno := 1
    outlines   := []
@@ -51,7 +53,7 @@ procedure utags(contents, parentfile)
       line[find("//",line):0] := ""
 
    line ? {
-      gword3 := getword3(line)
+      getword3(line) # discard name
       ### Unicon Tags ###
 
       if find(".icn", parentfile) then {    #Unicon and C++ Tags
@@ -100,9 +102,9 @@ procedure utags(contents, parentfile)
 	       put(outlines, Tag("procedure", getword(), lineno, parentfile))
 
          if find("::", gword)then {
-            ch1:=0
+            ch1 := 0
             every c := !gword do {
-               ch1+:=1
+               ch1 +:= 1
                if  c == ":" then {
                  index := ch1
                  break
@@ -192,9 +194,9 @@ procedure getword()
    local word
    static letts, ids
    initial {
-        letts := &letters ++ '(' ++ '{'
-        ids :=&letters ++ &digits ++ '_' ++ '.' ++ "::"
-     }
+      letts := &letters ++ '({'
+      ids := &letters ++ &digits ++ '_.:'
+      }
 
    while tab(upto(letts)) do {
       word := tab(many(ids))
@@ -203,7 +205,7 @@ procedure getword()
 end
 
 procedure getword3(line)
-   local i, c, ch1 := 0, ch2, index, index2
+   local i, c, ch1 := 0, ch2, index1, index2, word
     every c := !line do {
       ch1 +:= 1
       if  c == ("(" | "{") then {
