@@ -28,9 +28,6 @@
 ###############################################################################
 import gui
 
-#link "../ide/imgs"
-#link "../ide/tree"
-
 $include "guih.icn"
 
 #
@@ -55,7 +52,7 @@ class  ClassBrowser : Tree(
       every j := 1 to N.depth - 1 do {
 	 if any('fd', N.draw_line[j]) then
 	    DrawLine(dashed, lp + col_w / 2, yp - line_height / 2,
-	       lp + col_w / 2, yp + line_height / 2)
+		     lp + col_w / 2, yp + line_height / 2)
 	 lp +:= col_w
 	 }
       if N.depth > 0 then { 
@@ -68,9 +65,7 @@ class  ClassBrowser : Tree(
 	 else if N.draw_line[N.depth] == "u" then
 	    DrawLine(dashed, lp + col_w / 2, yp - line_height / 2,
 		lp + col_w / 2, yp)
-
 	 DrawLine(dashed, lp + col_w / 2, yp, lp + col_w + col_w / 2, yp)
-
 	 lp +:= col_w
 	 }
 
@@ -89,7 +84,6 @@ class  ClassBrowser : Tree(
 	    img := bmps[1]
 	    little := plus
 	    }
-
 	 if not (N.type == ("class" |"editor"|"file")) then
 	    little := editorimgs("elbow")
 
@@ -101,7 +95,7 @@ class  ClassBrowser : Tree(
 	 DrawImageEx(cbwin, lp - col_w / 2 - little_w / 2,
 		     yp - little_h/2, little)
 	 }
-	 
+
       DrawImageEx(cbwin, lp + col_w / 2 - bmp_w / 2, yp - bmp_h / 2, img)
       left_string(cbwin, lp + col_w + HIGHLIGHT_TEXT_SPACING, yp, N.label)
 
@@ -135,7 +129,6 @@ class  ClassBrowser : Tree(
 	 (view.y  <= &y < view.y + view.h) then {
 	 lno := (&y - view.y) / line_height
 	 l := lno + get_first_line()
-
 
 	 if l <= get_last_line() then {
 	    N := contents[l]
@@ -198,9 +191,9 @@ class  ClassBrowser : Tree(
    end
 
    #
-   #Add Replace Method:  Replace a Tag with an newer version of the that Tag.
-   #		     Contents is a list of lines in a file.  Tab Label is
-   #		     the Files Name on the TabSet.
+   # Add Replace Method: Replace a Tag with an newer version of the that Tag.
+   #                     Contents is a list of lines in a file.  Tab Label is
+   #                     the Files Name on the TabSet.
    #
    method addreplace(contents, tab_label)
       local i, l, temp
@@ -210,9 +203,9 @@ class  ClassBrowser : Tree(
       nodereplace(tab_label)
 
       l := utags(contents, tab_label)  #l is a list of tags
-      temp := Tag("file", tab_label,1, tab_label)
+      temp := Tag("file", tab_label, 1, tab_label)
 
-      every i := !l do temp.add(i)
+      every temp.add( !l )
 
       files_root.add(temp)
       set_root_node(files_root)
@@ -220,10 +213,10 @@ class  ClassBrowser : Tree(
 
    #
    # Node Replace Method: Remove a Node with the same label as Tab Label
-   #		   from the tree (class browser).
+   #			  from the tree (class browser).
    method nodereplace(tab_label)
       local i
-      every i := 1 to *files_root.subnodes do 
+      every i := 1 to *files_root.subnodes do
 	 if tab_label == files_root.subnodes[i].label then {
 	    files_root.subnodes := files_root.subnodes[1 : i] |||
 				   files_root.subnodes[i + 1 : 0]
@@ -265,10 +258,8 @@ initially()
    files_root := Tag("editor", "Editor",0, &null)
 end
 
-
-
 #
-# class  Tag : is a subclass of Node used only to keep track of Node attribs
+# class Tag : is a subclass of Node used only to keep track of Node attribs
 #
 class Tag : Node (
    type,	# what kind of node it is (method, $include, procedure).
@@ -301,12 +292,12 @@ class Tag : Node (
    end
 
 initially (args[])
-      self$Node.initially()
-      if *\args > 3 then {
-	 type := args[1]
-	 self$set_label( args[2] )
-	 lineno := args[3] 
-	 parentfile := args[4]
-	 }
-      set_always_expandable()
+   self$Node.initially()
+   if *\args > 3 then {
+      type := args[1]
+      self$set_label( args[2] )
+      lineno := args[3] 
+      parentfile := args[4]
+      }
+   set_always_expandable()
 end
