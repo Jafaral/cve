@@ -12,7 +12,7 @@ UFILES= server.u group.u user.u general.u \
 	sessionmc.u sessionConn.u cved.u sSceneGr.u \
 	AgentHandler.u
 
-SHARED=	../common/SceneGraph.u ../common/utilities.u ../common/services.u ../common/fileTransfer.u ../common/logger.u ../common/commands.u ../common/portHandler.u ../common/version.u ../common/cmdhelp.u ../common/groups.u
+SHARED=	../common/SceneGraph.u ../common/utilities.u ../common/services.u ../common/fileTransfer.u ../common/logger.u ../common/commands.u ../common/portHandler.u ../common/version.u ../common/cmdhelp.u
 
 MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/Room.u ../model/Computer.u ../model/Printer.u \
@@ -36,10 +36,10 @@ all: account_admin create_db cved watchdog
 $(SHARED): shared
 
 shared:
-	cd ../common && make
+	cd ../common && make SceneGraph.u utilities.u services.u fileTransfer.u logger.u commands.u portHandler.u version.u cmdhelp.u
 
 model: 
-	cd ../model && make
+	cd ../model && make Opening.u Chair.u Table.u Room.u Computer.u Printer.u Pen.u Door.u Book.u Box.u Obstacle.u Table.u Wall.u TiledWall.u Windowblinds.u WhiteBoard.u ToolsUtilities.u CVEBuilder.u Ramp.u EchoActor.u GCActor.u Elevator.u MarkovActor.u ScheduleActor.u Portal.u
 
 npc: 
 	cd ../npc && make
