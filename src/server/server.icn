@@ -961,8 +961,8 @@ $endif
    # Implementation for "addFriendAccept" command.
    #
    method do_addFriendAccept(user, sock, cmd, rest)
-   local usr1, usr2
-      params := Cmds.SplitArgs(buffer)
+   local f, usr, usr1, usr2, frnds_set2, userID, newfriend, params
+      params := Cmds.SplitArgs(rest)
       newfriend := params[2]
       userID  := params[3]
       if /(usr1 := Tusername_user[userID]) then { ## should handle this
@@ -983,7 +983,7 @@ $endif
       frnds_set2 := set()
       if f := open(USER_GLOBALPATH||PS||newfriend||PS||"friends.log", "r")
       then {
-	 while l := read(f) do insert(frnds_set2, l)
+	 while insert(frnds_set2, read(f))
 	 insert(frnds_set2, userID)
 	 close(f)
 	 }
@@ -1089,7 +1089,7 @@ $endif
       local UserCmd, parsed, message, params, TrecpUser_sock := table()
       local userToLoad,  avtName, oldNodeName, newNodeName
       local room, actor, x, sigName, sigOwner, userid
-      local newfriend, hostuser, u, o_m, dot
+      local newfriend, hostuser, u, o_m, dot, addPostId
 
       local user := getUser(username)
       local sock := Tuser_sock[user]
@@ -5402,7 +5402,7 @@ $endif
       local usr, friendslst := []
 
       if \(usr := Tusername_user[userID]) then
-         every put( friendlst,  !(usr.friends))
+         every put( friendslst,  !(usr.friends))
 
       return friendslst
    end
@@ -9691,7 +9691,7 @@ $endif
 
 # run n+5 npcs
 method run_threads(n, com)
-   local npc, user, concurrent
+   local npc, user, concurrent, i
    /n := 0
    npcs := []
 
@@ -9699,7 +9699,7 @@ method run_threads(n, com)
 
    if /concurrent then stop("Threads are not supported! shutting down...")
 
-   every i:=1 to n do 
+   every i := 1 to n do 
       put(npcs, CustomNPC(["-user", "npc"||i ], concurrent, com))
 
    every user := "vertex" do #| "tux" | "sid" | "dog" | "tausha" do
@@ -9711,11 +9711,11 @@ end
 
 # run n+5 npcs
 method run_processes(n)
-   local npc, user
+   local npc, user, i
     /n := 0
    npcs := []
 
-   every i:=1 to n do 
+   every i := 1 to n do 
       put(npcs, system("bin/vertex -user npc" || i , , , , "nowait"))
 
    every user := "vertex" do #| "tux" | "sid" | "dog" | "tausha" do
