@@ -54,7 +54,7 @@ procedure newuser()
    connection.connect()
    result := connection.systemlogin()
    if result === "Failed" then
-      stop("Sorry, the server is not taking new users right now.")
+      stop("Sorry, ",srv,":",port," is not taking new users right now.")
 
    connection.Write("\\newuser " || username || " " || password ||" "||
        firstname||" " || lastname||" " || emailid||" " || affiliation)
@@ -82,7 +82,8 @@ procedure newuser()
    #
    transmit.sendTransfer(avatar_definition, srv)
 
-   result := connection.Read() # hopefully a \request...
+   while (result := connection.Read()) == "" # hopefully a \request...
+
    if \result then {
       if not match("\\request ", result) then {
          log.logit("newuser(): skipping face because the server returned " ||
