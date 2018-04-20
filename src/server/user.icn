@@ -1,14 +1,10 @@
 #
-# Project: Collaborative Virtual Environment
-# Author: Kosta Tachtevrenidis (tachtek@nmsu.edu)
-# Date: 9/10/2004
+# File:        user.icn
+# Authors:     Kosta Tachtevrenidis, jeffery, jafar, hani, Gary Hollingshead
+# Origin Date: 9/10/2004
 #
-
-#
-# filename: user.icn
-# description: class User
-# describes the behavior and properties of the
-# USER entity in the CVE
+# Class User describes the behavior and properties of the
+# USER entity in the CVE.
 #
 
 $include "../common/defaults.icn"
@@ -44,8 +40,17 @@ class User(name,
 	   activity_status,
 	   pending_inv_table,
            project_access_time,
-	   friends
+	   friends,
+	   hp			# hit points. 100=normal full. 0=dead.
+	   maxhp		# max hit points. 100=normal.
            )
+
+   #
+   # if a USER takes damage, they can become incapacitated.
+   # Negative damage == healing.
+   method damage(n:10)
+      hp -:= n
+   end
 
    #
    # getAvatarFilename(): peeks into the .avt file and returns the
@@ -818,6 +823,7 @@ class User(name,
       afk_duration_total := 0
       time_in_cve_total := 0
       logins_count := 1 
+      hp := maxhp := 100
       groups := table()
       pending_inv_table:=table()
       position := IgnoreList := list()
@@ -834,7 +840,7 @@ class User(name,
 
       loadState()
       load_summary()
-      IP:=""
+      IP := ""
       VoicePort := 5000
       user_type := \type_in | "user"
       quests_path := USER_GLOBALPATH ||PS|| name ||PS|| INVENTORY_DIR ||PS|| QUESTS_DIR ||PS
