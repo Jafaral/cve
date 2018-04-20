@@ -41,7 +41,7 @@ class User(name,
 	   pending_inv_table,
            project_access_time,
 	   friends,
-	   hp			# hit points. 100=normal full. 0=dead.
+	   hp,			# hit points. 100=normal full. 0=dead.
 	   maxhp		# max hit points. 100=normal.
            )
 
@@ -312,9 +312,9 @@ class User(name,
       local db_fd, fd, s
 
       if not (s := "name "||name||"\n"||"node "||position[5]||"\n"||
-	  "x "||position[1]||"\n"||
-	  "y "||position[2]||"\n"||"z "||position[3]||"\n"||
-	  "angle "||position[4]) then {
+	  "x "||position[1]||"\ny "||position[2]||"\nz "||position[3]||"\n"||
+	  "angle "||position[4]||"\n"||
+	  "hp "||hp||"\nmaxhp "||maxhp) then {
 	 write("ERROR: can't construct state for user ", image(name))
 	 fail
 	 }
@@ -336,9 +336,6 @@ class User(name,
 
    end
 
-   #
-   # loadState: loads this user's state (coordinates etc)
-   #
    method updateAvatarTable()
     local T
      if /position then fail
@@ -362,6 +359,7 @@ class User(name,
    method resetState()
            setPosition(AVATAR_ORIGIN_X, AVATAR_ORIGIN_Y, AVATAR_ORIGIN_Z,
 		       AVATAR_ANGLE, AVATAR_ORIGIN_NODE)
+           hp := maxhp := 100
 
            stat(USER_GLOBALPATH||PS||name) | mkdir(USER_GLOBALPATH||PS||name)
 	   stat(USER_LOCALPATH||PS||name)  | mkdir(USER_LOCALPATH||PS||name)
@@ -369,24 +367,29 @@ class User(name,
 	               # between state and user databases
    end
 
+   #
+   # loadState: loads this user's state (coordinates etc)
+   #
    method loadState()
       local db_fd, fd, coordinates, xtemp, ytemp, ztemp, angletemp, currnode
       local tblAvatars := table()
 
       if not (fd := open(state_f, "r")) then {
-           # no state file found, load defaults
-           resetState()
-	   fail
-	   
-      }
+         # no state file found, load defaults
+         resetState()
+	 fail
+         }
       
       tblAvatars := \(cveBuilder.parseplace("",fd))
+      close(fd)
+
       if ( /tblAvatars | /tblAvatars["x"] | /tblAvatars["y"] | /tblAvatars["z"] |
                    /tblAvatars["angle" | /tblAvatars["node"]] ) then resetState()
 
       setPosition( tblAvatars["x"], tblAvatars["y"], tblAvatars["z"],
                    tblAvatars["angle"], map(tblAvatars["node"]," -" ,"__"))
-      close(fd)
+      hp := \ (tblAvatars["hp"]) | 100
+      maxhp := \ (tblAvatars["maxhp"]) | 100
    end
    
    method load_active_quests()
