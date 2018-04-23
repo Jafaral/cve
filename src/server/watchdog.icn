@@ -1,6 +1,6 @@
 $include "../common/defaults.icn"
 
-global logHandler 
+global logHandler, DAT
 
 procedure main(av)
    local sleeptime := 5000
@@ -12,7 +12,6 @@ procedure main(av)
    trap("SIGINT", SIGINT_handler)
    
    logHandler := Logger()
-
    logHandler.logit("watchdog: cved watchdog monitoring initiated")
 
    change_dir()
@@ -51,15 +50,16 @@ procedure check_server( server_name, port )
 end
 
 procedure heartbeat(port: 4500, machine: "localhost")
-   local connID, uptime
-   
+   local connID, uptime, timeout
+
    # note: connecting to cveworld.com for this task was not working.
-  # watchdog is never intended to be used remotely, so hardwire localhost
+   # watchdog is never intended to be used remotely, so hardwire localhost
    machine := "localhost"
 
    if not find(":", machine) then machine ||:= ":" || port
-   write("heartbeat for ", machine)
-   if connID := open( machine, "n" ) then {
+   timeout := 5000
+   logHandler.logit("heartbeat for ", machine,"; timeout is ",timeout/1000,"s")
+   if connID := open( machine, "n", timeout ) then {
       logHandler.logit("heartbeat(): some network entity responded")
 
       logHandler.logit("heartbeat(): probing to find out if it is cved")
@@ -68,8 +68,10 @@ procedure heartbeat(port: 4500, machine: "localhost")
 			  uptime follows")
          logHandler.logit("heartbeat(): " || uptime)
          return
-      }     
-   }
+         }
+      else logHandler.logit("heartbeat(): login() failed")
+      }
+   else logHandler.logit("heartbeat(): open() failed")
 
    fail
 end
@@ -151,4 +153,9 @@ procedure SIGINT_handler(s)
    logHandler.logit("watchdog: process monitoring stops here")
    logHandler.terminate()
    stop()
+end
+
+# copied over from server.icn; server versions of client lib functions
+procedure datopen(fn,mode)
+   return open(fn,mode)
 end
