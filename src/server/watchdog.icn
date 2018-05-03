@@ -30,9 +30,21 @@ procedure main(av)
    }
 end
 
+procedure service(server_name)
+static tservice
+initial tservice := table()
+   if member(tservice, server_name) then return tservice[server_name]
+   if s := getserv(server_name) then {
+      write(&errout, "added ",s," for ", server_name)
+      tservice[server_name] := s
+      return s
+      }
+end
+
+
 procedure check_server( server_name, port )
    write("\nchecking cved server: " || server_name || "..." )
-   if heartbeat(port, getserv(server_name)) then {
+   if heartbeat(port, service(server_name)) then {
       logHandler.logit("watchdog: " || server_name || " server is running and healthy")
    }
    else {
