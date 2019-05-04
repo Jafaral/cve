@@ -87,6 +87,7 @@ class Texture3D(commander, logHandler, filename, texturepath, texturedb,
    #   
    method CalcTexCoords(_tile,coords)
       local texcoords,del_x,del_y
+
       if _tile === &null then 
 	 tile := 0
       else 
@@ -116,10 +117,19 @@ class Texture3D(commander, logHandler, filename, texturepath, texturedb,
       return [del_x, del_y]
    end
 
-   method DrawTexturedRectangle(_tile,coords, texok, caller)
-   local texcoords, delxdely, del_x, del_y, tex_dlo
+   # instead of using the _tile flag, if we have real_x/real_y we will tile.
+   # Experiment: trying out the semantics that
+   # if _tile is initially null, we will tile at whole #'s, not partial
+
+   method DrawTexturedRectangle(_tile, coords, texok, caller)
+   local texcoords, delxdely, del_x, del_y, tex_dlo, whole_tile
 
 if type(real_x) == "string" then write(filename, "already string ", real_x)
+
+      if \real_x & \real_y then {
+	 _tile := 1
+         whole_tile := 1
+         }
 
       delxdely := CalcTexCoords(_tile,coords)      
       del_x := delxdely[1]
@@ -129,6 +139,12 @@ if type(real_x) == "string" then write(filename, "already string ", real_x)
          }
       else
 	 write("no texture in wall, wanted ", image(\filename))
+
+      if \whole_tile then {
+         del_x := real(integer(del_x))
+         del_y := real(integer(del_y))
+      }
+
       Texcoord(0.0,0.0,0.0,\del_y|1,\del_x|1,\del_y|1,\del_x|1,0.0)
       renderedNode := FillPolygon(coords) |  write("FillPolygon fails")
    end
@@ -146,7 +162,7 @@ if type(real_x) == "string" then write(filename, "already string ", real_x)
       i := *filename
       while (i > 0 , filename[i] ~== PS) do i -:= 1
       tempfn := filename[i+1:0]
-      #write("trying to find " || filename || " in texture db " || texturedb)
+      # write("trying to find " || filename || " in texture db " || texturedb)
     
       f := open(texturedb) |
 	 stop("can't open texturedb file ", image(texturedb))
@@ -163,18 +179,22 @@ if type(real_x) == "string" then write(filename, "already string ", real_x)
          close(f)
 	 return
 	 }
-      #write("found " || filename || " line=" || line)
+      # write("found " || filename || " line=" || line)
       
       while line := read(f) & (not find("real_world_x",line))
       
       real_x := (line[17:0] ? numeric(tab(many(&digits++'.')))) |
 	 { write("bad real_x: ", line); close(f); fail }
 
-      #write("found real_world_x real_x=" || real_x)
+      # write("found real_world_x real_x=", image(real_x))
+
       while not find("real_world_y",(line := read(f))) do {}
-      #write("found real_world_y")
+
       real_y := (line[17:0] ? numeric(tab(many(&digits++'.')))) |
 	 { write("bad real_y: ", line); close(f); fail }
+
+      # write("found real_world_y = ", image(real_y))
+
      # logHandler.logit("loadMeta(): real world coordinates for " ||
       #           texturedb || " are width " || real_x || " height " || real_y)
       close(f)
@@ -186,6 +206,7 @@ if type(real_x) == "string" then write(filename, "already string ", real_x)
    end
    
    initially(fn, logObj)
+   local dir_texcoord_inf	# local directory texcoord_inf file
      # if /logObj then
       #   logHandler := Logger()
       #else
@@ -197,11 +218,21 @@ if type(real_x) == "string" then write(filename, "already string ", real_x)
       texturepath := DAT ||PS||"textures"||PS
 #endif
 
-      texturedb := DAT ||PS||"textures"||PS||"texture_coord.info"
 
       commander := Commands()
       if fn === &null then fn := texturepath || "wall2.gif"
       filename :=  fn
+
+      # look for texture_coord.info in whatever directory the texture is
+      if i := find(PS, filename) then {
+         while i := find(PS, filename, i+1)
+         dir_texcoord_inf := filename[1:i+1] || "texture_coord.info"
+         if stat(dir_texcoord_inf) then
+            texturedb := dir_texcoord_inf
+         }
+
+      /texturedb := DAT ||PS||"textures"||PS||"texture_coord.info"
+
       #write("filename=" || fn)
       # make sure the filename EXISTS
       # if it does not you could return &null
