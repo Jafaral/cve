@@ -1,0 +1,87 @@
+#
+# svnutil - an svn repository utility
+#
+# Originally this was going to be about finding information about
+# individual named source files, but it turns out that it is easier
+# to run svn log on the whole repository than on individual files.
+# So now, this program is about: generating and reading a verbose
+# svn log. Build a table whose keys are all the files in svn, and
+# whose values are a list of records containing revision number,
+# date, and comment.
+#
+# Usage: svnutil repositorypath
+#
+link basename
+
+global ftable
+record frec(name, rev, date, comment)
+
+procedure main(argv)
+   ftable := table()
+   write("argv[1]: ", argv[1])
+
+   if argv[1] then {
+      basnam := basename(argv[1])
+      path := argv[1]
+# handle symbolic link
+#      while (st := stat(path)) & \(st.symlink)
+      if st := stat(path) then {
+         if st.mode[1] == "d" then {
+            write("changing to ", chdir(path)|"directory failed")
+            }
+         else { # it wasn't a directory to run svn log in, it was an svn log
+            write("st exists but isn't a directory:")
+            every write("\t", k := key(st), ": ", st[k])
+            stop("reading svn log (I hope) ", path)
+            rv := open(path)
+            }
+         }
+      stop("basename ", basnam, " in ", argv[1])
+      }
+   else {
+      path := "."
+      }
+
+   if /rv & not (rv := open("svn --verbose log", "p")) then
+      stop("can't get any svn log")
+
+   yr := &null
+   while line := read(rv) do {
+      line ? {
+         if ="r"   & (r<-tmd())  &  =" | " & (usr<-tab(many(&letters))) &
+            =" | " & (yr<-tmd()) & ="-"    & (mo<-tmd()) &
+            ="-"   & (dy<-tmd()) & =" "    & (hr<-tmd()) &
+            =":"   & (mn<-tmd()) & =":"    & (sc<-tmd()) &
+            =" "   & =("-"|"+")  & (tz<-tmd()) then {
+               keeper := yr
+write("eureka for r", r)
+               if not (read(rv) == "Changed paths:") then {
+                  stop("Changed paths: expected")
+                  }
+               modfiles := []
+               while (line2 := read(rv)) & (line2 ~== "") do {
+                  line2 ? {
+                     ="   M /trunk/" | stop("can't match prefix on ", image(line2))
+                     if =basnam then ="/"
+                     fnam := tab(0)
+                     write("considering r",r,"'s mod of ",fnam)
+                     put(modfiles, frec(fnam, r, yr, ))
+                     }
+                  }
+               if line2 =="" then comment := read(rv)
+               every (!modfiles).comment := comment
+               
+               every x := !modfiles do {
+                  fnam := x.name
+                  if not member(t, fnam) then t[fnam] := []
+                     put(t[fnam], x)
+                  }
+               }
+         }
+      }
+   write("done processing ", *t, " files")
+end
+
+procedure tmd()
+   suspend tab(many(&digits))
+end
