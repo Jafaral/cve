@@ -14,6 +14,9 @@
 #
 # Usage: svnutil repositorypath
 #
+# repositorypath can either be a directory, or a logfile output from
+# svn --verbose log.
+#
 link basename
 
 global svntable
@@ -23,30 +26,44 @@ $ifdef MAIN
 procedure main(argv)
    svnutil(argv)
    write("at termination, svntable size is ", *svntable)
+   k := key(svntable)
+   r := svntable[k]
+   write(image(k), " is stored in ", image(r))
+   write("\tname: ", r[-1].name)
+   write("\torigin rev:  ", r[-1].rev)
+   write("\torigin date: ", r[-1].date)
 end
 $endif
 
 procedure svnutil(argv)
    svntable := table()
-   write("argv[1]: ", argv[1])
 
    if argv[1] then {
+      write("svnutil ", argv[1])
       basnam := basename(argv[1])
       path := argv[1]
-# handle symbolic link
+# TODO: handle symbolic link
 #      while (st := stat(path)) & \(st.symlink)
       if st := stat(path) then {
          if st.mode[1] == "d" then {
-            write("changing to ", chdir(path)|"directory failed")
+            if chdir(path) then {
+               if \verbose then
+                  write("changed to ", chdir())
+               # think about whether to check for a current svn.verbose here
+               if st := stat("svn.verbose") then {
+                  rv := open("svn.verbose")
+                  }
+               }
+            else {
+               write("changing to ", image(path), " failed")
+               }
             }
          else { # it wasn't a directory to run svn log in, it was an svn log
-            write("st exists but isn't a directory:")
-            every write("\t", k := key(st), ": ", st[k])
-            stop("reading svn log (I hope) ", path)
-            rv := open(path)
+            write("reading svn log ", path)
+            rv := open(path) | stop("can't read ", image(path))
+            path := path[1:-(*basnam+1)]
             }
          }
-      stop("basename ", basnam, " in ", argv[1])
       }
    else {
       path := "."
@@ -55,26 +72,28 @@ procedure svnutil(argv)
    if /rv & not (rv := open("svn --verbose log", "p")) then
       stop("can't get any svn log")
 
+   usrletters := &letters ++ &digits ++ '_'
    yr := &null
    while line := read(rv) do {
       line ? {
-         if ="r"   & (r<-tmd())  &  =" | " & (usr<-tab(many(&letters))) &
+         if ="r"   & (r<-tmd())  &  =" | " & (usr<-tab(many(usrletters))) &
             =" | " & (yr<-tmd()) & ="-"    & (mo<-tmd()) &
             ="-"   & (dy<-tmd()) & =" "    & (hr<-tmd()) &
             =":"   & (mn<-tmd()) & =":"    & (sc<-tmd()) &
             =" "   & =("-"|"+")  & (tz<-tmd()) then {
                keeper := yr
-write("eureka for r", r)
+               if \verbose & ((r % 250) = 0) then
+		 write("r", r)
                if not (read(rv) == "Changed paths:") then {
                   stop("Changed paths: expected")
                   }
                modfiles := []
                while (line2 := read(rv)) & (line2 ~== "") do {
                   line2 ? {
-                     ="   M /trunk/" | stop("can't match prefix on ", image(line2))
+                     ="   " & tab(any('MAD')) & =" /trunk/" |
+			stop("can't match prefix on ", image(line2))
                      if =basnam then ="/"
                      fnam := tab(0)
-                     write("considering r",r,"'s mod of ",fnam)
                      put(modfiles, frec(fnam, r, yr, ))
                      }
                   }
@@ -83,13 +102,13 @@ write("eureka for r", r)
                
                every x := !modfiles do {
                   fnam := x.name
-                  if not member(t, fnam) then t[fnam] := []
-                     put(t[fnam], x)
+                  if fnam == "" then fnam := path
+                  if not member(svntable, fnam) then svntable[fnam] := []
+                  put(svntable[fnam], x)
                   }
                }
          }
       }
-   write("done processing ", *t, " files")
 end
 
 procedure tmd()

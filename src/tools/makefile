@@ -1,7 +1,7 @@
 all: gencity delta svnutil
 
-gencity: gencity.icn
-	unicon gencity
+gencity: gencity.icn svnutil.u
+	unicon gencity svnutil.u
 
 delta: delta.icn
 	unicon delta
