@@ -3,7 +3,10 @@
 #
 # Originally this was going to be about finding information about
 # individual named source files, but it turns out that it is easier
-# to run svn log on the whole repository than on individual files.
+# to run svn log on the whole repository than on individual files,
+# due to stuff like, having to type the password to run svn log
+# unless you go to a heap of trouble.
+#
 # So now, this program is about: generating and reading a verbose
 # svn log. Build a table whose keys are all the files in svn, and
 # whose values are a list of records containing revision number,
@@ -13,11 +16,18 @@
 #
 link basename
 
-global ftable
+global svntable
 record frec(name, rev, date, comment)
 
+$ifdef MAIN
 procedure main(argv)
-   ftable := table()
+   svnutil(argv)
+   write("at termination, svntable size is ", *svntable)
+end
+$endif
+
+procedure svnutil(argv)
+   svntable := table()
    write("argv[1]: ", argv[1])
 
    if argv[1] then {
