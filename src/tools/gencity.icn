@@ -23,7 +23,7 @@ global totalcount, authors, languages, directories, total_loc,
 
 procedure main(av)
 
-   if *av = 0 then stop("usage: gencity sourcefile.icn")
+   if *av = 0 then stop("usage: gencity source(dirs|files)")
    if av[1]=="-2D" then { show2D := 1; pop(av) }
    else if getenv("DISPLAY") then { show2D := 1 }
    /WIDTH := 1024
@@ -49,7 +49,13 @@ procedure main(av)
          nam := basename(s)
 	 write("\t", nam)
 	 newstreet := street(nam)
-         if not (/city := newstreet) then {
+         if /city := newstreet then {
+            write("calling svnutil ", s)
+            svnutil([s])
+            write("svnutil: ", *svntable,
+		  " files with keys like ", key(svntable))
+            }
+         else {
             curstreet.add(newstreet)
             }	    
 	 curstreet := newstreet
@@ -101,14 +107,14 @@ procedure main(av)
    write("total: ", totalcount, " lines by ", *authors, " authors")
    longest_author_name := 0
    every longest_author_name <:= *key(authors)
-   write("longest author name ", longest_author_name)
+#   write("longest author name ", longest_author_name)
    L := sort(authors, 4)
    i := 0
-   while k := pop(L) do {
-       writes("  ", left( k || ": " || pop(L), 24))
-       i +:= 1
-       if i > 2 then { write(); i := 0 }
-   }
+#   while k := pop(L) do {
+#       writes("  ", left( k || ": " || pop(L), 24))
+#       i +:= 1
+#       if i > 2 then { write(); i := 0 }
+#   }
    write(languages[".icn"], " lines of Icon/Unicon")
    write(languages[".c"]+languages[".h"], " lines of C")
    write(languages[".r"]+languages[".ri"], " lines of RTL(C)")
@@ -131,7 +137,7 @@ procedure analyze(fn)
       newstreet := street(fn)
       if not (/city := newstreet) then {
 	 curstreet.add(newstreet)
-         if newstreet.getlevel() = 2 then
+         if \verbose & newstreet.getlevel() = 2 then
             write("add ", image(newstreet.name), " to ", image(curstreet.name))
 	 }
       curstreet := newstreet
@@ -150,7 +156,7 @@ procedure analyze(fn)
    }
    else {
 #      write("\t ", image(fn))
-       analyze_file(fn)
+       analyze_file(fn, st.mtime)
    }
    return
 end
@@ -165,16 +171,20 @@ procedure extension(fn)
     if member(extensions_to_try, this_extension) then return this_extension
 end
 
-procedure analyze_file(fn)
+#
+# analyze file fn
+# mtime (from stat()) passed in along with filename, although it is not
+# necessarily very useful.
+#
+procedure analyze_file(fn, mtime)
    local count, x, fil
 
-   # write("analyzing ", image(fn))
    if not (x := extension(fn)) then {
        # write("ignoring ", image(fn))
    }
    else {
       if x ~=== ".icn" then curstreet.lang := "C"
-      if fil := file(fn) then {
+      if fil := file(fn, mtime) then {
          fil.analyze()
 #       write(fn, "... ", *fil.contents, " lines")
 
@@ -246,13 +256,17 @@ class street(name, # dirname
       kid.parent := self
       kid.getlevel()
    end
+   method addbuilding(bldg)
+      insert(buildings, bldg)
+      bldg.parent := self
+   end
 initially
     /lang := "Unicon"
     children := []
     buildings := set()
 end
 
-class building(name, typ, fil, line, extent)
+class building(name, typ, fil, line, extent, parent)
    method num_methods()
       return 1
    end
@@ -274,7 +288,7 @@ end
 # A file has a name and a list of strings (contents). It is also a
 # street that has a collection of buildings distributed around it.
 #
-class file : street(name,contents)
+class file : street(name,mtime,contents)
    method getvalue()
       return *contents
    end
@@ -314,7 +328,8 @@ if line[-1] == ";" then { lineno +:= 1; next }
 startlineno := lineno
 kidvalue := 3
 lineno +:= 2
-insert(buildings, building(ident, typ, name, startlineno, kidvalue))
+addbuilding(building(ident, typ, name, startlineno, kidvalue))
+#insert(buildings, building(ident, typ, name, startlineno, kidvalue))
 #write("Cinsert ", indent, " into ", name)
 		}
             }
@@ -337,7 +352,8 @@ insert(buildings, building(ident, typ, name, startlineno, kidvalue))
                while lineno <= *contents & contents[lineno] ~== "end" do {
                   lineno +:= 1; kidvalue +:= 1
                }
-               insert(buildings, building(ident, typ, name, startlineno, kidvalue))
+               addbuilding(building(ident, typ, name, startlineno, kidvalue))
+#               insert(buildings, building(ident, typ, name, startlineno, kidvalue))
 	       }
 	    else if (typ <- ="operator") & ="{" &
     		(((="0,"|"") & tab(many(&digits))) | ="*") & ="}" &
@@ -351,7 +367,8 @@ insert(buildings, building(ident, typ, name, startlineno, kidvalue))
                while lineno <= *contents & contents[lineno] ~== "end" do {
                   lineno +:= 1; kidvalue +:= 1
                }
-               insert(buildings, building(ident, typ, name, startlineno, kidvalue))
+               addbuilding(building(ident, typ, name, startlineno, kidvalue))
+               #insert(buildings, building(ident, typ, name, startlineno, kidvalue))
 	       }
             }
          lineno +:= 1
@@ -373,7 +390,8 @@ insert(buildings, building(ident, typ, name, startlineno, kidvalue))
                   lineno +:= 1; kidvalue +:= 1
                }
 #write("adding ", ident, " to ", name)
-               insert(buildings, building(ident, typ, name, startlineno, kidvalue))
+               addbuilding(building(ident, typ, name, startlineno, kidvalue))
+               #insert(buildings, building(ident, typ, name, startlineno, kidvalue))
                }
             else if (typ <- ="class") & tab(many(' \t')) &
 		(ident <- tab(many(&letters++&digits++'_'))) then {
@@ -396,7 +414,8 @@ insert(buildings, building(ident, typ, name, startlineno, kidvalue))
                   lineno +:= 1; kidvalue +:= 1
                   }
 #write("adding ", ident, " to ", name)
-               insert(buildings,
+               addbuilding(
+#               insert(buildings,
 		      classbuilding(ident, typ, name, lineno, kidvalue, meths))
                }
             else
@@ -524,7 +543,7 @@ procedure render3D(node, x:0, y:0, w, h, parents_lw:0)
    chdir("..")
 
    remove("model.dat")
-fjson := open("model.json","w")
+   fjson := open("model.json","w")
    if f := open("model.dat", "w") then {
 
 write("set world size to ", wd, "x", ht, " meters")
@@ -559,7 +578,7 @@ close(f)
 }
 else write("can't write model.dat from ", chdir())
 
-   close(fjson)
+   close(\fjson)
 
    chdir(olddir)
    write("render3D done, wrote model.dat")
@@ -572,33 +591,78 @@ end
 # h (height) = 4.0 meters per method
 # w (width in z) =
 procedure render3DBuilding(f, kid, x,y,z,is_vertical)
+
    l := 2.0 * METERS_PER_PIXEL
    h := 4.0 * kid.num_methods()
    w := 2.0 * METERS_PER_PIXEL
 
 kidimage := image(kid.name)
-write(fjson, kidimage,
-      " : { \"source\" : [", image(kid.fil),",",kid.line,",",kid.extent,
-	"] ,\n",repl(" ",*kidimage),"     \"world\": [",x,",",y,",",z,",  ",l,",",h,",",w,"]},")
+# write(&errout, "render3DBuilding ", kidimage, " to ", image(f))
+#write(&errout, "kid is ", image(kid), " and parent ", image(kid.parent))
+   p := kid.parent
+   xxxname := p.name
+   while \p do {
+      p := p.parent
+      if \((\p).parent) then xxxname := p.name || "/" || xxxname
+      }
+   if \verbose then
+      write(image(xxxname), " dates from ", svntable[xxxname][-1].date)
+
+   if / (svntable[xxxname]) then {
+      write("no table entry for ", image(xxxname))
+      textouse := "2010"
+      }
+   else if originyear := integer(svntable[xxxname][-1].date) then {
+      case originyear of {
+      2017 to 2019: textouse := "2010"
+      2012 to 2016: textouse := "2000"
+      2006 to 2011: textouse := "1980"
+      2003 to 2005: textouse := "1960"
+#      2017 to 2019: write("2010")
+#      2007 to 2016: write("2000")
+#      2000 to 2006: write("1980")
+#      1993 to 1999: write("1960")
+      default: textouse := "1900"
+      }
+   }
+   if \textouse then textouse := "bldg"||textouse||".jpg"
+   else textouse := "newside.gif"
+
+   write(fjson, kidimage,
+         " : { \"source\" : [", image(kid.fil),",",kid.line,",",kid.extent,
+         "] ,\n",repl(" ",*kidimage),
+         "     \"world\": [",x,",",y,",",z,",  ",l,",",h,",",w,"]},")
 
    write(f, "Box {\n",
           "      Wall {\n",
-          "	 texture newside.gif\n",
-          "	 coords [ ", r(x),",", r(y),",", r(z),", ",  r(x),",", r(y+h),",", r(z),", ",  r(x),",", r(y+h),",", r(z+w),", ",  r(x),",", r(y),",", r(z+w)," ]\n",
+          "	 texture ",textouse,"\n",
+          "	 coords [ ", r(x),",", r(y),",", r(z),", ",
+                             r(x),",", r(y+h),",", r(z),", ",
+                             r(x),",", r(y+h),",", r(z+w),", ",
+                             r(x),",", r(y),",", r(z+w)," ]\n",
           "	 }\n",
           "      Wall {\n",
-          "	 texture newside.gif\n",
-          "	 coords [ ", r(x+l),",", r(y),",", r(z),", ",  r(x+l),",", r(y+h),",", r(z),", ",  r(x+l),",", r(y+h),",", r(z+w),", ",  r(x+l),",", r(y),",", r(z+w)," ]\n",
+          "	 texture ",textouse,"\n",
+          "	 coords [ ", r(x+l),",", r(y),",", r(z),", ",
+                             r(x+l),",", r(y+h),",", r(z),", ",
+                             r(x+l),",", r(y+h),",", r(z+w),", ",
+                             r(x+l),",", r(y),",", r(z+w)," ]\n",
           "	 }\n",
           "      Wall {\n",
-          "	 texture newside.gif\n",
-          "      coords [ ",r(x),",", r(y),",", r(z),", ",  r(x),",", r(y+h),",", r(z),", ",  r(x+l),",", r(y+h),",", r(z),", ",  r(x+l),",", r(y),",", r(z)," ]\n",
+          "	 texture ",textouse,"\n",
+          "      coords [ ",r(x),",", r(y),",", r(z),", ",
+                            r(x),",", r(y+h),",", r(z),", ",
+                            r(x+l),",", r(y+h),",", r(z),", ",
+                            r(x+l),",", r(y),",", r(z)," ]\n",
           "	 }\n",
           "      Wall {\n",
-          "	 texture newside.gif\n",
-          "	 coords [ ",r(x),",", r(y),",", r(z+w),", ",  r(x),",", r(y+h),",", r(z+w),", ",  r(x+l),",", r(y+h),",", r(z+w),", ",  r(x+l),",", r(y),",", r(z+w)," ]\n",
+          "	 texture ",textouse,"\n",
+          "	 coords [ ",r(x),",", r(y),",", r(z+w),", ",
+                            r(x),",", r(y+h),",", r(z+w),", ",
+                            r(x+l),",", r(y+h),",", r(z+w),", ",
+                            r(x+l),",", r(y),",", r(z+w)," ]\n",
           "	 }\n",
-"   }\n")
+          "   }\n") | stop(&errout, "big write failed")
 end
 
 procedure r(v)
@@ -615,8 +679,12 @@ end
 #
 procedure render3Da(f, node, x:0, y:0, w, h, parents_lw:0)
 
+   #write("render3Da ", image(node.name))
    if node.name == "src" then write("src: ", node.getvalue())
-    if node.getvalue() = 0 then fail
+    if node.getvalue() = 0 then {
+       write("failing because getvalue is 0")
+       fail
+       }
    /w := WIDTH
    /h := HEIGHT 
    if node.getvalue() === 0 then lw := 1
