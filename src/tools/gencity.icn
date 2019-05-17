@@ -609,7 +609,8 @@ kidimage := image(kid.name)
       write(image(xxxname), " dates from ", svntable[xxxname][-1].date)
 
    if / (svntable[xxxname]) then {
-      write("no table entry for ", image(xxxname))
+      if \verbose then
+	 write("no table entry for ", image(xxxname))
       textouse := "2010"
       }
    else if originyear := integer(svntable[xxxname][-1].date) then {
@@ -628,43 +629,78 @@ kidimage := image(kid.name)
    if \textouse then textouse := "bldg"||textouse||".jpg"
    else textouse := "newside.gif"
 
+# up to this point xxxname was the filename, but now we need also the class or procedure
+   xxxname ||:= ":" || kid.name
+
    write(fjson, kidimage,
          " : { \"source\" : [", image(kid.fil),",",kid.line,",",kid.extent,
          "] ,\n",repl(" ",*kidimage),
          "     \"world\": [",x,",",y,",",z,",  ",l,",",h,",",w,"]},")
 
+   placeInRoom(b := gen3Dbuilding(xxxname,textouse,x,y,z,l,h,w))
+   printBldg(b,f)
+end
+
+procedure printBldg(b,f)
    write(f, "Box {\n",
-          "      id ",xxxname,"\n",
+          "      id ",b.name,"\n",
           "      Wall {\n",
-          "	 texture ",textouse,"\n",
-          "	 coords [ ", r(x),",", r(y),",", r(z),", ",
-                             r(x),",", r(y+h),",", r(z),", ",
-                             r(x),",", r(y+h),",", r(z+w),", ",
-                             r(x),",", r(y),",", r(z+w)," ]\n",
+          "	 texture ",b.texto,"\n",
+          "	 coords [ ", r(b.x),",", r(b.y),",", r(b.z),", ",
+                             r(b.x),",", r(b.y+b.h),",", r(b.z),", ",
+                             r(b.x),",", r(b.y+b.h),",", r(b.z+b.w),", ",
+                             r(b.x),",", r(b.y),",", r(b.z+b.w)," ]\n",
           "	 }\n",
           "      Wall {\n",
-          "	 texture ",textouse,"\n",
-          "	 coords [ ", r(x+l),",", r(y),",", r(z),", ",
-                             r(x+l),",", r(y+h),",", r(z),", ",
-                             r(x+l),",", r(y+h),",", r(z+w),", ",
-                             r(x+l),",", r(y),",", r(z+w)," ]\n",
+          "	 texture ",b.texto,"\n",
+          "	 coords [ ", r(b.x+b.l),",", r(b.y),",", r(b.z),", ",
+                             r(b.x+b.l),",", r(b.y+b.h),",", r(b.z),", ",
+                             r(b.x+b.l),",", r(b.y+b.h),",", r(b.z+b.w),", ",
+                             r(b.x+b.l),",", r(b.y),",", r(b.z+b.w)," ]\n",
           "	 }\n",
           "      Wall {\n",
-          "	 texture ",textouse,"\n",
-          "      coords [ ",r(x),",", r(y),",", r(z),", ",
-                            r(x),",", r(y+h),",", r(z),", ",
-                            r(x+l),",", r(y+h),",", r(z),", ",
-                            r(x+l),",", r(y),",", r(z)," ]\n",
+          "	 texture ",b.texto,"\n",
+          "      coords [ ",r(b.x),",", r(b.y),",", r(b.z),", ",
+                            r(b.x),",", r(b.y+b.h),",", r(b.z),", ",
+                            r(b.x+b.l),",", r(b.y+b.h),",", r(b.z),", ",
+                            r(b.x+b.l),",", r(b.y),",", r(b.z)," ]\n",
           "	 }\n",
           "      Wall {\n",
-          "	 texture ",textouse,"\n",
-          "	 coords [ ",r(x),",", r(y),",", r(z+w),", ",
-                            r(x),",", r(y+h),",", r(z+w),", ",
-                            r(x+l),",", r(y+h),",", r(z+w),", ",
-                            r(x+l),",", r(y),",", r(z+w)," ]\n",
+          "	 texture ",b.texto,"\n",
+          "	 coords [ ",r(b.x),",", r(b.y),",", r(b.z+b.w),", ",
+                            r(b.x),",", r(b.y+b.h),",", r(b.z+b.w),", ",
+                            r(b.x+b.l),",", r(b.y+b.h),",", r(b.z+b.w),", ",
+                            r(b.x+b.l),",", r(b.y),",", r(b.z+b.w)," ]\n",
           "	 }\n",
           "   }\n") | stop(&errout, "big write failed")
 end
+
+record gen3Dbuilding(name, texto, x, y, z, l, h, w)
+
+# rom is a table of tables of lists of obstacles
+# the former gigantic "Room" is now a grid of (10x10) "Room" objects
+global rom
+
+# given a building, which cell (Room) should it be in?
+procedure placeInRoom(bldg)
+local row,col
+   initial {
+      if /rom := table() then {
+	  every row := 0 to 9 do {
+	     rom[row] := table()
+	     every col := 0 to 9 do rom[row][col] := []
+	     }
+         }
+      }
+
+   row := integer((bldg.x+bldg.l/2)/1024) | stop("no row")
+   col := integer((bldg.z+bldg.w/2)/1024) | stop("no col")
+
+   put(rom[row,col], bldg)
+   #write("placeInRoom ",image(row),",",image(col), " from ", bldg.x,"+",bldg.l/2,",",bldg.z,"+",bldg.w/2)
+   #write("   (it now has ", (*\( (\(rom[row]))[col]))|"null", " in it")
+end
+
 
 procedure r(v)
    local s := string(v)
@@ -700,12 +736,21 @@ procedure render3Da(f, node, x:0, y:0, w, h, parents_lw:0)
 
 $define SCALER 2.0
    if node.level % 2 = 1 then { # horizontal
-      mymax := WIDTH
+      mymax := WIDTH-2
       mywidth := integer(mywidth * SCALER + parents_lw)
       if mywidth > mymax then mywidth := mymax
 #      Fg(if node.lang==="C" then "brown" else "black")
       xA := x+w/2-mywidth/2
       xB := x+w/2+mywidth/2
+
+      # prevent any road from going off the rails 
+      if xA < 1 then {
+	  xA := 1
+      }
+      if xB > mymax then {
+	  xB := mymax
+      }
+
 #      DrawLine(xA, y+h/2, xB, y+h/2)
 #      if (node.level <= 3 | mywidth > 10) & lw > 1 then {
 #         Fg("dark green")
