@@ -16,10 +16,11 @@ $endif
 link basename
 
 global totalcount, authors, languages, directories, total_loc,
-       city,      # root of street tree
-       curstreet, # current node
+       city,       # root of street tree
+       curstreet,  # current node
        fjson,      # json file. for the mapping. not yet JSON.
-       show2D     # display the 2D map
+       show2D,     # display the 2D map (flag)
+       gridmode    # divide into (10x10, for now) grid of "Rooms"
 
 procedure main(av)
 
@@ -554,7 +555,15 @@ write("set world size to ", wd, "x", ht, " meters")
 	 "home [",wd/2, ",", 0.0, ",",ht/2, "]\n",
 	 "angle 4.6\n",
 	 "origin_node ", node.name, "\n",
-	 "}\n\n",
+	  "}\n\n")
+
+   if \gridmode then { # write a (10x10, for now) grid of Rooms
+       every i := 0 to 9 do
+	   every j := 0 to 9 do {
+	   }
+      }
+   else { # one gigantic room
+      writes(f,
 	 "Room {\n",
 	 "name ", node.name, "\n",
 	 "x 0\n",
@@ -567,11 +576,12 @@ write("set world size to ", wd, "x", ht, " meters")
 	 "floor Wall { texture ", node.name, "_floor.gif }\n",
 	 "ceiling Wall { texture sky3.jpg }\n",
 	 "obstacles [\n")
-   render3Da(f, node, x, y, w, h, parents_lw)
-	writes(f,"]\n",
+      render3Da(f, node, x, y, w, h, parents_lw)
+      writes(f,"]\n",
 #	 "decorations [\n",
 #	 "]\n",
 	 "}\n")
+      }
 
 close(f)
 
