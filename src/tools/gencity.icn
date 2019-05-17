@@ -573,10 +573,23 @@ write("set world size to ", wd, "x", ht, " meters")
 	 "h ", ht, "\n",
 	 "l ", ht, "\n",
 	 "texture sky3.jpg\n",
-	 "floor Wall { texture ", node.name, "_floor.gif }\n",
+	 "floor Wall {\n",
+	 "   texture ", node.name, "_floor.gif\n",
+	 "   texcoords [ ",0.0,",",0.0,", ", 0.0,",",1.0,", ",
+			   1.0,",",1.0,", ", 1.0,",",0.0 , " ]\n",
+	 "   }\n",
 	 "ceiling Wall { texture sky3.jpg }\n",
 	 "obstacles [\n")
       render3Da(f, node, x, y, w, h, parents_lw)
+
+      # render3Da placed all the rooms in bins, now iterate over them to print
+      every row := key(rom) do {
+         every col := key(rom[row]) do {
+            every b := !\(rom[row][col]) do
+               printBldg(b,f)
+            }
+         }
+
       writes(f,"]\n",
 #	 "decorations [\n",
 #	 "]\n",
@@ -639,7 +652,8 @@ kidimage := image(kid.name)
    if \textouse then textouse := "bldg"||textouse||".jpg"
    else textouse := "newside.gif"
 
-# up to this point xxxname was the filename, but now we need also the class or procedure
+   # up to this point xxxname was the filename, but now we need also
+   # the class or procedure
    xxxname ||:= ":" || kid.name
 
    write(fjson, kidimage,
@@ -648,7 +662,7 @@ kidimage := image(kid.name)
          "     \"world\": [",x,",",y,",",z,",  ",l,",",h,",",w,"]},")
 
    placeInRoom(b := gen3Dbuilding(xxxname,textouse,x,y,z,l,h,w))
-   printBldg(b,f)
+#   printBldg(b,f)
 end
 
 procedure printBldg(b,f)
@@ -713,7 +727,8 @@ end
 
 
 procedure r(v)
-   local s := string(v)
+   local s
+   s := string(v) | stop("r can't make string from ",image(v))
    s ?:= tab(find(".")) || move(3)
    return s
 end
