@@ -547,9 +547,10 @@ procedure render3D(node, x:0, y:0, w, h, parents_lw:0)
    fjson := open("model.json","w")
    if f := open("model.dat", "w") then {
 
-write("set world size to ", wd, "x", ht, " meters")
+   write("set world size to ", wd, "x", ht, " meters")
+   render3Da(f, node, x, y, w, h, parents_lw)
 
-   writes(f, "# City template model\n\n",
+   writes(f, "# gencity model\n\n",
 	 "default {\n",
 	 "name ", node.name, "\n",
 	 "home [",wd/2, ",", 0.0, ",",ht/2, "]\n",
@@ -558,9 +559,59 @@ write("set world size to ", wd, "x", ht, " meters")
 	  "}\n\n")
 
    if \gridmode then { # write a (10x10, for now) grid of Rooms
+
        every i := 0 to 9 do
 	   every j := 0 to 9 do {
+      writes(f,
+	 "Room {\n",
+	 "name ", node.name,"-",i,"-",j, "\n",
+	 "x ",0.1*i*wd,"\n",
+	 "y 0\n",
+	 "z ",0.1*j*ht,"\n",
+	 "w ", wd*0.1, "\n",
+	 "h ", ht, "\n",
+	 "l ", ht*0.1, "\n",
+	 "texture sky3.jpg\n",
+	 "floor Wall {\n",
+	 "   texture ", node.name, "_floor.gif\n",
+	 "   texcoords [ ",0.1*i,",",0.1*j,", ", 0.1*i,",",0.1*(j+1),", ",
+			   0.1*(i+1),",",0.1*(j+1),", ", 0.1*(i+1),",",0.1*j , " ]\n",
+	 "   }\n",
+	 "ceiling Wall { texture sky3.jpg }\n",
+	 "obstacles [\n")
+
+      # render3Da placed all the rooms in bins, print the ones in my bin
+            every b := !\(rom[i][j]) do
+               printBldg(b,f)
+
+      writes(f,"]\n",
+	 "}\n")
+
 	   }
+
+
+       # did all 100 rooms. now for openings.
+       #I was at 0.1*i*wd,0,0.1*j*ht with w = wd*0.1, l = ht*0.1
+       every i := 0 to 9 do
+	   every j := 0 to 9 do {
+              if j>0 then { # make an opening a room on the left
+                 write(f, "Opening {\n",
+                          "   id ", (i*10+j+1), "\n",
+                          "   x  ", r(0.1*i*wd), "\n",
+                          "   y  ", 0.0, "\n",
+                          "   z  ", r(0.1*j*ht), "\n",
+			)
+                 }
+              if j<9 then { # make an opening a room on the right
+                 }
+              if i>0 then { # make an opening a room above
+                 }
+              if i<9 then { # make an opening a room below
+                 }
+              }
+
+
+
       }
    else { # one gigantic room
       writes(f,
@@ -580,7 +631,6 @@ write("set world size to ", wd, "x", ht, " meters")
 	 "   }\n",
 	 "ceiling Wall { texture sky3.jpg }\n",
 	 "obstacles [\n")
-      render3Da(f, node, x, y, w, h, parents_lw)
 
       # render3Da placed all the rooms in bins, now iterate over them to print
       every row := key(rom) do {
