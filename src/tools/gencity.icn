@@ -24,9 +24,11 @@ global totalcount, authors, languages, directories, total_loc,
 
 procedure main(av)
 
-   if *av = 0 then stop("usage: gencity source(dirs|files)")
    if av[1]=="-2D" then { show2D := 1; pop(av) }
    else if getenv("DISPLAY") then { show2D := 1 }
+   if av[1] == "-grid" then { gridmode := 1; pop(av) }
+   if *av = 0 then stop("usage: gencity [-2D] [-grid] source(dirs|files)")
+
    /WIDTH := 1024
    /HEIGHT := WIDTH
    totalcount := 0
@@ -550,32 +552,30 @@ procedure render3D(node, x:0, y:0, w, h, parents_lw:0)
    write("set world size to ", wd, "x", ht, " meters")
    render3Da(f, node, x, y, w, h, parents_lw)
 
-   writes(f, "# gencity model\n\n",
-	 "default {\n",
-	 "name ", node.name, "\n",
-	 "home [",wd/2, ",", 0.0, ",",ht/2, "]\n",
-	 "angle 4.6\n",
-	 "origin_node ", node.name, "\n",
-	  "}\n\n")
 
    if \gridmode then { # write a (10x10, for now) grid of Rooms
+      writes(f, "# gencity model\n\n", "default {\n", "name ", node.name, "\n",
+	     "home [",wd/2/10, ",", 0.0, ",",ht/2/10, "]\n",
+	     "angle 4.6\n", "origin_node ", node.name, "-0-0\n", "}\n\n")
 
        every i := 0 to 9 do
 	   every j := 0 to 9 do {
       writes(f,
 	 "Room {\n",
 	 "name ", node.name,"-",i,"-",j, "\n",
-	 "x ",0.1*i*wd,"\n",
+	 "x ",r(0.1*i*wd),"\n",
 	 "y 0\n",
-	 "z ",0.1*j*ht,"\n",
-	 "w ", wd*0.1, "\n",
-	 "h ", ht, "\n",
-	 "l ", ht*0.1, "\n",
+	 "z ",r(0.1*j*ht),"\n",
+	 "w ", r(wd*0.1), "\n",
+	 "h ", r(ht), "\n",
+	 "l ", r(ht*0.1), "\n",
 	 "texture sky3.jpg\n",
 	 "floor Wall {\n",
 	 "   texture ", node.name, "_floor.gif\n",
-	 "   texcoords [ ",0.1*i,",",0.1*j,", ", 0.1*i,",",0.1*(j+1),", ",
-			   0.1*(i+1),",",0.1*(j+1),", ", 0.1*(i+1),",",0.1*j , " ]\n",
+	 "   texcoords [ ", r(0.1*i),",",r(0.1*j),", ",
+			    r(0.1*i),",",r(0.1*(j+1)),", ",
+			    r(0.1*(i+1)),",",r(0.1*(j+1)),", ",
+			    r(0.1*(i+1)),",",r(0.1*j) , " ]\n",
 	 "   }\n",
 	 "ceiling Wall { texture sky3.jpg }\n",
 	 "obstacles [\n")
@@ -600,11 +600,44 @@ procedure render3D(node, x:0, y:0, w, h, parents_lw:0)
                           "   x  ", r(0.1*i*wd), "\n",
                           "   y  ", 0.0, "\n",
                           "   z  ", r(0.1*j*ht), "\n",
+                          "   w  ", r(0.1*ht), "\n",
+                          "   height  ", ht, "\n",
+                          "   collide_in  ", 0.8, "\n",
+                          "   plane 1\n",
+                          "   rooms [ ",node.name,"-",i,"-",j ,", ",
+					node.name,"-",i,"-",(j-1), "]\n",
+			  "}"
 			)
                  }
               if j<9 then { # make an opening a room on the right
+#                 write(f, "Opening {\n",
+#                          "   id ", (i*10+j+1), "\n",
+#                          "   x  ", r(0.1*(i+1)*wd), "\n",
+#                          "   y  ", 0.0, "\n",
+#                          "   z  ", r(0.1*j*ht), "\n",
+#                          "   w  ", r(0.1*ht), "\n",
+#                          "   height  ", ht, "\n",
+#                          "   collide_in  ", 0.8, "\n",
+#                          "   plane 1\n",
+#                          "   rooms [ ",node.name,"-",i,"-",j ,", ",
+#					node.name,"-",i,"-",(j-1), "]\n",
+#			  "}"
+#			)
                  }
               if i>0 then { # make an opening a room above
+                 write(f, "Opening {\n",
+                          "   id ", (i*10+j+1), "v\n",
+                          "   x  ", r(0.1*i*wd), "\n",
+                          "   y  ", 0.0, "\n",
+                          "   z  ", r(0.1*j*ht), "\n",
+                          "   w  ", r(0.1*ht), "\n",
+                          "   height  ", ht, "\n",
+                          "   collide_in  ", 0.8, "\n",
+                          "   plane 3\n",
+                          "   rooms [ ",node.name,"-",i,"-",j ,", ",
+					node.name,"-",(i-1),"-",j, "]\n",
+			  "}"
+			)
                  }
               if i<9 then { # make an opening a room below
                  }
@@ -614,6 +647,9 @@ procedure render3D(node, x:0, y:0, w, h, parents_lw:0)
 
       }
    else { # one gigantic room
+      writes(f, "# gencity model\n\n", "default {\n", "name ", node.name, "\n",
+	     "home [",wd/2, ",", 0.0, ",",ht/2, "]\n",
+	     "angle 4.6\n", "origin_node ", node.name, "\n", "}\n\n")
       writes(f,
 	 "Room {\n",
 	 "name ", node.name, "\n",
