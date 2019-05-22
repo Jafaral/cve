@@ -13,7 +13,6 @@ procedure run_threads(n, com)
    concurrent :=  &features=="concurrent threads"
    if /concurrent then stop("Threads are not supported! shutting down...")
 
-
    every usr := ("npc" || (1 to n)) |
       "vertex" do #| "tux" | "sid" | "dog" | "tausha" do
       put(npcs, CustomNPC(["-user", usr ], concurrent, com))
@@ -38,7 +37,6 @@ procedure main(av)
    local com, npc_mode, npc_n
 
    trap("SIGINT", SIGINT_handler)
-
   
    every i:=1 to *av do
       case av[i] of {
@@ -51,7 +49,7 @@ procedure main(av)
 	     npc_mode := "T"
 	     npc_n := integer(av[i+1])
 	     }
-	 "-Pnpc" :{
+	 "-Pnpc" : {
 	     npc_mode := "P"
 	     npc_n := integer(av[i+1])
             }
@@ -61,7 +59,7 @@ procedure main(av)
    case npc_mode of {
       "T" :  run_threads(npc_n, com)
       "P" :  run_processes(npc_n)
-      default:{
+      default: {
          one_npc := CustomNPC(av, com)
          }
       }
@@ -73,12 +71,12 @@ end
 # SIGINT_handler: handles CTRL-Cs to this process
 #
 procedure SIGINT_handler(s)
-   if \npcs then{
+   if \npcs then {
       if integer(npcs[1]) then
          every kill(!npcs, 0)
       else
          every (!npcs).clean_and_exit()
-     }
+      }
    #else
    #   one_npc.clean_and_exit()
    stop("\nReceived <CTRL-C> Done : good bye!")
