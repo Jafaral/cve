@@ -364,7 +364,7 @@ method mainloop()
    local L
    repeat {
       #do_latency()
-      if /localcon & *socket_list=0 then{
+      if /localcon & *socket_list=0 then {
 	 if reconnect() then next
 	 break # no more tries to reconnect. Just exit!
 	 }
@@ -376,7 +376,7 @@ $else
 $endif
 	 do_net()
          }
-      else if *command_queue > 0 then{
+      else if *command_queue > 0 then {
          flush_commands()
          }
        else {
@@ -394,7 +394,7 @@ end
 #
 method build_action_command(L[])
    local cmd, args
-   case cmd := pop(L) of{
+   case cmd := pop(L) of {
        "move": {   # rotate is done through move
 	  args:= userid || " body " || x || " " || y || " " || z || " " || angle
           }
@@ -415,7 +415,7 @@ method cmd_to_list(s)
       tab(many(' '))
       ="\\"
       commandL := []
-      while not(pos(0)) do{
+      while not (pos(0)) do {
 	 put(commandL, tab(find(" ")|0))
 	 tab(many(' '))
 	 }
@@ -725,14 +725,14 @@ end
 
 method check_nearby(avat)
    local av
-   if \(av := Tavatars[avat.name]) then{
+   if \(av := Tavatars[avat.name]) then {
       av.x := avat.x
       av.y := avat.y
       av.z := avat.z
       av.angle := avat.angle
       }
       
-   if already_nearby(avat.name) then{
+   if already_nearby(avat.name) then {
       if close_to_avatar(avat) then
          Tnearby_avatars[avat.name] := avat
       else
@@ -769,10 +769,7 @@ end
       sections := set("id", "description", "knowledge", 
 		      "behavior", "dialogue", "avatar")
       twoPI := 2 * &pi
-      name_talking_to_me:=""
-
-
-
+      name_talking_to_me := ""
 end
 
 #
@@ -792,7 +789,7 @@ method update(av_name, msg)
    av_chat := Tavatars_talked_to_me[av_name]
    avatar_talking_to_me := av_name
 
-   if /av_chat then{
+   if /av_chat then {
       av_chat := avatarChatHistory()
       Tavatars_talked_to_me[av_name] := av_chat
       suspend " hey, " || av_name
@@ -828,7 +825,7 @@ method question(msg)
                return npc.knowledge.description
             else return "excuse me, are you asking me ?"
             }
-        "who":{
+        "who": {
            if find("you") then
               return " I am " || ( npc.info_card.name |  npc.userid )
            else return "sorry, I don't know what yo mean! ?"
@@ -842,7 +839,7 @@ method question(msg)
            else
               return "excuse me!"
            }
-        "where":{
+        "where": {
             if find("home") | find ("live") then {
                if \npc.info_card.home then
                   return "I live in " || npc.info_card.home
@@ -855,7 +852,7 @@ method question(msg)
                else
                   return " I'm lost!"
                }
-            else if find("go") | find("visit") then{
+            else if find("go") | find("visit") then {
                if \npc.info_card.visits then
                   return "I go to " || npc.info_card.visits
                else
@@ -872,10 +869,8 @@ method parse_msg(msg)
 
       if \ (reply := question(msg)) then
          return reply
-      else if get_last_msg()~===msg then 
+      else if get_last_msg() ~=== msg then 
          return msg
-
-
 end
 
 initially
@@ -910,7 +905,6 @@ end
 
 class ChatBox(Tpattern)
 
-
 initially
    Tpattern := table()
 end
@@ -919,6 +913,7 @@ end
 
 
 #
+# class KnowledgeCategory
 #
 class KnowledgeCategory(
    title,
@@ -936,11 +931,12 @@ method get_quest(id)
    if string(id) then return quest_table[id]
 end
 
-   initially
-      quest_list := []
-      quest_table := table()
+initially
+   quest_list := []
+   quest_table := table()
 end
-# class KnowledgeCategory
+
+
 
 #
 #
@@ -979,27 +975,27 @@ end
 method parse(line)
    local i, s, con
 
-   if oldstate~==parsestate then{
+   if oldstate~==parsestate then {
       DEBUG( " parsing.................... ", parsestate)
       oldstate := parsestate
       }
 
    line ? {
-      case parsestate of{
-         "questlink" :{
-            if ="EOF" then{
+      case parsestate of {
+         "questlink" : {
+            if ="EOF" then {
                DEBUG("============== end of quest parsing!!!")
                parsestate := "questend"   # looking for a new quest link
                }
             }
-         "questend":{
+         "questend": {
              if find("<dt>", line)  then
                 parsestate := "definition"
              else if find("<li>") then
                 parsestate := "category"
              }
-         "description":{
-             if tab(find("<dl>")+4) then{
+         "description": {
+             if tab(find("<dl>")+4) then {
                 parsestate := "definition"
                 line := &subject[&pos:0]
                 }
@@ -1007,14 +1003,14 @@ method parse(line)
          } # case 
       } # line
 
-   case parsestate of{
-      "description" :{  # we are parsing at the begining of the knowledge section
+   case parsestate of {
+      "description" : {  # we are parsing at the beginning of the knowledge section
          if (s:=remove_tags(line))~==="" then
             description ||:= s || "\n"
          return
          }
-      "definition" :{
-         if i:=find("<dt>", line)  then{
+      "definition" : {
+         if i:=find("<dt>", line) then {
             category := KnowledgeCategory()
             category.title := remove_tags(line)
             add_category(category)
@@ -1022,10 +1018,10 @@ method parse(line)
             parsestate := "category"
             }
          }
-      "category" :{
+      "category" : {
          line ? {
             if tab(find("<li>")+4) then new_quest_link := 1
-	    if \new_quest_link & tab(find("href=")+5) & tab(upto('"')+1) then{
+	    if \new_quest_link & tab(find("href=")+5) & tab(upto('"')+1) then {
 	       new_quest_link := &null
                #quest := Quest()
                questlink := tab(find("\""))
@@ -1045,7 +1041,7 @@ method parse(line)
                }
             } # line
          }
-      "questlink" :{
+      "questlink" : {
 	 if ="EOF" then
 	    parsestate := "questend"   # looking for a new quest link
 	 else
@@ -1056,11 +1052,11 @@ method parse(line)
 end
 
 method get_quest(id, cat_title)
-   if \cat_title then{
+   if \cat_title then {
       DEBUG("cat found :", cat_title)
       return Tcategory[cat_title].get_quest(id)
       }
-   else if \current_category then{
+   else if \current_category then {
       DEBUG("cat found :", cat_title)
       return current_category.get_quest(id)
       }

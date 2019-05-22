@@ -54,11 +54,11 @@ end
 method do_latency()
   local t
   t := microseconds()
-  if userid ~== "vertex" then{
+  if userid ~== "vertex" then {
     if t<tshut then fail
     clean_and_exit()
     }
-  if /lfname then{
+  if /lfname then {
    lfname := 1
    #write("writing to ", lfname)
    #lfin := open(lfname, "w") | stop("can't create file", lfname )
@@ -69,7 +69,7 @@ method do_latency()
 
    }
 
-    if t>tshut then{
+    if t>tshut then {
        write("average=", totlat/totc)
        #write(lfin,"average=", totlat/totc)
        #close(lfin)
@@ -77,12 +77,12 @@ method do_latency()
        }
 
     #s := image(s)
-      if t-tt> tsec * 15 then{
+      if t-tt> tsec * 15 then {
        latency_timestamp := &null
        write("no latency answer")
        #totlat+:=(t-tt)/1000
        }
-      if /latency_timestamp & t-tt>tsec*3 then{
+      if /latency_timestamp & t-tt>tsec*3 then {
 	 tt := latency_timestamp:=t
 	 writen("\\latency " || latency_timestamp )
 	 }
@@ -102,10 +102,10 @@ method  do_command(s)
 
     #if userid=="vertex" & cmd~=="move" then write("-------------------received:", s)
 
-    case cmd of{
-       "avatar" :{   # new avatar in the cve
+    case cmd of {
+       "avatar" : {   # new avatar in the cve
           name := pop(commandL)
-          if name===userid then{  # if this is my npc then update its information
+          if name === userid then {  # if this is my npc then update its information
              x := real(pop(commandL))  + (?5) - 3
              y := real(pop(commandL))
              z := real(pop(commandL))  + (?5) - 3
@@ -120,7 +120,7 @@ method  do_command(s)
              else 
                 angle := &pi/2
              }
-          else{
+          else {
              add_avatar(name, real(pop(commandL)),
                                   real(pop(commandL)),
                                   real(pop(commandL)),
@@ -129,10 +129,10 @@ method  do_command(s)
 	     }
 	     #prepare_to_go_home()
           }
-       "move" :{
+       "move" : {
           name := pop(commandL)
           if pop(commandL) ==="body" then
-          if name~==userid then{
+          if name~==userid then {
              x := real(pop(commandL))
              y := real(pop(commandL))
              z := real(pop(commandL))
@@ -142,16 +142,16 @@ method  do_command(s)
              check_nearby(avat)
              }
           }
-       "tell" :{
+       "tell" : {
            conversation(cmd, s[*cmd+2:0])
            }
-       "npcmsg" :{
+       "npcmsg" : {
            npc_command(s[*cmd+2:0])
            }
        "query" : { 
-	  s ?if tab(find("@Error") + 6) then{
+	  s ?if tab(find("@Error") + 6) then {
 	    say(tab(0))
-	    if \first_teleport then{
+	    if \first_teleport then {
 	      first_teleport := &null
 	      prepare_to_go_to_room("@Random") 
 	      }
@@ -160,18 +160,19 @@ method  do_command(s)
 	 handle_query(commandL)
 	 }
       "latency" : {
-         if \latency_timestamp then{
-            if /skip1 then{
+         if \latency_timestamp then {
+            if /skip1 then {
                latency_timestamp:=&null
                skip1:=1
                fail
                }
             latency := microseconds() - latency_timestamp
             #write(lfin, latency/1000)
-            latency_timestamp:=&null
-            totlat+:=latency/1000
-            totc+:=1
-            write( "i=", totc, "   latency=", latency/1000, "     average=", totlat/totc)
+            latency_timestamp := &null
+            totlat +:= latency/1000
+            totc +:= 1
+            write( "i=", totc, "   latency=", latency/1000,
+                  "     average=", totlat/totc)
             
 	    }
        }
@@ -180,7 +181,7 @@ method  do_command(s)
 end
 
 method handle_query(cmdL)
-   if pop(cmdL)=="Room" then{
+   if pop(cmdL) == "Room" then {
 	info_card.current_place := pop(cmdL)
 	#DEBUG("room =", info_card.current_place)
         # if no error then it is the room name, usually it is my home unless 
@@ -201,7 +202,7 @@ method idlefunc(force_move)
 end
 
 method handle_moves()
-   if moves_dist > moves_range | moves_dist < -moves_range then{
+   if moves_dist > moves_range | moves_dist < -moves_range then {
       moves_step := -moves_step
       x +:= moves_step*3
       if moves_step<0.0 then
@@ -211,7 +212,7 @@ method handle_moves()
          #rotatey(&pi)
       }
   
-   if not collide_with_avatar(x + moves_step, y, z) then{
+   if not collide_with_avatar(x + moves_step, y, z) then {
       moves_dist +:= moves_step
       move_relative(moves_step, 0, 0)
       }
@@ -241,10 +242,10 @@ initially(argv, concurrent, com)
    local i, arg, port, val
    i:=1
    isMoving := 1
-   every i := 1 to *argv do{
+   every i := 1 to *argv do {
       arg := argv[i]
       val := trim(argv[i+1],' ',0)
-      case arg of{
+      case arg of {
          "-server" : srvport := val
 	 "-p" | "-port" : port := val
          "-user" : userid := val
@@ -256,7 +257,7 @@ initially(argv, concurrent, com)
 
 
    /srvport :="zapp.cs.uidaho.edu:4500"
-   if not(find(":",srvport)) then{
+   if not(find(":",srvport)) then {
       /port := "4500"
       srvport ||:= ":"||port
       }
@@ -275,8 +276,6 @@ initially(argv, concurrent, com)
             homepage := _vertexhomepage
          }
 
-
-
    firstname := _firstname
    lastname := _lastname
 
@@ -286,14 +285,12 @@ initially(argv, concurrent, com)
 
    self.ExternalNPC.initially()
 
-
    moves_range := ?0 * 3.0 + 1.0
    moves_dist := 0
 
    moves_step := ?0 * 0.8 - 0.4
    until not(-0.1<moves_step<0.1) do
       moves_step := ?0 * 0.8 - 0.4
-
 
    self.localcon := com
    self.concurrent := concurrent 
