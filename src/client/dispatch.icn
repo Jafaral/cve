@@ -10,7 +10,7 @@ $include "../common/defaults.icn"
 $include "guih.icn"
 
 link "../common/groups"
-
+link basename
 
 record pending_invitation(pid, uname, psubject,ppriority,pdate,pcomment,pstatus)
 
@@ -2209,8 +2209,8 @@ $endif
 	   #subwin_in3D.popup_and_stay()
 	#   }
 
-	if \pop3D then{
-	   if \(pop3D.is_open) then  pop3D.dispose()
+	if \pop3D then {
+	   if \(pop3D.is_open) then pop3D.dispose()
 	   pop3D := &null
 	}
 
@@ -2227,7 +2227,36 @@ $endif
 
 	if not (picked_object := \ &pick) then fail
 
-        (\world).write_chat( map(picked_object, "-","/"))
+        if &interval < 500 then {
+           picked_object ? {
+              if x := 1(tab(find("_")), ="_", tab(many(&digits)),
+			 ="_", tab(many(&digits))) &
+                 (="-" | "") &
+                 y := tab(find(":")) then {
+                    =":"
+                    z := tab(0)
+                    s := ((\MODEL_NAME||PS) |"")||y
+                    if stat(s) then {
+                       ide.handle_openfile( , s)
+                       # if the nsh_dlg.FileBrowser has a node for z, jump to it
+                       if c := view.VCSC_tab.get_tabitem(s) then {
+                          view.VCSC_tab.set_which_one(c)
+                          }
+
+                       # search the Tree for the corresponding filename (y)
+                       # and look in its children for (z)
+
+                       every i := 1 to * (world.nsh_dialog.FileBrowser.contents) do {
+                          N := world.nsh_dialog.FileBrowser.contents[i]
+                          if xxx := N.searchfor(basename(y), z) then {
+                             ide.goto_line(xxx.lineno)
+                             break
+                             }
+                          }
+                       }
+                    }
+              }
+           }
 
 	picked_object ? {
            if tab(find("door")+4) then
