@@ -121,7 +121,7 @@ class  ClassBrowser : Tree(
 
    #
    # Handle Press Method:  If a node in the class browser is clicked
-   # then goto the node's line in it's parent's file.
+   # then goto the node's line in its parent's file.
    #
    method handle_press(e)
       local l, lno, N, curr_sel, yp, xp
@@ -174,6 +174,7 @@ class  ClassBrowser : Tree(
 #	       self$refresh(1)
 
 	       last_selected := contents[1]
+# maybe need to set the current tab item to the file we are click in first
 	       ide.goto_line(N.lineno,1)
 	       ide.CurrentEditBox().highlight_line(N.lineno)
 
@@ -266,6 +267,21 @@ class Tag : Node (
    lineno,      # The line number on which the Node occurs.
    parentfile   # label(Tab Item) of the file in which the Node is a member.
    )
+
+   # search for a label1 parent above a label2 child e.g. filename : funcname.
+   # returns the child (Tag), from which e.g. a line number can be extracted
+   method searchfor(label1, label2)
+      # write("searching for ", image(label1), ":", image(label2))
+      if label === label1 then {
+         every x := !\subnodes do if x.label === label2 then {
+            return x
+            }
+         }
+      every x := !\subnodes do if y := x.searchfor(label1, label2) then {
+         return y
+         }
+   end
+
 
    method settype( x )
       type := x
