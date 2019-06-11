@@ -37,15 +37,13 @@ class MapImage : Image(
       if not exists(s) then {
 	 if exists(DAT || PS || s) then {
 	    s := DAT || PS || s
-	  }
-      }
+            }
+         }
       self$Image.set_filename(s)
-
-#      if not (Tfloor[\indx] := Rfloor(nam,ox,oy,s)) then {
-#	 write("no Tfloor entry for ", image(s))
-#	 }
    end
 
+   # simple-minded "owns" test assumes vertically partitioned set of maps/floors.
+   # should refine maps to also understand their horizontal location
    method owns(x,y,z)
       return Miny <= y < Maxy 
    end
@@ -218,12 +216,12 @@ class MapImage : Image(
    end
 
 # initial values
-initially(indx,nam,filepat,ox,oy,miny,maxy)
+initially(indx,nam,filepat,ox,oy,miny,maxy,oPF)
    local t
    /Tfloor := table()
    self.Image.initially()
-   onePixelFt := 0.82
-   onePixelMt := onePixelFt/3.281
+   onePixelFt := (\oPF | 0.82)
+   onePixelMt := onePixelFt/3.281	# convert from feet to meters
    Miny := miny
    Maxy := maxy
    Name := nam
