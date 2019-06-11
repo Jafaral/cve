@@ -46,111 +46,105 @@ procedure utags(contents, parentfile)
    outlines   := []
 
    every line := !contents do {
+      line[find("#",line):0] := ""   # legit if we are Unicon
+      line[find("*/",line):0] := ""  # bogus
+      line[find("/*",line):0] := ""  # bogus
+      line[find("//",line):0] := ""  # legit if we are C++
 
-      line[upto('#',line):0] := ""
-      line[find("*/",line):0] := ""
-      line[find("/*",line):0] := ""
-      line[find("//",line):0] := ""
+      line ? {
+         getword3(line) # discard name
+         ### Unicon Tags ###
 
-   line ? {
-      getword3(line) # discard name
-      ### Unicon Tags ###
+         if find(".icn", parentfile) then {    #Unicon and C++ Tags
+            gword := getword()
+            tab(many(' ')) 
 
-      if find(".icn", parentfile) then {    #Unicon and C++ Tags
-         gword := getword()
-         tab(many(' ')) 
+            case gword of {
+               "procedure" | "class":
+                  put(outlines, Tag(gword, getword(), lineno, parentfile))
+               "method":
+                  outlines[-1].add(Tag("method", getword(), lineno, parentfile))
+               "initially":
+                  outlines[-1].add(Tag("initially","initially",
+                                       lineno,parentfile))
+               "link": {
+                  every  word := getword()  do
+                     put(outlines, Tag("link", word, lineno, parentfile) )
+                  }
+               "import": {
+                  every  word := getword()  do
+                     put(outlines, Tag("import", word, lineno, parentfile) )
+		  }
+               "include": {
+                  every  word := getword()  do
+                     put(outlines, Tag("$include", word, lineno, parentfile) )
+                  }
+               "package": {
+                  every  word := getword()  do
+                     put(outlines, Tag("package", word, lineno, parentfile) )
+                  }
+               }
+            }
 
-	 case gword of {
-	    "procedure" | "class":
-	       put(outlines, Tag(gword, getword(), lineno, parentfile))
-	     
-	 }
+         ### C++ Tags ###
+         else if find(".cpp"|".h", parentfile) then {    #Unicon and C++ Tags
+            gword := getword()
 
-         if gword === "method" then
-	       outlines[-1].add( Tag("method", getword(), lineno, parentfile))
+            if \gword then gword := getword3(line)
+            else gword := &null
+            tab(many(' '|"::"))
 
-         if gword === "initially" then
-	       outlines[-1].add(Tag("initially","initially",lineno,parentfile))
-
-         if gword === "link" then
-            every  word := getword()  do
-               put(outlines, Tag("link", word, lineno, parentfile) )
-
-         if gword === "import" then
-            every  word := getword()  do
-               put(outlines, Tag("import", word, lineno, parentfile) )
-
-         if gword === "include" then
-            every  word := getword()  do
-               put(outlines, Tag("$include", word, lineno, parentfile) )
-
-         if gword === "package" then
-            every  word := getword()  do
-               put(outlines, Tag("package", word, lineno, parentfile) )
-
-       }
-
-      ### C++ Tags ###
-      else if find(".cpp"|".h", parentfile) then {    #Unicon and C++ Tags
-         gword := getword()
-
-         if \gword then gword := getword3(line)
-         else gword := &null
-         tab(many(' '|"::"))
-
-         if gword === "procedure" then
+            if gword === "procedure" then
 	       put(outlines, Tag("procedure", getword(), lineno, parentfile))
 
-         if find("::", gword)then {
-            ch1 := 0
-            every c := !gword do {
-               ch1 +:= 1
-               if  c == ":" then {
-                 index := ch1
-                 break
-                }
-            }
-            g := gword[\index+2:*gword+1]
-            gword := g
-	    put(outlines, Tag("procedure", gword, lineno, parentfile))
+            if find("::", gword)then {
+               ch1 := 0
+               every c := !gword do {
+                  ch1 +:= 1
+                  if  c == ":" then {
+                     index := ch1
+                     break
+                     }
+                  }
+               g := gword[\index+2:*gword+1]
+               gword := g
+               put(outlines, Tag("procedure", gword, lineno, parentfile))
+               }
 
-          }
-
-         if gword === "class" then
+            if gword === "class" then
 	       put(outlines, Tag("class", getword(), lineno, parentfile))
 
-         if gword === "method" then
+            if gword === "method" then
 	       outlines[-1].add( Tag("method", getword(), lineno, parentfile))
 
-         if gword === "initially" then
+            if gword === "initially" then
 	       outlines[-1].add(Tag("initially","initially",lineno,parentfile))
 
-         if gword === "link" then
-            every  word := getword()  do
-               put(outlines, Tag("link", word, lineno, parentfile) )
+            if gword === "link" then
+               every  word := getword()  do
+                  put(outlines, Tag("link", word, lineno, parentfile) )
 
-         if gword === "import" then
-            every  word := getword()  do
-               put(outlines, Tag("import", word, lineno, parentfile) )
+            if gword === "import" then
+               every  word := getword()  do
+                  put(outlines, Tag("import", word, lineno, parentfile) )
 
-         if find("include", gword) then
-            every  word := getword()  do
-               put(outlines, Tag("$include", word, lineno, parentfile) )
+            if find("include", gword) then
+               every  word := getword()  do
+                  put(outlines, Tag("$include", word, lineno, parentfile) )
 
-         if gword === "package" then
-            every  word := getword()  do
-               put(outlines, Tag("package", word, lineno, parentfile) )
+            if gword === "package" then
+               every  word := getword()  do
+                  put(outlines, Tag("package", word, lineno, parentfile) )
+            }
 
-       }
+         ### Java Tags ###
+         else if find(".java", parentfile) then {    #Java Tags
 
-      ### Java Tags ###
-      else if find(".java", parentfile) then {    #Java Tags
+            x := getword()
+            if \x then gword := getword3(line)
+            else gword := &null
 
-         x := getword()
-         if \x then gword := getword3(line)
-         else gword := &null
-
-         tab(many(' '))
+            tab(many(' '))
 
 #         if gword === member(javaKeywords,gword) then {
 #            every  word := getword()  do
@@ -164,24 +158,24 @@ procedure utags(contents, parentfile)
 #         if gword === "public" | gword==="static" |
 #            gword === "void" | gword=== "main" then
 
-         if x === ("import"|"package") then {
-           word := getword()
-           put(outlines, Tag("link", \word, lineno, parentfile) )
-         }
-
-         else if x === "public" then {
-           word := getword3(line)
-           if \word then {
-
-             if member(javaKeywords,word) then
+            if x === ("import"|"package") then {
                word := getword()
-             else put(outlines, Tag("method", word, lineno, parentfile))
-           }
+               put(outlines, Tag("link", \word, lineno, parentfile) )
+               }
+
+            else if x === "public" then {
+               word := getword3(line)
+               if \word then {
+
+                  if member(javaKeywords,word) then
+                     word := getword()
+                  else put(outlines, Tag("method", word, lineno, parentfile))
+                  }
+               }
+            }
+         lineno +:= 1
          }
       }
-         lineno +:= 1
-   }
-}
    return outlines
 end
 
@@ -206,12 +200,12 @@ end
 
 procedure getword3(line)
    local i, c, ch1 := 0, ch2, index1, index2, word
-    every c := !line do {
+   every c := !line do {
       ch1 +:= 1
       if  c == ("(" | "{") then {
 	 index2 := ch1
 	 break
-	 }
+         }
       }
 
    #
