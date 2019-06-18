@@ -45,6 +45,7 @@ end
 global outline, outcol, outfilename,package_level_syms,package_level_class_syms
 
 procedure Progend(x1)
+local cl, added, super
    
    package_level_syms := set()
    package_level_class_syms := set()
@@ -70,8 +71,8 @@ procedure Progend(x1)
          if /classes.lookup(super) then {
 	    added := 1
 	    readspec(super)
-	    cl := classes.lookup(super)
-	    if /cl then halt("can't inherit class '",super,"'")
+	    if (not (cl := classes.lookup(super))) | /cl then
+               halt("can't inherit class '",super,"'")
 	    iwrite("  inherits ", super, " from ", cl.linkfile)
 	    writelink(cl.dir, cl.linkfile)
             }
@@ -2096,6 +2097,7 @@ global valstk           # value stack
 # procedure: init_stacks : allocate and prepare stacks
 ################################################################
 procedure init_stacks()
+local i
   statestk := []
   valstk := []
   yyval  := 0 
@@ -2107,6 +2109,7 @@ end
 #line 658 "unigram.y"
 
 procedure InvocationNode(args[])
+local n1, lparen
    tmpcount +:= 1
    if type(args[1]) == "token" & (args[1].tok = IDENT) then {
        n1 := args[1]
