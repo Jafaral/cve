@@ -6,8 +6,7 @@ package UniconPackage
 
 link escape
 
-#$define debuglex 1
-global yytext, yyin, yytoken #, debuglex
+global yytext, yyin, yytoken, debuglex
 
 global O, D, L, H, R, FS, IS, W, idchars
 
@@ -341,6 +340,7 @@ initial {
 end
 
 procedure do_letters()
+   local x
 	  yytext ||:= tab(many(idchars))
 	  x := reswords[yytext]
 	  tokflags +:= x[1]
@@ -369,7 +369,7 @@ procedure do_digits()
 		  }
 		  return INTLIT
 	      }
-              Fg(win,"yellow")
+              # Fg(win,"yellow")
 end
 
 procedure do_dollar()
@@ -648,6 +648,7 @@ procedure do_bang()
 end
 
 procedure do_literal()
+   local eat, s
 	      until yytext ||:= =(yytext[1]) do {
 		  if yytext ||:= ="\\" then {
 		     # need more logic here to eat escape chars
@@ -693,7 +694,8 @@ end
 
 # PUNEVAL == Pattern unevaluated
 procedure do_backquote()
-   unallowedchars := &ascii --( &letters ++ "()`." ++ &digits)
+   static unallowedchars
+   /unallowedchars := &ascii --( &letters ++ "()`." ++ &digits)
    if yytext ||:= ="`" then {
       until yytext ||:= ="``" do {
 	 if not (yytext ||:= move(1)) then {
@@ -711,7 +713,8 @@ procedure do_backquote()
 	 }
       }
    yytext ? { 
-      if tab(find(unallowedchars)) then uni_error(yytext) 
+      if tab(upto(unallowedchars)) then
+         uni_error(": character "||move(1)|| " not supported in ` ` expression") 
 #			if *yytext = bal() then {}
 #			else uni_error(yytext)
       }
