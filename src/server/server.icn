@@ -851,31 +851,27 @@ $endif
 
 	       # Read from connected, logged-in Users
 	       "admin" | "user" | "npc" : {
-                  if not (Tsocket_drivers[sock].pending_input) then {
-		      write(&errout, "what the heck Tsock_d fails on ", image(sock))
-		  }
 
-                  if buffer2 := Tsocket_drivers[sock].pending_input ||
+                  if buffer2 := driver.pending_input ||
 $ifdef THREADS
                       <@sock then {
 $else
                       ready(sock) then {
 $endif
-                     Tsocket_drivers[sock].pending_input := ""
+                     driver.pending_input := ""
                      buffer2 ? {
                         while buffer := tab(find("\n")) do {
-                           ExecuteCommand( Tsocket_drivers[sock].user.name,
-                                          buffer )
+                           ExecuteCommand(driver.user.name, buffer)
                            move(1)
                         }
                         if *(buffer := tab(0)) > 0 then {
-                           Tsocket_drivers[sock].pending_input ||:= buffer
+                           driver.pending_input ||:= buffer
                         }
                      }
                   } else {
                      write("Failure in reading input from socket ",
                            image(sock), "; removing user immediately")
-		     write("removed user is ", Tsocket_drivers[sock].user.name)
+		     write("removed user is ", driver.user.name)
                      removeUser( sock, "noconfirm" )
                   }
                }
