@@ -5224,7 +5224,7 @@ $endif
    #
    method join_request(sock_from, new_member, objName, objOwner, objType)
       local rec_obj, client, sock_to, pinvType, msg, cmd, pinv
-      rec_obj := (getUser(objOwner))
+      rec_obj := getUser(objOwner)
 
       client := Tsocket_drivers[sock_from].user.name
       sock_to := Tuser_sock[rec_obj]
@@ -9105,7 +9105,10 @@ end
    method getUser( uid )
       local user
 
-      if /uid then fail
+      if /uid then {
+         write(&errout, "getUser fails due to null uid")
+         fail
+         }
 
       if \(user := Tusername_user [uid] ) then
 	 return user
@@ -9114,6 +9117,7 @@ end
          if user.name == uid then
             return user
          }
+      write(&errout, "getUser fails, server doesn't know user ", image(uid))
       fail
    end
 
