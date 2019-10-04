@@ -14,7 +14,9 @@ link selection3D
 # client session, I will recant.
 #
 global world, cltSceneGraph, TexSmall, select3D, FPS, FPS_refresh
-
+global MODEL_NAME, USER_LOCALPATH, USER_GLOBALPATH,
+        GROUP_GLOBALPATH, PROJECT_GLOBALPATH, NEWSFEED_GLOBALPATH,
+        SESSION_GLOBALPATH, DAT, WDAT, NODERPATH, EDGERPATH
 class World(
    Rooms, RoomsTable, curr_room, cam, TAvatars, UpdateObjectSet, UpdateFuncSet,
    framefactor,
@@ -96,20 +98,20 @@ class World(
    static real_Refresh, t, fr
    initial{
       real_Refresh := proc("Refresh",0)
-      t:=gui::dispatcher.curr_time_of_day()
-      fr:=0
+      t := gui::dispatcher.curr_time_of_day()
+      fr := 0
       }
       if /refresh_flag then fail
       
       vt_lbl := (view.VCSC_tab.get_which_one()).label
-      if vt_lbl ~=== MODEL_NAME then{
+      if vt_lbl ~=== MODEL_NAME then {
 	fr := 0
 	t:=gui::dispatcher.curr_time_of_day()
 	fail
 	}
 	#write("FPS=====----", FPS)
-      fr+:=1
-      if \FPS_refresh then{
+      fr +:= 1
+      if \FPS_refresh then {
          t2 := gui::dispatcher.curr_time_of_day()
 
          FPS := integer( real(fr)/(t2-t+1) * 1000.0) | 1  # write( "WHAT!!!") # +1 to avoid div by 0
@@ -577,15 +579,15 @@ class World(
       # Initialize the Client Scene graph here....      
       Rooms := []
       initSceneGraph()
-      if \nsh_dialog.image_2 then {
+      if \((\nsh_dialog).image_2) then {
 	 nsh_dialog.image_2.set_filename(DAT || PS || "images" || PS ||"logo.gif")
 	 nsh_dialog.image_5.set_filename(DAT || PS || "images" || PS || "map.gif")
 	 nsh_dialog.image_5.set_scale_up()
 	 world.nsh_dialog.VCSC_tab.children[1].set_label(MODEL_NAME)
 	 }
-      nsh_dialog.teleport_home()
+      (\nsh_dialog).teleport_home()
      
-      cltSceneGraph.determineCurrRoom(\ (cam.x), \ (cam.z), \ (cam.y))
+      cltSceneGraph.determineCurrRoom(\ ((\cam).x), \ ((\cam).z), \ ((\cam).y))
       #EraseArea(!gui::dispatcher.subwins)
       NeedsRefresh()
 
@@ -603,7 +605,7 @@ initially
    curr_room := &null
    cam       := &null    # the camera
    chat      := &null    # the chat window
-   user_inventory := AvatarInventory()
+   user_inventory := (\AvatarInventory)()
    TAvatars  := table()  # table of avatars -  key = uid, val = avatar
    #  first is ALWAYS the console user, the rest are
    #  from the network -  uid of console user set when
