@@ -54,7 +54,7 @@ hfiledialog.u: hfiledialog.icn
 shelletl.u: shelletl.icn
 	unicon $(UFLAGS) shelletl
 
-syntaxetl.u: syntaxetl.icn
+syntaxetl.u: syntaxetl.icn ytab_h.icn
 	unicon $(UFLAGS) syntaxetl
 
 scetl.u: scetl.icn syntaxetl.u cetl.u
@@ -63,13 +63,13 @@ scetl.u: scetl.icn syntaxetl.u cetl.u
 cetl.u: cetl.icn $(UNICONPACKAGE)
 	unicon $(UFLAGS) cetl
 
-langabstract.u: langabstract.icn
+langabstract.u: langabstract.icn ytab_h.icn
 	unicon $(UFLAGS) langabstract
 
 #cetl.icn:
 #	cvs update cetl.icn
 
-idol.u: idol.icn
+idol.u: idol.icn ytab_h.icn
 	unicon $(UFLAGS) idol
 
 preproce.u: preproce.icn
@@ -81,7 +81,7 @@ yyerror.u: yyerror.icn
 unigram.u: unigram.icn
 	unicon $(UFLAGS) unigram
 
-unilex.u: unilex.icn
+unilex.u: unilex.icn ytab_h.icn
 	unicon $(UFLAGS) unilex
 
 unix.u : unix.icn

@@ -866,9 +866,10 @@ $endif
                         }
                         if *(buffer := tab(0)) > 0 then {
                            driver.pending_input ||:= buffer
+                           }
                         }
                      }
-                  } else {
+		  else {
                      write("Failure in reading input from socket ",
                            image(sock), "; removing user immediately")
 		     write("removed user is ", driver.user.name)
@@ -4726,11 +4727,8 @@ $endif
    # Returns a list of all friends and their locations
    #
    method all_users(userID)
-      local allfriends_str := "", f, u, usr,
+      local allusers_str := "", allfriends_str := "", f, u, usr,
          others_str := "", npc_str := "", p
-
-### AAA  fail this fucntion for now
-      fail
 
       if f := open(USER_GLOBALPATH||PS||userID||PS|| "friends.log", "r") then {
          while u := read(f) do {
@@ -4742,12 +4740,18 @@ $endif
          close(f)
          }
 
-      every usr := !Tusername_user do
+      every usr := !Tusername_user do {
          if usr.user_type == "npc" then
             npc_str ||:=  usr.name||":"||usr.getRoom()||"," 
-         else
-            others_str ||:=  usr.name||":"||usr.getRoom()||"," 
+         else {
+            allusers_str ||:=  usr.name||":"||usr.getRoom()||"," 
+#            others_str ||:=  usr.name||":"||usr.getRoom()||"," 
+            }
+      }
 
+      if allusers_str ~== "" then 
+         return allusers_str||"~~"||npc_str||"~~"||others_str
+      else
       if allfriends_str ~== "" | others_str ~== "" | npc_str~==""then
          return allfriends_str||"~~"||npc_str||"~~"||others_str
    end

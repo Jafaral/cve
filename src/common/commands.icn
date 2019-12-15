@@ -50,77 +50,25 @@ class Commands(commands,   # list of valid commands
    #  1. Command  (minus the initial backslash)
    #  2. Args  (one string -- the data following the first space until end of
    #     string or the next command)
+   #
+   # This method is not called on a multi-line, multi-command input.
+   # It does not have to handle multiple commands on a single line.
+   #
    method newParseCommand( datagram )
-      local position := 1
-      local space_pos, dtg
-      local parsed := list()
-
-      datagram := trim(datagram,'\n\r')
-      if datagram == "" then return ""
-      repeat {
-         position := find("\\", datagram[2:0]) | *datagram
-         dtg := trim(datagram[2:position+1], ' ', 0) || " "
-
-         space_pos := find(" ", dtg)
-         parsed := [trim(dtg[1:space_pos+1], ' ',0),
-		    trim(dtg[space_pos+1:0], ' \n\r', 0)]
-         suspend parsed
-
-         datagram := datagram[position+1:0]
-         if datagram === "" then fail
-      }
+      datagram := trim(datagram,'\n\r \t', 0) # leading/trailing space if any
+      if *datagram = 0 then fail
+      if datagram[1] ~== "\\" then {
+         write(&errout, "what are we doing here?")
+         fail
+         }
+      datagram := trim(datagram[2:0], ' ', 0)
+      if space_pos := find(" ", datagram) then {
+         rest := datagram[space_pos+1:0]
+         trim(rest, ' ', 0)
+         return [datagram[1:space_pos], rest]
+         }
+      else return [datagram, ""]
    end
-
-#   method newParseCommand(datagram)
-#       datagram ? {
-#       while cmd := tab(upto('\n')) do {
-#           # OK, we got a unquoted \\, we are done with a command
-#           dtg := trim(cmd, ' \r', 0)
-#           if ="\\" then { }
-#           else write("expected leading \\ is missing in:\n\t", image(dtg))
-#           dtg ? { parsed := [tab(find(" ")),
-#                    (move(1), tab(0))] }
-#           suspend \parsed
-#           move(1)
-#           cmd := ""
-#           parsed := &null
-#       }
-#       cmd := tab(0)
-#       # OK, at end, we are done with a command
-#       dtg := trim(cmd, ' \r', 0)
-#       if ="\\" then { }
-#       else write("expected leading \\ is missing in:\n\t", image(dtg))
-
-#       if dtg ? parsed := [tab(find(" ")), (move(1), tab(0))] then
-#           suspend \parsed
-#       }
-#   end
-
-#   method newParseCommand(datagram)
-#       datagram ? {
-#       cmd := ""
-#       while cmd ||:= tab(upto('\"\\')) do {
-#           if cmd ||:= ="\"" then {
-#           cmd ||:= tab((find("\"")+1)|0)
-#           } else {
-#           # OK, we got a unquoted \\, we are done with a command
-#           dtg := trim(cmd, ' ', 0)
-#           dtg ? { parsed := [tab(find(" ")),
-#                    (move(1), trim(tab(0), ' \n\r'))] }
-#           suspend \parsed
-#           move(1)
-#           cmd := ""
-#           parsed := &null
-#           }
-#       }
-#       cmd ||:= tab(0)
-#       # OK, at end, we are done with a command
-#       dtg := trim(cmd, ' ', 0)
-#       dtg ? parsed := [tab(find(" ")),
-#                (move(1), trim(tab(0), ' \n\r'))]
-#       suspend \parsed
-#       }
-#   end
 
    method commandIs( buffer, target_command )
       local parsed

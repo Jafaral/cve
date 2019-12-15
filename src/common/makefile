@@ -10,7 +10,7 @@ SRCU= utilities.u SceneGraph.u services.u fileTransfer.u logger.u \
 
 all: $(SRCU)
 
-utilities.u: utilities.icn
+utilities.u: utilities.icn defaults.icn
 	$(UC) -c -u utilities
 
 SceneGraph.u: SceneGraph.icn defaults.icn
@@ -19,19 +19,19 @@ SceneGraph.u: SceneGraph.icn defaults.icn
 services.u: services.icn
 	$(UC) -c -u services
 
-fileTransfer.u: fileTransfer.icn
+fileTransfer.u: fileTransfer.icn defaults.icn
 	$(UC) -c -u fileTransfer
 
-logger.u: logger.icn
+logger.u: logger.icn defaults.icn
 	$(UC) -c -u logger
 
 commands.u: commands.icn
 	$(UC) -c -u commands
 
-cmdhelp.u: cmdhelp.icn
+cmdhelp.u: cmdhelp.icn defaults.icn
 	$(UC) -c -u cmdhelp
 
-portHandler.u: portHandler.icn
+portHandler.u: portHandler.icn defaults.icn
 	$(UC) -c -u portHandler
 
 version.u: version.icn
