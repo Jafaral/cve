@@ -47,6 +47,7 @@ class Looks(
    clock,               # the time, for the pictures of a tour, or null
    garden,              # what grows outdoors
    land,                # and the ground there, if there is a file for it
+   crowd,               # people who belong to the place
    sounds,              # what is heard
    plan,                # where one is: the plan in a corner
    still,               # set if plants cannot move in the wind
@@ -62,6 +63,7 @@ class Looks(
       garden := Garden(self, win)
       land := Land(self, win, place_file("land.dat")) | &null
       land.settle(\(\(\world).RoomsTable)[(\land).name])
+      crowd := Crowd(self)
       return
    end
 
@@ -870,14 +872,14 @@ class Looks(
 
    # a calmer version of a color of the data, that names only a few
    method calm(color)
-      local c, L, m
+      local c, L, m, i
       color := map(string(color))
       color ? { ="diffuse"; tab(many(' ')); color := tab(0) }
       c := ColorValue(win, color) | "30000,30000,30000"
       L := []
       c ? every 1 to 3 do { put(L, integer(tab(many(&digits))) / 257); move(1) }
       m := (L[1] + L[2] + L[3]) / 3
-      every !L := integer(0.55 * !L)
+      every i := 1 to 3 do L[i] := integer(0.55 * L[i])
       return rgb([L[1] + m * 0.3 + 20, L[2] + m * 0.3 + 20, L[3] + m * 0.3 + 20])
    end
 
@@ -1258,7 +1260,8 @@ class Looks(
       if (\land).hidden(here) then delete(S, land.room)
       choose_lamps(here)
       show_sky(S)
-      move_people(here)
+      crowd.update()
+      move_people(here, S)
       level := here.y
       if type(!here.obstacles)[1:5] == "Ramp" then level := &null
       every r := !world.Rooms do {
@@ -1398,6 +1401,7 @@ class Looks(
       initial colors := ["#c8641a", "#1f5fc0", "#1f7f45", "#a02a28", "#64389c",
                          "#b88a10", "#157c88", "#a83c70"]
       c := map(\a.scolor | "")
+      if c[1] == "#" then return c
       if c == ("" | "red" | "gray" | "black") | not ColorValue(win, c) then {
          n := 0
          every n := (n * 31 + ord(!a.a_name)) % 9973
@@ -1440,6 +1444,8 @@ class Looks(
       Scale(win, 1.0 / a.xsize, 1.0 / a.height, 1.0 / a.zsize)
       Translate(win, 0, t["tall"] + 0.36 - 2.0 * a.height, 0)
       t["bubble turn"] := Rotate(win, 0, 0, 1, 0)
+      # towards the eye, so that it is not in the wall behind somebody
+      t["bubble place"] := Translate(win, 0, 0, 0)
       t["bubble size"] := Scale(win, 1, 1, 1)
       # the panel: 1 by 1, made as large as the words need
       Fg(win, "#ffffff")
@@ -1525,6 +1531,7 @@ class Looks(
          said := trim(tab(0))
          }
       a := \world.TAvatars[name] | fail
+      crowd.heard(a, said)
       sounds.say(a, said)
       say(a, said)
       words := set()
@@ -1638,13 +1645,18 @@ class Looks(
       return t.sec - first + t.usec / 1000000.0
    end
 
+   # all who have a figure: the users, and the people of the place
+   method everybody()
+      suspend !world.TAvatars | crowd.avatars()
+   end
+
    #
    # move_people() - each figure walks while its avatar moves, else stands.
    #
-   method move_people(here)
+   method move_people(here, S)
       local a, t, m, d, at, r, clock, act
       clock := now()
-      every a := !world.TAvatars do {
+      every a := everybody() do {
          t := \(a["figure"]) | next
          m := \t["model"] | next
          at := t["at"]
@@ -1668,8 +1680,9 @@ class Looks(
             rtod(atan(eye[1] - a.X, eye[3] - a.Z) - a.angle)
          # nobody sees the head that they look out of, or that is very near
          every (\t["body" | "tag"]).skip :=
-            if a === world.cam.avatar & (world.cam.view_mode = 3 |
-               (world.cam.view_mode = 2 & (\behind)["far"] < 1.0)) then 1 else 0
+            if (a === world.cam.avatar & (world.cam.view_mode = 3 |
+                  (world.cam.view_mode = 2 & (\behind)["far"] < 1.0))) |
+               (crowd.has(a) & not crowd.seen(a, t, S)) then 1 else 0
          t["image"].skip :=
             if t["body"].skip = 0 & room(\t["room"])["set"]["mirror"] = 1.0 then 0 else 1
          # a bubble grows, and is gone after a while
@@ -1679,6 +1692,8 @@ class Looks(
             d >:= (t["said until"] - clock) / 0.22
             d >:= 1.0; d <:= 0.01
             every r := "x" | "y" | "z" do t["bubble size"][r] := d * (1.6 - 0.6 * d)
+            r := sqrt((a.X - eye[1]) ^ 2 + (a.Z - eye[3]) ^ 2)
+            t["bubble place"].z := max(0.0, min(0.8, 0.4 * r))
             }
          else t["bubble"].skip := 1
          }

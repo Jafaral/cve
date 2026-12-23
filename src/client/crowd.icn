@@ -1,0 +1,404 @@
+#
+# crowd.icn - people who belong to the place: they walk its halls and paths,
+# stand together and talk, greet who comes near, and answer who asks them.
+#
+# They are only in this program, and are no users: the server and the lists of
+# users know nothing of them.  Where they are goes by the clock, so that all
+# who are in the world see them at about the same place.
+#
+# The file dat/looks/MODEL/people.dat tells who there is.  A line each:
+#
+#    person NAME COLOR SEX WORDS     somebody, and what they do here
+#    go X Y Z [SECONDS]        the way of the last person, who waits there for
+#                              so long; after the last place comes the first
+#    walk N METERS             or: a way of about that length on the paths
+#                              outdoors, the same one for the same N
+#    says WORDS                now and then, to somebody who stands there too
+#
+$include "../common/defaults.icn"
+
+$define SPEED 1.15            # meters in a second
+$define NEAR 2.3              # from there on they see who comes
+$define EAR 5.0               # so far away they hear what is said to them
+$define ROUND 0.9             # as near as they pass somebody who stands
+$define SEEN 75.0             # farther away they are not drawn
+
+record passer(name, work, color, sex,
+   way,                 # places: [x, y, z, seconds]
+   says,                # what they say to others
+   avatar,              # the figure
+   at,                  # the number of the place where they go, or stand
+   rest,                # when they go on, if they stand
+   turn,                # where they look, or null
+   greeted,             # when they greeted last
+   held,                # until when they stay for somebody
+   spoke)               # when they spoke last
+
+class Crowd(looks, all, people, last, still, stood, answers, ready)
+
+   method load(name)
+      local f, s, p, L, n, m
+      f := open(name) | fail
+      n := 0
+      while s := trim(read(f)) do {
+         n +:= 1
+         if s == "" | match("#", s) then next
+         L := []
+         s ? while tab(many(' \t')) | not pos(0) do put(L, tab(upto(' \t') | 0))
+         case L[1] of {
+            "person": {
+               s ? { every 1 to 4 do { tab(upto(' \t') | 0); tab(many(' \t')) }; m := tab(0) }
+               p := passer(L[2], m, \L[3], \L[4], [], []) | { bad(name, n, s); next }
+               put(all, p)
+               }
+            "go": put((\p).way, [real(L[2]), real(L[3]), real(L[4]), real(L[5] | 0)]) | bad(name, n, s)
+            "walk": {
+               m := (\looks.land).way(integer(L[2]), real(L[3])) | next
+               every put((\p).way, !m)
+               }
+            "says": {
+               s ? { tab(upto(' \t')); tab(many(' \t')); m := tab(0) }
+               put((\p).says, m) | bad(name, n, s)
+               }
+            default: bad(name, n, s)
+            }
+         }
+      close(f)
+      L := all; all := []
+      every p := !L do if *p.way > 0 then put(all, p)
+      return *all > 0
+   end
+
+   method bad(name, n, s)
+      write(&errout, name, ", line ", n, ": not understood: ", s)
+   end
+
+   # how long somebody takes from place i to the next, and stands there
+   method leg(p, i)
+      local a, b
+      a := p.way[i]; b := p.way[i % *p.way + 1]
+      return sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2 + (b[3] - a[3]) ^ 2) / SPEED
+   end
+
+   #
+   # begin(p) - put somebody where the clock says.
+   #
+   method begin(p)
+      local a, i, t, long, w, f, id, s
+      long := 0.0
+      every i := 1 to *p.way do long +:= leg(p, i) + p.way[i][4]
+      t := gettimeofday().sec
+      t := if long < 1.0 then 0.0 else real(t % integer(long))
+      p.at := 1
+      p.rest := 0.0
+      f := 0.0
+      every i := 1 to *p.way do {
+         p.at := i
+         if t < p.way[i][4] then { p.rest := looks.now() + p.way[i][4] - t; break }
+         t -:= p.way[i][4]
+         if t < leg(p, i) then { f := t / leg(p, i); p.at := i % *p.way + 1; break }
+         t -:= leg(p, i)
+         }
+      w := if f > 0 then p.way[i] else p.way[p.at]
+      a := p.way[p.at]
+      id := "crowd " || p.name
+      p.avatar := avatron(id, w[1] + f * (a[1] - w[1]), w[2] + f * (a[2] - w[2]),
+                          w[3] + f * (a[3] - w[3]), 0.0, world)
+      # what a file in dat/users says about a user
+      p.avatar.a_name := p.name
+      p.avatar.sex := p.sex
+      p.avatar.color := "pale pink"
+      p.avatar.scolor := p.color
+      p.avatar.pcolor := "blue"
+      p.avatar.shcolor := "white"
+      p.avatar.hdchoice := "block"
+      p.avatar.face_path := world.avatar_path
+      p.avatar.face := "dat" || PS || "textures" || PS || "smily.gif"
+      p.avatar.figure := looks.person(p.avatar)
+      p.avatar.setup(p.avatar.X, p.avatar.Y, p.avatar.Z, p.avatar.angle)
+      every s := "xsize" | "ysize" | "zsize" do p.avatar[s] := 1.0
+      p.avatar.render()
+      p.greeted := p.held := p.spoke := -1000.0
+      people[id] := p.avatar
+      return
+   end
+
+   method has(a)
+      return \people[a.uid]
+   end
+
+   # seen(a, t, S) - whether somebody whose figure is t is in a room that is
+   # seen, and not too far away
+   method seen(a, t, S)
+      return member(S, \t["room"]) & abs(a.X - looks.eye[1]) + abs(a.Z - looks.eye[3]) < SEEN
+   end
+
+   # the avatars, for all who draw or hear people
+   method avatars()
+      suspend !people
+   end
+
+   #
+   # update() - called before each redraw.  One comes in at a time, so that
+   # nobody has to wait for the whole crowd.
+   #
+   method update()
+      local t, dt, p, me, a
+      if /ready then {
+         # the rooms come from the server, which may take a while
+         if /(\looks.land).room then return
+         ready := 1
+         load(place_file("people.dat"))
+         }
+      t := looks.now()
+      /last := t
+      dt := t - last
+      last := t
+      if dt < 0 | dt > 0.5 then dt := 0.05
+      every p := !all do if /p.avatar then { begin(p); break }
+      if \looks.tour.at then return
+      if me := \world.cam.avatar then {
+         if /still | abs(me.X - still[1]) + abs(me.Z - still[2]) > 0.02 then {
+            still := [me.X, me.Z]
+            stood := t
+            }
+         }
+      every p := !all do if a := \p.avatar then step(p, a, me, t, dt)
+      reply()
+      return
+   end
+
+   method step(p, a, me, t, dt)
+      local w, dx, dz, d, x, z, go, turn, near, o
+      # somebody who comes near and stops is greeted
+      near := if \me & abs(me.Y - a.Y) < 1.2 then
+                 sqrt((me.X - a.X) ^ 2 + (me.Z - a.Z) ^ 2) else 1000.0
+      if near < NEAR then {
+         if t - p.greeted > 60 & t - stood > 0.5 & together(a, me) then {
+            p.greeted := t
+            p.held := t + 9
+            speak(p, hello(p, me), 1)
+            looks.gesture(a, "talk", 2.2)
+            }
+         # not through somebody
+         else if near < 1.0 & t - stood < 4 then p.held <:= t + 0.3
+         }
+      turn := &null
+      if p.held > t then {
+         if near < EAR then turn := atan(me.X - a.X, me.Z - a.Z)
+         }
+      else if p.rest > t then {
+         p.rest := max(p.rest, p.held)
+         o := other(p) | &null
+         turn := if \o then atan(o.avatar.X - a.X, o.avatar.Z - a.Z) else p.turn
+         if \o & *p.says > 0 & t - p.spoke > 11 & t - o.spoke > 4.5 & near < 11 then {
+            speak(p, p.says[1])
+            put(p.says, get(p.says))
+            looks.gesture(a, ?["talk", "yes", "talk"], 2.0)
+            }
+         }
+      else {
+         w := p.way[p.at]
+         dx := w[1] - a.X; dz := w[3] - a.Z
+         d := sqrt(dx * dx + dz * dz)
+         go := SPEED * dt
+         # a place where the user stands is reached beside them
+         if d <= go | (d < ROUND & near < ROUND + 0.05) then {
+            if near >= ROUND then a.move(w[1], floor(w[1], a.Y, w[3], w[2]), w[3], a.angle)
+            p.rest := t + w[4]
+            p.at := p.at % *p.way + 1
+            }
+         else {
+            turn := p.turn := atan(dx, dz)
+            x := a.X + dx / d * go
+            z := a.Z + dz / d * go
+            # around somebody who stays there
+            if near < 3 then {
+               dx := x - me.X; dz := z - me.Z
+               d := sqrt(dx * dx + dz * dz)
+               if d < 0.01 then { dx := d := 0.01; dz := 0.0 }
+               if d < ROUND then {
+                  x := me.X + (dx + 0.15 * dz) / d * ROUND
+                  z := me.Z + (dz - 0.15 * dx) / d * ROUND
+                  }
+               }
+            a.move(x, floor(x, a.Y, z, w[2]), z, a.angle)
+            }
+         }
+      # nobody turns at once
+      d := (\turn | a.angle) - a.angle
+      while d > &pi do d -:= 2 * &pi
+      while d < -&pi do d +:= 2 * &pi
+      if abs(d) > 0.002 then a.angle +:= d * (1.0 - exp(-6.0 * dt)) & a.move(a.X, a.Y, a.Z, a.angle)
+      return
+   end
+
+   # the ground at x, z, for somebody who is at y; or on the way to a place that
+   # is y2 high
+   method floor(x, y, z, y2)
+      if \(\looks.land).room & looks.land.room.isinside(x, z, y + 0.5) then
+         return looks.land.height(x, z)
+      return y2
+   end
+
+   # somebody else who stands right there too
+   method other(p)
+      local o, a
+      a := p.avatar
+      every o := !all do
+         if o ~=== p & \o.avatar & o.rest > last & abs(o.avatar.Y - a.Y) < 0.5 &
+            abs(o.avatar.X - a.X) + abs(o.avatar.Z - a.Z) < 2.6 then return o
+   end
+
+   # in the same room, not on the other side of a wall
+   method together(a, b)
+      return (\(\a.figure)["room"]) === world.curr_room
+   end
+
+   #
+   # What they say.
+   #
+   method speak(p, s, chat)
+      p.spoke := looks.now()
+      looks.say(p.avatar, s)
+      looks.sounds.say(p.avatar, s)
+      if \chat then world.write_chat(p.name || ": " || s)
+      return
+   end
+
+   method hello(p, me)
+      local who
+      static n
+      initial n := 0
+      n +:= 1
+      who := if me.a_name == "guest" then "" else ", " || me.a_name
+      return case n % 3 of {
+         1: "Hi" || who || "! I'm " || p.name || ". Ask me where something is!"
+         2: "Hello" || who || "! I'm " || p.name || ", " || p.work || "."
+         0: "Hey" || who || "! Looking for a room? Just ask."
+         }
+   end
+
+   #
+   # heard(a, s) - somebody said s.  Who stands nearest answers.
+   #
+   method heard(a, s)
+      local p, best, d, t
+      if member(people, a.uid) then fail
+      d := EAR
+      every p := !all do
+         if \p.avatar & abs(p.avatar.Y - a.Y) < 1.2 &
+            d > sqrt((p.avatar.X - a.X) ^ 2 + (p.avatar.Z - a.Z) ^ 2) then {
+            d := sqrt((p.avatar.X - a.X) ^ 2 + (p.avatar.Z - a.Z) ^ 2)
+            best := p
+            }
+      if /best then fail
+      t := looks.now()
+      best.held := t + 14
+      best.greeted := t
+      put(answers, [t + 1.4, best, answer(best, a, s)])
+      return
+   end
+
+   # what was asked a moment ago is answered now
+   method reply()
+      while answers[1][1] <= last do {
+         speak(answers[1][2], answers[1][3], 1)
+         looks.gesture(answers[1][2].avatar, "talk", 2.2)
+         get(answers)
+         }
+      return
+   end
+
+   method answer(p, a, said)
+      local s, w, words
+      s := map(said)
+      words := set()
+      s ? while tab(upto(&letters ++ &digits)) do insert(words, tab(many(&letters ++ &digits)))
+      if find("where is" | "where's" | "wheres" | "where are" | "how do i get" | "looking for" |
+              "find" | "way to", s) & not find("where am i", s) then
+         return where(a, s) | "Hm, I don't know that one. Rooms have numbers, like 230."
+      if w := where(a, s) then return w
+      if find("where am i" | "what is this" | "which building" | "this place", s) then
+         return "This is " || here(a) || "."
+      if find("your name" | "who are you" | "what do you do", s) then
+         return "I'm " || p.name || ", " || p.work || "."
+      if member(words, "time" | "late") then return "It's " || clock() || "."
+      if member(words, "hello" | "hi" | "hey" | "salam" | "morning") then
+         return "Hi there! I'm " || p.name || ", " || p.work || "."
+      if member(words, "thanks" | "thank") then return "You're welcome!"
+      if member(words, "bye" | "goodbye" | "later") then return "See you around!"
+      if find("how are you" | "how's it going" | "what's up", s) then
+         return "Great! Busy week, but the weather is good."
+      if member(words, "unicon" | "icon") then
+         return "Unicon? This whole campus is written in it!"
+      if member(words, "yes" | "no" | "ok" | "okay") then return "Alright!"
+      return ?["Ask me where a room is, like JEB 230.", "Really? Tell me more!",
+               "Sorry, I have a class in a minute."]
+   end
+
+   method clock()
+      local h, m
+      h := looks.the_hour()
+      m := integer(60 * (h - integer(h))); h := integer(h)
+      return (if h % 12 = 0 then 12 else h % 12) || ":" || right(m, 2, "0") ||
+             (if h < 12 then " AM" else " PM")
+   end
+
+   method here(a)
+      local r
+      r := world.curr_room
+      return (\r.land).place(a.X, a.Z) | looks.plan.place(r)
+   end
+
+   #
+   # where(a, s) - the way from a to a room or a building that is named in s.
+   #
+   method where(a, s)
+      local r, name, n, best, x, y, z, d, up, b, L
+      every r := !world.Rooms do {
+         if \r.land then next
+         name := map(looks.plan.place(r))
+         n := &null
+         r.name ? if tab(upto(&digits)) then n := tab(many(&digits))
+         if (*\n = 3 & holds(s, n)) | (*name > 4 & find(name, s)) then { best := r; break }
+         }
+      if \best then {
+         x := best.x + best.w / 2.0; z := best.z + best.l / 2.0; y := best.y
+         name := looks.plan.place(best)
+         }
+      else if b := (\looks.land).named(s) then {
+         x := b[1]; z := b[2]; name := b[3]
+         y := a.Y
+         }
+      else fail
+      if best === world.curr_room then return "You're in it! This is " || name || "."
+      d := sqrt((x - a.X) ^ 2 + (z - a.Z) ^ 2)
+      up := integer((abs(y - a.Y) + 1.6) / 4.1)
+      s := map(name[1], &lcase, &ucase) || name[2:0] || " is "
+      if \best & \world.curr_room.land then
+         return s || "in the Janssen building, floor " || storey(best) || ". The door is on Seventh Street."
+      if up > 0 then
+         s ||:= (if up = 1 then "one floor" else up || " floors") || (if y > a.Y then " up" else " down") || ", then "
+      return s || (if d < 12 then "right there, to the " else integer(d / 10.0 + 0.5) * 10 || " meters to the ") ||
+             looks.plan.way(atan(x - a.X, z - a.Z)) || "."
+   end
+
+   # the number of a floor; the main door is on the first
+   method storey(r)
+      return integer((r.y - 8.2) / 4.1 + 1.5)
+   end
+
+   # whether the number n is in s by itself
+   method holds(s, n)
+      local i
+      every i := find(n, s) do
+         if not any(&digits, s[i - 1]) & not any(&digits, s[i + *n]) then return
+   end
+
+initially(l)
+   looks := l
+   all := []
+   people := table()
+   answers := []
+end

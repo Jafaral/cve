@@ -48,6 +48,7 @@ class Land(
    turf,                # the grass around the eye
    paved,               # what the shader is to know for the ground and grass
    lamps,               # the street lamps
+   net,                 # the paths, for those who walk there: see join()
    hands,               # of the clock of a tower
    looked               # where the eye was: see update()
    )
@@ -341,6 +342,92 @@ class Land(
 
    method length_of(w)
       return abs(w[3] - w[1]) + abs(w[4] - w[2])
+   end
+
+   #
+   # named(s) - a place whose name is in s: [x, z, name].
+   #
+   method named(s)
+      local p
+      every p := !places do
+         if find(map(p[5]), s) then
+            return [(p[1] + p[3]) / 2.0, (p[2] + p[4]) / 2.0, p[5]]
+   end
+
+   #
+   # way(n, long) - a walk of about that many meters on the paths, there and
+   # back, always the same for the same n: a list of [x, y, z, seconds].
+   #
+   method way(n, long)
+      local save, at, old, next_, L, go, W, i, k, x, z
+      if /net then join()
+      if *net = 0 then fail
+      save := &random
+      &random := 7919 * n + 13
+      k := sort(net)
+      at := k[?*k][2]
+      L := [at]
+      go := 0.0
+      while go < long / 2.0 & *at[3] > 0 do {
+         # not back at once, if there is another way
+         W := []
+         every next_ := !at[3] do if next_ ~=== old then put(W, next_)
+         next_ := ?W | at[3][1]
+         go +:= sqrt((next_[1] - at[1]) ^ 2 + (next_[2] - at[2]) ^ 2)
+         old := at
+         put(L, at := next_)
+         }
+      W := []
+      # each a little beside the others
+      x := (5 * n % 7 - 3) * 0.2; z := (3 * n % 7 - 3) * 0.2
+      every i := (1 to *L) | (*L - 1 to 2 by -1) do
+         put(W, [L[i][1] + x, height(L[i][1] + x, L[i][2] + z), L[i][2] + z, 0.0])
+      every W[1 | *L][4] := 4.0 + ?20
+      &random := save
+      if *W > 1 then return W
+   end
+
+   #
+   # join() - the paths as a net: where they cross, one can turn.
+   #
+   method join()
+      local L, a, b, i, k, d, s, t, cuts, p, q, old
+      net := table()
+      L := []
+      every i := 1 to *tracks do
+         if broads[i] > 0 then {
+            a := tracks[i]
+            # only as far as one can walk
+            put(L, [max(limits[1], min(limits[3], a[1])), max(limits[2], min(limits[4], a[2])),
+                    max(limits[1], min(limits[3], a[3])), max(limits[2], min(limits[4], a[4]))])
+            }
+      every a := !L do {
+         cuts := [[0.0, a[1], a[2]], [1.0, a[3], a[4]]]
+         every b := !L do if a ~=== b then {
+            d := (a[3] - a[1]) * (b[4] - b[2]) - (a[4] - a[2]) * (b[3] - b[1])
+            if abs(d) < 0.001 then next
+            s := ((b[1] - a[1]) * (b[4] - b[2]) - (b[2] - a[2]) * (b[3] - b[1])) / d
+            t := ((b[1] - a[1]) * (a[4] - a[2]) - (b[2] - a[2]) * (a[3] - a[1])) / d
+            if 0 < s < 1 & -0.02 < t < 1.02 then
+               put(cuts, [s, a[1] + s * (a[3] - a[1]), a[2] + s * (a[4] - a[2])])
+            }
+         cuts := sortf(cuts, 1)
+         old := &null
+         every p := !cuts do {
+            q := corner_at(p[2], p[3])
+            if \old & old ~=== q then { put(old[3], q); put(q[3], old) }
+            old := q
+            }
+         }
+      return
+   end
+
+   # the place of the net at x, z: [x, z, those it leads to]
+   method corner_at(x, z)
+      local k
+      k := integer(x / 1.5 + 1000.5) || " " || integer(z / 1.5 + 1000.5)
+      /net[k] := [x, z, []]
+      return net[k]
    end
 
    # the lowest ground under a building
@@ -795,6 +882,7 @@ class Land(
          o := e.other(room) | next
          if o === here then fail
          every d := !o.exits do
+            # there is glass beside the door, for who is right behind it
             if d ~=== e & (not match("Door__", type(d)) | d.openness > 0) then fail
          }
       return
