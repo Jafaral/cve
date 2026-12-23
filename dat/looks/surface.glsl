@@ -115,6 +115,8 @@ bool over(vec3 at, vec4 p) {
 vec4 surface(vec4 color)
 {
    int kind = int(amount + 0.5);
+   if (kind == 23)             // the words of the tour
+      return vec4(albedo.rgb, 1.0);
    vec3 P = scene, N = scenenormal, E = eye;
    // what is drawn under the floor is the picture in it
    bool image = mirror > 0.5 && P.y < lo.y - 0.004;

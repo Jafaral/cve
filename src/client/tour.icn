@@ -1,0 +1,319 @@
+#
+# tour.icn - a guided tour of the buildings.  Scenes, one after another, move
+# the eye past what there is to see, at an hour of their own, while people
+# walk and talk.  Any key or click ends it, and all is as before.
+#
+# The file dat/looks/MODEL/tour.dat tells the scenes.  Times are in seconds
+# from the start of a scene; the y of a person is where their feet are.
+#
+#    scene HOUR [HOUR]         a new scene, at that hour, or from one to another
+#    eye TIME X Y Z  X Y Z     where the eye is then, and what it looks at
+#    title TIME LENGTH WORDS   large words
+#    show TIME LENGTH WORDS    words below the middle; | begins a new line
+#    person NAME Y  TIME X Z  TIME X Z ...     somebody, and where they are when
+#    turn NAME TIME X Z        they look that way when they stand
+#    say NAME TIME WORDS       see heard() of looks.icn for the moves
+#    do NAME TIME LENGTH MOVE  dance, talk, yes, no, jump, thumbsup or sit
+#
+# With the name of a directory in CVE_TOUR, the tour starts by itself, and
+# writes its pictures there, CVE_FPS each second (30) and CVE_SIZE large, like
+# 1280,720, and the program ends.
+# CVE_SCENE is the number of a scene, to have only that one.
+#
+$include "../common/defaults.icn"
+$include "materials.icn"
+
+$define FADE 0.6
+
+record scene(from_hour, to_hour, eyes, words, people, says, turns, moves, long)
+
+class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text, fps,
+           name)
+
+   method load()
+      local f, s, p, S, w, L
+      scenes := []
+      f := open(name) | fail
+      while s := trim(read(f)) do {
+         if s == "" | match("#", s) then next
+         p := []
+         s ? while tab(many(' \t')) | not pos(0) do put(p, tab(upto(' \t') | 0))
+         if p[1] == "scene" then {
+            S := scene(real(p[2]), real(p[3] | p[2]), [], [], table(), [], [], [], 0.0)
+            put(scenes, S)
+            next
+            }
+         case p[1] of {
+            "eye": { L := []; every put(L, real(p[2 to 8])); put(S.eyes, L) }
+            "title" | "show": {
+               s ? { every 1 to 3 do { tab(upto(' \t')); tab(many(' \t')) }; w := tab(0) }
+               put(S.words, [real(p[2]), real(p[3]), w, p[1]])
+               }
+            "person": {
+               L := [real(p[3])]
+               every put(L, real(p[4 to *p]))
+               S.people[p[2]] := L
+               }
+            "do": put(S.moves, [real(p[3]), p[2], p[5], real(p[4])])
+            "turn": put(S.turns, [p[2], real(p[3]), real(p[4]), real(p[5])])
+            "say": {
+               s ? { every 1 to 3 do { tab(upto(' \t')); tab(many(' \t')) }; w := tab(0) }
+               put(S.says, [real(p[3]), p[2], w])
+               }
+            }
+         S.long := (\S.eyes[-1])[1]
+         }
+      close(f)
+      return *scenes > 0
+   end
+
+   #
+   # start() - remember how things are, and begin.
+   #
+   method start()
+      local c
+      if \at then return
+      c := world.cam
+      if *\scenes = 0 | /scenes then
+         load() | {
+            world.write_chat("There is no tour of this place.")
+            fail
+            }
+      before := [c.x, c.y, c.z, c.lookx, c.looky, c.lookz, c.view_mode, world.curr_room, looks.hour]
+      c.view_mode := 1
+      cast := table()
+      out := \getenv("CVE_TOUR")
+      if \out then {
+         looks.clock := 0.0
+         WAttrib(looks.win, "size=" || getenv("CVE_SIZE"))
+         }
+      at := integer(getenv("CVE_SCENE")) | 1
+      enter()
+      world.write_chat("The tour has begun; any key ends it.")
+      return
+   end
+
+   # begin scene number at
+   method enter()
+      local S, n, id, s
+      S := scenes[at]
+      began := looks.now()
+      last := -1.0
+      frame := 0
+      leave()
+      every n := key(S.people) do {
+         # not the name of somebody who is really there
+         id := n
+         while \world.TAvatars[id] do id ||:= "_"
+         cast[n] := avatron(id, place(S.people[n], 0.0)[1], S.people[n][1],
+                            place(S.people[n], 0.0)[2], 0.0, world)
+         cast[n].initialize()
+         cast[n].a_name := n
+         every s := "xsize" | "ysize" | "zsize" do cast[n][s] := 1.0
+         world.TAvatars[id] := cast[n]
+         cast[n].render()
+         }
+   end
+
+   # the people of a scene go
+   method leave()
+      local n
+      every n := key(cast) do {
+         world.avatar_delete(cast[n].uid)
+         delete(looks.people, cast[n])
+         }
+      cast := table()
+   end
+
+   method stop()
+      local c
+      if /at then fail
+      at := &null
+      leave()
+      say_words()
+      c := world.cam
+      c.x := before[1]; c.y := before[2]; c.z := before[3]
+      c.lookx := before[4]; c.looky := before[5]; c.lookz := before[6]
+      c.view_mode := before[7]
+      world.curr_room := before[8]
+      looks.hour := before[9]
+      looks.glow.amount := if looks.quality == "low" then 0 else 1
+      c.eye(2)
+      return
+   end
+
+   # where somebody is at time t: x, z, and the way they walk, if they do
+   method place(L, t)
+      local i, f, dx, dz
+      i := 2
+      while i + 3 <= *L & t >= L[i + 3] do i +:= 3
+      if t <= L[i] | i + 3 > *L then return [L[i + 1], L[i + 2]]
+      f := (t - L[i]) / (L[i + 3] - L[i])
+      dx := L[i + 4] - L[i + 1]; dz := L[i + 5] - L[i + 2]
+      return [L[i + 1] + f * dx, L[i + 2] + f * dz,
+              if abs(dx) + abs(dz) > 0.01 then atan(dx, dz) else &null]
+   end
+
+   # a smooth way through the points of L, whose first member is the time
+   method smooth(L, t)
+      local i, k, a, b, p, q, f, h, m, n, R
+      if t <= L[1][1] then return L[1][2:0]
+      if t >= L[-1][1] then return L[-1][2:0]
+      i := 1
+      while t >= L[i + 1][1] do i +:= 1
+      a := L[i]; b := L[i + 1]
+      p := L[0 < i - 1] | a
+      q := L[i + 2] | b
+      h := b[1] - a[1]
+      f := (t - a[1]) / h
+      R := []
+      every k := 2 to *a do {
+         # speeds at both ends; at rest at the very first and last
+         m := if p === a then 0.0 else (b[k] - p[k]) / (b[1] - p[1]) * h
+         n := if q === b then 0.0 else (q[k] - a[k]) / (q[1] - a[1]) * h
+         put(R, (2 * f ^ 3 - 3 * f ^ 2 + 1) * a[k] + (f ^ 3 - 2 * f ^ 2 + f) * m +
+                (3 * f ^ 2 - 2 * f ^ 3) * b[k] + (f ^ 3 - f ^ 2) * n)
+         }
+      return R
+   end
+
+   #
+   # step() - called before each redraw.
+   #
+   method step()
+      local S, t, c, E, n, p, a, x, turn, d, r, dark
+      if /at then return
+      if \out & frame > 0 then {
+         WriteImage(looks.win, out || PS || right(at, 2, "0") || "-" || right(frame, 5, "0") || ".png") |
+            stop("cannot write to ", out)
+         }
+      frame +:= 1
+      if \out then looks.clock := 1000.0 * at + frame / fps
+      if \out then {
+         if frame = 1 then began := looks.clock
+         every x := !looks.rooms do x["set"]["time"] := looks.clock
+         }
+      S := scenes[at]
+      t := looks.now() - began
+      if t > S.long then {
+         if \out & getenv("CVE_SCENE") then exit(0)
+         if (at +:= 1) > *scenes then {
+            if \out then exit(0)
+            return stop()
+            }
+         enter()
+         return step()
+         }
+      looks.hour := S.from_hour + (S.to_hour - S.from_hour) * t / S.long
+      c := world.cam
+      E := smooth(S.eyes, t)
+      c.x := E[1]; c.y := E[2]; c.z := E[3]
+      c.lookx := E[4]; c.looky := E[5]; c.lookz := E[6]
+      c.angle := atan(c.lookx - c.x, c.lookz - c.z)
+      every r := !world.Rooms do
+         if r.isinside(c.x, c.z, c.y) then { world.curr_room := r; break }
+      see()
+
+      every n := key(cast) do {
+         a := cast[n]
+         p := place(S.people[n], t)
+         turn := \p[3] | &null
+         if /turn then every x := !S.turns do
+            if x[1] == n & x[2] <= t then turn := atan(x[3] - p[1], x[4] - p[2])
+         /turn := a.angle
+         # nobody turns at once
+         d := turn - a.angle
+         while d > &pi do d -:= 2 * &pi
+         while d < -&pi do d +:= 2 * &pi
+         if last < 0 then a.angle := turn
+         else a.angle +:= d * (1.0 - exp(-7.0 * (t - last)))
+         a.move(p[1], looks.garden.level(p[1], S.people[n][1], p[2]), p[2], a.angle)
+         }
+      every x := !S.says do
+         if last < x[1] <= t then looks.heard(cast[x[2]].uid || ": " || x[3])
+      every x := !S.moves do
+         if last < x[1] <= t then looks.gesture(cast[x[2]], x[3], x[4])
+      last := t
+
+      # out of the dark, and into it again
+      dark := 1.0 - t / FADE
+      dark <:= 1.0 - (S.long - t) / FADE
+      dark <:= 0.0
+      looks.glow.amount := (if looks.quality == "low" then 0 else 1) + 2 * integer(100 * dark)
+      say_words(S, t)
+      c.eye(2)
+      c.Eye_refresh()
+      return
+   end
+
+   # rooms that are seen for the first time are drawn
+   method see()
+      local r, old
+      every r := !looks.seen(world.curr_room) do
+         if /r.isRendered | /r.dle then {
+            old := &window
+            &window := looks.win
+            r.render(1)
+            &window := old
+            }
+   end
+
+   #
+   # The words are a little in front of the eye, over all that is there.
+   #
+   method say_words(S, t)
+      local w, x, L, i, n, c, dx, dy, dz, len, long
+      static win
+      win := looks.win
+      if /text then {
+         text := table()
+         text["all"] := WSection(win, "tour")
+         looks.made_of(WORDS, !world.Rooms)
+         PushMatrix(win)
+         text["at"] := Translate(win, 0, 0, 0)
+         text["yaw"] := Rotate(win, 0, 0, 1, 0)
+         text["pitch"] := Rotate(win, 0, 1, 0, 0)
+         Translate(win, 0, 0, -0.5)
+         text["lines"] := []
+         every i := 1 to 4 do {
+            PushMatrix(win)
+            put(text["lines"], Translate(win, 0, 0, 0), Scale(win, 1, 1, 1))
+            Font(win, "sans,100,bold,polygon")
+            Fg(win, if i > 2 then "black" else "white")
+            put(text["lines"], DrawString(win, 0, 0, 0, " "))
+            PopMatrix(win)
+            }
+         PopMatrix(win)
+         WSection(win)
+         }
+      text["all"].skip := 1
+      if /S then return
+      every x := !S.words do if x[1] <= t < x[1] + x[2] then w := x
+      if /w then return
+      text["all"].skip := 0
+      c := world.cam
+      dx := c.lookx - c.x; dy := c.looky - c.y; dz := c.lookz - c.z
+      len := sqrt(dx * dx + dz * dz)
+      text["at"].x := c.x; text["at"].y := c.y; text["at"].z := c.z
+      text["yaw"].angle := rtod(atan(-dx, -dz))
+      text["pitch"].angle := rtod(atan(dy, len))
+      L := []
+      w[3] ? while not pos(0) do { put(L, tab(upto('|') | 0)); ="|" }
+      # dark copies behind the words, so that they show on anything
+      every i := 1 to 2 do every n := 0 | 2 do {
+         len := if w[4] == "title" then (if i = 1 then 0.00042 else 0.00018) else 0.00019
+         x := 3 * (i + n) - 2
+         text["lines"][x + 2].str := L[i] | " "
+         text["lines"][x].x := -0.5 * looks.garden.wide_as(L[i] | " ") * len + n * 0.0006
+         text["lines"][x].y := (if w[4] == "title" then (if i = 1 then 0.062 else 0.022)
+                                else -0.074 - 0.025 * i) - n * 0.0006
+         text["lines"][x].z := -0.0004 * n
+         every text["lines"][x + 1]["x" | "y" | "z"] := len
+         }
+   end
+
+initially(l)
+   looks := l
+   name := place_file("tour.dat")
+   fps := real(getenv("CVE_FPS")) | 30.0
+end

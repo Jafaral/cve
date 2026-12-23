@@ -38,6 +38,8 @@ class Looks(
    dome,                # the section of the sky, and what moves it
    sunat,               # the way to the sun, shared by all rooms
    hour,                # the hour that was chosen, or null
+   tour,                # the guided tour
+   clock,               # the time, for the pictures of a tour, or null
    garden,              # what grows outdoors
    behind,              # where the eye is, over the shoulder: see follow()
    started
@@ -1036,12 +1038,16 @@ class Looks(
       if /c | /c.x then fail
       eye[1] := real(c.x); eye[2] := real(c.y); eye[3] := real(c.z)
       here := \world.curr_room | fail
-      if /started then start()
+      if /started then {
+         start()
+         if getenv("CVE_TOUR") then tour.start()
+         }
       # over the shoulder, the eye may be in another room
       if not here.isinside(c.x, c.z, c.y) then
          every r := !world.Rooms do
             if r.isinside(c.x, c.z, c.y) then { here := r; break }
 
+      tour.step()
       watch_speed()
       move_sun()
       if c.view_mode = 2 then follow(\c.avatar)
@@ -1390,6 +1396,7 @@ class Looks(
 
    method now()
       local t
+      if \clock then return clock
       t := gettimeofday()
       return t.sec % 1000000 + t.usec / 1000000.0
    end
@@ -1419,6 +1426,7 @@ class Looks(
          if act == "stand" & \t["until"] > clock then m.animation := t["act"]
          else m.animation := \t["acts"][act]
          m.speed := 1.0
+         m.clock := \clock
          every (\t["turn" | "bubble turn"]).angle :=
             rtod(atan(eye[1] - a.X, eye[3] - a.Z) - a.angle)
          # nobody sees the head that they look out of, or that is very near
@@ -1515,7 +1523,7 @@ class Looks(
 
    #
    # The hour of the day, from 0 to 24: that of the computer, unless the
-   # user set another.
+   # user or the tour set another.
    #
    method the_hour()
       return \hour | (&clock ? (move(2) + (move(1), move(2)) / 60.0))
@@ -1535,6 +1543,7 @@ class Looks(
    #
    method watch_speed()
       local t
+      if \clock then return
       frames +:= 1
       t := now()
       /since := t
@@ -1569,6 +1578,7 @@ initially(w)
    sunat := [0.0, 1.0, 0.0, 0.0]
    hour := numeric(getenv("CVE_HOUR")) | &null
    garden := Garden(self, win)
+   tour := Tour(self)
    fg := "white"
    frames := slow := 0
 end

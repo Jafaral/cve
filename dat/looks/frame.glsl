@@ -1,6 +1,7 @@
 // frame.glsl - the last touch to a frame: smooth edges, a glow around
 // lamps and windows, slightly darker corners.  amount is how strong the
-// glow is; with 0 only the edges are done.
+// glow is; with 0 only the edges are done.  2 more for each hundredth that
+// the picture is darker.
 
 float bright(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 
@@ -29,7 +30,8 @@ vec4 screen(vec4 color, vec2 at)
       c = lb < least || lb > most ? a : b;
    }
 
-   if (amount > 0.0) {
+   float dark = floor(amount / 2.0) / 100.0;
+   if (mod(amount, 2.0) > 0.0) {
       vec3 sum = vec3(0);
       float turn = 6.2832 * fract(sin(dot(at * size, vec2(12.9898, 78.233))) * 43758.5);
       for (int i = 0; i < 18; i++) {
@@ -39,11 +41,12 @@ vec4 screen(vec4 color, vec2 at)
          vec3 s = frame(at + o).rgb;
          sum += s * smoothstep(0.93, 1.0, bright(s)) * (1.0 - r);
       }
-      c += sum / 9.0 * 0.20 * amount * (1.0 - 0.6 * c);
+      c += sum / 9.0 * 0.20 * (1.0 - 0.6 * c);
       vec2 q = at - 0.5;
-      c *= 1.0 - 0.36 * dot(q, q) * amount;
-      c = mix(vec3(bright(c)), c, 1.0 + 0.07 * amount);
+      c *= 1.0 - 0.36 * dot(q, q);
+      c = mix(vec3(bright(c)), c, 1.07);
    }
+   c *= 1.0 - dark;
    c += (fract(sin(dot(at * size, vec2(39.346, 11.135))) * 28001.8) - 0.5) / 255.0;
    return vec4(c, 1.0);
 }
