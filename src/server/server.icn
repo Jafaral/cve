@@ -1411,7 +1411,7 @@ $endif
                   datpath := GROUP_GLOBALPATH
                else
                   datpath := PROJECT_GLOBALPATH
-               system("rm "||datpath||PS||objName||PS|| "Wall"||PS||postName)
+               system("rm "||shell_path(datpath||PS||objName||PS|| "Wall"||PS||postName))
                }
             "replyWallPost" : {
                buffer ? {
@@ -1549,7 +1549,7 @@ $endif
 
                if fowner == userID then {
                   if flag = 1 then { #Remove the feed
-                     system("rm "||NEWSFEED_GLOBALPATH||PS||feed_lbl)
+                     system("rm "||shell_path(NEWSFEED_GLOBALPATH||PS||feed_name))
                      sendtoMany(userID, feed_name[1:-4]||"@@"||
                         reply_lbl||"@@"||flag, "removeFeed", 1)
                      } #if
@@ -1818,7 +1818,8 @@ $endif
                userID := params[3]
 
                if \isOwner(userID, sigName, "sig") then {
-                  system("rm -r "||GROUP_GLOBALPATH||PS||sigName||PS)
+                  if *sigName > 0 then
+                     system("rm -r "||shell_path(GROUP_GLOBALPATH||PS||sigName||PS))
                   update_user_stats("Group/Delete", userID)
                   update_stats("Group/Delete")
                   sendtoMany(userID, sigName, "groupRemove", 0)
@@ -2565,7 +2566,8 @@ $endif
                userID := params[3]
 
                if \isOwner(userID, projName, "project") then {
-                  system("rm -r "||PROJECT_GLOBALPATH||PS||projName||PS)
+                  if *projName > 0 then
+                     system("rm -r "||shell_path(PROJECT_GLOBALPATH||PS||projName||PS))
                   update_stats("Project/Delete")
                   update_user_stats("Project/Delete", userID)
                   sendtoMany(userID, projName, "projectDelete", 0)
@@ -2875,7 +2877,7 @@ $endif
                if \isOwner(userID, projName, "project") then {
                   fpath := PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||removedFile
 
-                  system("rm "||fpath)
+                  system("rm "||shell_path(fpath))
                   update_stats("Project/Delete")
                   update_user_stats("Project/Delete", userID)
                   sendtoMany(userID,removedFile||" "||
@@ -3117,12 +3119,12 @@ $endif
                if f := open(PROJECT_GLOBALPATH||PS||projName||PS||
                   "files"||PS||"diffresults.log", "w") then {
                   system("diff"||" "||
-                     PROJECT_GLOBALPATH||PS||projName||PS||"buffer_files"||PS||
-                     compare_file||".buffer"||" "||
-                     PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||
-                     with_file || " > " ||
-                     PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||
-                     "diffresults.log")
+                     shell_path(PROJECT_GLOBALPATH||PS||projName||PS||
+                                "buffer_files"||PS||compare_file||".buffer")||" "||
+                     shell_path(PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||
+                                with_file) || " > " ||
+                     shell_path(PROJECT_GLOBALPATH||PS||projName||PS||"files"||PS||
+                                "diffresults.log"))
                   close(f)
                   }
 

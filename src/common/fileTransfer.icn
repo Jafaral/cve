@@ -193,6 +193,14 @@ class fileTransfer(commander, log, xm_ports, connection)
    method createFile( filename, data )
       local new_file
 
+      # the server takes only what an avatar is made of
+      if type(variable("server")) == ("Server"|"Server__state") &
+         (find("..", filename) | not match("dat/users/", map(filename, "\\", "/")) |
+          not (map(filename)[-4:0] == (".avt" | ".gif" | ".jpg" | ".png"))) then {
+         log.logit("createFile(): refused " || image(filename))
+         fail
+         }
+
       if \(new_file := open(filename, "w")) then {
          writes(new_file, data)
          close(new_file)

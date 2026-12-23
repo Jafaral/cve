@@ -14,6 +14,20 @@
 $include "defaults.icn"
 
 #
+# shell_path(s) - file name s as one word of a shell command, whatever
+# characters it has.  Fails for a name that leads out of its directory.
+#
+procedure shell_path(s)
+   local t, c
+   if find("..", s) | upto('\0\n', s) then fail
+   if not find("UNIX", &features) then
+      return if upto('"%', s) then &fail else "\"" || s || "\""
+   t := "'"
+   every c := !s do t ||:= if c == "'" then "'\\''" else c
+   return t || "'"
+end
+
+#
 # getserv - given a server name, go find that server
 # using the public (HTML-based) server directory.
 #
