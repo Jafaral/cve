@@ -267,12 +267,14 @@ class Land(
          s[3].draw()
          }
       solids := table()
-      every k := GLASS | PANEL do {
-         look.made_of(k, room)
-         look.attrib_set("texmode=off")
-         Fg(win, "white")
-         every s := !panes & s[1] = k do look.rect(s[2], s[3], s[4])
+      look.gather()
+      look.attrib_set("texmode=off")
+      Fg(win, "white")
+      every s := !panes do {
+         look.made_of(s[1], room)
+         look.rect(s[2], s[3], s[4])
          }
+      look.spread()
       panes := []
    end
 
@@ -704,13 +706,19 @@ class Land(
    end
 
    #
-   # raise() - draw the things that stand there, as copies of their parts.  A
-   # section of its own around each would take the renderer longer than the copy.
+   # raise() - draw the things that stand there: together, but for the trees,
+   # which are copies of their parts.  A section of its own around each would
+   # take the renderer longer than the copy.
    #
    method raise()
       local name, part, t, s
+      look.gather()
+      every name := key(placed) & not match("tree", name) do
+         every t := !placed[name] do look.settle(name, room, t[1], t[2], t[3], t[4], , t[5])
+      look.spread()
       every name := !sort(placed) do {
          name := name[1]
+         if not match("tree", name) then next
          look.parts := []
          look.garden.draw(name, room)
          WSection(win)

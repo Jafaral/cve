@@ -222,10 +222,14 @@ class Plan(looks, win, ink,
       every b := !land.blocks do box(s, b[2:6], "#a8765f")
       every b := !land.shells do box(s, b[1:5], "#e9e6dd")
       Fg(ink, "#3f5f36")
+      L := []
       every t := !(\looks.garden.places[land.name]) do
          if t[1] == ("tree" | "fir") & inside(s.x + t[2] * s.scale, WIDE) = s.x + t[2] * s.scale &
             inside(s.y + t[3] * s.scale, HIGH) = s.y + t[3] * s.scale then
-            FillCircle(ink, s.x + t[2] * s.scale, s.y + t[3] * s.scale, 1.8)
+            every i := -1.0 | 0.0 | 1.0 do
+               put(L, s.x + t[2] * s.scale - 1.5 + abs(i) / 2.0, s.y + t[3] * s.scale + i,
+                   s.x + t[2] * s.scale + 1.5 - abs(i) / 2.0, s.y + t[3] * s.scale + i)
+      if *L > 0 then DrawSegment ! ([ink] ||| L)
       Font(ink, "sans,12")
       Fg(ink, "white")
       DrawString(ink, WIDE - 14, 14, "N")
@@ -251,7 +255,7 @@ class Plan(looks, win, ink,
    end
 
    method draw_sheet(s, L)
-      local r, e, x, y, w, h, n, i, d
+      local r, e, x, y, w, h, n, i, d, strokes
       WAttrib(ink, "layer=0")
       s.section := WSection(ink, "plan")
       PushMatrix(ink)
@@ -259,6 +263,7 @@ class Plan(looks, win, ink,
       Fg(ink, "3000,4500,8000,42000")
       FillRectangle(ink, 0, 0, WIDE, HIGH + TEXT)
       # large ones first
+      strokes := []
       n := []
       every r := !L do put(n, [-(r.maxx - r.minx) * (r.maxz - r.minz), r])
       every r := (!sortf(n, 1))[2] do {
@@ -267,22 +272,27 @@ class Plan(looks, win, ink,
          Fg(ink, if looks.garden.is_open(r) then "#7f9a63"
                  else if \stairs(r) then "#e0b45a" else "#e9e6dd")
          FillRectangle(ink, x, y, w, h)
-         Fg(ink, "#4b5563")
          if d := \stairs(r) then
             every i := 1 to 5 do
-               if d.type = 1 then FillRectangle(ink, x, y + i * h / 6.0, w, 1)
-               else FillRectangle(ink, x + i * w / 6.0, y, 1, h)
-         FillRectangle(ink, x, y, w, 1); FillRectangle(ink, x, y + h, w, 1)
-         FillRectangle(ink, x, y, 1, h); FillRectangle(ink, x + w, y, 1, h)
+               if d.type = 1 then put(strokes, x, y + i * h / 6.0, x + w, y + i * h / 6.0)
+               else put(strokes, x + i * w / 6.0, y, x + i * w / 6.0, y + h)
+         put(strokes, x, y, x + w, y, x + w, y, x + w, y + h, x + w, y + h, x, y + h, x, y + h, x, y)
          }
+      # All lines are drawn at once, which is much less work for a computer
+      # than one by one.
+      Fg(ink, "#4b5563")
+      DrawSegment ! ([ink] ||| strokes)
       # the openings, as gaps in the walls
       Fg(ink, "#f59e0b")
+      strokes := []
       every r := !L & e := !r.exits do {
          w := max(3.0, (\e.width | 1.0) * s.scale)
          x := s.x + (\e.x | e["x1"]) * s.scale; y := s.y + (\e.z | e["z1"]) * s.scale
-         if e.plane === 3 then FillRectangle(ink, x, y - 1, w, 3)
-         else FillRectangle(ink, x - 1, y, 3, w)
+         every i := -1 to 1 do
+            if e.plane === 3 then put(strokes, x, y + i, x + w - 1, y + i)
+            else put(strokes, x + i, y, x + i, y + w - 1)
          }
+      if *strokes > 0 then DrawSegment ! ([ink] ||| strokes)
       # the number of a room
       Font(ink, "sans,9")
       Fg(ink, "#1f2937")

@@ -17,9 +17,9 @@ initial real_fg := proc("Fg", 0)
    else win := &window
 
    if  (type(argv[1])=="string") & member(\subwins3d, win) then {
-      if \(\looks).textured then {
+      if \looks then {
          looks.fg := argv[1]
-         return
+         if \looks.textured | \looks.meshes then return
          }
       L := WindowContents(win)
       real_fg ! push(argv, win)
@@ -52,7 +52,10 @@ initial real_wattrib := proc("WAttrib", 0)
    }
 
    if  find("=", argv[1]) & member(\subwins3d, win) then {
-      if \looks then looks.attrib(argv)
+      if \looks then {
+         looks.attrib(argv)
+         if \looks.meshes then return      # they are drawn later
+         }
       L := WindowContents(win)
       len := *L
       real_wattrib ! push(argv, win)
@@ -75,6 +78,31 @@ initial real_texture := proc("Texture", 0)
    if \looks & type(argv[i := 1 | 2]) == "string" then
       argv[i] := looks.fine(argv[i])
    return real_texture ! argv
+end
+
+#
+# Texcoord() and FillPolygon(): where the world has looks, a door or a stair
+# with a few corners is drawn by them, as a mesh.
+#
+procedure Texcoord(argv[])
+static real_texcoord
+initial real_texcoord := proc("Texcoord", 0)
+   if \looks then looks.corners := if type(argv[1]) == "window" then argv[2:0] else copy(argv)
+   return real_texcoord ! argv
+end
+
+procedure FillPolygon(argv[])
+local win
+static real_fillpolygon
+initial real_fillpolygon := proc("FillPolygon", 0)
+   if \looks & 8 < *argv < 14 then {
+      win := if type(argv[1]) == "window" then argv[1] else &window
+      if win === looks.win then {
+         if type(argv[1]) == "window" then get(argv)
+         return looks.polygon(argv)
+         }
+      }
+   return real_fillpolygon ! argv
 end
 
 global subwins3d

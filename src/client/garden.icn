@@ -517,7 +517,7 @@ class Garden(
 
    # a screen, as wide as said, and what is on it
    method slide(r, x, y, z, wide)
-      local w, h, L, i, s
+      local w, h, L, i, s, save
       h := wide * 0.5625; w := wide / 2.0
       look.made_of(PLASTIC, r)
       WAttrib(win, "texmode=off")
@@ -534,9 +534,13 @@ class Garden(
       s := Solid(win)
       s.box(x, y - 0.02 * wide, z + 0.006, wide * 0.72, 0.012 * wide, 0.004)
       s.draw()
-      Fg(win, "white")
       L := [["Welcome to CVE", 0.085, 0.07], ["a virtual campus in Unicon", 0.042, -0.10],
             ["say hello, and look around", 0.030, -0.19]]
+      save := look.meshes
+      look.meshes := &null
+      look.made_of(FLAT, r)
+      WAttrib(win, "texmode=off")
+      Fg(win, "white")
       every i := !L do {
          PushMatrix(win)
          Translate(win, x, y + i[3] * wide, z + 0.012)
@@ -547,6 +551,7 @@ class Garden(
          DrawString(win, 0, 0, 0, i[1])
          PopMatrix(win)
          }
+      look.meshes := save
    end
 
    # cloth in folds, from x1 to x2

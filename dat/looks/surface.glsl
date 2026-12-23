@@ -483,7 +483,7 @@ vec4 surface(vec4 color)
          c = mix(c, vec3(0.52, 0.51, 0.48) * light, frame);
          return vec4(film(haze(c, -V, distance(E, P)) * 0.92), 1.0);
       }
-      if (kind == 19) light *= 0.45 + 0.9 * clamp(point.y * 6.0, 0.0, 1.0);
+      if (kind == 19) light *= 0.45 + 0.9 * clamp((texcoord.y < -8.0 ? texcoord.x : point.y) * 6.0, 0.0, 1.0);
       if (kind == 10) {        // the buildings are photographs of a sunny day
          vec3 q = albedo.rgb;
          // the sky in them is the sky of the hour
