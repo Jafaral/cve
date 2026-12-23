@@ -27,15 +27,15 @@ float hash(vec2 p) {
    p += dot(p, p + 45.32);
    return fract(p.x * p.y);
 }
-float noise2(vec2 p) {
+float vnoise(vec2 p) {
    vec2 i = floor(p), f = fract(p);
    f = f * f * (3.0 - 2.0 * f);
    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
               mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) {
-   return 0.5 * noise2(p) + 0.25 * noise2(p * 2.03 + 7.1) +
-          0.125 * noise2(p * 4.1 + 3.7) + 0.125 * noise2(p * 8.3 + 1.3);
+   return 0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + 7.1) +
+          0.125 * vnoise(p * 4.1 + 3.7) + 0.125 * vnoise(p * 8.3 + 1.3);
 }
 // how much of a detail that is so large, in meters, can be seen from here
 float seen(float len) {
@@ -192,14 +192,14 @@ vec4 surface(vec4 color)
       vec2 id = floor(g), f = abs(fract(g) - 0.5);
       float joint = smoothstep(0.488, 0.497, max(f.x, f.y)) * seen(0.006);
       float tone = hash(id) - 0.5;
-      float grain = noise2(P.xz * 95.0) * 0.6 + noise2(P.xz * 210.0) * 0.4;
+      float grain = vnoise(P.xz * 95.0) * 0.6 + vnoise(P.xz * 210.0) * 0.4;
       float cloud = fbm(P.xz * 7.0 + id * 3.1);
       base *= 0.80 * (1.0 + 0.16 * tone + 0.22 * (cloud - 0.5));
       base *= mix(1.0, 0.78 + 0.44 * smoothstep(0.25, 0.75, grain), 0.7 * seen(0.011));
       base *= 1.0 - 0.45 * joint;
       rough = 0.10 + 0.12 * fbm(P.xz * 1.7);
       F0 = 0.05;
-      bump.xz = 0.012 * vec2(noise2(P.xz * 3.0) - 0.5, noise2(P.xz * 3.0 + 9.0) - 0.5);
+      bump.xz = 0.012 * vec2(vnoise(P.xz * 3.0) - 0.5, vnoise(P.xz * 3.0 + 9.0) - 0.5);
       gloss = 1.0 - joint;
    }
    else if (kind == 15 || kind == 7) {   // wood: floor boards, or furniture
@@ -216,7 +216,7 @@ vec4 surface(vec4 color)
       }
       float warp = fbm(vec2(q.x * 0.9, q.y * 5.0) + lane);
       float ring = 0.5 + 0.5 * sin((q.y * 34.0 + warp * 9.0) * 2.2);
-      float pore = noise2(vec2(q.x * 9.0, q.y * 330.0));
+      float pore = vnoise(vec2(q.x * 9.0, q.y * 330.0));
       base *= 0.74 + 0.30 * ring * (0.5 + 0.5 * warp) + 0.12 * warp;
       base *= mix(1.0, 0.86 + 0.28 * pore, seen(0.004));
       rough = kind == 15 ? 0.16 : 0.28;
@@ -224,7 +224,7 @@ vec4 surface(vec4 color)
    }
    else if (kind == 12 || kind == 21) {  // carpet, on a floor or on steps
       if (kind == 21) P.xz += P.yy;
-      float a = noise2(P.xz * 230.0), b = noise2(P.xz * 90.0 + 5.0);
+      float a = vnoise(P.xz * 230.0), b = vnoise(P.xz * 90.0 + 5.0);
       float s = seen(0.006);
       base *= mix(1.0, 0.55 + 0.9 * a, 0.75 * s) * (0.9 + 0.2 * b);
       base *= 0.93 + 0.14 * fbm(P.xz * 1.3);
@@ -238,7 +238,7 @@ vec4 surface(vec4 color)
       float rail = 1.0 - smoothstep(0.010, 0.013, min(f.x, f.y));
       base = mix(vec3(dot(base, vec3(0.33))), base, 0.35);
       base = mix(base, vec3(0.80), 0.62);
-      float pit = noise2(P.xz * 130.0) * noise2(P.xz * 61.0 + 3.0);
+      float pit = vnoise(P.xz * 130.0) * vnoise(P.xz * 61.0 + 3.0);
       base *= 1.0 - 0.55 * smoothstep(0.42, 0.62, pit) * seen(0.008) * (1.0 - rail);
       base *= 1.0 - 0.35 * (smoothstep(0.020, 0.013, min(f.x, f.y)) - rail);
       base = mix(base, vec3(0.78), rail);
@@ -248,8 +248,8 @@ vec4 surface(vec4 color)
    else if (kind == 3) {       // painted plaster, with a skirting board
       vec2 q = abs(N.x) > 0.5 ? P.zy : P.xy;
       float s = seen(0.012);
-      float a = noise2(q * 85.0), b = noise2(q * 85.0 + vec2(0.35, 0.0) + 0.0);
-      float c = noise2(q * 85.0 + vec2(0.0, 0.35));
+      float a = vnoise(q * 85.0), b = vnoise(q * 85.0 + vec2(0.35, 0.0) + 0.0);
+      float c = vnoise(q * 85.0 + vec2(0.0, 0.35));
       vec3 side = abs(N.x) > 0.5 ? vec3(0, 0, 1) : vec3(1, 0, 0);
       bump = 0.22 * s * ((a - b) * side + (a - c) * vec3(0, 1, 0));
       base *= 0.97 + 0.06 * fbm(q * 1.1);
@@ -269,7 +269,7 @@ vec4 surface(vec4 color)
       vec2 id = vec2(floor(q.x), line);
       vec2 f = (0.5 - abs(fract(q) - 0.5)) * vec2(0.225, 0.075);
       float joint = (1.0 - smoothstep(0.004, 0.007, min(f.x, f.y))) * seen(0.010);
-      float grain = noise2(q * vec2(38.0, 13.0));
+      float grain = vnoise(q * vec2(38.0, 13.0));
       base *= 0.66 + 0.62 * hash(id) * hash(id.yx + 4.0) + 0.24 * hash(id + 9.0);
       base *= mix(1.0, 0.75 + 0.5 * grain, seen(0.006));
       base *= 0.86 + 0.28 * fbm(q * 0.13);
