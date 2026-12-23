@@ -1752,7 +1752,7 @@ method do_netline(buffer)
 end
 
    method do_nullstep()
-   static last_attempt, last_pass
+   static last_attempt, last_pass, last_tilt
    local moved, dor, step, t, n
 
    if \ (session.reconnecting) then {
@@ -1780,6 +1780,8 @@ end
 	 world.cam.looky +:= step
 	 moved +:= 1
 	 }
+      if tilt((\t - \last_tilt) / 1000.0 | 0.0) then moved +:= 1
+      last_tilt := t
       every (\((dor := !((\ (world.curr_room)).exits)).delt)) ~= 0 do {
 	 if find("Opening", type(dor)) then {
 	    dor.delt := 0
@@ -1858,7 +1860,71 @@ end
       n := integer(abs(d) / 0.15) + 1
       every 1 to n do
          av.actions(if d > 0 then "move_forward" else "move_backward", d / n)
+      if d > 0 & turn.way = 0 then climb(av, d)
       return
+   end
+
+   #
+   # tilt(dt) - one's own eye looks up stairs that lead up, and down those that
+   # lead down, by half of their slope.  Fails if nothing changes.
+   #
+   method tilt(dt)
+      local av, o, s, d, e, r
+      static now_
+      initial now_ := 0.0
+      s := 0.0
+      av := \world.cam.avatar | fail
+      if world.cam.view_mode ~= 3 then { now_ := 0.0; fail }
+      r := \world.curr_room | fail
+      every o := !r.obstacles do s := slope(o, av.angle)
+      # also just before them
+      if s = 0 then
+         every e := !r.exits do
+            if type(e)[1:10] == "Opening__" & e.plane = 1 &
+               0 < (e.x - av.X) * sin(av.angle) < 1.6 & e.z < av.Z < e.z + e.width then
+               every o := !(\e.other(r)).obstacles do s := slope(o, av.angle)
+      if abs(s - now_) < 0.005 then fail
+      d := (s - now_) * max(0.0, min(1.0, 5.0 * dt))
+      now_ +:= d
+      world.cam.looky +:= d
+      return
+   end
+
+   # how far up a point four meters ahead goes with ramp o; fails for others
+   method slope(o, angle)
+      if type(o)[1:7] == "Ramp__" then
+         return case o.type of {
+            1: 2.0 * o.height * cos(angle) / (o.maxz - o.minz)
+            4: 2.0 * o.height * sin(angle) / (o.maxx - o.minx)
+            }
+   end
+
+   #
+   # climb(av, d) - somebody who walks on stairs comes to the middle of them
+   # and looks along them, unless they are crossing.
+   #
+   method climb(av, d)
+      local r, o, k, a, along
+      r := world.curr_room
+      every o := !r.obstacles do
+         if type(o)[1:7] == "Ramp__" & o.type = (1 | 4) then {
+            k := min(1.0, 1.6 * d)
+            if o.type = 4 then {
+               if abs(sin(av.angle)) < 0.5 then fail
+               along := if sin(av.angle) > 0 then &pi / 2 else 1.5 * &pi
+               av.Z +:= ((o.minz + o.maxz) / 2.0 - av.Z) * k
+               }
+            else {
+               if abs(cos(av.angle)) < 0.5 then fail
+               along := if cos(av.angle) > 0 then 0.0 else &pi
+               av.X +:= ((o.minx + o.maxx) / 2.0 - av.X) * k
+               }
+            a := along - av.angle
+            while a > &pi do a -:= 2 * &pi
+            while a < -&pi do a +:= 2 * &pi
+            turn_by(a * k)
+            return
+            }
    end
 
    method turn_by(d)

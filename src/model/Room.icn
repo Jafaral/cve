@@ -82,15 +82,19 @@ class Room : Box(floor,
    method disallows(x,z,y)  ## Room
       #  return disallows, fail allows
 
-      local msg, o, e, dl, ttatt
+      local msg, o, e, dl, ttatt, cx, cz
 
       if /minx then calc_boundbox()
 
+      # a narrow room, like a flight of stairs, leaves half of it to walk in
+      cx := min(collide, 0.25 * (maxx - minx))
+      cz := min(collide, 0.25 * (maxz - minz))
+
       # if we are comfortably within the room...
 
-      if minx+collide <= x <= maxx-collide &
+      if minx+cx <= x <= maxx-cx &
          (/y | (miny-(collide/2) <= y <= maxy+(collide/2))) &
-	 minz+collide <= z <= maxz-collide then {
+	 minz+cz <= z <= maxz-cz then {
 	 every o := !obstacles do {
 	    if dl := o.disallows(x,y,z) then {
 	       return dl
