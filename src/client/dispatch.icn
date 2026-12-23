@@ -1782,6 +1782,7 @@ end
 
       moved := 0
       if step := stride(walk) then {
+         step *:= hurry()
          step_by(step)
 	 moved +:= 1
 	 }
@@ -1864,6 +1865,13 @@ end
       if d = 0 then fail
       return m.way * d * (m.slow + (m.fast - m.slow) *
                                    max(0.0, min(1.0, (t - m.since) / m.ramp)))
+   end
+
+   # hurry() - on open land, whoever keeps the key down for more than two seconds
+   # begins to run, up to three times as fast
+   method hurry()
+      if /(\world.curr_room).land then return 1.0
+      return 1.0 + 2.0 * max(0.0, min(1.0, (walk.last - walk.since - 2.0) / 2.0))
    end
 
    # step_by(d) - walk d, in small moves for better collision handling

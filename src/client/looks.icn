@@ -35,6 +35,7 @@ class Looks(
    lamps,               # the lamps that do
    shadow, glow,        # the records of Shadows() and Effect()
    people,              # the avatars that looks draws
+   parts,               # see made_of(), and class Land
    shapes,              # furniture drawn before, for copies
    textured, fg,        # see attrib()
    frames, since, slow, # see watch_speed()
@@ -44,12 +45,24 @@ class Looks(
    tour,                # the guided tour
    clock,               # the time, for the pictures of a tour, or null
    garden,              # what grows outdoors
+   land,                # and the ground there, if there is a file for it
    sounds,              # what is heard
    plan,                # where one is: the plan in a corner
    still,               # set if plants cannot move in the wind
    behind,              # where the eye is, over the shoulder: see follow()
    started
    )
+
+   #
+   # new_world() - read what stands outdoors.  The rooms of a model may be
+   # there already, or come later.
+   #
+   method new_world()
+      garden := Garden(self, win)
+      land := Land(self, win, place_file("land.dat")) | &null
+      land.settle(\(\(\world).RoomsTable)[(\land).name])
+      return
+   end
 
    #
    # room(r) - what is known of room r: a table with the settings of its
@@ -65,6 +78,7 @@ class Looks(
       name := \(\r.ceiling).texture | ""
       if is_open(r) then t["open"] := 1
       if garden.is_open(r) then t["garden"] := 1
+      if \r.land then t["open"] := 1
 
       # The lamps: one about every three meters, on the tiles of the ceiling.
       nx := integer(w / 3.3 + 0.5); nx <:= 1
@@ -181,6 +195,7 @@ class Looks(
    end
 
    method is_open(r)
+      if \r.land then return
       if garden.is_open(r) |
          find("sky" | "cloud", \(\r.ceiling).texture) |
          find("outside", \(\(r.walls[1])["texture"])) then return
@@ -273,8 +288,17 @@ class Looks(
    # made_of(kind, r) - what is drawn next is of that kind, in room r.
    #
    method made_of(kind, r)
-      return Shade(win, if /still & kind = (LEAVES | GRASS) then PLANT() else SURFACE(),
-                   kind, , room(r)["set"])
+      local s
+      # the parts of a thing are wanted, each in a section
+      if \parts & *parts > 0 then WSection(win)
+      s := Shade(win, if /still & kind = (LEAVES | GRASS | FLOWERS) then PLANT() else SURFACE(),
+                 kind, , if \r.land & kind = (LAND | GRASS) then r.land.paved
+                         else room(r)["set"])
+      if \parts then {
+         attrib_set("texmode=off")
+         put(parts, [kind, WSection(win, "part")])
+         }
+      return s
    end
 
    #
@@ -477,6 +501,11 @@ class Looks(
       r.dle := WSection(win, r.name)
       r.isRendered := 1
       attrib_set("texfilter=linear")
+      if \r.land then {
+         r.land.draw()
+         WSection(win)
+         return
+         }
 
       # All but the floor, which shows it again upside down, as a mirror.
       t["inside"] := WSection(win, r.name || " inside")
@@ -937,7 +966,9 @@ class Looks(
                          sunat[2] || "," || sunat[3])
             WAttrib(win, "light2=off"); WAttrib(win, "light3=off")
             lamps := [sunat[1]]
-            shadow.light := [1]; shadow.amount := 0.95; shadow.size := 15
+            shadow.light := [1]; shadow.amount := 0.95
+            shadow.size := if /r.land then 15 else if quality == "high" then 60 else 40
+            s["keyw"][2] := if /r.land then 0.0 else real(shadow.size)
             s["keyw"][1] := 1.0
             }
          lit := r
@@ -1065,6 +1096,7 @@ class Looks(
       move_sun()
       if c.view_mode = 2 then follow(\c.avatar)
       S := seen(here)
+      if (\land).hidden(here) then delete(S, land.room)
       choose_lamps(here)
       show_sky(S)
       move_people(here)
@@ -1081,6 +1113,7 @@ class Looks(
          t["set"]["mirror"] := x
          (\t["mirror"]).skip := if x = 0.0 then 1 else 0
          }
+      if member(S, (\land).room) then land.update(here)
       show_plans(here, S)
       sounds.update(here, S)
       plan.update(\world.curr_room)
@@ -1361,6 +1394,7 @@ class Looks(
    method is_clear(r, x, z, y)
       local o
       if not r.isinside(x, z) then fail
+      if (\r.land).blocked(x, z, 0.15) then fail
       every o := !r.obstacles do
          if type(o)[1:6] == "Box__" then {
             if /o.minx then o.calc_boundbox()
@@ -1426,7 +1460,7 @@ class Looks(
       f := behind["far"]
       # a little over the head, or where the head of the old figure is
       y := behind["y"] + 0.84 * tall + 0.26 * f
-      if \r then y >:= r.y + r.h - 0.3
+      if /(\r).land then y >:= r.y + r.h - 0.3
       c.x := a.X + x * f; c.y := y; c.z := a.Z + z * f
       c.lookx := a.X + 1.5 * sin(at); c.lookz := a.Z + 1.5 * cos(at)
       c.looky := behind["y"] + 0.81 * tall
@@ -1590,7 +1624,7 @@ class Looks(
             made_of(SKY, r)
             attrib_set("texmode=off")
             Fg(win, "white")
-            DrawCube(win, 0, 0, 0, 300)
+            DrawCube(win, 0, 0, 0, 6000)
             PopMatrix(win)
             WSection(win)
             WSection(win)
@@ -1662,7 +1696,7 @@ initially(w)
    storey := [0.0, 0.0]
    sunat := [0.0, 1.0, 0.0, 0.0]
    hour := numeric(getenv("CVE_HOUR")) | &null
-   garden := Garden(self, win)
+   new_world()
    sounds := Sounds(self)
    tour := Tour(self)
    plan := Plan(self)

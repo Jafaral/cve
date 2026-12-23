@@ -6,11 +6,13 @@
 #    room NAME [open]          the lines that follow are for this room;
 #                              "open" makes it one without a ceiling
 #    tree X Z HEIGHT
+#    fir X Z HEIGHT
 #    bush X Z SIZE
 #    grass X1 Z1 X2 Z2         a lawn between two corners
 #    flowers X1 Z1 X2 Z2
 #    lamp X Z                  a street lamp; the first three give light
 #    bench X Z TURN
+#    car X Z TURN COLOR        COLOR from 1 to 4
 #    pot X Z SIZE              a plant in a pot
 #    seats X1 Z X2 TURN        a row of seats of a theater
 #    slide X Y Z WIDTH         a screen with a picture on it, to the south
@@ -37,6 +39,7 @@ class Garden(
    # whether x, z is on a lawn of room r
    method on_grass(r, x, z)
       local p
+      if \r.land then return r.land.on_grass(x, z)
       every p := !\places[r.name] do
          if p[1] == "grass" & p[2] <= x <= p[4] & p[3] <= z <= p[5] then return
    end
@@ -67,8 +70,8 @@ class Garden(
    method needs(kind)
       return case kind of {
          "lamp" | "lectern": 3
-         "tree" | "bush" | "pot" | "bench": 4
-         "seats" | "slide" | "grass" | "flowers": 5
+         "tree" | "fir" | "bush" | "pot" | "bench": 4
+         "seats" | "slide" | "grass" | "flowers" | "car": 5
          "curtain": 5
          }
    end
@@ -83,6 +86,7 @@ class Garden(
    # the height of the ground of room r at x, z
    method ground(r, x, z)
       local o, i, j, u, v
+      if \r.land then return r.land.height(x, z)
       every o := !r.obstacles do if type(o)[1:12] == "HeightField" then {
          u := (x - o.x) / o.width * (*o.HF[1] - 1)
          v := (z - o.z) / o.length * (*o.HF - 1)
@@ -105,7 +109,7 @@ class Garden(
    method level(x, y, z)
       local r
       every r := !world.Rooms do
-         if r.isinside(x, z, y + 1.0) & abs(y - r.y) < 0.01 then return ground(r, x, z)
+         if r.isinside(x, z, y + 1.0) & (\r.land | abs(y - r.y) < 0.01) then return ground(r, x, z)
       return y
    end
 
@@ -120,25 +124,33 @@ class Garden(
          x := p[2]; z := p[3]
          y := ground(r, x, z)
          case p[1] of {
-            "tree": look.shape("tree" || (?3), r, x, y, z, ?360, , p[4] / 6.0)
-            "bush": look.shape("bush", r, x, y - 0.05, z, ?360, , p[4])
-            "pot": look.shape("pot", r, x, y, z, ?360, , p[4])
+            "tree": thing("tree" || (?3), r, x, y, z, ?360, p[4] / 6.0)
+            "fir": thing("fir", r, x, y - 0.1, z, ?360, p[4] / 10.0)
+            "car": thing("car" || integer(p[5]), r, x, y, z, p[4])
+            "bush": thing("bush", r, x, y - 0.05, z, ?360, p[4])
+            "pot": thing("pot", r, x, y, z, ?360, p[4])
             "lectern": look.shape("lectern", r, x, y, z, 0)
             "seats":
                every i := 0 to integer((p[4] - x) / 0.58) do
                   look.shape("seat", r, x + 0.58 * i, ground(r, x, z), z, p[5])
             "slide": slide(r, x, p[3], p[4], p[5])
             "curtain": curtain(r, p)
-            "bench": look.shape("bench", r, x, y, z, p[4])
+            "bench": thing("bench", r, x, y, z, p[4])
             "lamp": {
-               look.shape("street_lamp", r, x, y, z, 0)
-               if n < 3 then set["key" || n] := [x, y + 3.55, z]
+               thing("street_lamp", r, x, y, z, 0)
+               if n < 3 & /r.land then set["key" || n] := [x, y + 3.55, z]
                n +:= 1
                }
             "grass" | "flowers": lawn(r, p)
             }
          }
       &random := save
+   end
+
+   # a copy of a thing, there
+   method thing(name, r, x, y, z, turn, size)
+      if \r.land then return r.land.stand(name, x, y, z, turn, size)
+      return look.shape(name, r, x, y, z, turn, , size)
    end
 
    method lawn(r, p)
@@ -161,7 +173,7 @@ class Garden(
          }
       every i := 0 to nx - 1 & j := 0 to nz - 1 do {
          x := x1 + (i + 0.5) * dx; z := z1 + (j + 0.5) * dz
-         look.shape(p[1], r, x, ground(r, x, z), z, 90 * ?4)
+         thing(p[1], r, x, ground(r, x, z), z, 90 * ?4)
          }
    end
 
@@ -171,8 +183,20 @@ class Garden(
          "tree1": tree(r, 11, "#5c8a35")
          "tree2": tree(r, 29, "#6d9a3c")
          "tree3": tree(r, 47, "#4e8038")
+         "tree1 far": tree(r, 11, "#5c8a35", 1)
+         "tree2 far": tree(r, 29, "#6d9a3c", 1)
+         "tree3 far": tree(r, 47, "#4e8038", 1)
+         "fir": one_fir(r)
+         "car1": car(r, "#a3161e")
+         "car2": car(r, "#24476f")
+         "car3": car(r, "#c9ccd0")
+         "car4": car(r, "#2b2d30")
          "bush": bush(r)
-         "grass": blades(r)
+         "grass": {
+            look.made_of(GRASS, r)
+            Fg(win, "#5f8a2e")
+            blades()
+            }
          "flowers": flowers(r)
          "bench": bench(r)
          "pot": pot(r)
@@ -191,10 +215,11 @@ class Garden(
 
    #
    # tree() - a trunk that divides four times, about six meters high, with
-   # leaves around the ends.
+   # leaves around the ends.  For a tree that is far away they are few, and
+   # large.
    #
-   method tree(r, seed, color)
-      local wood, ends, green, e
+   method tree(r, seed, color, far)
+      local wood, ends, green, e, n, size
       &random := seed
       wood := Solid(win); ends := []
       branch(wood, ends, [0.0, 0.0, 0.0], [0.03, 1.0, 0.02], 1.75, 0.13, 1)
@@ -204,11 +229,108 @@ class Garden(
       look.made_of(LEAVES, r)
       Fg(win, color)
       green := Solid(win)
+      if \far then { n := 7; size := 0.23 } else { n := 64; size := 0.075 }
       every e := !ends do
-         every 1 to 64 do
+         every 1 to n do
             leaf(green, e[1] + some(0.55), e[2] + some(0.42), e[3] + some(0.55),
-                 0.0, 3.9, 0.0, 0.075)
+                 0.0, 3.9, 0.0, size)
       green.draw()
+   end
+
+   method one_fir(r)
+      local green, wood
+      &random := 77
+      green := Solid(win); wood := Solid(win)
+      fir(green, wood, 0.0, 0.0, 0.0, 10.0)
+      look.made_of(NEEDLES, r)
+      Fg(win, "#38583a")
+      green.draw()
+      look.made_of(GROUND, r)
+      Fg(win, "#4d3b2c")
+      wood.draw()
+   end
+
+   #
+   # fir(green, wood, x, y, z, h) - a fir that is h meters high, as skirts of
+   # branches one over the other.
+   #
+   method fir(green, wood, x, y, z, h)
+      local t, i, n, r, top, low, a, b, ra, rb, turn, c
+      wood.rod(x, y, z, x, y + 0.4 * h, z, 0.022 * h, 0.012 * h)
+      n := 9
+      every t := 0 to n - 1 do {
+         r := 0.21 * h * (1.0 - t / real(n)) ^ 0.85 + 0.01 * h
+         low := y + h * (0.10 + 0.88 * t / n)
+         top := low + h * (0.20 - 0.008 * t)
+         top >:= y + h
+         turn := ?0 * 6.28
+         every i := 0 to 8 do {
+            # two sides of a branch, which hangs down in the middle
+            a := turn + i * 0.698; b := a + 0.349; c := a + 0.698
+            ra := r * (0.50 + some(0.08)); rb := r * (0.92 + some(0.16))
+            needles(green, x, top, z, a, ra, low + 0.03 * h, b, rb, low + some(0.012 * h), y)
+            needles(green, x, top, z, b, rb, low + some(0.012 * h), c, ra, low + 0.03 * h, y)
+            }
+         }
+      return
+   end
+
+   method needles(s, x, top, z, a, ra, ya, b, rb, yb, y)
+      local m
+      m := (a + b) / 2.0
+      s.vertex(x, top, z, 0.5 * sin(m), 0.85, 0.5 * cos(m))
+      s.vertex(x + ra * sin(a), ya, z + ra * cos(a), 0.88 * sin(a), 0.47, 0.88 * cos(a))
+      s.vertex(x + rb * sin(b), yb, z + rb * cos(b), 0.88 * sin(b), 0.47, 0.88 * cos(b))
+      return
+   end
+
+   # a small car, whose front is to the south
+   method car(r, color)
+      local s, i, k
+      look.made_of(PLASTIC, r)
+      Fg(win, color)
+      s := Solid(win)
+      s.pillow(0, 0.58, 0.0, 1.72, 0.52, 4.1)
+      s.pillow(0, 0.62, 1.35, 1.62, 0.44, 1.3)
+      s.draw()
+      s := Solid(win)
+      s.pillow(0, 1.36, -0.30, 1.32, 0.10, 1.5)
+      every i := -1 | 1 do {
+         s.rod(i * 0.76, 0.80, 0.95, i * 0.60, 1.36, 0.36, 0.035)
+         s.rod(i * 0.76, 0.80, -1.65, i * 0.60, 1.36, -0.95, 0.045)
+         s.rod(i * 0.78, 0.80, -0.35, i * 0.64, 1.36, -0.32, 0.03)
+         }
+      s.draw()
+      look.made_of(GLASS, r)
+      Fg(win, "black")
+      s := Solid(win)
+      every i := -1 | 1 do {
+         k := [[i * 0.75, 0.80, 0.93], [i * 0.61, 1.34, 0.36], [i * 0.61, 1.34, -0.95], [i * 0.75, 0.80, -1.62]]
+         if i > 0 then { s.triangle(k[1], k[3], k[2]); s.triangle(k[1], k[4], k[3]) }
+         else { s.triangle(k[1], k[2], k[3]); s.triangle(k[1], k[3], k[4]) }
+         }
+      s.triangle([-0.75, 0.80, 0.95], [0.75, 0.80, 0.95], [0.61, 1.34, 0.38])
+      s.triangle([-0.75, 0.80, 0.95], [0.61, 1.34, 0.38], [-0.61, 1.34, 0.38])
+      s.triangle([0.75, 0.80, -1.65], [-0.75, 0.80, -1.65], [-0.61, 1.34, -0.97])
+      s.triangle([0.75, 0.80, -1.65], [-0.61, 1.34, -0.97], [0.61, 1.34, -0.97])
+      s.draw()
+      look.made_of(PLASTIC, r)
+      Fg(win, "#17181a")
+      s := Solid(win)
+      s.box(0, 0.36, 0, 1.5, 0.16, 3.7)
+      every i := -1 | 1 & k := -1.25 | 1.32 do s.rod(i * 0.72, 0.32, k, i * 0.89, 0.32, k, 0.32)
+      s.draw()
+      look.made_of(METAL, r)
+      Fg(win, "#c9ccd0")
+      s := Solid(win)
+      every i := -1 | 1 & k := -1.25 | 1.32 do s.rod(i * 0.885, 0.32, k, i * 0.90, 0.32, k, 0.20, 0.17)
+      every i := -1 | 1 do s.pillow(i * 0.60, 0.64, 1.98, 0.34, 0.15, 0.10)
+      s.draw()
+      look.made_of(PLASTIC, r)
+      Fg(win, "#8c1016")
+      s := Solid(win)
+      every i := -1 | 1 do s.pillow(i * 0.66, 0.68, -2.02, 0.26, 0.15, 0.08)
+      s.draw()
    end
 
    method branch(wood, ends, p, d, len, thick, depth)
@@ -267,10 +389,8 @@ class Garden(
       green.draw()
    end
 
-   method blades(r)
+   method blades()
       local s, x, z, h, a, w
-      look.made_of(GRASS, r)
-      Fg(win, "#6f9a3a")
       s := Solid(win)
       every 1 to 900 do {
          x := some(0.53); z := some(0.53); h := 0.05 + ?0 * 0.09
@@ -299,7 +419,7 @@ class Garden(
                every 1 to 3 do put(t.norms, 0.0, 1.0, 0.0)
                }
             }
-         look.made_of(GRASS, r)
+         look.made_of(FLOWERS, r)
          Fg(win, ["#f2c230", "#e9e6f2", "#d8508a"][i])
          t.draw()
          }

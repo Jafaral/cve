@@ -34,12 +34,14 @@ class Room : Box(floor,
    rangeTable,
    levelTable,      # This contains levels
    render_level,
-   actors
+   actors,
+   land             # what is there instead of a box, outdoors; see land.icn
    )
 
    # similar to disallows, except, no collide factor
    # used to keep the camera inside the walls
    method isinside(x,z,y)
+      if \land then return land.has(x,z,y)
       if /minx then calc_boundbox()
       if minx < x < maxx & minz < z < maxz & (/y | miny <= y <= maxy) then
 	 return
@@ -84,6 +86,7 @@ class Room : Box(floor,
 
       local msg, o, e, dl, ttatt, cx, cz
 
+      if \land then return land.stops(x,z)
       if /minx then calc_boundbox()
 
       # a narrow room, like a flight of stairs, leaves half of it to walk in

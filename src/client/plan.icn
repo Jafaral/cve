@@ -70,7 +70,7 @@ class Plan(looks, win, ink,
       t := looks.now()
       if 0 <= t - \last < 0.2 then return
       last := t
-      s := place(here)
+      s := (\here.land).place(x, z) | place(here)
       lines[1].str := fit(map(s[1], &lcase, &ucase) || s[2:0])
       lines[2].str := "Facing " || way(angle)
       lines[3].str := fit(ahead(here, x, y, z, angle))
@@ -156,6 +156,17 @@ class Plan(looks, win, ink,
    #
    method floor_of(r)
       local L, o, key_, x1, z1, x2, z2, s, open
+      if \r.land then {
+         if s := \sheets["land"] then return s
+         o := r.land.map_
+         s := sheet()
+         s.scale := min((WIDE - 4) / (o[3] - o[1]), (HIGH - 4) / (o[4] - o[2]))
+         s.x := WIDE / 2.0 - s.scale * (o[1] + o[3]) / 2.0
+         s.y := HIGH / 2.0 - s.scale * (o[2] + o[4]) / 2.0
+         sheets["land"] := s
+         draw_land(s, r.land)
+         return s
+         }
       if \stairs(r) then return \seen | &fail
       open := looks.garden.is_open(r) | &null
       L := []
@@ -164,7 +175,7 @@ class Plan(looks, win, ink,
          if \stairs(o) then {
             if o.miny - FLAT < r.y < o.miny + 2.05 + FLAT then put(L, o)
             }
-         else if abs(o.y - r.y) < FLAT & (\open | not looks.garden.is_open(o)) then put(L, o)
+         else if /o.land & abs(o.y - r.y) < FLAT & (\open | not looks.garden.is_open(o)) then put(L, o)
          }
       key_ := (\open | "") || integer(r.y * 10)
       if s := \sheets[key_] then return s
@@ -179,6 +190,64 @@ class Plan(looks, win, ink,
       sheets[key_] := s
       draw_sheet(s, L)
       return s
+   end
+
+   # the streets, paths and buildings of the open land
+   method draw_land(s, land)
+      local i, k, b, p, t, dx, dz, len, L
+      WAttrib(ink, "layer=0")
+      s.section := WSection(ink, "land")
+      PushMatrix(ink)
+      s.at := Translate(ink, 0, 0, 0)
+      Fg(ink, "3000,4500,8000,42000")
+      FillRectangle(ink, 0, 0, WIDE, HIGH + TEXT)
+      Fg(ink, "#7f9a63")
+      FillRectangle(ink, 2, 2, WIDE - 4, HIGH - 4)
+      every k := "path" | "street" do {
+         Fg(ink, if k == "path" then "#d8d2c2" else "#5b616b")
+         every i := 1 to *land.tracks do {
+            b := land.broads[i]
+            if not (if k == "path" then b > 0 else b < 0) then next
+            t := land.tracks[i]
+            dx := t[3] - t[1]; dz := t[4] - t[2]
+            len := sqrt(dx * dx + dz * dz)
+            b := max(abs(b) * s.scale, 0.7) / len
+            L := []
+            every p := [t[1], t[2], b] | [t[1], t[2], -b] | [t[3], t[4], -b] | [t[3], t[4], b] do
+               put(L, within(s.x + p[1] * s.scale - dz * p[3], WIDE),
+                      within(s.y + p[2] * s.scale + dx * p[3], HIGH))
+            FillPolygon ! ([ink] ||| L)
+            }
+         }
+      every b := !land.blocks do box(s, b[2:6], "#a8765f")
+      every b := !land.shells do box(s, b[1:5], "#e9e6dd")
+      Fg(ink, "#3f5f36")
+      every t := !(\looks.garden.places[land.name]) do
+         if t[1] == ("tree" | "fir") & inside(s.x + t[2] * s.scale, WIDE) = s.x + t[2] * s.scale &
+            inside(s.y + t[3] * s.scale, HIGH) = s.y + t[3] * s.scale then
+            FillCircle(ink, s.x + t[2] * s.scale, s.y + t[3] * s.scale, 1.8)
+      Font(ink, "sans,12")
+      Fg(ink, "white")
+      DrawString(ink, WIDE - 14, 14, "N")
+      PopMatrix(ink)
+      WSection(ink)
+      s.section.skip := 1
+   end
+
+   method within(v, most)
+      return max(2.0, min(most - 2.0, v))
+   end
+
+   method box(s, b, color)
+      local x1, y1, x2, y2
+      x1 := within(s.x + b[1] * s.scale, WIDE); x2 := within(s.x + b[3] * s.scale, WIDE)
+      y1 := within(s.y + b[2] * s.scale, HIGH); y2 := within(s.y + b[4] * s.scale, HIGH)
+      if x2 - x1 < 1 | y2 - y1 < 1 then return
+      Fg(ink, "#4b5563")
+      FillRectangle(ink, x1, y1, x2 - x1, y2 - y1)
+      Fg(ink, color)
+      FillRectangle(ink, x1 + 1, y1 + 1, x2 - x1 - 1.6, y2 - y1 - 1.6)
+      return
    end
 
    method draw_sheet(s, L)

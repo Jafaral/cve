@@ -48,7 +48,8 @@ class CVESceneGraph(
    edgeRPath,      # directory path where the exits data is stored
    logHandler,     # Logger object
    genDyn,          # Swtich to enable/disable generation of dynamic data
-   cveBuilder
+   cveBuilder,
+   land             # how far one can walk outdoors; see open_land()
    )
 
    #
@@ -467,14 +468,46 @@ class CVESceneGraph(
    #                   Client: Returns the Room object reference
    #
    method determineCurrRoom(x,z,y)
-      local r
+      local r, d
 
+      # stairs and hills do not stop anybody: they tell the height there
       every r := !self.nodesTable do {
-         if not (r.disallows(x,z,y)) then {
+         if not (d := r.disallows(x,z,y)) | \(\d)[1] then {
             assignCurrRoom(r)
             return getRoom(r)
 	 }
       }
+      if r := open_land(x,z) then {
+         assignCurrRoom(r)
+         return getRoom(r)
+         }
+   end
+
+   #
+   # open_land(x, z) - the room whose land x, z is on, which can go on far
+   # beyond the box that the model has for it.  See src/client/land.icn.
+   #
+   method open_land(x, z)
+      local f, line, w, L
+      if /land then {
+         land := table()
+         f := open("dat" || PS || "looks" || PS ||
+                   (DAT ? { while tab(upto('/\\')) & move(1); tab(0) }) ||
+                   PS || "land.dat") | fail
+         while line := read(f) do line ? {
+            tab(many(' \t'))
+            w := tab(many(&letters)) | next
+            if w ~== ("room" | "house" | "walk") then next
+            L := []
+            while tab(many(' \t')) & not pos(0) do put(L, tab(upto(' \t') | 0))
+            land[w] := L
+            }
+         close(f)
+         }
+      if (w := \land["walk"]) & (L := \land["house"]) & *w >= 4 & *L >= 4 &
+         w[1] < x < w[3] & w[2] < z < w[4] &
+         not (L[1] < x < L[3] & L[2] < z < L[4]) then
+         return \nodesTable[land["room"][1]]
    end
 
    #

@@ -11,7 +11,8 @@ uniform vec3 eye;              // where the eye is
 uniform vec4 grid;             // the first lamp (x, z), and from one to the next
 uniform vec2 count, halfs;     // lamps each way; half the sides of one
 uniform vec3 key0, key1, key2; // the lamps that cast shadows
-uniform vec3 keyw;             // and how much of a shadow each casts
+uniform vec3 keyw;             // and how much of a shadow each casts; outdoors
+                               // y is how far from the eye there are any
 uniform vec3 win1, win2, win3; // the middles of up to three windows
 uniform vec4 way1, way2, way3; // the ways they face, and their areas
 uniform vec2 pane1, pane2, pane3; // half their sizes, if the sun can reach them
@@ -19,6 +20,11 @@ uniform vec2 row1, row2, row3; // from each window of a row to the next; how man
 uniform vec4 plan1, plan2, plan3; // floors around the eye that are mirrors
 uniform vec2 storey;           // their height, and whether there are any
 uniform float outdoors, power, trim, mirror;
+// streets and paths, from x, z to x, z; and half of how wide they are, which
+// is less than 0 for a street
+uniform vec4 track1, track2, track3, track4, track5, track6,
+             track7, track8, track9, track10, track11, track12;
+uniform vec4 broad1, broad2, broad3;
 
 const vec3 LAMP = vec3(1.0, 0.955, 0.89);
 
@@ -108,6 +114,90 @@ vec3 film(vec3 c) {            // bright things turn white by and by
    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
 }
 
+// how far p is outside of a street or path (x), and where along it (y)
+vec2 beside(vec2 p, vec4 t, float broad) {
+   if (broad == 0.0) return vec2(1e6, 0.0);
+   vec2 a = p - t.xy, b = t.zw - t.xy;
+   float len = length(b), at = dot(a, b) / len;
+   return vec2(length(a - b / len * clamp(at, 0.0, len)) - abs(broad), at);
+}
+
+vec2 street, trail;            // the nearest street and path, as above
+float half_street, half_trail;
+
+void nearer(vec2 p, vec4 t, float broad) {
+   vec2 d = beside(p, t, broad);
+   if (broad < 0.0 && d.x < street.x) { street = d; half_street = -broad; }
+   if (broad > 0.0 && d.x < trail.x) { trail = d; half_trail = broad; }
+}
+
+void tracks(vec2 p) {
+   street = trail = vec2(1e6, 0.0);
+   nearer(p, track1, broad1.x); nearer(p, track2, broad1.y);
+   nearer(p, track3, broad1.z); nearer(p, track4, broad1.w);
+   nearer(p, track5, broad2.x); nearer(p, track6, broad2.y);
+   nearer(p, track7, broad2.z); nearer(p, track8, broad2.w);
+   nearer(p, track9, broad3.x); nearer(p, track10, broad3.y);
+   nearer(p, track11, broad3.z); nearer(p, track12, broad3.w);
+}
+
+// small grains, with no pattern far from 0, 0
+float grit(vec2 p) {
+   p = mod(p, 2.0) * 64.0;
+   return 0.6 * vnoise(p) + 0.4 * vnoise(mat2(0.8, 0.6, -0.6, 0.8) * p * 1.7);
+}
+
+// the ground outdoors: grass, asphalt or concrete
+vec3 ground(vec2 p, float d) {
+   tracks(p);
+   float px = 0.0016 * d + 0.004;          // about a pixel, in meters
+   float big = fbm(p * 0.045), mid = fbm(p * 0.6);
+   vec3 c = mix(vec3(0.085, 0.145, 0.030), vec3(0.175, 0.215, 0.055), big);
+   c *= 0.72 + 0.56 * mid;
+   c *= mix(1.0, 0.55 + 0.9 * grit(p * 0.31), seen(0.05));
+   c *= mix(1.0, 0.5 + grit(p), seen(0.012));
+   // fields on the hills
+   float far = smoothstep(140.0, 320.0, length(p - vec2(20.0, 40.0)));
+   vec2 q = p * 0.008 + 0.7 * vec2(fbm(p * 0.006), fbm(p * 0.006 + 4.0));
+   float field = hash(floor(q)), rows = 0.5 + 0.5 * sin(dot(p, vec2(0.8, 0.6)) * 2.2);
+   vec3 crop = field < 0.4 ? vec3(0.36, 0.29, 0.10) : field < 0.7 ?
+               vec3(0.13, 0.19, 0.045) : vec3(0.25, 0.24, 0.075);
+   c = mix(c, crop * (0.85 + 0.3 * mid) * mix(1.0, 0.9 + 0.2 * rows, seen(1.4)), far);
+   // worn earth along the edges
+   c = mix(c, vec3(0.20, 0.15, 0.09) * (0.7 + 0.6 * mid),
+           0.5 * (1.0 - smoothstep(0.0, 0.18 + 0.25 * mid, trail.x)));
+
+   float path = 1.0 - smoothstep(-px, px, trail.x);
+   vec3 stone = vec3(0.50, 0.47, 0.42) * (0.80 + 0.28 * fbm(p * 1.9)) *
+                mix(1.0, 0.82 + 0.36 * grit(p + 3.0), seen(0.012));
+   float slab = abs(fract(trail.y / 1.6) - 0.5);
+   stone *= 1.0 - 0.45 * smoothstep(0.493, 0.497, slab) * seen(0.02);
+   c = mix(c, stone, path);
+
+   float curb = 1.0 - smoothstep(-px, px, street.x - 0.16);
+   c = mix(c, vec3(0.40, 0.385, 0.36) * (0.85 + 0.3 * mid), curb);
+   float road = 1.0 - smoothstep(-px, px, street.x);
+   vec3 tar = vec3(0.060, 0.060, 0.064) * (0.80 + 0.45 * fbm(p * 0.7)) *
+              mix(1.0, 0.65 + 0.7 * grit(p), seen(0.014));
+   // it was mended here and there
+   tar *= 1.0 - 0.22 * smoothstep(0.60, 0.62, vnoise(p * vec2(0.13, 0.31) + 5.0));
+   // the line in the middle, and the stripes where a path crosses
+   float middle = street.x + half_street;
+   float line = (1.0 - smoothstep(0.055 - px, 0.055 + px, middle)) *
+                step(fract(street.y / 6.0), 0.5) * step(3.0, half_street);
+   float cross_ = path * step(0.5, fract(trail.y / 1.1));
+   float worn = 0.55 + 0.45 * smoothstep(0.30, 0.55, vnoise(p * 9.0));
+   line = path > 0.5 ? cross_ : line;
+   tar = mix(tar, vec3(0.62), line * worn * 0.85);
+   return mix(c, tar, road);
+}
+
+// far things take the color of the air
+vec3 haze(vec3 c, vec3 way, float d) {
+   vec3 flat_ = normalize(vec3(way.x, 0.02, way.z));
+   return mix(c, skycolor(flat_, time), 1.0 - exp(-pow(d / 900.0, 1.4)));
+}
+
 bool over(vec3 at, vec4 p) {
    return at.x > p.x && at.z > p.y && at.x < p.z && at.z < p.w;
 }
@@ -132,6 +222,12 @@ vec4 surface(vec4 color)
       if (over(at, plan1) || over(at, plan2) || over(at, plan3)) discard;
    }
    vec3 V = normalize(E - P);
+   if (abs(amount - 19.0) < 0.1 && broad1 != vec4(0)) {   // blades grow around the eye, on grass
+      float d = distance(E, P);
+      if (hash(floor(point.xz * 90.0)) < smoothstep(3.5, 6.5, d)) discard;
+      tracks(P.xz);
+      if (min(trail.x, street.x - 0.16) < 0.03) discard;
+   }
    if (kind == 17)             // the sky all around
       return vec4(film(skycolor(-V, time) * 0.92), 1.0);
    bool back = dot(N, V) < 0.0;
@@ -140,7 +236,7 @@ vec4 surface(vec4 color)
    if (back) {
       // the wall of the next room may be in the very same place
       if (kind == 1 || kind == 2 || kind == 3 || kind == 12 || kind == 15 ||
-          kind == 22 || (kind == 10 && outdoors > 0.5)) discard;
+          kind == 22 || kind == 24 || kind == 25 || kind == 26 || (kind == 10 && outdoors > 0.5)) discard;
       N = -N;
    }
 
@@ -300,6 +396,35 @@ vec4 surface(vec4 color)
       rough = 0.7; F0 = 0.02;
    }
 
+   else if (kind == 24) {      // the ground
+      float d = distance(E, P);
+      base = ground(P.xz, d);
+      rough = 0.95; F0 = 0.02;
+      float s = seen(0.05) * smoothstep(0.0, 0.05, min(trail.x, street.x));
+      bump.xz = 0.5 * s * vec2(vnoise(P.xz * 21.0) - 0.5, vnoise(P.xz * 21.0 + 9.0) - 0.5);
+   }
+   else if (kind == 26) {      // patterned panels: triangles, blue and yellow
+      vec2 q = vec2(texcoord.x, texcoord.y * 2.0);
+      float up = fract(q.y), at = abs(fract(q.x + 0.5 * floor(q.y)) - 0.5) * 2.0;
+      base = mix(vec3(0.40, 0.31, 0.07), vec3(0.13, 0.20, 0.30),
+                 mix(0.5, step(at, up), seen(0.3)));
+      float e = 0.5 - abs(fract(texcoord.x) - 0.5);
+      base = mix(base, vec3(0.5), (1.0 - smoothstep(0.02, 0.05, min(e, 0.5 - abs(up - 0.5)))) * seen(0.06));
+      rough = 0.4;
+   }
+   else if (kind == 27) {      // shingles
+      vec2 q = vec2(abs(N.x) > abs(N.z) ? P.z : P.x, P.y * 2.2) / vec2(0.30, 0.42);
+      q.x += 0.5 * mod(floor(q.y), 2.0);
+      base *= 0.72 + 0.5 * mix(0.5, hash(floor(q)), seen(0.3));
+      base *= 1.0 - 0.4 * smoothstep(0.80, 0.98, fract(q.y)) * seen(0.12);
+      rough = 0.9; F0 = 0.02;
+   }
+   else if (kind == 28) {      // the needles of a fir
+      base *= 0.22 + 0.42 * mix(0.5, vnoise(P.xy * 7.0 + P.zz * 5.0), seen(0.2));
+      base *= mix(1.0, 0.45 + 1.1 * vnoise(vec2(P.x + P.z, P.y) * 42.0), seen(0.05));
+      rough = 0.9; F0 = 0.02;
+   }
+
    vec3 flatN = N;
    N = normalize(N + bump);
    float NV = max(dot(N, V), 0.02);
@@ -317,21 +442,47 @@ vec4 surface(vec4 color)
 
    if (outdoors > 0.5) {
       vec3 SUN = normalize(sunat.xyz);
-      bool plant = kind == 18 || kind == 19;
+      bool plant = kind == 18 || kind == 19 || kind == 28;
       float nl = dot(N, SUN), own = max(dot(shown, SUN), 0.0);
       nl = plant ? 0.35 + 0.65 * abs(nl) : max(nl, 0.0);
       float vis = 1.0;
       if (keyw.x > 0.0 && !back && own > 0.03 && albedo.r > 0.02)
          vis = clamp((color.r / albedo.r - dim) / min(own, 0.78), 0.0, 1.0);
+      // the shadows end by and by
+      if (keyw.y > 0.0) vis = mix(vis, 1.0, smoothstep(0.65, 0.92, distance(E, P) / keyw.y));
       vec3 around = mix(vec3(0.20, 0.18, 0.16), vec3(0.22, 0.29, 0.42),
                         0.5 + 0.5 * N.y);
       light = sunlight() * 1.30 * nl * vis +
-              around * mix(vec3(0.085, 0.10, 0.17), skylight() * 1.15, day()) +
+              around * mix(vec3(0.13, 0.15, 0.24), skylight() * 1.15, day()) +
               sunlight() * vec3(0.17, 0.15, 0.13) * (0.8 - 0.2 * N.y);  // sent on by what it shines on
       float on = dusk();
       if (on > 0.0)
          light += on * (streetlamp(P, N, key0, plant) + streetlamp(P, N, key1, plant) +
                         streetlamp(P, N, key2, plant));
+      if (kind == 25) {        // glass, in frames
+         vec2 f = fract(texcoord);
+         vec2 id = vec2(mod(floor(texcoord.x), 61.0), floor(texcoord.x / 61.0));
+         bool car = length(texcoord) == 0.0;
+         vec3 sky = skycolor(vec3(R.x, abs(R.y) + 0.02, R.z), time);
+         // lower down it shows the trees and houses across from it
+         sky = mix(vec3(0.05, 0.065, 0.04) * (0.2 + light), sky,
+                   smoothstep(-0.02, 0.22, R.y + 0.10 * (vnoise(R.xz * 9.0 + P.y) - 0.5)));
+         float up = 1.0 - f.y, how = hash(id), down = how < 0.55 ? 0.25 + 0.75 * hash(id + 7.0) : 0.0;
+         float blind = car ? 0.0 : step(up, down);
+         float slat = mix(0.85, 0.7 + 0.3 * sin(P.y * 150.0), seen(0.05));
+         vec3 in_ = mix(vec3(0.030, 0.036, 0.042), vec3(0.50, 0.48, 0.42) * slat * 0.55, blind) * light;
+         // some rooms have their lamps on when it is dark
+         float lit = car ? 0.0 : step(hash(id + 31.0), 0.38) * on;
+         in_ += lit * LAMP * mix(vec3(0.62, 0.52, 0.38), vec3(0.42, 0.33, 0.21) * slat, blind);
+         float fres = 0.07 + 0.90 * pow(1.0 - NV, 4.0);
+         vec3 c = in_ + sky * fres * (0.55 + 0.45 * vis) +
+                  2.0 * sunlight() * vis * pow(max(dot(R, SUN), 0.0), 600.0);
+         vec2 e = vec2(0.5 - abs(f.x - 0.5), min(f.y, 1.0 - f.y) * 0.5);
+         float frame = car ? 0.0 : (1.0 - smoothstep(0.030, 0.042, min(e.x, e.y)));
+         frame = max(frame, car ? 0.0 : 1.0 - smoothstep(0.010, 0.016, abs(f.y - 0.32)));
+         c = mix(c, vec3(0.52, 0.51, 0.48) * light, frame);
+         return vec4(film(haze(c, -V, distance(E, P)) * 0.92), 1.0);
+      }
       if (kind == 19) light *= 0.45 + 0.9 * clamp(point.y * 6.0, 0.0, 1.0);
       if (kind == 10) {        // the buildings are photographs of a sunny day
          vec3 q = albedo.rgb;
@@ -421,6 +572,8 @@ vec4 surface(vec4 color)
       c = mix(c, base * 1.6 * day0 + 0.35 * day0 * smoothstep(0.55, 0.95, bright),
               smoothstep(0.35, 0.65, bright));
    }
+
+   if (outdoors > 0.5) c = haze(c, -V, distance(E, P));
 
    float alpha = albedo.a;
    if (kind == 1 || kind == 15) {

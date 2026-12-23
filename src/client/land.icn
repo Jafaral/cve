@@ -1,0 +1,852 @@
+#
+# land.icn - the open land around a building, on a Unicon with shaders
+#
+# A room of the model that is outdoors is a box, with photographs of what is
+# around it on its sides.  The file dat/looks/MODEL/land.dat puts land in the
+# place of one: ground that goes on to the hills, with streets, paths and
+# other buildings.  A line each:
+#
+#    room NAME                 the room that is replaced
+#    ground X1 Y1 X2 Y2        how high the ground is at two places; it rises
+#                              from one to the other, and levels out beyond
+#    middle X Z NEAR           hills begin NEAR meters from there
+#    walk X1 Z1 X2 Z2          how far one can go
+#    house X1 Z1 X2 Z2         where the other rooms are
+#    shell X1 Z1 X2 Z2 TOP Y...   a part of that house from outside, with
+#                              rows of windows from the heights Y up
+#    street X1 Z1 X2 Z2 WIDE
+#    path X1 Z1 X2 Z2 WIDE     up to twelve of these two
+#    block KIND X1 Z1 X2 Z2 STOREYS    a building: brick, panel, hall, glass,
+#                              bays, or tower
+#    woods X1 Z1 X2 Z2 N       N firs, not where a street or a building is
+#    place X1 Z1 X2 Z2 WORDS   what the plan says there
+#    map X1 Z1 X2 Z2           what the plan shows
+#
+# What grows and stands there is in garden.dat, as for any room.  Rooms ask
+# their land who may walk where; see class Room.
+#
+
+$include "../common/defaults.icn"
+$include "materials.icn"
+
+$define STOREY 3.7         # the height of one, in meters
+$define TRACKS 12          # as many as surface.glsl knows
+$define BODY 0.35          # so near one comes to a wall
+$define TURF 6             # so many meters around the eye there are blades of grass
+$define OVER 4.2           # what is higher above the ground is not outside
+
+class Land(
+   look, win,
+   name, room,          # the room that this is instead of
+   rise, middle, limits, house, shells, blocks, woods, places, map_,
+   tracks, broads,      # streets and paths, for the shader
+   xs, zs, high,        # the lines of the mesh of the ground; its heights
+   things,              # what stops people: [x1, z1, x2, z2]
+   solids, panes,       # what is drawn next
+   shell,               # the section of the house from outside
+   placed, lods,        # what stands there, and the trees: see stand()
+   turf,                # the grass around the eye
+   paved,               # what the shader is to know for the ground and grass
+   lamps,               # the street lamps
+   hands,               # of the clock of a tower
+   looked               # where the eye was: see update()
+   )
+
+   method load(file)
+      local f, line, w, L, n, s
+      f := open(file) | fail
+      n := 0
+      while line := trim(read(f)) do {
+         n +:= 1
+         line ? {
+            tab(many(' \t'))
+            if ="#" | pos(0) then next
+            w := tab(upto(' \t') | 0)
+            tab(many(' \t'))
+            if w == "room" then { name := tab(0); next }
+            s := if w == "block" then tab(upto(' \t')) else &null
+            L := []
+            while tab(many(' \t')) | put(L, real(tab(many(&digits ++ '-.'))))
+            if w == "place" then s := tab(0)
+            }
+         if w == "place" & *L = 4 then put(places, put(L, s))
+         else if w == "block" & *L = 5 then put(blocks, push(L, s))
+         else if w == "shell" & *L >= 5 then put(shells, L)
+         else if w == "woods" & *L = 5 then put(woods, L)
+         else if w == "ground" & *L = 4 then rise := L
+         else if w == "middle" & *L = 3 then middle := L
+         else if w == "walk" & *L = 4 then limits := L
+         else if w == "house" & *L = 4 then house := L
+         else if w == "map" & *L = 4 then map_ := L
+         else if w == ("street" | "path") & *L = 5 & *tracks < TRACKS then {
+            put(tracks, L[1:5])
+            put(broads, if w == "street" then -L[5] / 2.0 else L[5] / 2.0)
+            }
+         else write(&errout, file, ", line ", n, ": not understood: ", line)
+         }
+      close(f)
+      return
+   end
+
+   #
+   # settle(r) - be the land of room r.
+   #
+   method settle(r)
+      local L, o, b, s, t, k
+      room := r
+      # its box of photographs is gone, and its uneven floor
+      L := []
+      every o := !r.obstacles do
+         if type(o)[1:12] ~== "HeightField" then put(L, o)
+      r.obstacles := L
+      r.decorations := []
+      while *tracks < TRACKS do { put(tracks, [0.0, 0.0, 1.0, 0.0]); put(broads, 0.0) }
+      xs := lines(house[1], house[3]); zs := lines(house[2], house[4])
+      high := []
+      every o := !zs do {
+         put(high, [])
+         every put(high[-1], hill(!xs, o))
+         }
+      every b := !blocks do put(things, [b[2], b[3], b[4], b[5]])
+      every b := !(\look.garden.places[r.name]) do
+         case b[1] of {
+            "tree" | "fir": put(things, [b[2], b[3], b[2], b[3]])
+            "lamp": {
+               put(things, [b[2], b[3], b[2], b[3]])
+               put(lamps, [b[2], b[3]])
+               }
+            "car": put(things, if abs(sin(dtor(b[4]))) > 0.5 then
+                          [b[2] - 1.9, b[3] - 0.6, b[2] + 1.9, b[3] + 0.6]
+                       else [b[2] - 0.6, b[3] - 1.9, b[2] + 0.6, b[3] + 1.9])
+            }
+      r.land := self
+      # Each thing that is drawn sets all that its shader is to know, so that
+      # is only what counts outdoors.
+      t := look.room(r)["set"]
+      s := table()
+      every k := "eye" | "sunat" | "keyw" | "key0" | "key1" | "key2" | "plan1" | "plan2" |
+                 "plan3" | "storey" | "outdoors" | "mirror" do s[k] := t[k]
+      s["lo"] := [limits[1], -1000.0, limits[2]]
+      s["hi"] := [limits[3], 1000.0, limits[4]]
+      look.room(r)["set"] := s
+      paved := copy(s)
+      every k := 1 to TRACKS do paved["track" || k] := tracks[k]
+      every k := 1 to 3 do paved["broad" || k] := broads[4 * k - 3 +: 4]
+      return
+   end
+
+   # where the lines of the mesh are: close to each other near the house, whose
+   # sides a and b are among them
+   method lines(a, b)
+      local S, i
+      S := set([a, b])
+      every i := 1 to 22 do { insert(S, a - 6.0 * i); insert(S, b + 6.0 * i) }
+      every i := 1 to 5 do insert(S, a + (b - a) * i / 6.0)
+      every i := 1 to 17 do { insert(S, a - 132 - 20.0 * i); insert(S, b + 132 + 20.0 * i) }
+      every i := 1 to 9 do { insert(S, a - 472 - 70.0 * i); insert(S, b + 472 + 70.0 * i) }
+      return sort(S)
+   end
+
+   # the height of the land at a corner of the mesh
+   method hill(x, z)
+      local slope, y, d, k
+      slope := (rise[4] - rise[2]) / (rise[3] - rise[1])
+      y := if x < rise[1] then rise[2] - 70 * slope * (1 - exp((x - rise[1]) / 70.0))
+           else if x > rise[3] then rise[4] + 50 * slope * (1 - exp((rise[3] - x) / 50.0))
+           else rise[2] + slope * (x - rise[1])
+      d := sqrt((x - middle[1]) ^ 2 + (z - middle[2]) ^ 2) - middle[3]
+      if d <= 0 then return y
+      k := min(1.0, d / 380.0)
+      k := k * k * (3 - 2 * k)
+      return y + k * (24 + 15 * sin(x / 97.0 + 1.3) * cos(z / 83.0) +
+                      9 * sin(x / 47.0 + z / 61.0) + 5 * cos(z / 31.0 - x / 77.0))
+   end
+
+   # the last of the lines L that is before v
+   method before(L, v)
+      local a, b, m
+      a := 1; b := *L
+      while b - a > 1 do if L[m := (a + b) / 2] <= v then a := m else b := m
+      return a
+   end
+
+   # the height of the ground at x, z, on the triangles that are drawn
+   method height(x, z)
+      local i, j, u, v, a, b, c, d
+      x <:= xs[1]; x >:= xs[-1]; z <:= zs[1]; z >:= zs[-1]
+      i := before(xs, x); j := before(zs, z)
+      u := (x - xs[i]) / (xs[i + 1] - xs[i])
+      v := (z - zs[j]) / (zs[j + 1] - zs[j])
+      a := high[j][i]; b := high[j][i + 1]; c := high[j + 1][i + 1]; d := high[j + 1][i]
+      return if u > v then a + (b - a) * u + (c - b) * v
+             else a + (c - d) * u + (d - a) * v
+   end
+
+   #
+   # What rooms ask: whether x, z is outside, and at y not in a storey over it.
+   #
+   method has(x, z, y)
+      if house[1] < x < house[3] & house[2] < z < house[4] then fail
+      if not (limits[1] < x < limits[3] & limits[2] < z < limits[4]) then fail
+      if \y & not (-1.0 < y - height(x, z) < OVER) then fail
+      return
+   end
+
+   # whether something is at x, z, or nearer than near
+   method blocked(x, z, near)
+      local t
+      every t := !things do
+         if t[1] - near < x < t[3] + near & t[2] - near < z < t[4] + near then return
+   end
+
+   #
+   # stops(x, z) - what Room.disallows() is to return for a step to x, z: null
+   # if there is no way, or a list with the height of the ground.
+   #
+   method stops(x, z)
+      local e, a, o
+      if house[1] - BODY < x < house[3] + BODY & house[2] - BODY < z < house[4] + BODY then {
+         every e := !room.exits do if e.allows(x, z) then {
+            if has(x, z) then return [4, 0, height(x, z)]
+            o := e.other(room)
+            room.changeroom(o)
+            return [4, 0, o.y]
+            }
+         return
+         }
+      if not has(x, z) then return
+      if blocked(x, z, BODY) then {
+         # who is in something, for whatever reason, can go on
+         a := \world.cam.avatar | return
+         if not blocked(a.X, a.Z, BODY) then return
+         }
+      return [4, 0, height(x, z)]
+   end
+
+   # how far x, z is from the edge of a street or path; below 0 on one
+   method edge(x, z)
+      local i, t, k, far, dx, dz
+      far := 1.0e6
+      every i := 1 to TRACKS & broads[i] ~= 0 do {
+         t := tracks[i]
+         dx := t[3] - t[1]; dz := t[4] - t[2]
+         k := max(0.0, min(1.0, ((x - t[1]) * dx + (z - t[2]) * dz) / (dx * dx + dz * dz)))
+         far >:= sqrt((x - t[1] - k * dx) ^ 2 + (z - t[2] - k * dz) ^ 2) - abs(broads[i])
+         }
+      return far
+   end
+
+   method on_grass(x, z)
+      if edge(x, z) > 0 then return
+   end
+
+   # what the place at x, z is called
+   method place(x, z)
+      local p
+      every p := !places do
+         if p[1] <= x <= p[3] & p[2] <= z <= p[4] then return p[5]
+   end
+
+   #
+   # Drawing.  What is of one material and color is one mesh.
+   #
+   method solid(kind, color)
+      local k
+      k := kind || " " || color
+      /solids[k] := [kind, color, Solid(win)]
+      return solids[k][3]
+   end
+
+   method flush()
+      local s, k
+      every s := !sort(solids) do {
+         s := s[2]
+         look.made_of(s[1], room)
+         look.attrib_set("texmode=off")
+         Fg(win, s[2])
+         s[3].draw()
+         }
+      solids := table()
+      every k := GLASS | PANEL do {
+         look.made_of(k, room)
+         look.attrib_set("texmode=off")
+         Fg(win, "white")
+         every s := !panes & s[1] = k do look.rect(s[2], s[3], s[4])
+         }
+      panes := []
+   end
+
+   # an upright rectangle from x1, z1 to x2, z2, whose front is on the right
+   # hand of one who goes that way
+   method wall(s, x1, z1, x2, z2, y1, y2)
+      local nx, nz, len, p
+      if y2 - y1 < 0.001 then return
+      nx := z1 - z2; nz := x2 - x1
+      len := sqrt(nx * nx + nz * nz)
+      if len < 0.001 then return
+      every p := [x1, y1, z1] | [x2, y1, z2] | [x2, y2, z2] |
+                 [x1, y1, z1] | [x2, y2, z2] | [x1, y2, z1] do
+         s.vertex ! (p ||| [nx / len, 0.0, nz / len])
+      return
+   end
+
+   # the four sides of a rectangle, as those walls: [x1, z1, x2, z2]
+   method sides(x1, z1, x2, z2)
+      suspend [x1, z2, x2, z2] | [x2, z2, x2, z1] | [x2, z1, x1, z1] | [x1, z1, x1, z2]
+   end
+
+   #
+   # row(w, a, b, y1, y2, wide, kind) - glass on wall w, from a to b meters
+   # along it, with panes about as wide as said.
+   #
+   method row(w, a, b, y1, y2, wide, kind)
+      local len, dx, dz, n, out, c, s
+      if b - a < 0.6 then return
+      len := sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+      dx := (w[3] - w[1]) / len; dz := (w[4] - w[2]) / len
+      n := integer((b - a) / wide + 0.5); n <:= 1
+      out := 0.03
+      c := [w[1] + a * dx - out * dz, y1, w[2] + a * dz + out * dx,
+            w[1] + b * dx - out * dz, y1, w[2] + b * dz + out * dx,
+            w[1] + b * dx - out * dz, y2, w[2] + b * dz + out * dx,
+            w[1] + a * dx - out * dz, y2, w[2] + a * dz + out * dx]
+      put(panes, [\kind | GLASS, c, [-dz, 0.0, dx], numbered(n)])
+      # the sill, and the beam over it
+      s := solid(PLASTIC, "#b9b2a4")
+      bar(s, w, a, b, y1 - 0.09, 0.14, 0.16)
+      bar(s, w, a, b, y2 + 0.05, 0.10, 0.10)
+      return
+   end
+
+   # The corners of a texture for n panes.  Each pane has a number of its own,
+   # from which the shader makes blinds and lamps.
+   method numbered(n)
+      static at
+      initial at := 0
+      at := (at + n + 3) % 6000
+      return [real(at), 0.0, real(at + n), 0.0, real(at + n), 1.0, real(at), 1.0]
+   end
+
+   # a bar along a wall, that stands out from it
+   method bar(s, w, a, b, y, tall, out)
+      local len, dx, dz, x, z
+      len := sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+      dx := (w[3] - w[1]) / len; dz := (w[4] - w[2]) / len
+      x := w[1] + (a + b) / 2.0 * dx; z := w[2] + (a + b) / 2.0 * dz
+      if abs(dx) > 0.5 then s.box(x, y, z, b - a, tall, 2 * out)
+      else s.box(x, y, z, 2 * out, tall, b - a)
+   end
+
+   method length_of(w)
+      return abs(w[3] - w[1]) + abs(w[4] - w[2])
+   end
+
+   # the lowest ground under a building
+   method foot(b)
+      return min(height(b[1], b[2]), height(b[3], b[2]), height(b[1], b[4]), height(b[3], b[4]))
+   end
+   method head(b)
+      return max(height(b[1], b[2]), height(b[3], b[2]), height(b[1], b[4]), height(b[3], b[4]))
+   end
+
+   # a flat roof with a wall around it
+   method roof(b, y, color)
+      local s, w
+      s := solid(GROUND, "#77736b")
+      s.box((b[1] + b[3]) / 2.0, y - 0.35, (b[2] + b[4]) / 2.0, b[3] - b[1] - 0.1, 0.1, b[4] - b[2] - 0.1)
+      s := solid(PLASTIC, color)
+      every w := sides(b[1], b[2], b[3], b[4]) do bar(s, w, -0.15, length_of(w) + 0.15, y, 0.28, 0.17)
+      return
+   end
+
+   #
+   # the_house() - the building that the rooms are in, from outside.  Its walls
+   # are open where an exit of the room is.
+   #
+   method the_house()
+      local b, w, s, y, e, a, c, k, top
+      every b := !shells do {
+         s := solid(BRICK, "#8c4434")
+         top := b[5]
+         every w := sides(b[1], b[2], b[3], b[4]) do {
+            a := c := &null
+            every e := !room.exits do
+               if e.plane = 3 & abs(w[2] - e.z) < 0.5 & w[2] = w[4] & b[1] < e.x < b[3] then {
+                  a := e.x - w[1]; c := a + e.width
+                  wall(s, w[1], w[2], e.x, w[2], foot(b) - 1, top)
+                  wall(s, e.x + e.width, w[2], w[3], w[2], foot(b) - 1, top)
+                  wall(s, e.x, w[2], e.x + e.width, w[2], e.y + e.height, top)
+                  entrance(e, w[2])
+                  }
+            if /a then wall(s, w[1], w[2], w[3], w[4], foot(b) - 1, top)
+            every k := 6 to *b do {
+               y := b[k]
+               if \a & y < e_top(w) then {
+                  row(w, 0.7, a - 1.3, y, y + 1.9, 1.15)
+                  row(w, c + 1.3, length_of(w) - 0.7, y, y + 1.9, 1.15)
+                  }
+               else row(w, 0.7, length_of(w) - 0.7, y, y + 1.9, 1.15)
+               }
+            bar(solid(PLASTIC, "#a9a294"), w, 0, \a - 1.2 | length_of(w), head(b) + 0.15, 0.3, 0.10)
+            }
+         roof(b, top, "#cfc9bb")
+         }
+      return
+   end
+
+   method e_top(w)
+      local e
+      every e := !room.exits do if abs(w[2] - e.z) < 0.5 then return e.y + e.height + 1.2
+   end
+
+   # the stone around the door
+   method entrance(e, z)
+      local s, y, x
+      s := solid(GROUND, "#cdbf9f")
+      y := height(e.x, z + 0.1) - 0.5
+      every x := e.x - 0.55 | e.x + e.width + 0.55 do
+         s.box(x, (y + e.y + e.height) / 2.0, z + 0.35, 1.1, e.y + e.height - y, 0.7)
+      s.box(e.x + e.width / 2.0, e.y + e.height + 0.55, z + 0.35, e.width + 2.2, 1.1, 0.7)
+      s.box(e.x + e.width / 2.0, e.y - 0.09, z + 0.35, e.width, 0.2, 0.7)
+      return
+   end
+
+   #
+   # The other buildings.
+   #
+   method build(b)
+      local x1, z1, x2, z2, y, n, i, w, s, c, len, k, top, a
+      x1 := b[2]; z1 := b[3]; x2 := b[4]; z2 := b[5]; n := integer(b[6])
+      c := [x1, z1, x2, z2]
+      y := head(c) + 0.3
+      top := y + n * STOREY + 0.6
+      if b[1] == "panel" then return panel(c, y, n)
+      s := if b[1] == "glass" then solid(PLASTIC, "#d6d3cc")
+           else solid(BRICK, case b[1] of { "bays": "#8f4434"; "hall": "#7d4638"
+                                            "tower": "#8a5040"; default: "#9a5a45" })
+      every w := sides(x1, z1, x2, z2) do {
+         len := length_of(w)
+         wall(s, w[1], w[2], w[3], w[4], foot(c) - 1, top)
+         every i := 0 to n - 1 do {
+            if b[1] == "glass" then row(w, 0.4, len - 0.4, y + i * STOREY + 0.35, y + (i + 1) * STOREY - 0.25, 1.5)
+            else if b[1] == ("hall" | "tower") then {
+               # windows by themselves
+               k := integer((len - 2.0) / 3.2)
+               every a := 1.0 + (0 to k - 1) * (len - 2.0) / k do
+                  row(w, a + 0.8, a + 2.4, y + i * STOREY + 1.0, y + i * STOREY + 3.0, 0.8)
+               }
+            else row(w, 0.9, len - 0.9, y + i * STOREY + 1.1, y + i * STOREY + 3.0, 1.2)
+            }
+         bar(solid(PLASTIC, "#a9a294"), w, 0, len, y - 0.1, 0.35, 0.10)
+         }
+      door(c, y)
+      case b[1] of {
+         "hall": gable(c, top)
+         "tower": { gable(c, top); tower(c, y, top) }
+         "bays": { roof(c, top, "#e4e0d6"); bays(c, y, n, top) }
+         "glass": roof(c, top, "#f0eee8")
+         default: roof(c, top, "#cfc9bb")
+         }
+      return
+   end
+
+   # doors in the middle of the side to the street
+   method door(c, y)
+      local x, z, w, s, k
+      x := (c[1] + c[3]) / 2.0
+      z := if c[2] > middle[2] then c[2] - 0.1 else c[4] + 0.1
+      k := if c[2] > middle[2] then -1 else 1
+      w := if k < 0 then [x + 1.6, z - 0.15, x - 1.6, z - 0.15] else [x - 1.6, z + 0.15, x + 1.6, z + 0.15]
+      put(panes, [GLASS, [w[1], y - 1.0, w[2] + 0.16 * k, w[3], y - 1.0, w[2] + 0.16 * k,
+                          w[3], y + 2.4, w[2] + 0.16 * k, w[1], y + 2.4, w[2] + 0.16 * k],
+                  [0.0, 0.0, real(k)], numbered(4)])
+      s := solid(GROUND, "#c9c0aa")
+      every k := -1 | 1 do s.box(x + k * 1.85, y + 0.6, z, 0.5, 3.8, 1.0)
+      s.box(x, y + 2.65, z, 4.2, 0.5, 1.6)
+      return
+   end
+
+   # a roof with two sides, over a building that is longer from west to east
+   # or from north to south
+   method gable(c, y)
+      local s, h, x1, z1, x2, z2, m, b
+      s := solid(ROOFING, "#6b5a50"); b := solid(BRICK, "#7d4638")
+      x1 := c[1] - 0.5; z1 := c[2] - 0.5; x2 := c[3] + 0.5; z2 := c[4] + 0.5
+      if x2 - x1 >= z2 - z1 then {
+         h := y + 0.42 * (z2 - z1); m := (z1 + z2) / 2.0
+         s.triangle([x1, y, z2], [x2, y, z2], [x2, h, m])
+         s.triangle([x1, y, z2], [x2, h, m], [x1, h, m])
+         s.triangle([x2, y, z1], [x1, y, z1], [x1, h, m])
+         s.triangle([x2, y, z1], [x1, h, m], [x2, h, m])
+         b.triangle([c[3], y, z2], [c[3], y, z1], [c[3], h, m])
+         b.triangle([c[1], y, z1], [c[1], y, z2], [c[1], h, m])
+         }
+      else {
+         h := y + 0.42 * (x2 - x1); m := (x1 + x2) / 2.0
+         s.triangle([x2, y, z2], [x2, y, z1], [m, h, z1])
+         s.triangle([x2, y, z2], [m, h, z1], [m, h, z2])
+         s.triangle([x1, y, z1], [x1, y, z2], [m, h, z2])
+         s.triangle([x1, y, z1], [m, h, z2], [m, h, z1])
+         b.triangle([x1, y, c[4]], [x2, y, c[4]], [m, h, c[4]])
+         b.triangle([x2, y, c[2]], [x1, y, c[2]], [m, h, c[2]])
+         }
+      return
+   end
+
+   # a tower with a clock that is right, on the side to the street
+   method tower(c, y, top)
+      local x, z, w, s, h, q, i, k
+      x := (c[1] + c[3]) / 2.0
+      z := if c[2] > middle[2] then c[2] else c[4]
+      h := top + 11.0
+      q := [x - 3.2, z - 3.2, x + 3.2, z + 3.2]
+      put(things, q)
+      s := solid(BRICK, "#8a5040")
+      every w := sides(q[1], q[2], q[3], q[4]) do {
+         wall(s, w[1], w[2], w[3], w[4], y - 3, h)
+         every i := 1 | 2 do row(w, 2.2, 4.2, top - 4.0 + 5.0 * (i - 1), top - 1.0 + 5.0 * (i - 1), 0.7)
+         bar(solid(PLASTIC, "#cdbf9f"), w, -0.3, 6.7, h, 0.5, 0.3)
+         bar(solid(PLASTIC, "#cdbf9f"), w, -0.2, 6.6, top + 5.3, 0.3, 0.2)
+         # the face of the clock
+         bar(solid(PLASTIC, "#f4f1e6"), w, 1.4, 5.0, h - 2.6, 3.6, 0.10)
+         }
+      # battlements, and a pointed roof
+      s := solid(BRICK, "#8a5040")
+      every i := -1 | 1 & k := -1 | 1 do s.box(x + 2.9 * i, h + 1.1, z + 2.9 * k, 1.1, 2.0, 1.1)
+      s := solid(ROOFING, "#58646b")
+      every w := sides(x - 2.6, z - 2.6, x + 2.6, z + 2.6) do
+         s.triangle([w[1], h + 0.2, w[2]], [w[3], h + 0.2, w[4]], [x, h + 6.5, z])
+      hands := [x, h - 2.6, z]
+      return
+   end
+
+   # the hands of the clock, on all four sides
+   method clock()
+      local h, i, s, k, L, len
+      h := hands
+      hands := []
+      look.made_of(PLASTIC, room)
+      look.attrib_set("texmode=off")
+      Fg(win, "#23211d")
+      every i := 0 to 3 do {
+         PushMatrix(win)
+         Translate(win, h[1], h[2], h[3])
+         Rotate(win, 90 * i, 0, 1, 0)
+         Translate(win, 0, 0, 3.32)
+         s := Solid(win)
+         every k := 0 to 11 do
+            s.box(1.5 * sin(dtor(30 * k)), 1.5 * cos(dtor(30 * k)), 0, 0.14, 0.14, 0.03)
+         s.draw()
+         every len := 0.95 | 1.4 do {
+            PushMatrix(win)
+            put(hands, Rotate(win, 0, 0, 0, 1))
+            s := Solid(win)
+            s.box(0, len / 2.0 - 0.1, 0.03, if len < 1 then 0.15 else 0.09, len, 0.03)
+            s.draw()
+            PopMatrix(win)
+            }
+         PopMatrix(win)
+         }
+      return
+   end
+
+   # round bays on the side to the street, as the new building to the east has
+   method bays(c, y, n, top)
+      local x, z, i, k, j, a, b, r, s, len, w, p, q
+      len := c[3] - c[1]; k := integer(len / 13.0); r := 3.6
+      z := if c[2] > middle[2] then c[2] else c[4]
+      j := if c[2] > middle[2] then -1.0 else 1.0
+      every i := 0 to k - 1 do {
+         x := c[1] + len * (i + 0.5) / k
+         if abs(x - (c[1] + c[3]) / 2.0) < 5.5 then next
+         put(things, [x - r, z - r, x + r, z + r])
+         every a := 0 to 7 do {
+            b := (a + 1) * &pi / 8; q := a * &pi / 8
+            w := [x - r * cos(q) * j, z + r * sin(q) * j, x - r * cos(b) * j, z + r * sin(b) * j]
+            wall(solid(BRICK, "#8f4434"), w[1], w[2], w[3], w[4], y - 2, top + 0.2)
+            every p := 1 to n - 1 do
+               pane(w, y + p * STOREY + 0.6, y + p * STOREY + 3.0)
+            }
+         s := solid(PLASTIC, "#efece4")
+         s.rod(x, top - 0.3, z, x, top + 0.7, z, r + 0.25)
+         s.rod(x, top + 0.7, z, x, top + 0.71, z, r + 0.25, 0.0)
+         }
+      return
+   end
+
+   # glass on one side of a bay
+   method pane(w, y1, y2)
+      local len, dx, dz
+      len := sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+      dx := (w[3] - w[1]) / len; dz := (w[4] - w[2]) / len
+      put(panes, [GLASS, [w[1] - 0.03 * dz, y1, w[2] + 0.03 * dx, w[3] - 0.03 * dz, y1, w[4] + 0.03 * dx,
+                          w[3] - 0.03 * dz, y2, w[4] + 0.03 * dx, w[1] - 0.03 * dz, y2, w[2] + 0.03 * dx],
+                  [-dz, 0.0, dx], numbered(1)])
+      return
+   end
+
+   #
+   # panel() - the building across the street: glass and patterned panels over
+   # a ground floor that stands back behind columns.
+   #
+   method panel(c, y, n)
+      local w, s, i, len, y1, q, x, z
+      q := [c[1] + 2.4, c[2] + 2.4, c[3] - 2.4, c[4] - 2.4]
+      s := solid(PLASTIC, "#4d5866")
+      every w := sides(q[1], q[2], q[3], q[4]) do {
+         wall(s, w[1], w[2], w[3], w[4], foot(c) - 1, y + STOREY)
+         row(w, 1.0, length_of(w) - 1.0, y + 1.7, y + 2.9, 1.2)
+         }
+      s := solid(PLASTIC, "#c3c6c8")
+      every x := c[1] + 0.4 to c[3] - 0.4 by (c[3] - c[1] - 0.8) / 6.0 & z := c[2] + 0.4 | c[4] - 0.4 do
+         s.box(x, y + STOREY / 2.0 - 0.5, z, 0.4, STOREY + 1.0, 0.4)
+      s.box((c[1] + c[3]) / 2.0, y + STOREY + 0.1, (c[2] + c[4]) / 2.0, c[3] - c[1], 0.2, c[4] - c[2])
+      every w := sides(c[1], c[2], c[3], c[4]) do {
+         len := length_of(w)
+         wall(solid(PLASTIC, "#8d97a0"), w[1], w[2], w[3], w[4], y + STOREY, y + n * STOREY + 0.5)
+         every i := 1 to n - 1 do {
+            y1 := y + i * STOREY
+            row(w, 0, len, y1 + 0.2, y1 + 1.35, 0.62, PANEL)
+            row(w, 0, len, y1 + 1.5, y1 + 3.6, 1.3)
+            }
+         }
+      roof(c, y + n * STOREY + 0.6, "#e6e7e4")
+      door([(c[1] + c[3]) / 2.0 + 6, q[2], (c[1] + c[3]) / 2.0 + 10, q[4]], y)
+      return
+   end
+
+   #
+   # draw() - all of the land, once.
+   #
+   method draw()
+      local s, i, j, p, L
+      look.made_of(LAND, room)
+      look.attrib_set("texmode=off")
+      Fg(win, "#6f8f3f")
+      s := Solid(win)
+      every j := 1 to *zs - 1 & i := 1 to *xs - 1 do {
+         if house[1] <= xs[i] < house[3] & house[2] <= zs[j] < house[4] then next
+         every p := [i, j] | [i, j + 1] | [i + 1, j + 1] | [i, j] | [i + 1, j + 1] | [i + 1, j] do
+            corner(s, p[1], p[2])
+         }
+      s.draw()
+      every build(!blocks)
+      flush()
+      if \hands then clock()
+      forest()
+      look.garden.plant(room)
+      raise()
+      sow()
+      shell := WSection(win, "house")
+      the_house()
+      flush()
+      WSection(win)
+      return
+   end
+
+   method corner(s, i, j)
+      local a, b, c, d, nx, nz, len
+      a := max(1, i - 1); b := min(*xs, i + 1); c := max(1, j - 1); d := min(*zs, j + 1)
+      nx := (high[j][a] - high[j][b]) / (xs[b] - xs[a])
+      nz := (high[c][i] - high[d][i]) / (zs[d] - zs[c])
+      len := sqrt(nx * nx + nz * nz + 1.0)
+      s.vertex(xs[i], high[j][i], zs[j], nx / len, 1.0 / len, nz / len)
+   end
+
+   # the firs of the woods, as one mesh
+   method forest()
+      local w, n, x, z, s, wood, save
+      save := &random
+      &random := 90210
+      s := Solid(win); wood := Solid(win)
+      every w := !woods do {
+         n := integer(w[5])
+         every 1 to 6 * n do {
+            if n = 0 then break
+            x := w[1] + ?0 * (w[3] - w[1]); z := w[2] + ?0 * (w[4] - w[2])
+            if edge(x, z) < 3.0 | blocked(x, z, 5.0) | not has(x, z) then next
+            look.garden.fir(s, wood, x, height(x, z) - 0.2, z, 8.0 + ?0 * 9.0)
+            if limits[1] < x < limits[3] & limits[2] < z < limits[4] then
+               put(things, [x, z, x, z])
+            n -:= 1
+            }
+         }
+      look.made_of(NEEDLES, room)
+      Fg(win, "#38583a")
+      s.draw()
+      look.made_of(GROUND, room)
+      Fg(win, "#4d3b2c")
+      wood.draw()
+      &random := save
+      return
+   end
+
+   #
+   # stand(name, x, y, z, turn, size) - a thing that garden.icn draws is to be
+   # there.  A tree has all its leaves near the eye, and fewer and larger ones
+   # far away.
+   #
+   method stand(name, x, y, z, turn, size)
+      local t
+      if match("tree", name) then {
+         put(lods, t := [x, z, [], [], 0.0])
+         stand_(name, x, y, z, turn, size, t[3])
+         stand_(name || " far", x, y, z, turn, size, t[4])
+         }
+      else stand_(name, x, y, z, turn, size)
+      return
+   end
+
+   method stand_(name, x, y, z, turn, size, sections)
+      /placed[name] := []
+      put(placed[name], [x, y, z, turn, \size | 1.0, sections])
+      return
+   end
+
+   #
+   # raise() - draw the things that stand there, as copies of their parts.  A
+   # section of its own around each would take the renderer longer than the copy.
+   #
+   method raise()
+      local name, part, t, s
+      every name := !sort(placed) do {
+         name := name[1]
+         look.parts := []
+         look.garden.draw(name, room)
+         WSection(win)
+         part := look.parts
+         look.parts := &null
+         every (!part)[2].skip := 1
+         every s := !part do {
+            look.made_of(s[1], room)
+            look.attrib_set("texmode=off")
+            every t := !placed[name] do {
+               PushMatrix(win)
+               Translate(win, t[1], t[2], t[3])
+               Rotate(win, t[4], 0, 1, 0)
+               if t[5] ~= 1 then Scale(win, t[5], t[5], t[5])
+               put(\t[6] | [], look.Copy(win, 0, 0, 0, s[2]))
+               PopMatrix(win)
+               }
+            }
+         }
+      return
+   end
+
+   #
+   # sow() - squares of grass for around the eye; graze() moves them there.
+   #
+   method sow()
+      local t, one, i
+      look.made_of(GRASS, room)
+      look.attrib_set("texmode=off")
+      Fg(win, "#5f8a2e")
+      one := WSection(win, "blades")
+      look.garden.blades()
+      WSection(win)
+      one.skip := 1
+      look.made_of(GRASS, room)
+      Fg(win, "#5f8a2e")
+      turf := []
+      every i := 1 to (2 * TURF + 1) ^ 2 do {
+         PushMatrix(win)
+         t := [Translate(win, 0, 0, 0), Rotate(win, 0, 0, 1, 0)]
+         put(turf, [look.Copy(win, 0, 0, 0, one), t[1], t[2], &null])
+         PopMatrix(win)
+         turf[i][1].skip := 1
+         }
+      return
+   end
+
+   method graze(e, here)
+      local i, x, z, t, y
+      i := 0
+      every x := integer(e[1]) + (-TURF to TURF) & z := integer(e[3]) + (-TURF to TURF) do {
+         t := turf[i +:= 1]
+         t[1].skip := 1
+         t[4] := &null
+         if look.quality == "low" | here ~=== room | (x - e[1]) ^ 2 + (z - e[3]) ^ 2 > 45 then next
+         if edge(x, z) < -0.6 | blocked(x, z, -0.4) |
+            (house[1] - 0.3 < x < house[3] + 0.3 & house[2] - 0.3 < z < house[4] + 0.3) then next
+         y := height(x, z)
+         if abs(e[2] - y) > 5 then next
+         t[4] := 1
+         t[2].x := real(x); t[2].y := y; t[2].z := real(z)
+         t[3].angle := 90 * (abs(7 * x + 13 * z) % 4)
+         }
+      return
+   end
+
+   #
+   # hidden(here) - from room here, the doors that lead outside are all shut.
+   #
+   method hidden(here)
+      local e, o, d
+      if here === room then fail
+      every e := !room.exits do {
+         o := e.other(room) | next
+         if o === here then fail
+         every d := !o.exits do
+            if d ~=== e & (not match("Door__", type(d)) | d.openness > 0) then fail
+         }
+      return
+   end
+
+   #
+   # update(here) - called before each redraw where the land is seen.
+   #
+   method update(here)
+      local e, t, d, far, i, L, h, s, dx, dz
+      if /turf then fail               # it is not drawn yet
+      e := look.eye
+      far := case look.quality of { "high": 55.0; "medium": 35.0; default: 18.0 }
+      (\shell).skip := if here === room then 0 else 1
+      if h := look.the_hour() & *\hands = 8 then
+         every i := 1 to 4 do {
+            hands[2 * i - 1].angle := -30.0 * h
+            hands[2 * i].angle := -360.0 * (h - integer(h))
+            }
+      if abs(e[1] - looked[1]) + abs(e[3] - looked[2]) > 0.5 |
+         look.quality ~== looked[3] | here ~=== looked[4] then {
+         looked := [e[1], e[3], look.quality, here]
+         every t := !lods do
+            t[5] := sqrt((t[1] - e[1]) ^ 2 + (t[2] - e[3]) ^ 2)
+         graze(e, here)
+         # the three nearest lamps give light
+         L := []
+         every t := !lamps do put(L, [(t[1] - e[1]) ^ 2 + (t[2] - e[3]) ^ 2, t])
+         L := sortf(L, 1)
+         every i := 1 to 3 do if t := L[i][2] then {
+            s := paved["key" || (i - 1)]
+            s[1] := t[1]; s[2] := height(t[1], t[2]) + 3.55; s[3] := t[2]
+            }
+         }
+      # what is behind the eye is not drawn, but for the shadows of near trees
+      dx := world.cam.lookx - e[1]; dz := world.cam.lookz - e[3]
+      d := sqrt(dx * dx + dz * dz)
+      if d > 0 then { dx /:= d; dz /:= d }
+      every t := !lods do {
+         d := t[5] > 40 & (t[1] - e[1]) * dx + (t[2] - e[3]) * dz < 0.2 * t[5] - 8 | &null
+         every (!t[3]).skip := if /d & t[5] < far then 0 else 1
+         every (!t[4]).skip := if /d & t[5] >= far then 0 else 1
+         }
+      every t := !turf do
+         t[1].skip := if \t[4] & (t[2].x - e[1]) * dx + (t[2].z - e[3]) * dz > -0.8 then 0 else 1
+      return
+   end
+
+initially(l, w, file)
+   look := l
+   win := w
+   rise := [0.0, 0.0, 1.0, 0.0]
+   middle := [0.0, 0.0, 100.0]
+   limits := [-100.0, -100.0, 100.0, 100.0]
+   house := [0.0, 0.0, 0.01, 0.01]
+   map_ := [-50.0, -50.0, 50.0, 50.0]
+   shells := []; blocks := []; woods := []; places := []
+   tracks := []; broads := []
+   things := []; lamps := []; lods := []; panes := []
+   solids := table(); placed := table()
+   looked := [1.0e6, 1.0e6, "", &null]
+   if not load(file) then fail
+end
