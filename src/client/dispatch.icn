@@ -2072,17 +2072,42 @@ end
 
 
    #
-   # Execute one event worth of motion and update the camera
+   # for_world() - the first event of the main window is a key for the 3D
+   # world: it moves somebody wherever the pointer is, while the world is shown
+   # and no menu is open.  What has the focus still gets the keys it keeps, but
+   # the arrows do nothing in an empty line for the chat.
    #
-   method do_cve_event()
+   method for_world()
+      local p, e, d
+      d := world.nsh_dialog
+      p := Pending(d.win)
+      e := p[1] | fail
+      # a key comes up, which no part of a dialog cares about
+      if type(e) == "integer" & e < -128 then return
+      if \d.unique_flag | not (d.VCSC_tab.get_which_one().label === MODEL_NAME) then
+         fail
+      if not (e === (Key_Up | Key_Down | Key_Left | Key_Right | Key_PgUp |
+                     Key_PgDn | Key_F2 | Key_F3 | Key_F4 | "\^v")) then
+         if not (e === ("v" | "V") & iand(p[2], 16r20000) ~= 0) then fail
+      if e === ("v" | "V" | "\^v") then
+         return not (find("TextField" | "ETL" | "TextList", type(\d.focus)))
+      if \d.focus === d.chat_input & *d.chat_input.get_contents() = 0 then return
+      return not (\d.focus).keeps(e)
+   end
+
+   #
+   # Execute one event worth of motion and update the camera; key is an event
+   # that came elsewhere.
+   #
+   method do_cve_event(key)
    local ev, dor, dist, closest_door, closest_dist, L := Pending(), av, cam
    local message, e, e1, floor1, floor2
    local i, s, N, tools,ownedObj,objName,objID, x, y, z, dx, dy, xxx
    local picked_door_id, picked_door, picked_avatar, picked_object
    static left_ispressed, left_y, left_x
    # if we are behind, let's try and catch up
-   while *Pending()>0 do {
-      ev := Event()
+   while (ev := \key) | (*Pending() > 0 & ev := Event()) do {
+      key := &null
       if \(\looks).tour.at then {
 	 if ends_tour(ev) then looks.tour.stop()
 	 next
@@ -2316,6 +2341,8 @@ $endif
      -65493 | -161 | (-Key_PgUp - 128) | -215 | -151: release(look, 1)
      -65494 | -162 | (-Key_PgDn - 128) | -211 | -147: release(look, -1)
      &lpress: {
+	# the keys are for the world now
+	world.nsh_dialog.clear_focus(ev)
 	left_ispressed := 1
 	left_x := &x
 	left_y := &y
@@ -2501,7 +2528,7 @@ $endif
    end
 
    method message_loop(r)
-   local L, dialogwins, x, av_user, fpsticker, skipone
+   local L, dialogwins, x, av_user, fpsticker, skipone, ev, old, busy
    local cHour, ch, cm, cs, autosave_ticker
 
       latency := 1
@@ -2543,6 +2570,16 @@ $endif
 		     looks.tour.stop()
 		     break next
 		     }
+		  if x === world.nsh_dialog.win & for_world() then {
+		     ev := ::Event(x)
+		     old := &window
+		     &window := world.nsh_dialog.subwin.cwin
+		     do_cve_event(ev)
+		     &window := old
+		     if \(av_user := world.get_avatar() ) then
+			av_user.update_active_time()
+		     break next
+		     }
 		  do_event()
 		  if \(av_user := world.get_avatar() ) then
 		     av_user.update_active_time()
@@ -2575,7 +2612,10 @@ $endif
 	    }
 	 else {
             if \skipone then skipone:=&null else skipone:=1 
-	    do_validate() | do_ticker() | do_nullstep() | FPS < 35 | \skipone |  delay(idle_sleep)
+	    # whatever the windows have to do, the world goes on
+	    busy := &null
+	    if do_validate() | do_ticker() then busy := 1
+	    do_nullstep() | \busy | FPS < 35 | \skipone |  delay(idle_sleep)
 	    }
 
 	world.update()
