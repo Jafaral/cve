@@ -1,0 +1,155 @@
+#
+# mixsound.icn - make the sound of a tour whose pictures were written with
+# CVE_TOUR (see src/client/tour.icn).
+#
+#    cd src/tools; make mixsound
+#    cd ../..; src/tools/mixsound OUT.wav DIR/N-sound.txt SECONDS ...
+#
+# with a file and its length for each scene of the video, one after another.
+# What goes on ends with its scene.
+#
+# Each line of the file is what the client would have asked of Unicon:
+#
+#    play ID T FILE VOLUME PITCH LOOP REACH [X Y Z]
+#    set ID T VOLUME
+#    at ID T X Y Z
+#    stop ID T
+#    ear T X Y Z RX RZ          the eye, and the way to its right
+#
+# The volumes are those of PlayAudio(): half as loud at the reach of a sound,
+# and an ear hears less of what is on the other side.
+#
+link wave
+
+$define RATE 44100
+
+record voice(from, x, rate, pitch, loop, reach, sets, spots, ending, last)
+record ear(t, x, y, z, rx, rz)
+
+global left_, right_, ears
+
+procedure main(args)
+   local out, voices, files, n, top, i, name, long, sum
+   (out := get(args) & *args > 0 & *args % 2 = 0) |
+      stop("usage: mixsound OUT.wav DIR/N-sound.txt SECONDS ...")
+   files := table()
+   sum := []
+   n := 0
+   while name := get(args) do {
+      long := real(get(args)) | stop("no number of seconds for ", name)
+      put(sum, scene(name, files, n / real(RATE), long))
+      n +:= integer(long * RATE + 0.5)
+      }
+   left_ := list(n, 0.0); right_ := list(n, 0.0)
+   ears := []
+   every ears |||:= (!sum)[2]
+   every voices := (!sum)[1] do every mix(!voices)
+   # what is too loud is bent, as the runtime does
+   top := 0.0
+   every i := 1 to n do {
+      every top <:= abs(left_[i] | right_[i])
+      left_[i] := bend(left_[i]); right_[i] := bend(right_[i])
+      }
+   save_stereo(out, left_, right_, RATE)
+   write(out, ": ", n / real(RATE), " s, loudest ", left(top, 5))
+end
+
+#
+# scene(name, files, start, long) - [sounds, ears] of a scene that begins at
+# start, all times being those of the video.
+#
+procedure scene(name, files, start, long)
+   local f, line, p, voices, s, v, L, off, e
+   f := open(name) | stop("cannot read ", name)
+   voices := table(); L := []
+   while line := read(f) do {
+      p := []
+      line ? while tab(many(' ')) | not pos(0) do put(p, tab(upto(' ') | 0))
+      case p[1] of {
+         "play": {
+            /files[p[4]] := load_wave(p[4]) | stop("cannot read ", p[4])
+            s := files[p[4]]
+            voices[p[2]] := voice(real(p[3]), s[1], s[2], real(p[6]), if p[7] == "1" then 1 else &null, real(p[8]),
+               [[real(p[3]), real(p[5])]],
+               if p[11] then [[real(p[3]), real(p[9]), real(p[10]), real(p[11])]] else [])
+            }
+         "set": put(voices[p[2]].sets, [real(p[3]), real(p[4])])
+         "at": put(voices[p[2]].spots, [real(p[3]), real(p[4]), real(p[5]), real(p[6])])
+         "stop": voices[p[2]].ending := real(p[3])
+         "ear": put(L, ear(real(p[2]), real(p[3]), real(p[4]), real(p[5]), real(p[6]), real(p[7])))
+         }
+      }
+   close(f)
+   *L > 1 | stop(name, ": nothing was seen")
+   off := start - L[1].t
+   every e := !L do e.t +:= off
+   every v := !voices do {
+      v.from +:= off
+      every (!(v.sets | v.spots))[1] +:= off
+      if \v.loop then {
+         # softer and softer while the picture gets dark
+         v.last := start + long
+         /v.ending := v.last - off
+         }
+      \v.ending +:= off
+      }
+   while L[-1].t >= start + long do pull(L)
+   return [voices, L]
+end
+
+procedure bend(v)
+   if abs(v) <= 0.8 then return v
+   return if v > 0 then 1.0 - 0.2 * exp((0.8 - v) / 0.2) else -1.0 + 0.2 * exp((0.8 + v) / 0.2)
+end
+
+# mix(v): add a voice to both channels, from picture to picture
+procedure mix(v)
+   local k, i, a, b, step, at, x, m, f, s, j, g, h, dg, dh, l, r
+   step := v.rate * v.pitch / RATE
+   x := v.x; m := *x
+   at := 1.0
+   every k := 1 to *ears do {
+      a := integer(ears[k].t * RATE + 0.5)
+      b := if k < *ears then integer(ears[k + 1].t * RATE + 0.5) else *left_
+      if ears[k].t < v.from - 0.0001 then next
+      if ears[k].t > \v.ending then { l := r := 0.0; if \h then return }
+      else {
+         s := loudness(v, ears[k])
+         l := s[1]; r := s[2]
+         }
+      if /g then { g := l; h := r }
+      if b <= a then next
+      dg := (l - g) / (b - a); dh := (r - h) / (b - a)
+      every i := a + 1 to b do {
+         j := integer(at)
+         f := at - j
+         s := x[j] + f * ((if j < m then x[j + 1] else if v.loop then x[1] else 0.0) - x[j])
+         left_[i] +:= g * s; right_[i] +:= h * s
+         g +:= dg; h +:= dh
+         if (at +:= step) >= m + 1 then {
+            if \v.loop then at -:= m else return
+            }
+         }
+      }
+end
+
+# what of voice v comes to the ears e: [left, right]
+procedure loudness(v, e)
+   local s, dx, dy, dz, d, side, g, L
+   if g := (\v.last - e.t) / 0.5 then { g >:= 1.0; g <:= 0.0 } else g := 1.0
+   while *v.sets > 1 & v.sets[2][1] <= e.t + 0.0001 do pop(v.sets)
+   while *v.spots > 1 & v.spots[2][1] <= e.t + 0.0001 do pop(v.spots)
+   g *:= v.sets[1][2]
+   s := v.spots[1] | return [g, g]
+   dx := s[2] - e.x; dy := s[3] - e.y; dz := s[4] - e.z
+   d := dx * dx + dy * dy + dz * dz
+   side := dx * e.rx + dz * e.rz
+   g /:= 1.0 + d / (v.reach * v.reach)
+   side := (1.0 + 0.8 * side / (sqrt(d) + 0.05 * v.reach)) * &pi / 4
+   L := [g, g]
+   d := sqrt(2) * cos(side)
+   if d < 1.0 then L[1] *:= d
+   d := sqrt(2) * sin(side)
+   if d < 1.0 then L[2] *:= d
+   return L
+end

@@ -1,4 +1,4 @@
-all: gencity delta svnutil retouch mksound narrate
+all: gencity delta svnutil retouch mksound narrate mixsound
 
 gencity: gencity.icn svnutil.u
 	unicon gencity svnutil.u
@@ -24,3 +24,6 @@ mksound: mksound.icn wave.u
 
 narrate: narrate.icn wave.u
 	unicon narrate
+
+mixsound: mixsound.icn wave.u
+	unicon mixsound
