@@ -16,6 +16,8 @@ $include "materials.icn"
 
 $define CHUNK 18000        # numbers in a mesh; divides by nine
 $define FAR_AWAY 1.0e6
+$define TALL 1.6           # a person is no taller, in meters,
+$define WIDE 0.85          # and no wider, from hand to hand
 
 global looks            # the one object of class Looks, or null
 global looks_quality    # what to start with: high, medium, low or classic
@@ -1124,7 +1126,10 @@ class Looks(
    end
 
    method begin_person(a)
-      local r
+      local r, s
+      # a file of somebody that says nothing of a size, or nonsense
+      every s := "xsize" | "ysize" | "zsize" do
+         if not (0.1 <= numeric(a[s]) <= 10) then a[s] := 1.0
       r := \world.curr_room | !world.Rooms
       a.figure["material"] := Shade(win, SURFACE(), PERSON, , room(r)["set"])
    end
@@ -1146,7 +1151,9 @@ class Looks(
       b := m.bounds
       t["model"] := m
       t["acts"] := acts(m)
-      size := 1.6 / (b[5] - b[2])
+      size := max(0.01, b[5] - b[2])
+      size := min(TALL / size, WIDE / max(0.01, b[4] - b[1]))
+      t["tall"] := size * (b[5] - b[2])
       # a model that lies on its back in its file is taken as it is
       m.y := -b[2]
       PopMatrix(win)
@@ -1200,7 +1207,7 @@ class Looks(
       made_of(FLAT, !world.Rooms)
       PushMatrix(win)
       Scale(win, 1.0 / a.xsize, 1.0 / a.height, 1.0 / a.zsize)
-      Translate(win, 0, 1.82 - 2.0 * a.height, 0)
+      Translate(win, 0, t["tall"] + 0.22 - 2.0 * a.height, 0)
       t["turn"] := Rotate(win, 0, 0, 1, 0)
       w := 0.0013
       n := garden.wide_as(a.a_name) * w
@@ -1226,7 +1233,7 @@ class Looks(
       made_of(FLAT, !world.Rooms)
       PushMatrix(win)
       Scale(win, 1.0 / a.xsize, 1.0 / a.height, 1.0 / a.zsize)
-      Translate(win, 0, 1.96 - 2.0 * a.height, 0)
+      Translate(win, 0, t["tall"] + 0.36 - 2.0 * a.height, 0)
       t["bubble turn"] := Rotate(win, 0, 0, 1, 0)
       t["bubble size"] := Scale(win, 1, 1, 1)
       # the panel: 1 by 1, made as large as the words need
@@ -1356,7 +1363,7 @@ class Looks(
    # follows smoothly.
    #
    method follow(a)
-      local c, r, t, k, dt, turn, at, x, y, z, f
+      local c, r, t, k, dt, turn, at, x, y, z, f, tall
       c := world.cam
       t := now()
       if /behind | t - behind["time"] > 1.0 | abs(a.X - behind["x"]) + abs(a.Z - behind["z"]) > 4 then
@@ -1387,11 +1394,13 @@ class Looks(
       if f < behind["far"] then behind["far"] := f
       else behind["far"] +:= (f - behind["far"]) * k * 0.4
       f := behind["far"]
-      y := behind["y"] + 1.35 + 0.26 * f
+      # a little over the head, or where the head of the old figure is
+      tall := \(\a.figure)["tall"] | 1.6
+      y := behind["y"] + 0.84 * tall + 0.26 * f
       if \r then y >:= r.y + r.h - 0.3
       c.x := a.X + x * f; c.y := y; c.z := a.Z + z * f
       c.lookx := a.X + 1.5 * sin(at); c.lookz := a.Z + 1.5 * cos(at)
-      c.looky := behind["y"] + 1.3
+      c.looky := behind["y"] + 0.81 * tall
       c.angle := a.angle
       c.eye()
       return
