@@ -1,0 +1,550 @@
+#
+# mksound.icn - make the sounds of the 3D world from noise and tones, and
+# from CVE's recordings of a door and of a foot, which ffmpeg reads.
+#
+#    cd src/tools; make mksound; ./mksound [name ...]
+#
+# writes dat/looks/sounds/NAME.wav, all of them if no name is given: birds,
+# crickets, wind, air, dance, theme, steps, doors, chime and teleport.
+# src/client/sounds.icn plays them.
+#
+link wave
+
+$define RATE 22050
+$define DIR "../../dat/looks/sounds/"
+$define TWOPI 6.283185307179586
+
+global names
+
+procedure main(args)
+   local t
+   names := set(args)
+   t := &time
+   # these go on and on: their end leads into their beginning
+   if want("birds") then keep("birds", round(birds(secs(28))), 0.5)
+   if want("crickets") then keep("crickets", crickets(whole(secs(12))), 0.35)
+   if want("wind") then keep("wind", round(wind(secs(19))), 0.4)
+   if want("air") then keep("air", round(air(secs(9))), 0.3)
+   if want("dance") then keep("dance", dance(), 0.8)
+   # and these are heard once
+   if want("theme") then keep("theme", theme(), 0.7)
+   if want("steps") then steps()
+   if want("doors") then doors()
+   if want("chime") then keep("chime", chime(), 0.5)
+   if want("teleport") then keep("teleport", teleport(), 0.6)
+   write("mksound: ", (&time - t) / 1000.0, " s")
+end
+
+procedure want(name)
+   # the same each time, whichever are made
+   &random := 1949
+   return *names = 0 | member(names, name)
+end
+
+procedure secs(t)
+   return integer(t * RATE)
+end
+
+# whole(n): so many samples that the blocks of the file are full
+procedure whole(n)
+   return n - n % 1017
+end
+
+# keep(name, x, top): write x, its loudest sample being top
+procedure keep(name, x, top)
+   local m, i
+   m := 0.0001
+   every m <:= abs(!x)
+   m := top / m
+   every i := 1 to *x do x[i] *:= m
+   save_wave(DIR || name || ".wav", x, RATE)
+   write(left(name, 14), *x / real(RATE), " s")
+end
+
+# round(x): without its last second and a half, which goes into the first
+procedure round(x)
+   local n, m, i, f
+   m := secs(1.5)
+   n := whole(*x - m)
+   every i := 1 to m do {
+      f := (i - 1.0) / m
+      x[i] := x[i] * sqrt(f) + x[n + i] * sqrt(1.0 - f)
+      }
+   return x[1:n + 1]
+end
+
+#
+# What sounds are made of.
+#
+
+# hiss(n, lo, hi): noise between two frequencies
+procedure hiss(n, lo, hi)
+   local x, a, b, u, v, w, i
+   x := list(n, 0.0)
+   a := 1.0 - exp(-TWOPI * hi / RATE)
+   b := 1.0 - exp(-TWOPI * lo / RATE)
+   u := v := w := 0.0
+   every i := 1 to n do {
+      u +:= a * (2 * ?0 - 1.0 - u)
+      v +:= a * (u - v)
+      w +:= b * (v - w)
+      x[i] := v - w
+      }
+   return x
+end
+
+# fade(x, up, down): begins within up seconds, and dies away: after down
+# seconds a third is left
+procedure fade(x, up, down)
+   local i, k
+   k := exp(-1.0 / (down * RATE))
+   up := secs(up) + 1
+   every i := 1 to *x do
+      x[i] *:= (if i < up then i / real(up) else 1.0) * k ^ (i - 1)
+   return x
+end
+
+# add(x, at, y, g): y into x, from second at on, as far as x goes
+procedure add(x, at, y, g)
+   local i, n
+   at := secs(at)
+   n := *y
+   n >:= *x - at
+   every i := 1 to n do x[at + i] +:= g * y[i]
+   return x
+end
+
+# around(x, at, y, g): the same, but what is over the end is at the beginning
+procedure around(x, at, y, g)
+   local i, n
+   at := secs(at)
+   n := *x
+   every i := 1 to *y do x[(at + i - 1) % n + 1] +:= g * y[i]
+   return x
+end
+
+# tone(f, len, parts, up, down): a note; parts are the strengths of the
+# fundamental and its overtones, and the higher ones die away sooner
+procedure tone(f, len, parts, up, down)
+   local x, n, k, i, p, w, g, d
+   n := secs(len)
+   x := list(n, 0.0)
+   every k := 1 to *parts do {
+      if parts[k] = 0 | f * k > RATE / 2.3 then next
+      w := TWOPI * f * k / RATE
+      d := exp(-sqrt(k) / (down * RATE))
+      g := parts[k]
+      p := 0.0
+      every i := 1 to n do {
+         x[i] +:= g * sin(p)
+         p +:= w
+         g *:= d
+         }
+      }
+   up := secs(up) + 1
+   every i := 1 to up do x[i] *:= i / real(up)
+   k := secs(0.02)
+   k >:= n
+   every i := 1 to k do x[n + 1 - i] *:= i / real(k)
+   return x
+end
+
+# whistle(L): a line of tones that glide: [seconds, from, to, loudness]
+procedure whistle(L)
+   local x, p, n, i, f, w
+   x := []
+   p := 0.0
+   every w := !L do {
+      n := secs(w[1])
+      every i := 1 to n do {
+         f := (i - 1.0) / n
+         p +:= TWOPI * (w[2] + (w[3] - w[2]) * f) / RATE
+         put(x, w[4] * sin(&pi * f) ^ 0.7 * (sin(p) + 0.12 * sin(2 * p)))
+         }
+      }
+   return x
+end
+
+procedure between(a, b)
+   return a + (b - a) * ?0
+end
+
+#
+# Outdoors.
+#
+procedure birds(n)
+   local x, t, long, k, far, y
+   long := real(n) / RATE
+   x := list(n, 0.0)
+   # each sings from its tree, and waits for a while
+   every k := 1 to 7 do {
+      far := [0.9, 0.5, 0.42, 0.3, 0.2, 0.16, 0.12][k]
+      t := between(0.0, 3.0)
+      while t < long - 1.8 do {
+         y := case k % 4 of {
+            0: finch()
+            1: robin()
+            2: sparrow()
+            3: if ?3 = 1 then chickadee() else warbler()
+            }
+         add(x, t, y, far * between(0.6, 1.0))
+         t +:= *y / real(RATE) + between(0.4, 3.2)
+         }
+      }
+   return hall(x, 0.35, 0.72)
+end
+
+# hall(x, g, k): echoes from all around, g loud, each k as loud as the last
+procedure hall(x, g, k)
+   local n, y, z, d, m, i, at, v
+   n := *x
+   y := list(n, 0.0)
+   every m := 0.0297 | 0.0371 | 0.0411 | 0.0437 do {
+      d := secs(m)
+      z := list(d, 0.0)
+      at := 1
+      v := 0.0
+      every i := 1 to n do {
+         # the high ones are lost first
+         v +:= 0.55 * (z[at] - v)
+         y[i] +:= z[at]
+         z[at] := x[i] + k * v
+         if (at +:= 1) > d then at := 1
+         }
+      }
+   every i := 1 to n do y[i] := x[i] + 0.25 * g * y[i]
+   return y
+end
+
+# a quick song all up and down
+procedure warbler()
+   local L, f, g
+   L := []
+   f := between(3400, 4600)
+   every 1 to 9 + ?9 do {
+      g := f * between(0.72, 1.35)
+      put(L, [between(0.03, 0.075), g, g * between(0.7, 1.4), between(0.4, 1.0)],
+             [between(0.005, 0.03), g, g, 0.0])
+      }
+   return whistle(L)
+end
+
+# phrases that go up and down
+procedure robin()
+   local L, f
+   L := []
+   every 1 to 3 + ?3 do {
+      f := between(2300, 3000)
+      put(L, [0.09, f, f * between(1.1, 1.3), 0.9],
+             [0.10, f * 1.25, f * between(0.85, 1.0), 1.0],
+             [between(0.05, 0.12), 2000, 2000, 0.0])
+      }
+   return whistle(L)
+end
+
+# chirps
+procedure sparrow()
+   local L, f
+   L := []
+   f := between(3600, 4400)
+   every 1 to 1 + ?4 do
+      put(L, [0.05, f * 1.25, f * 0.8, 1.0], [0.03, f * 0.8, f, 0.6],
+             [between(0.10, 0.2), 3000, 3000, 0.0])
+   return whistle(L)
+end
+
+# two long notes, the second lower
+procedure chickadee()
+   local f
+   f := between(3700, 4000)
+   return whistle([[0.36, f, f * 0.985, 0.9], [0.05, f, f, 0.0],
+                   [0.42, f * 0.84, f * 0.83, 0.9]])
+end
+
+# a trill
+procedure finch()
+   local L, f, i, n
+   L := []
+   f := between(3000, 3900)
+   n := 7 + ?8
+   every i := 1 to n do
+      put(L, [0.038, f * 1.18, f * 0.92, 0.5 + 0.5 * i / n], [0.022, f, f, 0.0])
+   put(L, [0.14, f * 1.1, f * 1.5, 0.8])
+   return whistle(L)
+end
+
+procedure crickets(n)
+   local x, k, f, chirp, i, many, long, g, first, w
+   x := list(n, 0.0)
+   long := real(n) / RATE
+   # many far away, that never stop
+   every k := 1 to 4 do {
+      f := integer(between(3900, 4700) * long) / long
+      many := integer(between(38, 60) * long) / long
+      w := TWOPI / RATE
+      first := TWOPI * ?0
+      every i := 1 to n do
+         x[i] +:= 0.045 * sin(w * f * i) * (1.0 + sin(w * many * i + first))
+      }
+   every k := 1 to 6 do {
+      f := between(4100, 4900)
+      chirp := whistle([[0.017, f, f, 0.7], [0.012, f, f, 0.0], [0.017, f, f, 0.9],
+                        [0.012, f, f, 0.0], [0.019, f * 0.995, f * 0.995, 1.0]])
+      many := integer(long * between(1.7, 2.6))
+      g := between(0.15, 0.9)
+      first := ?0
+      every i := 0 to many - 1 do
+         # each keeps its beat, and is quiet for a while
+         if (i / 9 + k) % 4 > 0 then
+            around(x, (i + first + 0.04 * ?0) * long / many, chirp, g * between(0.85, 1.0))
+      }
+   return x
+end
+
+# gusts that howl a little, and leaves in them
+procedure wind(n)
+   local x, y, z, i, g, t, a, b, c, u, v, w, k, q
+   x := hiss(n, 80, 900)
+   y := hiss(n, 1500, 4200)
+   z := list(n, 0.0)
+   a := TWOPI * ?0; b := TWOPI * ?0; c := TWOPI * ?0
+   u := v := 0.0
+   every i := 1 to n do {
+      t := TWOPI * i / RATE
+      g := 0.5 + 0.28 * sin(t / 7.3 + a) + 0.16 * sin(t / 3.1 + b) + 0.06 * sin(t / 1.3 + c)
+      g <:= 0.05
+      # what is heard most goes up and down with the gusts
+      k := 2.0 * sin(&pi * (180.0 + 420.0 * g) / RATE)
+      u +:= k * v
+      w := x[i] - u - 0.16 * v
+      v +:= k * w
+      z[i] := g * g * (v + 0.10 * y[i])
+      }
+   return z
+end
+
+# the air of a building: a fan far away
+procedure air(n)
+   local x, i, w
+   x := hiss(n, 50, 320)
+   w := TWOPI / RATE
+   every i := 1 to n do
+      x[i] +:= 0.012 * sin(119.6 * w * i) + 0.006 * sin(239.2 * w * i)
+   return x
+end
+
+#
+# Feet and doors.
+#
+
+# steps on stone, carpet, wood and grass, four of each
+procedure steps()
+   local i, k, x, foot, y
+   foot := recording("footstep")
+   every i := 1 to 4 do {
+      k := [0.94, 1.0, 1.05, 0.98][i]
+      # the heel, and then the toes
+      x := list(secs(0.42), 0.0)
+      add(x, 0.0, faster(part(foot, 0.028, 0.115), k), 1.0)
+      add(x, between(0.085, 0.11), faster(part(foot, 0.150, 0.13), k * 1.06), between(0.4, 0.6))
+      scuff(x, 0.02, 0.055)
+      keep("step_stone" || i, hall(x, 0.8, 0.6), 0.5)
+
+      x := list(secs(0.42), 0.0)
+      add(x, 0.0, faster(part(foot, 0.028, 0.115), 0.72 * k), 1.0)
+      add(x, between(0.09, 0.115), faster(part(foot, 0.150, 0.13), 0.78 * k), between(0.4, 0.6))
+      y := list(secs(0.25), 0.0)
+      knock(y, 0.0, between(95, 115), 0.035, 700, 0.012, 0.16)
+      add(x, 0.0, y, 1.0)
+      scuff(x, 0.02, 0.045)
+      keep("step_wood" || i, hall(x, 0.8, 0.6), 0.5)
+
+      x := list(secs(0.34), 0.0)
+      add(x, 0.0, fade(hiss(secs(0.2), 60, 420), 0.006, 0.035), 3.0)
+      add(x, 0.07, fade(hiss(secs(0.15), 300, 1500), 0.012, 0.03), 0.5)
+      add(x, 0.09, fade(hiss(secs(0.15), 90, 700), 0.010, 0.03), 1.0)
+      scuff(x, 0.02, 0.12)
+      keep("step_carpet" || i, x, 0.35)
+
+      x := list(secs(0.45), 0.0)
+      every 1 to 160 do
+         add(x, 0.03 + 0.26 * (?0 + ?0) / 2, fade(hiss(secs(0.02), between(500, 2500), 6500), 0.0015, between(0.002, 0.006)),
+             between(0.1, 0.7) ^ 2)
+      scuff(x, 0.0, 0.25)
+      add(x, 0.0, fade(hiss(secs(0.12), 60, 300), 0.010, 0.03), 0.6)
+      keep("step_grass" || i, x, 0.4)
+      }
+end
+
+# scuff(x, at, g): the sole rubs on the floor, from the heel to the toes
+procedure scuff(x, at, g)
+   local y, n, i
+   n := secs(between(0.13, 0.17))
+   y := hiss(n, 700, 3800)
+   every i := 1 to n do y[i] *:= sin(&pi * i / n) ^ 2 * (0.6 + 0.4 * sin(i * 0.013))
+   return add(x, at, y, g)
+end
+
+# recording(name): one of the sounds in dat/nmsu/sounds
+procedure recording(name)
+   local x
+   system("ffmpeg -v error -y -i ../../dat/nmsu/sounds/" || name ||
+          ".ogg -ac 1 -ar " || RATE || " -c:a pcm_s16le mksound.tmp.wav") = 0 |
+      stop("mksound: ffmpeg did not read ", name, ".ogg")
+   x := load_wave("mksound.tmp.wav")[1]
+   remove("mksound.tmp.wav")
+   return x
+end
+
+# part(x, at, long): some seconds of x, whose ends are soft
+procedure part(x, at, long)
+   local y, n, i, m
+   n := secs(long)
+   at := secs(at)
+   y := x[at + 1 : at + n + 1]
+   m := secs(0.004)
+   every i := 1 to m do { y[i] *:= i / real(m); y[n + 1 - i] *:= i / real(m) }
+   return y
+end
+
+# faster(x, k): x played k times as fast
+procedure faster(x, k)
+   local y, i, j, f, t
+   y := []
+   every i := 0 to integer((*x - 2) / k) do {
+      t := i * k
+      j := integer(t)
+      put(y, x[j + 1] + (t - j) * (x[j + 2] - x[j + 1]))
+      }
+   return y
+end
+
+# a latch and a hinge, and a door that falls shut
+procedure doors()
+   local x, shut, squeak
+   shut := recording("closedoor1")
+   squeak := recording("doorsqueak")
+   x := list(secs(1.3), 0.0)
+   add(x, 0.0, part(shut, 0.295, 0.07), 0.8)
+   add(x, 0.10, part(squeak, 0.0, 0.86), 1.6)
+   keep("door_open", hall(x, 0.4, 0.5), 0.6)
+   x := list(secs(1.1), 0.0)
+   add(x, 0.0, part(squeak, 0.25, 0.5), 0.8)
+   add(x, 0.42, part(shut, 0.295, 0.345), 1.0)
+   keep("door_close", hall(x, 0.4, 0.55), 0.85)
+end
+
+# something hard hits something: a body that sounds at f, and a click
+procedure knock(x, at, f, long, click, short, g)
+   local y, i, w
+   y := list(secs(0.2), 0.0)
+   w := TWOPI * f / RATE
+   every i := 1 to *y do y[i] := sin(w * i * (1.0 + 0.3 * exp(-i / 200.0)))
+   add(x, at, fade(y, 0.001, long), g)
+   add(x, at, fade(hiss(secs(0.08), click / 2.5, click * 1.6), 0.0005, short), 2.2 * g)
+   return x
+end
+
+procedure chime()
+   local x
+   x := list(secs(0.9), 0.0)
+   add(x, 0.0, tone(880, 0.8, [1.0, 0.0, 0.25, 0.0, 0.08], 0.004, 0.16), 0.7)
+   add(x, 0.10, tone(1318.5, 0.75, [1.0, 0.0, 0.2, 0.0, 0.06], 0.004, 0.18), 0.7)
+   return x
+end
+
+procedure teleport()
+   local x, i, n
+   n := secs(1.0)
+   x := list(n, 0.0)
+   every i := 0 to 11 do
+      add(x, 0.05 * i, tone(392.0 * 2 ^ ([0, 2, 4, 7, 9][i % 5 + 1] / 12.0 + i / 5), 0.35,
+                            [1.0, 0.2, 0.1], 0.01, 0.10), 0.16 + 0.02 * i)
+   add(x, 0.0, fade(hiss(n, 900, 4500), 0.45, 0.3), 0.5)
+   return x
+end
+
+#
+# Music.
+#
+
+# pitch(k): the frequency of a key of the piano, 69 being the a of 440
+procedure pitch(k)
+   return 440.0 * 2 ^ ((k - 69) / 12.0)
+end
+
+# soft keys that ring, over long low notes
+procedure theme()
+   local x, chords, c, i, j, t, bar
+   x := list(secs(16.5), 0.0)
+   bar := 3.0
+   chords := [[50, 57, 62, 66, 69], [47, 54, 59, 62, 66], [43, 50, 55, 59, 66],
+              [45, 52, 57, 61, 64], [50, 57, 62, 66, 74]]
+   every i := 1 to *chords do {
+      c := chords[i]
+      t := (i - 1) * bar
+      every j := 1 to 4 do
+         add(x, t, tone(pitch(c[j]) , 4.4, [1.0, 0.35, 0.12, 0.05], 0.7, 2.2), 0.085)
+      if i = *chords then {
+         every j := 1 to 5 do
+            add(x, t + 0.09 * j, tone(pitch(c[j] + 12), 4.0, [1.0, 0.1, 0.25, 0.05], 0.006, 1.1), 0.17)
+         break
+         }
+      every j := 0 to 7 do
+         add(x, t + j * bar / 8, tone(pitch(c[[1, 3, 4, 5, 3, 4, 5, 4][j + 1]] + 12), 2.2,
+                                      [1.0, 0.1, 0.25, 0.05], 0.006, 0.65),
+             0.15 - 0.03 * (j % 2))
+      }
+   # a hall
+   every t := 0.137 | 0.211 | 0.317 do add(x, t, copy(x), 0.20)
+   return x
+end
+
+# eight bars to dance to
+procedure dance()
+   local x, beat, n, b, k, i, t, c, kick, hat, clap, chords, tune, y
+   beat := 60.0 / 116
+   n := secs(32 * beat)
+   n +:= 1017 - n % 1017
+   beat := n / real(RATE) / 32
+   x := list(n, 0.0)
+
+   kick := list(secs(0.28), 0.0)
+   t := 0.0
+   every i := 1 to *kick do {
+      t +:= TWOPI * (48.0 + 110.0 * exp(-i / 420.0)) / RATE
+      kick[i] := sin(t)
+      }
+   fade(kick, 0.002, 0.10)
+   hat := fade(hiss(secs(0.09), 6000, 10000), 0.001, 0.016)
+   clap := list(secs(0.25), 0.0)
+   every t := 0.0 | 0.011 | 0.023 do
+      add(clap, t, fade(hiss(secs(0.2), 900, 3200), 0.001, if t > 0.02 then 0.055 else 0.006), 1.0)
+
+   chords := [[45, 60, 64, 69], [41, 60, 65, 69], [48, 60, 64, 67], [43, 59, 62, 67]]
+   # keys of the tune by eighths; 0 is a rest
+   tune := [76, 0, 74, 72, 0, 74, 76, 0,  81, 0, 79, 76, 0, 74, 72, 0,
+            74, 0, 76, 79, 0, 76, 74, 72,  74, 0, 71, 0, 74, 0, 0, 0,
+            76, 0, 74, 72, 0, 74, 76, 79,  81, 0, 84, 81, 0, 79, 76, 0,
+            79, 0, 76, 74, 0, 72, 74, 76,  74, 0, 71, 74, 0, 0, 0, 0]
+   every b := 0 to 31 do {
+      c := chords[b / 4 % 4 + 1]
+      around(x, b * beat, kick, 0.85)
+      if b % 2 = 1 then around(x, b * beat, clap, 0.9)
+      around(x, (b + 0.5) * beat, hat, 1.1)
+      around(x, (b + 0.25 | 0.75) * beat, hat, 0.45)
+      every k := 0 | 0.5 | 0.75 do
+         around(x, (b + k) * beat,
+                tone(pitch(c[1] - 12 + (if k = 0.75 then 12 else 0)), 0.22,
+                     [1.0, 0.5, 0.25, 0.12], 0.004, 0.13), 0.34)
+      every k := 2 to 4 do
+         around(x, (b + 0.5) * beat,
+                tone(pitch(c[k]), 0.2, [1.0, 0.45, 0.3, 0.2, 0.12], 0.004, 0.07), 0.13)
+      }
+   every i := 1 to *tune do if tune[i] > 0 then {
+      y := tone(pitch(tune[i]), 0.42, [1.0, 0.0, 0.33, 0.0, 0.15], 0.006, 0.16)
+      around(x, (i - 1) * beat / 2, y, 0.21)
+      around(x, (i + 0.5) * beat / 2, y, 0.07)
+      }
+   return x
+end

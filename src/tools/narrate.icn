@@ -1,0 +1,146 @@
+#
+# narrate.icn - make the recordings of the voices of the 3D world.
+#
+#    cd src/tools; make narrate
+#    ./narrate PYTHON MODEL VOICES [-new]
+#
+# The model for speech is Kokoro-82M (Apache License 2.0), which speak.py runs
+# with the Python package kokoro-onnx: MODEL is its file model.onnx, VOICES a
+# directory with one file, NAME.bin, for each voice.
+#
+# Every voice of the client says what is in dat/looks/sounds/phrases.txt, and
+# what the people and the guide of dat/looks/*/tour.dat say is made too.
+# With -new, only what is not there yet.  The recordings are named by their
+# words, dat/looks/sounds/VOICE/WORDS.wav; see spoken_name() of sounds.icn.
+#
+link wave
+
+$define DIR "../../dat/looks/"
+$define RATE 24000
+$define GUIDE "af_heart"
+$define VOICES ["af_bella", "bf_emma", "af_sarah", "am_michael", "am_puck", "bm_george"]
+
+procedure main(args)
+   local python, model, voices, new, todo, k, f, v, s, tmp
+   python := get(args) & model := get(args) & voices := get(args) |
+      stop("usage: narrate PYTHON MODEL VOICES [-new]")
+   new := args[1] == "-new"
+   todo := table()
+   f := open(DIR || "sounds/phrases.txt") | stop("cannot read phrases.txt")
+   while s := trim(read(f)) do
+      if not (s == "" | match("#", s)) then
+         every want(todo, !VOICES, s)
+   close(f)
+   every tour(todo, DIR || ("uidaho" | "nmsu") || "/tour.dat")
+   if \new then
+      every k := key(todo) do if stat(DIR || "sounds/" || k || ".wav") then delete(todo, k)
+   if *todo = 0 then stop("narrate: nothing to do")
+
+   tmp := "narrate.tmp"
+   mkdir(tmp)
+   f := open(tmp || "/lines", "w") | stop("cannot write to ", tmp)
+   every k := key(todo) do
+      write(f, map(k, "/", "="), "\t", (k ? tab(find("/"))), "\t",
+               if match(GUIDE, k) then "0.95" else "1.0", "\t", respell(todo[k]))
+   close(f)
+   if system(python || " speak.py " || model || " " || voices || " " || tmp || "/lines " || tmp) ~= 0 then
+      stop("narrate: the model did not run")
+   every k := key(todo) do {
+      v := (k ? tab(find("/")))
+      stat(DIR || "sounds/" || v) | mkdir(DIR || "sounds/" || v)
+      s := contents(tmp || "/" || map(k, "/", "=") || ".raw") | stop("no recording of ", k)
+      save_wave(DIR || "sounds/" || k || ".wav", level(cut(raw_samples(s))), RATE)
+      remove(tmp || "/" || map(k, "/", "=") || ".raw")
+      }
+   write("narrate: ", *todo, " recordings")
+end
+
+# voice v is to say s
+procedure want(todo, v, s)
+   /todo[v || "/" || spoken_name(s)] := s
+   return
+end
+
+# what is said in the tour of the file name
+procedure tour(todo, name)
+   local f, s, p, who
+   f := open(name) | fail
+   who := table()
+   while s := trim(read(f)) do {
+      p := []
+      s ? while tab(many(' \t')) | not pos(0) do put(p, tab(upto(' \t') | 0))
+      case p[1] of {
+         "scene": who := table()
+         "voice": who[p[2]] := p[3]
+         "title" | "show" | "say": {
+            s ? { every 1 to 3 do { tab(upto(' \t')); tab(many(' \t')) }; s := tab(0) }
+            if p[1] == "say" then
+               want(todo, \who[p[2]] | stop(name, ": who speaks for ", p[2], "?"), s)
+            else {
+               # the lines of a title are sentences
+               s ? if s := tab(find("|")) then
+                  s ||:= (if p[1] == "title" then ". " else " ") || (move(1), tab(0))
+               want(todo, GUIDE, s || (if any('.!?,', s, -1) then "" else "."))
+               }
+            }
+         }
+      }
+   close(f)
+end
+
+# respell(s): so that the model says it right
+procedure respell(s)
+   local t, w
+   t := ""
+   s ? {
+      while t ||:= tab(upto(&letters)) do {
+         w := tab(many(&letters))
+         t ||:= case w of {
+            "CVE": "C.V.E."
+            "Unicon": "Uni-con"
+            default: w
+            }
+         }
+      t ||:= tab(0)
+      }
+   return t
+end
+
+# spoken_name(s): as in src/client/sounds.icn
+procedure spoken_name(s)
+   local t, w
+   t := ""
+   map(s) ? while tab(upto(&lcase ++ &digits)) do {
+      w := tab(many(&lcase ++ &digits))
+      # let's is one word
+      while w ||:= (="'", tab(many(&lcase)))
+      t ||:= (if *t > 0 then "-" else "") || w
+      }
+   return t[1:61] | t
+end
+
+# cut(x): without the silence at both ends, but for a little
+procedure cut(x)
+   local a, z
+   a := 1
+   while a < *x & abs(x[a]) < 0.012 do a +:= 1
+   z := *x
+   while z > a & abs(x[z]) < 0.008 do z -:= 1
+   a -:= RATE / 40; a <:= 1
+   z +:= RATE / 14; z >:= *x
+   return x[a:z + 1]
+end
+
+# level(x): all are as loud as each other
+procedure level(x)
+   local sum, n, top, g, i, v
+   sum := 0.0; n := 0; top := 0.001
+   every v := abs(!x) do {
+      top <:= v
+      if v > 0.02 then { sum +:= v * v; n +:= 1 }
+      }
+   g := 0.15 / sqrt(sum / (0 < n | 1) + 0.000001)
+   g >:= 0.95 / top
+   every i := 1 to *x do x[i] *:= g
+   return x
+end

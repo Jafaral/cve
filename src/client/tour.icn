@@ -14,6 +14,10 @@
 #    turn NAME TIME X Z        they look that way when they stand
 #    say NAME TIME WORDS       see heard() of looks.icn for the moves
 #    do NAME TIME LENGTH MOVE  dance, talk, yes, no, jump, thumbsup or sit
+#    voice NAME VOICE          who speaks for them; see sounds.icn
+#    sound TIME VOLUME NAME    a sound, that of dat/looks/sounds/NAME.wav
+#
+# The guide reads the words that are shown.
 #
 # With the name of a directory in CVE_TOUR, the tour starts by itself, and
 # writes its pictures there, CVE_FPS each second (30) and CVE_SIZE large, like
@@ -25,7 +29,8 @@ $include "materials.icn"
 
 $define FADE 0.6
 
-record scene(from_hour, to_hour, eyes, words, people, says, turns, moves, long)
+record scene(from_hour, to_hour, eyes, words, people, says, turns, moves, long,
+             sounds, voices)
 
 class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text, fps,
            name)
@@ -39,7 +44,8 @@ class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text
          p := []
          s ? while tab(many(' \t')) | not pos(0) do put(p, tab(upto(' \t') | 0))
          if p[1] == "scene" then {
-            S := scene(real(p[2]), real(p[3] | p[2]), [], [], table(), [], [], [], 0.0)
+            S := scene(real(p[2]), real(p[3] | p[2]), [], [], table(), [], [], [], 0.0,
+                       [], table())
             put(scenes, S)
             next
             }
@@ -54,6 +60,8 @@ class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text
                every put(L, real(p[4 to *p]))
                S.people[p[2]] := L
                }
+            "voice": S.voices[p[2]] := p[3]
+            "sound": put(S.sounds, [real(p[2]), real(p[3]), p[4]])
             "do": put(S.moves, [real(p[3]), p[2], p[5], real(p[4])])
             "turn": put(S.turns, [p[2], real(p[3]), real(p[4]), real(p[5])])
             "say": {
@@ -101,6 +109,12 @@ class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text
       last := -1.0
       frame := 0
       leave()
+      looks.sounds.hush()
+      if \out then {
+         close(\looks.sounds.log)
+         looks.sounds.log := open(out || PS || right(at, 2, "0") || "-sound.txt", "w") |
+            stop("cannot write to ", out)
+         }
       every n := key(S.people) do {
          # not the name of somebody who is really there
          id := n
@@ -109,6 +123,7 @@ class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text
                             place(S.people[n], 0.0)[2], 0.0, world)
          cast[n].initialize()
          cast[n].a_name := n
+         cast[n].voice := S.voices[n]
          every s := "xsize" | "ysize" | "zsize" do cast[n][s] := 1.0
          world.TAvatars[id] := cast[n]
          cast[n].render()
@@ -130,6 +145,7 @@ class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text
       if /at then fail
       at := &null
       leave()
+      looks.sounds.hush()
       say_words()
       c := world.cam
       c.x := before[1]; c.y := before[2]; c.z := before[3]
@@ -231,6 +247,10 @@ class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text
          }
       every x := !S.says do
          if last < x[1] <= t then looks.heard(cast[x[2]].uid || ": " || x[3])
+      every x := !S.sounds do
+         if last < x[1] <= t then looks.sounds.play(x[3], x[2])
+      every x := !S.words do
+         if last < x[1] <= t then looks.sounds.say(, map(x[3], "|", " "))
       every x := !S.moves do
          if last < x[1] <= t then looks.gesture(cast[x[2]], x[3], x[4])
       last := t

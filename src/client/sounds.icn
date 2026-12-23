@@ -1,0 +1,529 @@
+#
+# sounds.icn - what is heard in the 3D world: feet, doors, the birds and the
+# crickets, music where somebody dances, and the voices of people.
+#
+# A sound with a place is heard from where the eye is, louder as it comes
+# near and on its side; Unicon does that with the at= of PlayAudio().  The
+# sounds are dat/looks/sounds/*.wav, made by src/tools/mksound.
+#
+# What somebody says is spoken at their mouth.  dat/looks/sounds/VOICE/ has
+# recordings of common words, made by src/tools/narrate.  Anything else is
+# spoken by a program for speech, if the system has one: say on a Mac, piper,
+# espeak-ng or espeak elsewhere, or the command in the variable CVE_SPEAK, in
+# which %i is the name of a file with the text, %o that of the WAV file to
+# write, and %v the voice.  The text of the chat is never part of a command.
+#
+$include "../common/defaults.icn"
+
+$define LEVELS ["all", "no voices", "none"]
+$define STEP 0.80              # how far a step goes, at most
+$define BEAT 0.50              # seconds from step to step, at most
+
+global sounds_level
+
+# a sound that goes on: how loud it is, and is to be
+record bed(name, id, volume, target)
+
+class Sounds(looks, win, Play, Attrib, Stop,
+   level,               # one of LEVELS
+   beds,                # sounds that go on, by their names
+   feet, doors,         # where people and doors were
+   dancing,             # until when people dance
+   say_,                # what is to be said, by who says it
+   talking,             # until when somebody talks, by who it is
+   lengths,             # how long the files are
+   speaker,             # the command of the program for speech, or null
+   waiting,             # what that program is at work on: [who, name of the file]
+   made,                # how many it was given
+   spoken,              # what it made and was heard: [until when, name]
+   last,                # when update() was called last
+   log, ids, listed     # for the pictures of a tour: see tour.icn
+   )
+
+   method on()
+      return \Play & level ~== "none"
+   end
+
+   method file(name)
+      return "dat" || PS || "looks" || PS || "sounds" || PS || name || ".wav"
+   end
+
+   #
+   # play(name, volume, at, reach, pitch, loop) - at is a list [x, y, z] or
+   # null; the result is what change() and end_sound() want.
+   #
+   method play(name, volume, at, reach, pitch, loop)
+      local L, id
+      if not on() then fail
+      if not find(".wav", name) then name := file(name)
+      /volume := 1.0; /reach := 5.0; /pitch := 1.0
+      if \log then {
+         id := (ids +:= 1)
+         write(log, "play ", id, " ", looks.clock, " ", name, " ", volume, " ", pitch,
+                    " ", if \loop then 1 else 0, " ", reach, " ", if \at then place(at, " ") else "")
+         return id
+         }
+      L := [win, name, "volume=" || volume, "pitch=" || pitch]
+      if \loop then put(L, "loop=on")
+      if \at then put(L, "at=" || place(at, ","), "reach=" || reach)
+      return Play ! L
+   end
+
+   method place(at, s)
+      return at[1] || s || at[2] || s || at[3]
+   end
+
+   method change(id, volume)
+      if \log then return write(log, "set ", id, " ", looks.clock, " ", volume)
+      return Attrib(id, "volume=" || volume)
+   end
+
+   method move_to(id, at)
+      if \log then return write(log, "at ", id, " ", looks.clock, " ", place(at, " "))
+      return Attrib(id, "at=" || place(at, ","))
+   end
+
+   method end_sound(id)
+      if \log then return write(log, "stop ", id, " ", looks.clock)
+      return Stop(id)
+   end
+
+   #
+   # update(here, S) - called before each redraw; the eye is in the room
+   # here and sees the rooms of the set S.
+   #
+   method update(here, S)
+      local t, dt, c, len
+      if not on() then fail
+      t := looks.now()
+      /last := t
+      dt := t - last
+      last := t
+      if dt < 0 | dt > 5 then { feet := table(); dt := 0.0 }
+      if \log then {
+         c := world.cam
+         len := sqrt((c.lookx - c.x) ^ 2 + (c.lookz - c.z) ^ 2)
+         len <:= 0.001
+         write(log, "ear ", t, " ", c.x, " ", c.y, " ", c.z, " ",
+                    -(c.lookz - c.z) / len, " ", (c.lookx - c.x) / len)
+         }
+      surroundings(here, S)
+      music(t)
+      fade_beds(dt)
+      steps(S, dt)
+      watch_doors()
+      voices(t)
+      return
+   end
+
+   #
+   # surroundings() - birds by day and crickets by night, outdoors, and
+   # faintly where one looks out; the air of the building indoors.
+   #
+   method surroundings(here, S)
+      local r, h, out, day, night, t
+      out := 0.0
+      if here := \here then {
+         t := looks.room(here)
+         if \t["open"] then out := 1.0
+         else {
+            every r := !S do if \looks.room(r)["open"] then out <:= 0.30
+            if t["set"]["win1"][2] > 0.0 then out <:= 0.14
+            }
+         }
+      h := looks.the_hour()
+      # from the first light on, most in the morning
+      day := if h < 5 | h > 20 then 0.0
+             else if h < 7 then (h - 5) / 2.0
+             else if h < 10 then 1.0
+             else if h < 17 then 0.7
+             else 0.7 * (20 - h) / 3.0
+      night := if 6 < h < 18.5 then 0.0
+               else if h >= 18.5 then (h - 18.5) / 1.5
+               else if h > 5 then 6 - h else 1.0
+      night >:= 1.0
+      want("birds", 0.38 * out * day)
+      want("crickets", 0.26 * out * night)
+      want("wind", 0.18 * out)
+      want("air", 0.14 * (1.0 - out))
+   end
+
+   # music(t) - where people dance, there is music
+   method music(t)
+      local a, x, y, z, n
+      x := y := z := 0.0; n := 0
+      every a := key(dancing) do
+         if dancing[a] > t then {
+            x +:= a.X; y +:= a.Y; z +:= a.Z; n +:= 1
+            }
+         else delete(dancing, a)
+      # softer while the guide speaks
+      if n > 0 then want("dance", if \talking["guide"] > t then 0.22 else 0.45, [x / n, y / n + 1.2, z / n])
+      else want("dance", 0.0)
+   end
+
+   # a sound that goes on is to be so loud
+   method want(name, volume, at)
+      local b
+      b := beds[name]
+      if /b then {
+         if volume < 0.005 then return
+         beds[name] := b := bed(name, &null, 0.0, 0.0)
+         }
+      b.target := volume
+      if /b.id then {
+         if volume < 0.005 then return
+         b.volume := 0.0
+         b.id := play(name, 0.0, at, 7.0, , 1)
+         }
+      else if \at then move_to(b.id, at)
+   end
+
+   method fade_beds(dt)
+      local b, d
+      every b := !beds do if \b.id then {
+         d := b.target - b.volume
+         if d = 0 & b.volume = 0 then { end_sound(b.id); b.id := &null; next }
+         if d = 0 then next
+         # from nothing to full in a second
+         if abs(d) <= dt then b.volume := b.target
+         else b.volume +:= if d > 0 then dt else -dt
+         change(b.id, b.volume)
+         }
+   end
+
+   #
+   # steps() - a sound for each step that somebody makes, as the floor is.
+   #
+   method steps(S, dt)
+      local a, d, r, g, kind
+      every a := !world.TAvatars do {
+         # one's own figure may not be drawn
+         if a === world.cam.avatar then r := world.curr_room
+         else r := (\(a["figure"]))["room"] | next
+         if /r then next
+         /feet[a] := [a.X, a.Z, 0.0, 0.0]
+         g := feet[a]
+         d := sqrt((a.X - g[1]) ^ 2 + (a.Z - g[2]) ^ 2)
+         g[1] := a.X; g[2] := a.Z
+         # farther than that is no step
+         if d > 1.5 then {
+            g[3] := 0.0
+            if d > 3 then play("teleport", 0.4, [a.X, a.Y + 1, a.Z], 6.0)
+            next
+            }
+         g[4] +:= dt
+         if d < 0.0005 then next
+         if (g[3] +:= d) < STEP & g[4] < BEAT then next
+         g[3] := g[4] := 0.0
+         kind := ground(r, a)
+         play("step_" || kind || ?4,
+              if member(S, r) then 0.5 else 0.15, [a.X, a.Y, a.Z], 3.0, 0.92 + 0.16 * ?0)
+         }
+   end
+
+   # what the feet of a are on
+   method ground(r, a)
+      local t, name
+      t := looks.room(r)
+      if \t["open"] then
+         return if looks.garden.on_grass(r, a.X, a.Z) then "grass" else "stone"
+      name := map(\(\r.floor)["texture"]) | return "stone"
+      return if find("carpet" | "jeb237floor", name) then "carpet"
+             else if find("wood", name) then "wood" else "stone"
+   end
+
+   # doors that begin to open, or are shut now
+   method watch_doors()
+      local d, o, c
+      c := world.cam
+      every d := !world.DoorsTable do {
+         o := \(d["openness"]) | next
+         if \doors[d] ~= o then {
+            if d.distance(c.x, c.y, c.z) < 25 then
+               if doors[d] < 0.02 then
+                  play("door_open", 0.6, middle(d), 4.0)
+               else if o < 0.40 <= doors[d] then
+                  # its latch is heard when it is shut
+                  play("door_close", 0.6, middle(d), 4.0)
+            }
+         doors[d] := o
+         }
+   end
+
+   method middle(d)
+      return [d.x + (if d.plane = 3 then d.width / 2.0 else 0.0), d.y + 1.0,
+              d.z + (if d.plane = 3 then 0.0 else d.width / 2.0)]
+   end
+
+   #
+   # say(a, s, voice) - avatar a says s, after what it is saying now; without
+   # an avatar it is the guide.
+   #
+   method say(a, s, voice)
+      local who
+      if not on() then fail
+      if level ~== "all" then fail
+      who := \a | "guide"
+      /say_[who] := []
+      # nobody hears a whole book
+      if *say_[who] >= 3 then fail
+      put(say_[who], [s, \voice | voice_of(who)])
+      return
+   end
+
+   # voice_of(a) - always the same for a person: that of the line "VOICE="
+   # of the .avt file, or one that goes with the name
+   method voice_of(a)
+      local L, n, c
+      if a === "guide" then return "af_heart"
+      if exists(file(\a["voice"])[1:-4]) then return a.voice
+      L := if map(\a.sex)[1] == ("w" | "f") then ["af_bella", "bf_emma", "af_sarah"]
+           else ["am_michael", "am_puck", "bm_george"]
+      n := 0
+      every c := !a.a_name do n := (31 * n + ord(c)) % 10007
+      return L[n % *L + 1]
+   end
+
+   method exists(name)
+      if stat(name) then return name
+   end
+
+   method voices(t)
+      local who, w, name, L
+      # what the program for speech was given is ready
+      if \waiting then
+         if exists(waiting[2] || ".wav") then {
+            if L := waiting & /talking[L[1]] | talking[L[1]] < t then {
+               speak(L[1], L[2] || ".wav", t)
+               remove(L[2] || ".txt")
+               put(spoken, [talking[L[1]] + 1.0, L[2] || ".wav"])
+               waiting := &null
+               }
+            }
+         else if t - waiting[3] > 20 then {
+            # it does not work: do without
+            remove(waiting[2] || ".txt")
+            waiting := speaker := &null
+            }
+      if spoken[1][1] < t then remove(get(spoken)[2])
+      every who := key(say_) do {
+         if *say_[who] = 0 | \talking[who] > t then next
+         if (\waiting)[1] === who then next
+         w := say_[who][1]
+         if name := recording(w[1], w[2]) then {
+            get(say_[who])
+            speak(who, name, t)
+            }
+         else if /speaker | \log then {
+            # nothing can say it
+            get(say_[who])
+            if who ~=== "guide" then play("chime", 0.25, mouth(who), 9.0)
+            if \log then write(&errout, "no recording of ", w[2], ": ", w[1])
+            }
+         else if /waiting then {
+            get(say_[who])
+            waiting := [who, synthesize(w[1], w[2]), t] | &null
+            }
+         }
+   end
+
+   # recording(s, voice) - the file of s, or, if no program can say all of it,
+   # of the words it begins with
+   method recording(s, voice)
+      local name, f, i
+      name := spoken_name(s)
+      if f := exists(file(voice || PS || name)) then return f
+      if \speaker & /log then fail
+      while find("-", name) do {
+         every i := find("-", name)
+         name := name[1:i]
+         if f := exists(file(voice || PS || name)) then return f
+         }
+   end
+
+   method mouth(a)
+      return [a.X, a.Y + 1.45, a.Z]
+   end
+
+   method speak(who, name, t)
+      local n
+      n := \lengths[name] | (lengths[name] := wave_seconds(name)) | 1.0
+      if who === "guide" then play(name, 0.9)
+      else play(name, 1.0, mouth(who), 9.0)
+      talking[who] := t + n + 0.15
+   end
+
+   #
+   # synthesize(s, voice) - give s to the program for speech, which goes on
+   # by itself.  Returns the name of the file that will come, without .wav.
+   #
+   method synthesize(s, voice)
+      local name, f, cmd, i, v
+      made := made % 8 + 1
+      name := (\WDAT | "dat") || PS || "speech-" || getpid() || "-" || made
+      every remove(name || (".wav" | ".part.wav" | ".txt"))
+      f := open(name || ".txt", "w") | fail
+      # what is no word is not said, and no program is to take it for more
+      s ? while not pos(0) do {
+         writes(f, tab(many(&letters ++ &digits ++ ' .,!?\'')) | (move(1), " "))
+         if &pos > 300 then break
+         }
+      write(f)
+      close(f)
+      cmd := ""
+      speaker ? {
+         while cmd ||:= tab(find("%")) do {
+            move(1)
+            cmd ||:= case move(1) of {
+               "i": quoted(name || ".txt")
+               "o": quoted(name || ".part.wav")
+               "v": (if voice[2] == "f" then "f" else "m")
+               default: "%"
+               }
+            }
+         cmd ||:= tab(0)
+         }
+      system("(" || cmd || " && mv " || quoted(name || ".part.wav") || " " ||
+             quoted(name || ".wav") || ") >/dev/null 2>&1 &")
+      return name
+   end
+
+   method quoted(s)
+      local t, c
+      t := "'"
+      every c := !s do t ||:= if c == "'" then "'\\''" else c
+      return t || "'"
+   end
+
+   # the program for speech of this system
+   method find_speaker()
+      local s, dir
+      if s := getenv("CVE_SPEAK") then return if s == "" then &null else s
+      if find("MS Windows", &features) then return &null
+      every s := ["say", "say -f %i -o %o --data-format=LEI16@22050"] |
+                 ["espeak-ng", "espeak-ng -v en-us+%v3 -s 160 -f %i -w %o"] |
+                 ["espeak", "espeak -v en-us+%v3 -s 160 -f %i -w %o"] do
+         getenv("PATH") ? while not pos(0) do {
+            dir := tab(upto(':') | 0)
+            move(1)
+            if *dir > 0 & stat(dir || "/" || s[1]) then return s[2]
+            }
+      return &null
+   end
+
+   # all is quiet, as when a tour goes on to its next scene
+   method hush()
+      local b
+      every b := !beds do if \b.id then { end_sound(b.id); b.id := &null }
+      beds := table()
+      say_ := table(); talking := table()
+      waiting := &null
+      feet := table(); dancing := table()
+   end
+
+   #
+   # choose(s) - from the chat: "all", "no voices" or "none"; "on" and "off"
+   # will do, and "voices" is all of them.
+   #
+   method choose(s)
+      if /Play then return world.write_chat("This Unicon was built without sound.")
+      s := case s of {
+         "on" | "voices": "all"
+         "off": "none"
+         !LEVELS: s
+         default: return world.write_chat("Sounds: ", level, ".  \\sounds all, no voices or none")
+         }
+      set_level(s)
+      save_sounds_level(s)
+      world.write_chat("Sounds: ", s)
+      return
+   end
+
+   method set_level(s)
+      if \Play & s == "none" then { hush(); Stop() }
+      level := s
+   end
+
+initially(l)
+   looks := l
+   win := looks.win
+   beds := table(); feet := table(); doors := table(); dancing := table()
+   say_ := table(); talking := table(); lengths := table()
+   made := ids := 0
+   spoken := []
+   load_sounds_level()
+   level := \sounds_level | "all"
+   Play := proc("PlayAudio", 0)
+   Attrib := proc("VAttrib", 0)
+   Stop := proc("StopAudio", 0)
+   if not (&features == "Audio") then Play := &null
+   speaker := find_speaker()
+end
+
+# spoken_name(s) - the name of the recording of s: its words, in small letters
+procedure spoken_name(s)
+   local t, w
+   t := ""
+   map(s) ? while tab(upto(&lcase ++ &digits)) do {
+      w := tab(many(&lcase ++ &digits))
+      # let's is one word
+      while w ||:= (="'", tab(many(&lcase)))
+      t ||:= (if *t > 0 then "-" else "") || w
+      }
+   return t[1:61] | t
+end
+
+# wave_seconds(name) - how long a WAV file plays
+procedure wave_seconds(name)
+   local f, s, n, rate, bytes, kind, t
+   f := open(name, "ru") | fail
+   s := reads(f, 4096)
+   close(f)
+   \s ? {
+      if not (="RIFF" & move(4) & ="WAVE") then fail
+      while t := move(4) do {
+         n := little(move(4)) | fail
+         if t == "data" then {
+            # a program that did not know the length wrote something else
+            if n > 100000000 then n := stat(name).size - &pos
+            return real(n) / \bytes
+            }
+         if t == "fmt " then {
+            kind := little(s[&pos +: 2]); rate := little(s[&pos + 4 +: 4])
+            bytes := little(s[&pos + 8 +: 4])
+            }
+         else if t == "fact" & \kind ~= 1 then return real(little(move(4))) / rate
+         move(n + n % 2) | fail
+         }
+      }
+end
+
+procedure little(s)
+   local n, c
+   n := 0
+   every c := !reverse(s) do n := 256 * n + ord(c)
+   return n
+end
+
+procedure load_sounds_level()
+   local f
+   if /sounds_level & f := open(sounds_file()) then {
+      sounds_level := read(f) | &null
+      close(f)
+      }
+   if not (\sounds_level == !LEVELS) then sounds_level := &null
+end
+
+procedure save_sounds_level(s)
+   local f
+   sounds_level := s
+   if f := open(sounds_file(), "w") then {
+      write(f, s)
+      close(f)
+      }
+end
+
+procedure sounds_file()
+   return (\WDAT | "dat") || PS || "sounds.cfg"
+end

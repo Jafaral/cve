@@ -41,6 +41,7 @@ class Looks(
    tour,                # the guided tour
    clock,               # the time, for the pictures of a tour, or null
    garden,              # what grows outdoors
+   sounds,              # what is heard
    behind,              # where the eye is, over the shoulder: see follow()
    started
    )
@@ -1069,6 +1070,7 @@ class Looks(
          (\t["mirror"]).skip := if x = 0.0 then 1 else 0
          }
       show_plans(here, S)
+      sounds.update(here, S)
       # doors are lit by the room that the eye is in, if it is one of theirs
       every x := !world.DoorsTable do if \x.dle then {
          r := if x.rooms[2] === here then here else x.rooms[1]
@@ -1311,7 +1313,7 @@ class Looks(
          said := trim(tab(0))
          }
       a := \world.TAvatars[name] | fail
-      if /a.figure then fail
+      sounds.say(a, said)
       say(a, said)
       words := set()
       map(said) ? while tab(upto(&lcase)) do insert(words, tab(many(&lcase)))
@@ -1329,6 +1331,7 @@ class Looks(
 
    method gesture(a, act, len)
       local t
+      if act == "dance" then sounds.dancing[a] := now() + (\len | 2.2)
       t := \a.figure | fail
       t["act"] := \(\t["acts"])[act] | fail
       t["until"] := now() + (\len | 2.2)
@@ -1578,6 +1581,7 @@ initially(w)
    sunat := [0.0, 1.0, 0.0, 0.0]
    hour := numeric(getenv("CVE_HOUR")) | &null
    garden := Garden(self, win)
+   sounds := Sounds(self)
    tour := Tour(self)
    fg := "white"
    frames := slow := 0

@@ -1,0 +1,194 @@
+#
+# wave.icn - sounds as lists of numbers from -1 to 1, and as WAV files.
+#
+# save_wave() packs a sound as IMA ADPCM, 4 bits a sample, which any Unicon
+# with sound plays, whatever libraries it was built with.
+#
+$define PERBLOCK 1017          # samples in a block of ADPCM
+
+# save_wave(name, x, rate): a sound of one channel
+procedure save_wave(name, x, rate)
+   local f, L, block, size
+   block := PERBLOCK / 2 + 4
+   L := adpcm(x)
+   size := 0
+   every size +:= *!L
+   f := open(name, "wu") | stop("cannot write ", name)
+   writes(f, "RIFF", four(4 + 28 + 12 + 8 + size), "WAVE",
+          "fmt ", four(20), two(17), two(1), four(rate),
+          four(rate * block / PERBLOCK), two(block), two(4), two(2), two(PERBLOCK),
+          "fact", four(4), four(*x), "data", four(size))
+   every writes(f, !L)
+   close(f)
+end
+
+# save_stereo(name, l, r, rate): a sound of two channels, 16 bits a sample
+procedure save_stereo(name, l, r, rate)
+   local f, i, s
+   f := open(name, "wu") | stop("cannot write ", name)
+   writes(f, "RIFF", four(36 + 4 * *l), "WAVE",
+          "fmt ", four(16), two(1), two(2), four(rate), four(4 * rate), two(4), two(16),
+          "data", four(4 * *l))
+   s := ""
+   every i := 1 to *l do {
+      s ||:= two(sample16(l[i])) || two(sample16(r[i]))
+      if *s >= 4096 then { writes(f, s); s := "" }
+      }
+   writes(f, s)
+   close(f)
+end
+
+procedure sample16(v)
+   v := integer(32767 * v)
+   v >:= 32767; v <:= -32767
+   return v
+end
+
+# raw_samples(s): the sound in a string of 16-bit samples
+procedure raw_samples(s)
+   local x, i, v
+   x := list(*s / 2)
+   every i := 1 to *x do {
+      v := ord(s[2 * i - 1]) + 256 * ord(s[2 * i])
+      if v >= 32768 then v -:= 65536
+      x[i] := v / 32768.0
+      }
+   return x
+end
+
+# contents(name): all of a file, or fails
+procedure contents(name)
+   local f, L, s
+   f := open(name, "ru") | fail
+   L := []
+   while put(L, reads(f, 1000000))
+   close(f)
+   s := ""
+   every s ||:= !L
+   return s
+end
+
+#
+# The blocks of a sound as ADPCM: each starts with a sample as it is and the
+# number of a step; then come 4 bits a sample, how many steps up or down.
+#
+procedure adpcm(x)
+   local i, j, n, v, at, step, d, e, b, out, part, low
+   static steps, turn
+   initial {
+      steps := adpcm_steps()
+      turn := [-1, -1, -1, -1, 2, 4, 6, 8]
+      }
+   out := []
+   at := 1
+   n := *x
+   every i := 1 to n by PERBLOCK do {
+      v := sample16(x[i])
+      part := two(v) || char(at - 1) || "\0"
+      low := &null
+      every j := i + 1 to i + PERBLOCK - 1 do {
+         # after the end the last sample goes on
+         d := (if j <= n then sample16(x[j]) else v) - v
+         step := steps[at]
+         b := if d < 0 then 8 else 0
+         d := abs(d)
+         e := step / 8
+         if d >= step then { b +:= 4; d -:= step; e +:= step }
+         if d >= step / 2 then { b +:= 2; d -:= step / 2; e +:= step / 2 }
+         if d >= step / 4 then { b +:= 1; e +:= step / 4 }
+         v +:= if b >= 8 then -e else e
+         v >:= 32767; v <:= -32768
+         at +:= turn[b % 8 + 1]
+         at <:= 1; at >:= 89
+         if /low then low := b else { part ||:= char(low + 16 * b); low := &null }
+         }
+      put(out, part)
+      }
+   return out
+end
+
+procedure adpcm_steps()
+   return [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34,
+      37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173,
+      190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724,
+      796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499,
+      2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845,
+      8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385,
+      24623, 27086, 29794, 32767]
+end
+
+# numbers as bytes, the lowest first
+procedure two(n)
+   if n < 0 then n +:= 65536
+   return char(n % 256) || char(n / 256 % 256)
+end
+
+procedure four(n)
+   return two(n % 65536) || two(n / 65536)
+end
+
+#
+# load_wave(name): [samples, rate] of a WAV file of one channel that
+# save_wave() or a program for speech wrote.
+#
+procedure load_wave(name)
+   local s, kind, rate, n, t, x, block
+   s := contents(name) | fail
+   s ? {
+      ="RIFF" | fail
+      move(8)
+      while t := move(4) do {
+         n := number(move(4))
+         case t of {
+            "fmt ": {
+               kind := number(s[&pos +: 2]); rate := number(s[&pos + 4 +: 4])
+               block := number(s[&pos + 12 +: 2])
+               }
+            "fact": x := number(s[&pos +: 4])
+            "data": {
+               n >:= *s - &pos + 1
+               if kind = 1 then return [raw_samples(move(n)), rate]
+               return [plain(move(n), block)[1:(\x + 1) | 0], rate]
+               }
+            }
+         move(n + n % 2)
+         }
+      }
+end
+
+procedure number(s)
+   local n, c
+   n := 0
+   every c := !reverse(s) do n := 256 * n + ord(c)
+   return n
+end
+
+# plain(s, block): the samples of blocks of ADPCM
+procedure plain(s, block)
+   local x, i, v, at, c, b, e, step
+   static steps, turn
+   initial {
+      steps := adpcm_steps()
+      turn := [-1, -1, -1, -1, 2, 4, 6, 8]
+      }
+   x := []
+   s ? while c := move(block) do {
+      v := ord(c[1]) + 256 * ord(c[2])
+      if v >= 32768 then v -:= 65536
+      at := ord(c[3]) + 1
+      put(x, v / 32768.0)
+      every i := ord(c[5 to block]) do every b := i % 16 | i / 16 do {
+         step := steps[at]
+         e := step / 8
+         if iand(b, 4) > 0 then e +:= step
+         if iand(b, 2) > 0 then e +:= step / 2
+         if iand(b, 1) > 0 then e +:= step / 4
+         v +:= if b >= 8 then -e else e
+         v >:= 32767; v <:= -32768
+         at +:= turn[b % 8 + 1]
+         at <:= 1; at >:= 89
+         put(x, v / 32768.0)
+         }
+      }
+   return x
+end
