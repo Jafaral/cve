@@ -88,8 +88,8 @@ nsh.cmd: $(UFILES) $(MODEL) $(IDE) $(SHARED)
 	$(UC) -Z -G -o nsh.cmd  $(UFILES) $(MODEL) $(IDE) $(SHARED) ../npc/quest.u
 	$(COPY) nsh.cmd ../../bin
 
-cve: cve.u logindlg.u amaker.u ../common/commands.u ../common/utilities.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
-	$(UC) -G cve.u logindlg.u amaker.u ../common/commands.u ../common/utilities.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u Moodle.u CourseTabItem.u version.u datopen.u
+cve: cve.u logindlg.u amaker.u ../common/commands.u ../common/utilities.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u version.u datopen.u
+	$(UC) -G cve.u logindlg.u amaker.u ../common/commands.u ../common/utilities.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u version.u datopen.u
 	-$(COPY) cve$(EXE) ../../bin
 
 scriptandpause: scriptandpause.icn

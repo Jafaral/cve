@@ -22,7 +22,7 @@ MODEL= 	../model/Opening.u ../model/Chair.u ../model/Table.u \
 	../model/ToolsUtilities.u ../model/CVEBuilder.u ../model/Ramp.u \
 	../model/EchoActor.u ../model/GCActor.u ../model/Elevator.u \
 	../model/MarkovActor.u ../model/ScheduleActor.u ../model/Portal.u \
-	../model/HeightField.u
+	../model/HeightField.u ../model/Attach.u
 
 NPC= 	../npc/npc.u ../npc/customnpc.u ../npc/quest.u
 
@@ -40,7 +40,7 @@ shared:
 	cd ../common && make SceneGraph.u utilities.u services.u fileTransfer.u logger.u commands.u portHandler.u version.u cmdhelp.u
 
 model: 
-	cd ../model && make Opening.u Chair.u Table.u Room.u Computer.u Printer.u Pen.u Door.u Book.u Box.u Obstacle.u Table.u Wall.u TiledWall.u Windowblinds.u WhiteBoard.u ToolsUtilities.u CVEBuilder.u Ramp.u EchoActor.u GCActor.u Elevator.u MarkovActor.u ScheduleActor.u Portal.u HeightField.u
+	cd ../model && make Opening.u Chair.u Table.u Room.u Computer.u Printer.u Pen.u Door.u Book.u Box.u Obstacle.u Table.u Wall.u TiledWall.u Windowblinds.u WhiteBoard.u ToolsUtilities.u CVEBuilder.u Ramp.u EchoActor.u GCActor.u Elevator.u MarkovActor.u ScheduleActor.u Portal.u HeightField.u Attach.u
 
 npc: 
 	cd ../npc && make

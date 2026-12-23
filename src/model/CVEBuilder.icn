@@ -19,6 +19,10 @@ global operationMode
 
 global Maps, Elevators
 
+# Only the client has these: the server reads the same models, and never
+# draws them.
+global gui__dispatcher, session, MapImage, Object3D, Texture3D
+
 class CVEBuilder(opMode,sceneGraph,world,dispatcher)
 #
 # parse a tiny subset of Adobe SVG for whiteboards
@@ -260,6 +264,7 @@ method parseobject3D(s,f)
       }
    s ?:= (tab(many(' \t')) & tab(0))
    if s ~== "}" then parsefield(t, s[1:-1], f)
+   if map(opMode) ~== "c" then fail
    w := Object3D ( self.opMode, (\ (t["coords"]) | []), t["position"],
 		  (\ (t["scale"]) | []), t["model3d"]  )
    if \ t["action"] then
