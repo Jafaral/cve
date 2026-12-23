@@ -1,6 +1,9 @@
 include ../../makedefs
 
-all: gencity delta svnutil retouch mksound narrate mixsound
+# several commands write the same files: unicon compiles what is out of date
+.NOTPARALLEL:
+
+all: gencity delta svnutil retouch mksound narrate mixsound mksyntax
 
 gencity: gencity.icn svnutil.u
 	$(UC) gencity svnutil.u
@@ -29,3 +32,6 @@ narrate: narrate.icn wave.u
 
 mixsound: mixsound.icn wave.u
 	$(UC) mixsound
+
+mksyntax: mksyntax.icn
+	$(UC) mksyntax

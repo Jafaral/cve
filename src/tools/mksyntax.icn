@@ -1,0 +1,203 @@
+#
+# mksyntax.icn - makes src/ide/unisyntax.icn, with which the editor checks
+# whether a text is Unicon, from the translator's own files.
+#
+#    mksyntax UNICON > ../ide/unisyntax.icn
+#
+# UNICON is the directory of Unicon's sources, where Unicon was built: the
+# grammar is uni/unicon/unigram.y, the lexical rules are uni/unicon/unilex.icn,
+# and src/iyacc/iyacc makes the tables.  It works in a directory
+# of its own in /tmp, or where TMPDIR says.
+#
+procedure main(a)
+   local dir, tmp, f, here
+   dir := a[1] | stop("usage: mksyntax UNICON > unisyntax.icn")
+   tmp := (getenv("TMPDIR") | "/tmp") || "/mksyntax-" || getpid()
+   mkdir(tmp) | stop("cannot make ", tmp)
+   f := open(tmp || "/unigram.y", "w") | stop("cannot write to ", tmp)
+   strip(dir || "/uni/unicon/unigram.y", f)
+   close(f)
+   here := chdir()
+   dir := full(dir)
+   chdir(tmp)
+   system("'" || dir || "/src/iyacc/iyacc' -i unigram.y") = 0 | stop("iyacc failed")
+   chdir(here)
+   put_together(dir || "/uni/unicon/unilex.icn", tmp || "/unigram.icn")
+   every remove(tmp || ("/unigram.y" | "/unigram.icn" | ""))
+end
+
+procedure full(dir)
+   return if match("/", dir) then dir else chdir() || "/" || dir
+end
+
+#
+# strip(name, out) - the grammar without its actions, which translate a program
+#
+procedure strip(name, out)
+   local f, s, part
+   f := open(name) | stop("cannot open ", name)
+   part := 0
+   s := ""
+   # the declarations, and the rules up to the second %%
+   while name := trim(read(f), ' \t\r') do {
+      if name == "%{" then { until match("%}", read(f)); next }
+      if name == "%%" & (part +:= 1) = 2 then break
+      s ||:= name || "\n"
+      }
+   close(f)
+   s ? {
+      write(out, tab(find("\n%%\n") + 4))
+      while writes(out, tab(upto('{/\'"'))) do {
+         if ="/*" then tab(find("*/") + 2)
+         else if ="{" then {
+            # the only action that tells the lexical analyzer something: from
+            # here on, > ends a regular expression
+            if find("next_gt_is_ender", action()) then writes(out, "in_regex")
+            }
+         else if any('\'"') then writes(out, quoted())
+         else writes(out, move(1))
+         }
+      write(out, tab(0), "in_regex : ;\n%%")
+      }
+end
+
+procedure quoted()
+   local c
+   c := move(1)
+   return c || tab(find(c) + 1)
+end
+
+# the text of an action, whose { was read
+procedure action()
+   local n, c, q, from
+   from := .&pos
+   n := 1
+   while n > 0 do {
+      tab(upto('{}\'"#/')) | stop("open action at ", &pos)
+      if ="/*" then { tab(find("*/") + 2); next }
+      c := move(1)
+      case c of {
+         "{": n +:= 1
+         "}": n -:= 1
+         "/": &null
+         "#": tab(find("\n"))
+         default: repeat {
+            tab(upto(c ++ '\\'))
+            q := move(1)
+            if q == "\\" then move(1) else break
+            }
+         }
+      }
+   return &subject[from:&pos]
+end
+
+#
+# put_together(rules, tables) - write the file
+#
+procedure put_together(rules, tables)
+   local f, s, n, regex
+
+   write("package UniconSyntax\n")
+   write("#\n# unisyntax.icn - whether a text is Unicon, for the editor.\n#")
+   write("# The grammar and the lexical rules are those of the translator, in uni/unicon")
+   write("# of Unicon, without what translates a program.  Made by iyacc from its")
+   write("# unigram.y, with src/tools/mksyntax; not to be changed by hand.\n#\n")
+   write("global problem          # the line of the first error, or null\n")
+   write("#\n# first_error(s) - the line of the first error in the text s, which has been")
+   write("# through the preprocessor.  Fails if there is none.\n#")
+   write("procedure first_error(s)")
+   write("   problem := &null\n   yyin := s\n   yylex_reinit()\n   yyparse()\n   return \\problem\nend\n")
+   write("procedure uni_error(s)\n   /problem := yylineno\nend\n")
+   write("procedure lex_error()\n   return uni_error()\nend\n")
+
+   # the lexical rules
+   f := open(rules) | stop(rules)
+   while s := trim(read(f), ' \t\r') do {
+      if match("procedure uni_error" | "procedure lex_error" | "procedure token_isconst", s) then
+         { until trim(read(f), ' \t\r') == "end"; next }
+      if match("#procedure main", s) then break
+      if match("$include \"ytab_h", s) then { tokens(tables); next }
+      if match("global errors" | "$ifndef _PATTERNS", s) then { if find("_PATTERNS", s) then until match("$endif", read(f)); next }
+      if match("procedure yylex(", s) then { write("global saved_tok, saved_yytext\n") }
+      if find("static saved_tok, saved_yytext", s) then next
+      if find("warning(\"token may", s) then next
+      if find("/bytelits then", s) then s[find(" & /bytelits", s) +: 12] := ""
+      if find("if \\debuglex then", s) then { read(f); next }
+      if find("yylval := ", s) then s[find("yylval := ", s) +: 10] := ""
+      write(s)
+      if match("procedure yylex_reinit", s) then write("   saved_tok := yycolafter := next_gt_is_ender := &null")
+      }
+   close(f)
+
+   # the tables of the parser
+   f := open(tables)
+   write("global yylhs, yylen, yydefred, yydgoto, yysindex, yyrindex, yygindex")
+   write("global yytable, yycheck\n")
+   while s := read(f) do if match("procedure init()", s) then break
+   write("procedure init_tables()")
+   while s := read(f) do {
+      if s == "end" then break
+      if match("  yyname := [" | "  yyrule := [", s) then {
+         n := -1
+         until (s := read(f)) == "  ]" do {
+            n +:= 1
+            if match("\"in_regex :", s) then regex := n
+            }
+         next
+         }
+      write(s)
+      }
+   write("end\n")
+   write("$define IN_REGEX ", regex, "\n")
+   parser()
+end
+
+# the numbers of the tokens
+procedure tokens(name)
+   local f, s
+   f := open(name)
+   while s := read(f) do if match("$define", s) & not match("$define YY", s) then write(s)
+   close(f)
+   write()
+end
+
+procedure parser()
+   every write(
+      "#\n# yyparse() - until the end or the first error.\n#" |
+      "procedure yyparse()" |
+      "   local yyn, yym, yychar, yystate, statestk\n" |
+      "   if /yytable then init_tables()" |
+      "   yychar := -1" |
+      "   yystate := 0" |
+      "   statestk := [yystate]" |
+      "   repeat {" |
+      "      yyn := yydefred[yystate + 1]" |
+      "      if yyn = 0 then {" |
+      "         if yychar < 0 then yychar := max(0, yylex())" |
+      "         if \\problem then return" |
+      "         yyn := yysindex[yystate + 1]" |
+      "         if yyn ~= 0 & 0 <= (yyn +:= yychar) <= YYTABLESIZE & yycheck[yyn + 1] = yychar then {" |
+      "            # the next state" |
+      "            push(statestk, yystate := yytable[yyn + 1])" |
+      "            yychar := -1" |
+      "            next" |
+      "            }" |
+      "         yyn := yyrindex[yystate + 1]" |
+      "         if yyn ~= 0 & 0 <= (yyn +:= yychar) <= YYTABLESIZE & yycheck[yyn + 1] = yychar then" |
+      "            yyn := yytable[yyn + 1]" |
+      "         else return uni_error()" |
+      "         }" |
+      "      # a rule is complete" |
+      "      if yyn = IN_REGEX then next_gt_is_ender := 1" |
+      "      every 1 to yylen[yyn + 1] do pop(statestk)" |
+      "      yystate := statestk[1]" |
+      "      yym := yylhs[yyn + 1]" |
+      "      if yystate = 0 & yym = 0 then return" |
+      "      yyn := yygindex[yym + 1]" |
+      "      if yyn ~= 0 & 0 <= (yyn +:= yystate) <= YYTABLESIZE & yycheck[yyn + 1] = yystate then" |
+      "         yystate := yytable[yyn + 1]" |
+      "      else yystate := yydgoto[yym + 1]" |
+      "      push(statestk, yystate)" |
+      "      }" |
+      "end")
+end

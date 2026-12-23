@@ -10,6 +10,7 @@ $include "guih.icn"
 $include "ytab_h.icn"
 
 link "../ide/langabstract"
+link "../ide/unisyntax"
 
 class SyntaxETL : EditableTextList(
    contents,
@@ -147,6 +148,9 @@ class SyntaxETL : EditableTextList(
             return _Event(e, self, 0)
             } 
          else if \changed then {
+            # Set reparse flag
+            doReparse := 1
+
             if (*contents ~= old_contents_size) | \long_line |
                (old_mw ~= TextWidth(cwin, contents[long_line])) then {
                #
@@ -156,9 +160,6 @@ class SyntaxETL : EditableTextList(
                set_internal_fields()
                constrain_line()
                display()
-
-               # Set reparse flag
-	       doReparse := 1
                }
             else {
                constrain_line()
@@ -369,7 +370,6 @@ class SyntaxETL : EditableTextList(
 		
       # Reinitialize lexical analyzer
       yyin := s
-      parsingErrors := []
       label := ide.CurrentTabItem().label
       UniconPackage::yylex_reinit(find(".java" | ".cpp" | ".c" | ".h", label) |
 				  &null)
@@ -384,20 +384,68 @@ class SyntaxETL : EditableTextList(
    end
 
    #
+   # A copy of the lines without what the preprocessor in preproce.icn does not
+   # know: a string in """ becomes "", and a part in C is left out.  Each line
+   # keeps its number.
+   #
+   method plain_lines(lines)
+      local L, i, k, n, s, in_c
+
+      L := copy(lines)
+      i := 0
+      while (i +:= 1) <= *L do {
+         s := L[i]
+         if \in_c | trim(s, ' \t') == "$C" then {
+            in_c := if match("$Cend", s) then &null else 1
+            L[i] := ""
+            }
+         # to the lexical analyzer, a comment "#line n" is a line number
+         else if match("#line", s) then L[i] := "#"
+         else if find("\"\"\"", s) then {
+            n := i
+            while k := triple_quote(s) do {
+               L[i] := s[1:k] || "\"\""
+               s := s[k + 3:0]
+               until k := find("\"\"\"", s) do {
+                  (n +:= 1) <= *L | { s := ""; k := 1; break }
+                  s := L[n]
+                  L[n] := ""
+                  }
+               s := L[i] || s[k + 3:0]
+               }
+            L[i] := s
+            i := n
+            }
+         }
+      return L
+   end
+
+   #
+   # Where the first """ of a line opens a string, not in a string or a comment
+   #
+   method triple_quote(s)
+      local q
+      s ? while tab(upto('"\'#')) do {
+         if ="#" then fail
+         if match("\"\"\"") then return .&pos
+         q := move(1)
+         while tab(upto('\\' ++ q)) do
+            if ="\\" then move(1) else { move(1); break }
+         }
+   end
+
+   #
    # Check the syntax, and mark the line of the first error.
    #
    method ReparseCode()
+      local L, i, text, names
       if doReparse = 1 & find(".icn", ide.CurrentTabItem().label) then {
-         SetErrorLineNumber(0)
-
-         parsingErrors := []
-         uni_predefs := predefs()
-         yyin := ""
-         every yyin ||:= preprocessor(copy(contents), uni_predefs) do yyin ||:= "\n"
-         yylex_reinit()
-         UniconPackage::yyparse()
-
-         SetErrorLineNumber(parsingErrors[-1].lineNumber)
+         names := predefs()
+         text := ""
+         L := plain_lines(contents)
+         every text ||:= preprocessor(L, names) do text ||:= "\n"
+         i := UniconSyntax::first_error(text) | 0
+         SetErrorLineNumber(i)
          doReparse := 0
          }
    end
@@ -412,9 +460,6 @@ class SyntaxETL : EditableTextList(
 
       errorLineNumber := 0
       doReparse := 0
-
-      # This variable comes from the unilex.icn file
-      errors := 0
 end
 
 

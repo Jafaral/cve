@@ -240,64 +240,19 @@ procedure preproc_scan_directive()
                 preproc_error()
             }
         }
+        # Only the text in the editor is checked, as soon as somebody types it.
+        # Files that it includes are not opened, and what sets a line number
+        # or traces a program does nothing.
         "include": {
             if /preproc_if_state then {
-                path_list := lpaths_get()
-                if sym := preproc_qword() & *sym > 0 &
-                        preproc_at_end() then {
-                    if member(preproc_include_set,sym) then {
-                        preproc_error("circular reference to " || image(sym))
-                    } else {
-                        if new_file := open(
-                              new_filename := sym | (!path_list || "/" || sym))
-                              then {
-                            push(preproc_file_stack,
-                                 preproc_file,preproc_filename,
-                                 preproc_include_name,preproc_line,
-                                 preproc_nest_level)
-                            preproc_filename := new_filename
-                            preproc_include_name := sym
-                            preproc_file := new_file
-                            preproc_line := 0
-                            preproc_nest_level := *preproc_if_stack
-                            insert(preproc_include_set,sym)
-                        } else {
-                            preproc_error("cannot open " || image(sym))
-                        }
-                    }
-                } else {
-                    preproc_error()
-                }
+                (*preproc_qword() > 0 & preproc_at_end()) | preproc_error()
             }
         }
-        "line": {
-            #if /preproc_if_state then {
-                if new_line := integer(tab(many(&digits))) &
-                        preproc_opt_space() &
-                        (new_filename := preproc_qword() | &null) \ 1 &
-                        (/new_filename | *new_filename > 0) \ 1 &
-                        preproc_at_end() then {
-                    preproc_filename := \new_filename
-                    preproc_line := new_line
-                } else {
-                    preproc_error()
-                }
-            #}
-        }
+        "line" | "ITRACE": &null
         "error": {
             if /preproc_if_state then {
                 preproc_space()
                 preproc_error(trim(tab(find("#") | 0),' \t\f\r'))
-            }
-        }
-        "ITRACE": {
-            if /preproc_if_state then {
-                if value := integer(tab(many(&digits ++ "-"))) &
-                        preproc_at_end() then {
-                    &trace := value
-                } else {
-                    preproc_error()
-                }
             }
         }
         default: {
@@ -333,7 +288,7 @@ procedure preproc_scan_text(done_set)
                         repeat {
                             while tab(upto(interesting_in_quotes)) do {
                                 case move(1) of {
-                                    "\\": move(1)
+                                    "\\": case move(1) of { "^": move(1) }
                                     default: {
                                         break break
                                     }
@@ -346,8 +301,9 @@ procedure preproc_scan_text(done_set)
                                 break
                             }
                             &subject := preproc_read() | fail
-                            preproc_print_line := preproc_line
-                            preproc_line +:= 1
+                            # preproc_read() has counted the line
+                            preproc_print_line := preproc_line - 1
+                            q := 1
                             result := ""
                         }
                     }
