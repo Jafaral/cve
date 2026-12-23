@@ -22,6 +22,9 @@ SOBJ=unicrond.u user.u
 all: subdirs
 
 subdirs:
+	mkdir -p dat/newsfeed dat/projects dat/sessions
+	mkdir -p dat/groups/cpp/Wall dat/groups/java/Wall dat/groups/unicon/Wall
+	mkdir -p 'dat/groups/se&uml/Wall'
 	cd src/common && make
 	cd src/model && make
 	cd src/ide && make
