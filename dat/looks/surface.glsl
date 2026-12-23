@@ -20,11 +20,11 @@ uniform vec2 row1, row2, row3; // from each window of a row to the next; how man
 uniform vec4 plan1, plan2, plan3; // floors around the eye that are mirrors
 uniform vec2 storey;           // their height, and whether there are any
 uniform float outdoors, power, trim, mirror;
-// streets and paths, from x, z to x, z; and half of how wide they are, which
-// is less than 0 for a street
-uniform vec4 track1, track2, track3, track4, track5, track6,
-             track7, track8, track9, track10, track11, track12;
-uniform vec4 broad1, broad2, broad3;
+// how far each place of the land is from the edge of a street, and of a path;
+// where these two pictures are, x and z, and how large
+uniform sampler2D streets, paths;
+uniform vec4 chart;
+uniform vec4 leafy;            // around x, z, so far, trees have all their leaves
 
 const vec3 LAMP = vec3(1.0, 0.955, 0.89);
 
@@ -114,31 +114,16 @@ vec3 film(vec3 c) {            // bright things turn white by and by
    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
 }
 
-// how far p is outside of a street or path (x), and where along it (y)
-vec2 beside(vec2 p, vec4 t, float broad) {
-   if (broad == 0.0) return vec2(1e6, 0.0);
-   vec2 a = p - t.xy, b = t.zw - t.xy;
-   float len = length(b), at = dot(a, b) / len;
-   return vec2(length(a - b / len * clamp(at, 0.0, len)) - abs(broad), at);
-}
-
-vec2 street, trail;            // the nearest street and path, as above
-float half_street, half_trail;
-
-void nearer(vec2 p, vec4 t, float broad) {
-   vec2 d = beside(p, t, broad);
-   if (broad < 0.0 && d.x < street.x) { street = d; half_street = -broad; }
-   if (broad > 0.0 && d.x < trail.x) { trail = d; half_trail = broad; }
-}
+// how far p is outside of a street and of a path, up to 3 meters
+float street, trail;
 
 void tracks(vec2 p) {
-   street = trail = vec2(1e6, 0.0);
-   nearer(p, track1, broad1.x); nearer(p, track2, broad1.y);
-   nearer(p, track3, broad1.z); nearer(p, track4, broad1.w);
-   nearer(p, track5, broad2.x); nearer(p, track6, broad2.y);
-   nearer(p, track7, broad2.z); nearer(p, track8, broad2.w);
-   nearer(p, track9, broad3.x); nearer(p, track10, broad3.y);
-   nearer(p, track11, broad3.z); nearer(p, track12, broad3.w);
+   vec2 at = (p - chart.xy) / chart.zw;
+   street = trail = 3.0;
+   if (chart.z == 0.0 || min(at.x, at.y) < 0.001 || max(at.x, at.y) > 0.999) return;
+   at.y = 1.0 - at.y;
+   street = (texture(streets, at).r * 255.0 - 128.0) / 42.0;
+   trail = (texture(paths, at).r * 255.0 - 128.0) / 42.0;
 }
 
 // small grains, with no pattern far from 0, 0
@@ -157,7 +142,7 @@ vec3 ground(vec2 p, float d) {
    c *= mix(1.0, 0.55 + 0.9 * grit(p * 0.31), seen(0.05));
    c *= mix(1.0, 0.5 + grit(p), seen(0.012));
    // fields on the hills
-   float far = smoothstep(140.0, 320.0, length(p - vec2(20.0, 40.0)));
+   float far = smoothstep(560.0, 700.0, length(p - vec2(-60.0, 90.0)));
    vec2 q = p * 0.008 + 0.7 * vec2(fbm(p * 0.006), fbm(p * 0.006 + 4.0));
    float field = hash(floor(q)), rows = 0.5 + 0.5 * sin(dot(p, vec2(0.8, 0.6)) * 2.2);
    vec3 crop = field < 0.4 ? vec3(0.36, 0.29, 0.10) : field < 0.7 ?
@@ -165,30 +150,23 @@ vec3 ground(vec2 p, float d) {
    c = mix(c, crop * (0.85 + 0.3 * mid) * mix(1.0, 0.9 + 0.2 * rows, seen(1.4)), far);
    // worn earth along the edges
    c = mix(c, vec3(0.20, 0.15, 0.09) * (0.7 + 0.6 * mid),
-           0.5 * (1.0 - smoothstep(0.0, 0.18 + 0.25 * mid, trail.x)));
+           0.5 * (1.0 - smoothstep(0.0, 0.18 + 0.25 * mid, trail)));
 
-   float path = 1.0 - smoothstep(-px, px, trail.x);
+   float path = 1.0 - smoothstep(-px, px, trail);
    vec3 stone = vec3(0.50, 0.47, 0.42) * (0.80 + 0.28 * fbm(p * 1.9)) *
                 mix(1.0, 0.82 + 0.36 * grit(p + 3.0), seen(0.012));
-   float slab = abs(fract(trail.y / 1.6) - 0.5);
+   vec2 slabs = abs(fract(p / 1.6) - 0.5);
+   float slab = max(slabs.x, slabs.y);
    stone *= 1.0 - 0.45 * smoothstep(0.493, 0.497, slab) * seen(0.02);
    c = mix(c, stone, path);
 
-   float curb = 1.0 - smoothstep(-px, px, street.x - 0.16);
+   float curb = 1.0 - smoothstep(-px, px, street - 0.16);
    c = mix(c, vec3(0.40, 0.385, 0.36) * (0.85 + 0.3 * mid), curb);
-   float road = 1.0 - smoothstep(-px, px, street.x);
+   float road = 1.0 - smoothstep(-px, px, street);
    vec3 tar = vec3(0.060, 0.060, 0.064) * (0.80 + 0.45 * fbm(p * 0.7)) *
               mix(1.0, 0.65 + 0.7 * grit(p), seen(0.014));
    // it was mended here and there
    tar *= 1.0 - 0.22 * smoothstep(0.60, 0.62, vnoise(p * vec2(0.13, 0.31) + 5.0));
-   // the line in the middle, and the stripes where a path crosses
-   float middle = street.x + half_street;
-   float line = (1.0 - smoothstep(0.055 - px, 0.055 + px, middle)) *
-                step(fract(street.y / 6.0), 0.5) * step(3.0, half_street);
-   float cross_ = path * step(0.5, fract(trail.y / 1.1));
-   float worn = 0.55 + 0.45 * smoothstep(0.30, 0.55, vnoise(p * 9.0));
-   line = path > 0.5 ? cross_ : line;
-   tar = mix(tar, vec3(0.62), line * worn * 0.85);
    return mix(c, tar, road);
 }
 
@@ -205,6 +183,7 @@ bool over(vec3 at, vec4 p) {
 vec4 surface(vec4 color)
 {
    int kind = int(amount + 0.5);
+   if (kind == 30) kind = 11;  // the wood of a tree
    if (kind == 23)             // the words of the tour
       return vec4(albedo.rgb, 1.0);
    vec3 P = scene, N = scenenormal, E = eye;
@@ -222,11 +201,11 @@ vec4 surface(vec4 color)
       if (over(at, plan1) || over(at, plan2) || over(at, plan3)) discard;
    }
    vec3 V = normalize(E - P);
-   if (abs(amount - 19.0) < 0.1 && broad1 != vec4(0)) {   // blades grow around the eye, on grass
+   if (abs(amount - 19.0) < 0.1 && chart.z > 0.0) {   // blades grow around the eye, on grass
       float d = distance(E, P);
       if (hash(floor(point.xz * 90.0)) < smoothstep(3.5, 6.5, d)) discard;
       tracks(P.xz);
-      if (min(trail.x, street.x - 0.16) < 0.03) discard;
+      if (min(trail, street - 0.16) < 0.03) discard;
    }
    if (kind == 17)             // the sky all around
       return vec4(film(skycolor(-V, time) * 0.92), 1.0);
@@ -400,7 +379,7 @@ vec4 surface(vec4 color)
       float d = distance(E, P);
       base = ground(P.xz, d);
       rough = 0.95; F0 = 0.02;
-      float s = seen(0.05) * smoothstep(0.0, 0.05, min(trail.x, street.x));
+      float s = seen(0.05) * smoothstep(0.0, 0.05, min(trail, street));
       bump.xz = 0.5 * s * vec2(vnoise(P.xz * 21.0) - 0.5, vnoise(P.xz * 21.0 + 9.0) - 0.5);
    }
    else if (kind == 26) {      // patterned panels: triangles, blue and yellow
@@ -418,6 +397,10 @@ vec4 surface(vec4 color)
       base *= 0.72 + 0.5 * mix(0.5, hash(floor(q)), seen(0.3));
       base *= 1.0 - 0.4 * smoothstep(0.80, 0.98, fract(q.y)) * seen(0.12);
       rough = 0.9; F0 = 0.02;
+   }
+   else if (kind == 29) {      // paint on the street
+      base *= 0.55 + 0.45 * smoothstep(0.30, 0.55, vnoise(P.xz * 9.0));
+      rough = 0.7;
    }
    else if (kind == 28) {      // the needles of a fir
       base *= 0.22 + 0.42 * mix(0.5, vnoise(P.xy * 7.0 + P.zz * 5.0), seen(0.2));

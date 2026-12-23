@@ -14,15 +14,13 @@
 #    house X1 Z1 X2 Z2         where the other rooms are
 #    shell X1 Z1 X2 Z2 TOP Y...   a part of that house from outside, with
 #                              rows of windows from the heights Y up
-#    street X1 Z1 X2 Z2 WIDE
-#    path X1 Z1 X2 Z2 WIDE     up to twelve of these two
-#    block KIND X1 Z1 X2 Z2 STOREYS    a building: brick, panel, hall, glass,
-#                              bays, or tower
+#    campus NAME               the files NAME.dat and NAME.map: streets, paths,
+#                              buildings, trees and cars that src/tools/mkland
+#                              made from a map of OpenStreetMap
 #    woods X1 Z1 X2 Z2 N       N firs, not where a street or a building is
 #    place X1 Z1 X2 Z2 WORDS   what the plan says there
-#    map X1 Z1 X2 Z2           what the plan shows
 #
-# What grows and stands there is in garden.dat, as for any room.  Rooms ask
+# What else grows and stands there is in garden.dat, as for any room.  Rooms ask
 # their land who may walk where; see class Room.
 #
 
@@ -30,21 +28,35 @@ $include "../common/defaults.icn"
 $include "materials.icn"
 
 $define STOREY 3.7         # the height of one, in meters
-$define TRACKS 12          # as many as surface.glsl knows
+$define REACH 3.0          # what campus.map knows of distances: see mkland.icn
+$define STEP 42.0
+$define CELL 20            # the land is looked up in squares of so many meters
+$define NEAR 170           # up to there, buildings have window sills
+$define POOL 6             # so many trees of a kind have all their leaves
 $define BODY 0.35          # so near one comes to a wall
 $define TURF 6             # so many meters around the eye there are blades of grass
 $define OVER 4.2           # what is higher above the ground is not outside
 
+# a street or path, and a building; pts are the corners, each [x, z]
+record lane(kind, wide, pts, name)
+record block(kind, storeys, door, pts, name, x1, z1, x2, z2)
+
 class Land(
    look, win,
    name, room,          # the room that this is instead of
-   rise, middle, limits, house, shells, blocks, woods, places, map_,
-   tracks, broads,      # streets and paths, for the shader
+   rise, middle, limits, house, shells, blocks, woods, places,
+   chart,               # what campus.map shows: x, z, pixel, wide, high, plan
+   streets, paths,      # how far each place is from their edges
+   drawing,             # the plan
+   lanes, crosses,      # streets and paths as lines, and crosswalks
    xs, zs, high,        # the lines of the mesh of the ground; its heights
-   things,              # what stops people: [x1, z1, x2, z2]
+   things,              # what stops people, by squares: see stop_at()
    solids, panes,       # what is drawn next
+   plain,               # a building that is far away
    shell,               # the section of the house from outside
-   placed, lods,        # what stands there, and the trees: see stand()
+   placed,              # what stands there: see stand()
+   trees, pools, leafy, # the trees: see leaves()
+   cars,
    turf,                # the grass around the eye
    paved,               # what the shader is to know for the ground and grass
    lamps,               # the street lamps
@@ -65,28 +77,92 @@ class Land(
             w := tab(upto(' \t') | 0)
             tab(many(' \t'))
             if w == "room" then { name := tab(0); next }
-            s := if w == "block" then tab(upto(' \t')) else &null
+            if w == "campus" then { survey(tab(0)); next }
             L := []
             while tab(many(' \t')) | put(L, real(tab(many(&digits ++ '-.'))))
-            if w == "place" then s := tab(0)
+            s := if w == "place" then tab(0) else &null
             }
          if w == "place" & *L = 4 then put(places, put(L, s))
-         else if w == "block" & *L = 5 then put(blocks, push(L, s))
          else if w == "shell" & *L >= 5 then put(shells, L)
          else if w == "woods" & *L = 5 then put(woods, L)
          else if w == "ground" & *L = 4 then rise := L
          else if w == "middle" & *L = 3 then middle := L
          else if w == "walk" & *L = 4 then limits := L
          else if w == "house" & *L = 4 then house := L
-         else if w == "map" & *L = 4 then map_ := L
-         else if w == ("street" | "path") & *L = 5 & *tracks < TRACKS then {
-            put(tracks, L[1:5])
-            put(broads, if w == "street" then -L[5] / 2.0 else L[5] / 2.0)
-            }
          else write(&errout, file, ", line ", n, ": not understood: ", line)
          }
       close(f)
       return
+   end
+
+   #
+   # survey(name) - what mkland made of a map.
+   #
+   method survey(name)
+      local f, s, w, L, k, n, t, b, q
+      f := open(place_file(name || ".dat")) | fail
+      while s := trim(read(f), ' ') do s ? {
+         if ="#" | pos(0) then next
+         w := tab(upto(' ')); move(1)
+         k := if w == "building" then 1(tab(upto(' ')), move(1)) else &null
+         L := []
+         while tab(many(' ')) | put(L, real(tab(many(&digits ++ '-.'))))
+         t := if =": " | =":" & *(t := tab(0)) > 0 then t else &null
+         case w of {
+            "chart": chart := L
+            "street" | "path": put(lanes, lane(w, get(L), corners(L), t))
+            "building": put(blocks, block(k, integer(get(L)), integer(get(L)), corners(L), t))
+            "tree": {
+               # they differ, but each is always the same
+               n := integer(abs(10 * L[1]) + abs(10 * L[2]))
+               put(trees, [L[1], L[2], L[3] / 6.0, n % 3 + 1, n % 360])
+               }
+            "cross": put(crosses, L)
+            "car": put(cars, L)
+            "lamp": put(lamps, [L[1], L[2]])
+            }
+         }
+      close(f)
+      every b := !blocks do {
+         b.x1 := b.z1 := 1.0e6; b.x2 := b.z2 := -1.0e6
+         every q := !b.pts do {
+            b.x1 >:= q[1]; b.x2 <:= q[1]; b.z1 >:= q[2]; b.z2 <:= q[2]
+            }
+         }
+      if f := open(place_file(name || ".map"), "ru") then {
+         s := ""
+         while s ||:= reads(f, 1000000)
+         close(f)
+         s ? {
+            streets := unpack(integer(chart[4]), integer(chart[5]))
+            paths := unpack(integer(chart[4]), integer(chart[5]))
+            drawing := unpack(integer(chart[4] * chart[3] / chart[6]),
+                              integer(chart[5] * chart[3] / chart[6]))
+            }
+         }
+      return
+   end
+
+   # x, z, x, z ... as places
+   method corners(L)
+      local P
+      P := []
+      while put(P, [get(L), get(L)])
+      return P
+   end
+
+   # the rows of a picture, from what is being scanned
+   method unpack(wide, high)
+      local G, r, n
+      G := []
+      while *G < high do {
+         r := ""
+         while *r < wide do
+            if ="\0" then { n := ord(move(1)); r ||:= repl(move(1), n) }
+            else r ||:= tab(min(&pos + wide - *r, upto('\0') | 0))
+         put(G, r)
+         }
+      return G
    end
 
    #
@@ -101,25 +177,24 @@ class Land(
          if type(o)[1:12] ~== "HeightField" then put(L, o)
       r.obstacles := L
       r.decorations := []
-      while *tracks < TRACKS do { put(tracks, [0.0, 0.0, 1.0, 0.0]); put(broads, 0.0) }
       xs := lines(house[1], house[3]); zs := lines(house[2], house[4])
       high := []
       every o := !zs do {
          put(high, [])
          every put(high[-1], hill(!xs, o))
          }
-      every b := !blocks do put(things, [b[2], b[3], b[4], b[5]])
+      every b := !blocks do stop_at(b.x1, b.z1, b.x2, b.z2, b)
       every b := !(\look.garden.places[r.name]) do
          case b[1] of {
-            "tree" | "fir": put(things, [b[2], b[3], b[2], b[3]])
+            "tree" | "fir": stop_at(b[2], b[3], b[2], b[3])
             "lamp": {
-               put(things, [b[2], b[3], b[2], b[3]])
+               stop_at(b[2], b[3], b[2], b[3])
                put(lamps, [b[2], b[3]])
                }
-            "car": put(things, if abs(sin(dtor(b[4]))) > 0.5 then
-                          [b[2] - 1.9, b[3] - 0.6, b[2] + 1.9, b[3] + 0.6]
-                       else [b[2] - 0.6, b[3] - 1.9, b[2] + 0.6, b[3] + 1.9])
+            "car": stop_car(b[2], b[3], b[4])
             }
+      every t := !trees do stop_at(t[1], t[2], t[1], t[2])
+      every t := !cars do stop_car(t[1], t[2], t[3])
       r.land := self
       # Each thing that is drawn sets all that its shader is to know, so that
       # is only what counts outdoors.
@@ -130,10 +205,55 @@ class Land(
       s["lo"] := [limits[1], -1000.0, limits[2]]
       s["hi"] := [limits[3], 1000.0, limits[4]]
       look.room(r)["set"] := s
+      s["leafy"] := leafy
       paved := copy(s)
-      every k := 1 to TRACKS do paved["track" || k] := tracks[k]
-      every k := 1 to 3 do paved["broad" || k] := broads[4 * k - 3 +: 4]
+      if \streets then {
+         s := WAttrib(win, "gamma") | &null
+         # the numbers are to arrive as they are
+         WAttrib(win, "gamma=1.0")
+         paved["streets"] := Texture(win, picture(streets))
+         paved["paths"] := Texture(win, picture(paths))
+         WAttrib(win, "gamma=" || \s)
+         paved["chart"] := [chart[1], chart[2], chart[3] * chart[4], chart[3] * chart[5]]
+         }
       return
+   end
+
+   # what Unicon draws a picture of grays from
+   method picture(rows)
+      local s
+      s := *rows[1] || ",g256,"
+      every s ||:= !rows
+      return s
+   end
+
+   #
+   # stop_at(x1, z1, x2, z2, b) - nobody can go there, or through building b.
+   #
+   method stop_at(x1, z1, x2, z2, b)
+      local i, j, k, t
+      t := [x1, z1, x2, z2, b]
+      every i := square(x1 - 6) to square(x2 + 6) & j := square(z1 - 6) to square(z2 + 6) do {
+         k := 1000 * i + j
+         /things[k] := []
+         put(things[k], t)
+         }
+      return
+   end
+
+   method square(v)
+      return integer((v + 5000) / CELL)
+   end
+
+   # what may be near x, z
+   method around(x, z)
+      suspend !\things[1000 * square(x) + square(z)]
+   end
+
+   method stop_car(x, z, turn)
+      local a, b
+      a := abs(sin(dtor(turn))); b := abs(cos(dtor(turn)))
+      stop_at(x - 1.9 * a - 0.6 * b, z - 1.9 * b - 0.6 * a, x + 1.9 * a + 0.6 * b, z + 1.9 * b + 0.6 * a)
    end
 
    # where the lines of the mesh are: close to each other near the house, whose
@@ -141,7 +261,7 @@ class Land(
    method lines(a, b)
       local S, i
       S := set([a, b])
-      every i := 1 to 22 do { insert(S, a - 6.0 * i); insert(S, b + 6.0 * i) }
+      every i := 1 to 11 do { insert(S, a - 12.0 * i); insert(S, b + 12.0 * i) }
       every i := 1 to 5 do insert(S, a + (b - a) * i / 6.0)
       every i := 1 to 17 do { insert(S, a - 132 - 20.0 * i); insert(S, b + 132 + 20.0 * i) }
       every i := 1 to 9 do { insert(S, a - 472 - 70.0 * i); insert(S, b + 472 + 70.0 * i) }
@@ -196,8 +316,38 @@ class Land(
    # whether something is at x, z, or nearer than near
    method blocked(x, z, near)
       local t
-      every t := !things do
-         if t[1] - near < x < t[3] + near & t[2] - near < z < t[4] + near then return
+      every t := around(x, z) do
+         if t[1] - near < x < t[3] + near & t[2] - near < z < t[4] + near then
+            if /t[5] | in_block(t[5], x, z, near) then return
+   end
+
+   method in_block(b, x, z, near)
+      local i, p, q, n
+      n := 0
+      p := b.pts[-1]
+      every q := !b.pts do {
+         if (p[2] <= z < q[2]) | (q[2] <= z < p[2]) then
+            if p[1] + (z - p[2]) / (q[2] - p[2]) * (q[1] - p[1]) > x then n +:= 1
+         p := q
+         }
+      if n % 2 = 1 | from_block(b, x, z) < near then return
+   end
+
+   # how far x, z is from the walls of a building
+   method from_block(b, x, z)
+      local p, q, far
+      far := 1.0e6
+      p := b.pts[-1]
+      every q := !b.pts do { far >:= from_line(p, q, x, z); p := q }
+      return far
+   end
+
+   method from_line(p, q, x, z)
+      local dx, dz, k
+      dx := q[1] - p[1]; dz := q[2] - p[2]
+      k := ((x - p[1]) * dx + (z - p[2]) * dz) / max(1.0e-6, dx * dx + dz * dz)
+      if k < 0 then k := 0.0 else if k > 1 then k := 1.0
+      return sqrt((x - p[1] - k * dx) ^ 2 + (z - p[2] - k * dz) ^ 2)
    end
 
    #
@@ -226,26 +376,46 @@ class Land(
 
    # how far x, z is from the edge of a street or path; below 0 on one
    method edge(x, z)
-      local i, t, k, far, dx, dz
-      far := 1.0e6
-      every i := 1 to TRACKS & broads[i] ~= 0 do {
-         t := tracks[i]
-         dx := t[3] - t[1]; dz := t[4] - t[2]
-         k := max(0.0, min(1.0, ((x - t[1]) * dx + (z - t[2]) * dz) / (dx * dx + dz * dz)))
-         far >:= sqrt((x - t[1] - k * dx) ^ 2 + (z - t[2] - k * dz) ^ 2) - abs(broads[i])
-         }
-      return far
+      return min(off(streets, x, z), off(paths, x, z))
+   end
+
+   # the same for one of them, as far as is known
+   method off(rows, x, z)
+      local i, j
+      i := integer((x - chart[1]) / chart[3]) + 1; j := integer((z - chart[2]) / chart[3]) + 1
+      if 0 < i <= *(\rows)[1] & 0 < j <= *rows then return (ord(rows[j][i]) - 128) / STEP
+      return REACH
    end
 
    method on_grass(x, z)
       if edge(x, z) > 0 then return
    end
 
-   # what the place at x, z is called
+   #
+   # place(x, z) - what the place at x, z is called.
+   #
    method place(x, z)
-      local p
+      local p, t, b, d, best, far, l, i
       every p := !places do
          if p[1] <= x <= p[3] & p[2] <= z <= p[4] then return p[5]
+      # on a street with a name
+      far := 9.0
+      every l := !lanes do if \l.name then
+         every i := 1 to *l.pts - 1 do {
+            d := from_line(l.pts[i], l.pts[i + 1], x, z) - l.wide / 2.0
+            if d < far then { far := d; best := l.name }
+            }
+      if far < 0.5 then return best
+      p := best; l := far
+      best := &null
+      far := 80.0
+      every b := !blocks do if \b.name then
+         if b.x1 - far < x < b.x2 + far & b.z1 - far < z < b.z2 + far then {
+            d := from_block(b, x, z)
+            if d < far then { far := d; best := b.name }
+            }
+      if \p & l < far then return "By " || p
+      return "By " || \best | "Campus lawn"
    end
 
    #
@@ -303,21 +473,37 @@ class Land(
    # along it, with panes about as wide as said.
    #
    method row(w, a, b, y1, y2, wide, kind)
-      local len, dx, dz, n, out, c, s
+      local n, s
       if b - a < 0.6 then return
-      len := sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
-      dx := (w[3] - w[1]) / len; dz := (w[4] - w[2]) / len
       n := integer((b - a) / wide + 0.5); n <:= 1
-      out := 0.03
-      c := [w[1] + a * dx - out * dz, y1, w[2] + a * dz + out * dx,
-            w[1] + b * dx - out * dz, y1, w[2] + b * dz + out * dx,
-            w[1] + b * dx - out * dz, y2, w[2] + b * dz + out * dx,
-            w[1] + a * dx - out * dz, y2, w[2] + a * dz + out * dx]
-      put(panes, [\kind | GLASS, c, [-dz, 0.0, dx], numbered(n)])
+      sheet(w, a, b, y1, y2, 0.03, n, kind)
+      if \plain then return
       # the sill, and the beam over it
       s := solid(PLASTIC, "#b9b2a4")
       bar(s, w, a, b, y1 - 0.09, 0.14, 0.16)
       bar(s, w, a, b, y2 + 0.05, 0.10, 0.10)
+      return
+   end
+
+   # n panes of glass, or something else that is flat, before a wall
+   method sheet(w, a, b, y1, y2, out, n, kind)
+      local len, dx, dz, x1, z1, x2, z2
+      len := length_of(w)
+      dx := (w[3] - w[1]) / len; dz := (w[4] - w[2]) / len
+      x1 := w[1] + a * dx - out * dz; z1 := w[2] + a * dz + out * dx
+      x2 := w[1] + b * dx - out * dz; z2 := w[2] + b * dz + out * dx
+      put(panes, [\kind | GLASS, [x1, y1, z1, x2, y1, z2, x2, y2, z2, x1, y2, z1],
+                  [-dz, 0.0, dx], numbered(n)])
+      return
+   end
+
+   # windows by themselves: each so wide, one in every step meters
+   method each_window(w, step, wide, y1, y2, panes_)
+      local len, k, a
+      len := length_of(w) - 1.4
+      k := integer(len / step)
+      every a := 0.7 + ((1 to k) - 0.5) * len / k do
+         row(w, a - wide / 2.0, a + wide / 2.0, y1, y2, wide / real(panes_))
       return
    end
 
@@ -330,28 +516,62 @@ class Land(
       return [real(at), 0.0, real(at + n), 0.0, real(at + n), 1.0, real(at), 1.0]
    end
 
-   # a bar along a wall, that stands out from it
-   method bar(s, w, a, b, y, tall, out)
-      local len, dx, dz, x, z
-      len := sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
+   # a bar along a wall, that stands out from it; all around if back is given
+   method bar(s, w, a, b, y, tall, out, back)
+      local len, dx, dz, P, q, k, y1, y2
+      len := length_of(w)
       dx := (w[3] - w[1]) / len; dz := (w[4] - w[2]) / len
-      x := w[1] + (a + b) / 2.0 * dx; z := w[2] + (a + b) / 2.0 * dz
-      if abs(dx) > 0.5 then s.box(x, y, z, b - a, tall, 2 * out)
-      else s.box(x, y, z, 2 * out, tall, b - a)
+      y1 := y - tall / 2.0; y2 := y + tall / 2.0
+      # its four corners, from the left in front
+      P := [[w[1] + a * dx - out * dz, w[2] + a * dz + out * dx],
+            [w[1] + b * dx - out * dz, w[2] + b * dz + out * dx],
+            [w[1] + b * dx + out * dz, w[2] + b * dz - out * dx],
+            [w[1] + a * dx + out * dz, w[2] + a * dz - out * dx]]
+      wall(s, P[1][1], P[1][2], P[2][1], P[2][2], y1, y2)
+      wall(s, P[2][1], P[2][2], P[3][1], P[3][2], y1, y2)
+      wall(s, P[4][1], P[4][2], P[1][1], P[1][2], y1, y2)
+      if \back then wall(s, P[3][1], P[3][2], P[4][1], P[4][2], y1, y2)
+      every k := 1 | 2 | 3 | 1 | 3 | 4 do s.vertex(P[k][1], y2, P[k][2], 0.0, 1.0, 0.0)
+      every k := 1 | 3 | 2 | 1 | 4 | 3 do s.vertex(P[k][1], y1, P[k][2], 0.0, -1.0, 0.0)
+      return
    end
 
    method length_of(w)
-      return abs(w[3] - w[1]) + abs(w[4] - w[2])
+      return sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
    end
 
    #
-   # named(s) - a place whose name is in s: [x, z, name].
+   # named(s, x, z) - a building or street whose name is in s, or most of it:
+   # [x, z, name].  Of a street, it is the part that is nearest to x, z.
    #
-   method named(s)
-      local p
-      every p := !places do
-         if find(map(p[5]), s) then
-            return [(p[1] + p[3]) / 2.0, (p[2] + p[4]) / 2.0, p[5]]
+   method named(s, x, z)
+      local b, l, p, best, far, d, i, k
+      every b := !blocks do if find(short(\b.name), s) then
+         return [(b.x1 + b.x2) / 2.0, (b.z1 + b.z2) / 2.0, b.name]
+      every l := !lanes do if find(short(\l.name), s) then
+         every i := 1 to *l.pts - 1 & k := 0 to 10 do {
+            p := [l.pts[i][1] + (l.pts[i + 1][1] - l.pts[i][1]) * k / 10.0,
+                  l.pts[i][2] + (l.pts[i + 1][2] - l.pts[i][2]) * k / 10.0]
+            d := sqrt((p[1] - x) ^ 2 + (p[2] - z) ^ 2)
+            /far := d + 1
+            if d < far then { far := d; best := [p[1], p[2], l.name] }
+            }
+      return \best
+   end
+
+   # a name without the words that are left out when one talks
+   method short(name)
+      local w
+      name := map(name)
+      name ? {
+         ="the "
+         ="north " | ="south " | ="east " | ="west "
+         name := tab(find(", a ") | 0)
+         }
+      every w := " hall" | " building" | " laboratory" | " lab" | " center" | " complex" |
+                 " street" | " avenue" do
+         if *name > *w + 3 & name[-*w:0] == w then name := name[1:-*w]
+      return name
    end
 
    #
@@ -364,8 +584,12 @@ class Land(
       if *net = 0 then fail
       save := &random
       &random := 7919 * n + 13
-      k := sort(net)
-      at := k[?*k][2]
+      k := []
+      # from where the house is
+      every at := (!sort(net))[2] do
+         if from_line([house[1], house[4]], [house[3], house[4]], at[1], at[2]) < 120 then put(k, at)
+      if *k = 0 then { &random := save; fail }
+      at := ?k
       L := [at]
       go := 0.0
       while go < long / 2.0 & *at[3] > 0 do {
@@ -391,34 +615,29 @@ class Land(
    # join() - the paths as a net: where they cross, one can turn.
    #
    method join()
-      local L, a, b, i, k, d, s, t, cuts, p, q, old
+      local l, i, p, q, old
       net := table()
-      L := []
-      every i := 1 to *tracks do
-         if broads[i] > 0 then {
-            a := tracks[i]
-            # only as far as one can walk
-            put(L, [max(limits[1], min(limits[3], a[1])), max(limits[2], min(limits[4], a[2])),
-                    max(limits[1], min(limits[3], a[3])), max(limits[2], min(limits[4], a[4]))])
+      every l := !lanes do
+         if l.kind == "path" then {
+            old := &null
+            every p := !l.pts do {
+               if not (limits[1] < p[1] < limits[3] & limits[2] < p[2] < limits[4]) then
+                  { old := &null; next }
+               q := corner_at(p[1], p[2])
+               # a building of the map can be on a path
+               if \old & old ~=== q & free_way(old, q) then { put(old[3], q); put(q[3], old) }
+               old := q
+               }
             }
-      every a := !L do {
-         cuts := [[0.0, a[1], a[2]], [1.0, a[3], a[4]]]
-         every b := !L do if a ~=== b then {
-            d := (a[3] - a[1]) * (b[4] - b[2]) - (a[4] - a[2]) * (b[3] - b[1])
-            if abs(d) < 0.001 then next
-            s := ((b[1] - a[1]) * (b[4] - b[2]) - (b[2] - a[2]) * (b[3] - b[1])) / d
-            t := ((b[1] - a[1]) * (a[4] - a[2]) - (b[2] - a[2]) * (a[3] - a[1])) / d
-            if 0 < s < 1 & -0.02 < t < 1.02 then
-               put(cuts, [s, a[1] + s * (a[3] - a[1]), a[2] + s * (a[4] - a[2])])
-            }
-         cuts := sortf(cuts, 1)
-         old := &null
-         every p := !cuts do {
-            q := corner_at(p[2], p[3])
-            if \old & old ~=== q then { put(old[3], q); put(q[3], old) }
-            old := q
-            }
-         }
+      return
+   end
+
+   # whether nothing is between two places
+   method free_way(p, q)
+      local n, i
+      n := integer(sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)) + 1
+      every i := 0 to n do
+         if blocked(p[1] + (q[1] - p[1]) * i / n, p[2] + (q[2] - p[2]) * i / n, 0.1) then fail
       return
    end
 
@@ -444,7 +663,7 @@ class Land(
       s := solid(GROUND, "#77736b")
       s.box((b[1] + b[3]) / 2.0, y - 0.35, (b[2] + b[4]) / 2.0, b[3] - b[1] - 0.1, 0.1, b[4] - b[2] - 0.1)
       s := solid(PLASTIC, color)
-      every w := sides(b[1], b[2], b[3], b[4]) do bar(s, w, -0.15, length_of(w) + 0.15, y, 0.28, 0.17)
+      every w := sides(b[1], b[2], b[3], b[4]) do bar(s, w, -0.15, length_of(w) + 0.15, y, 0.28, 0.17, 1)
       return
    end
 
@@ -504,92 +723,258 @@ class Land(
    # The other buildings.
    #
    method build(b)
-      local x1, z1, x2, z2, y, n, i, w, s, c, len, k, top, a
-      x1 := b[2]; z1 := b[3]; x2 := b[4]; z2 := b[5]; n := integer(b[6])
-      c := [x1, z1, x2, z2]
+      local c, y, base, top, h, r, s, w, i, k, q
+      c := [b.x1, b.z1, b.x2, b.z2]
       y := head(c) + 0.3
-      top := y + n * STOREY + 0.6
-      if b[1] == "panel" then return panel(c, y, n)
-      s := if b[1] == "glass" then solid(PLASTIC, "#d6d3cc")
-           else solid(BRICK, case b[1] of { "bays": "#8f4434"; "hall": "#7d4638"
-                                            "tower": "#8a5040"; default: "#9a5a45" })
-      every w := sides(x1, z1, x2, z2) do {
-         len := length_of(w)
-         wall(s, w[1], w[2], w[3], w[4], foot(c) - 1, top)
-         every i := 0 to n - 1 do {
-            if b[1] == "glass" then row(w, 0.4, len - 0.4, y + i * STOREY + 0.35, y + (i + 1) * STOREY - 0.25, 1.5)
-            else if b[1] == ("hall" | "tower") then {
-               # windows by themselves
-               k := integer((len - 2.0) / 3.2)
-               every a := 1.0 + (0 to k - 1) * (len - 2.0) / k do
-                  row(w, a + 0.8, a + 2.4, y + i * STOREY + 1.0, y + i * STOREY + 3.0, 0.8)
-               }
-            else row(w, 0.9, len - 0.9, y + i * STOREY + 1.1, y + i * STOREY + 3.0, 1.2)
+      base := foot(c) - 1
+      h := case b.kind of { "house": 2.9; "shop": 4.4; "steam": 5.5; "dome": 5.0
+                            "silo": 5.0; "church": 4.5; default: STOREY }
+      top := y + b.storeys * h + 0.6
+      plain := if sqrt((b.x1 + b.x2 - house[1] - house[3]) ^ 2 +
+                       (b.z1 + b.z2 - house[2] - house[4]) ^ 2) / 2 > NEAR then 1 else &null
+      # they differ, but each is always the same
+      r := integer(abs(7 * b.x1 + 13 * b.z1))
+      s := case b.kind of {
+         "glass": solid(PLASTIC, "#d6d3cc")
+         "panel": solid(PLASTIC, "#8d97a0")
+         "concrete": solid(GROUND, "#c9c2b4")
+         "dome": solid(PLASTIC, "#b9b4a8")
+         "silo": solid(PLASTIC, "#c9ccd0")
+         "shop": solid(PLASTIC, ["#b8ab98", "#a9a294", "#c4b9a6"][r % 3 + 1])
+         "house": solid(PLASTIC, ["#cfc8b8", "#8fa0a8", "#b9a98c", "#a7b09a", "#d8d4ca", "#9c6a58"][r % 6 + 1])
+         default: solid(BRICK, ["#8f4434", "#9a5a45", "#7d4638", "#a0604a"][r % 4 + 1])
+         }
+      i := 0
+      every w := walls(b.pts) do {
+         i +:= 1
+         wall(s, w[1], w[2], w[3], w[4], base, top)
+         every k := 0 to b.storeys - 1 do windows(b, w, y + k * h, k, r, i = b.door | &null)
+         if b.kind ~== "house" & (/plain | i = b.door) then
+            bar(solid(PLASTIC, "#a9a294"), w, 0, length_of(w), y - 0.1, 0.35, 0.10)
+         if i = b.door & b.kind ~== "silo" then door(b, w, y)
+         }
+      case b.kind of {
+         "house" | "hall" | "church" | "steam":
+            if not gable(b, top, s) then flat_roof(b, top, "#cfc9bb")
+         "dome": { flat_roof(b, top, "#d5d1c6"); dome(b, top) }
+         "silo": {
+            q := (b.x2 - b.x1) / 2.0
+            solid(PLASTIC, "#c9ccd0").rod(b.x1 + q, top, b.z1 + q, b.x1 + q, top + q / 2, b.z1 + q, q + 0.1, 0.1)
             }
-         bar(solid(PLASTIC, "#a9a294"), w, 0, len, y - 0.1, 0.35, 0.10)
+         default: flat_roof(b, top, if b.kind == "glass" then "#f0eee8" else "#cfc9bb")
          }
-      door(c, y)
-      case b[1] of {
-         "hall": gable(c, top)
-         "tower": { gable(c, top); tower(c, y, top) }
-         "bays": { roof(c, top, "#e4e0d6"); bays(c, y, n, top) }
-         "glass": roof(c, top, "#f0eee8")
-         default: roof(c, top, "#cfc9bb")
+      if w := walls(b.pts, b.door) then {
+         q := [(w[1] + w[3]) / 2.0, (w[2] + w[4]) / 2.0]
+         k := length_of(w)
+         case b.kind of {
+            # it stands out a little
+            "tower": tower(q[1] + 2.2 * (w[4] - w[2]) / k, q[2] - 2.2 * (w[3] - w[1]) / k, y, top)
+            "church": steeple(q[1] + 1.5 * (w[4] - w[2]) / k, q[2] - 1.5 * (w[3] - w[1]) / k, y - 1, top)
+            "steam": solid(BRICK, "#a0604a").rod(q[1] + 9 * (w[4] - w[2]) / k, y, q[2] - 9 * (w[3] - w[1]) / k,
+                           q[1] + 9 * (w[4] - w[2]) / k, y + 42, q[2] - 9 * (w[3] - w[1]) / k, 2.3, 1.4)
+            }
+         }
+      plain := &null
+      return
+   end
+
+   # the walls between corners, or wall i: [x1, z1, x2, z2]
+   method walls(pts, i)
+      local a, b
+      every i := \i | (1 to *pts) do {
+         a := pts[i] | fail
+         b := pts[i % *pts + 1]
+         suspend [a[1], a[2], b[1], b[2]]
+         }
+   end
+
+   # the windows of storey k of a wall; y is its floor
+   method windows(b, w, y, k, r, front)
+      local len
+      len := length_of(w)
+      case b.kind of {
+         "glass": row(w, 0.4, len - 0.4, y + 0.35, y + STOREY - 0.25, 1.5)
+         "panel": {
+            row(w, 0.3, len - 0.3, y + 0.05, y + 1.0, 0.62, if k > 0 then PANEL else &null)
+            row(w, 0.3, len - 0.3, y + 1.15, y + 3.2, 1.3)
+            }
+         "concrete": each_window(w, 3.4, 2.3, y + 0.7, y + 3.0, 2)
+         "hall" | "tower" | "church": each_window(w, 3.2, 1.6, y + 1.0, y + 3.0, 2)
+         "house": each_window(w, 3.4, 1.2, y + 0.8, y + 2.2, 2)
+         "steam": each_window(w, 5.0, 2.6, y + 1.4, y + 4.4, 3)
+         "shop": if \front then row(w, 0.8, len - 0.8, y + 0.4, y + 3.0, 1.8)
+         "dome": if k = 1 then row(w, 1.0, len - 1.0, y + 1.5, y + 3.5, 2.0)
+         "silo": return
+         default:
+            case r / 4 % 3 of {
+               0: row(w, 0.9, len - 0.9, y + 1.1, y + 3.0, 1.2)
+               1: each_window(w, 4.6, 3.0, y + 0.9, y + 3.0, 3)
+               2: each_window(w, 2.7, 1.5, y + 0.8, y + 3.0, 1)
+               }
          }
       return
    end
 
-   # doors in the middle of the side to the street
-   method door(c, y)
-      local x, z, w, s, k
-      x := (c[1] + c[3]) / 2.0
-      z := if c[2] > middle[2] then c[2] - 0.1 else c[4] + 0.1
-      k := if c[2] > middle[2] then -1 else 1
-      w := if k < 0 then [x + 1.6, z - 0.15, x - 1.6, z - 0.15] else [x - 1.6, z + 0.15, x + 1.6, z + 0.15]
-      put(panes, [GLASS, [w[1], y - 1.0, w[2] + 0.16 * k, w[3], y - 1.0, w[2] + 0.16 * k,
-                          w[3], y + 2.4, w[2] + 0.16 * k, w[1], y + 2.4, w[2] + 0.16 * k],
-                  [0.0, 0.0, real(k)], numbered(4)])
+   # a door in the middle of wall w
+   method door(b, w, y)
+      local m, s
+      m := length_of(w) / 2.0
+      if b.kind == "house" then {
+         bar(solid(PLASTIC, "#5a3a2a"), w, m - 0.5, m + 0.5, y + 0.9, 2.2, 0.08)
+         bar(solid(PLASTIC, "#e4e0d6"), w, m - 1.0, m + 1.0, y + 2.4, 0.16, 0.9)
+         bar(solid(GROUND, "#b9b2a4"), w, m - 1.0, m + 1.0, y - 0.45, 0.6, 0.9)
+         return
+         }
       s := solid(GROUND, "#c9c0aa")
-      every k := -1 | 1 do s.box(x + k * 1.85, y + 0.6, z, 0.5, 3.8, 1.0)
-      s.box(x, y + 2.65, z, 4.2, 0.5, 1.6)
+      bar(s, w, m - 1.95, m - 1.45, y + 0.8, 3.8, 0.5)
+      bar(s, w, m + 1.45, m + 1.95, y + 0.8, 3.8, 0.5)
+      bar(s, w, m - 2.2, m + 2.2, y + 2.85, 0.4, 1.4)
+      bar(s, w, m - 1.45, m + 1.45, y - 0.6, 1.0, 0.45)
+      sheet(w, m - 1.45, m + 1.45, y - 0.1, y + 2.65, 0.14, 4)
       return
    end
 
-   # a roof with two sides, over a building that is longer from west to east
-   # or from north to south
-   method gable(c, y)
-      local s, h, x1, z1, x2, z2, m, b
-      s := solid(ROOFING, "#6b5a50"); b := solid(BRICK, "#7d4638")
-      x1 := c[1] - 0.5; z1 := c[2] - 0.5; x2 := c[3] + 0.5; z2 := c[4] + 0.5
-      if x2 - x1 >= z2 - z1 then {
-         h := y + 0.42 * (z2 - z1); m := (z1 + z2) / 2.0
-         s.triangle([x1, y, z2], [x2, y, z2], [x2, h, m])
-         s.triangle([x1, y, z2], [x2, h, m], [x1, h, m])
-         s.triangle([x2, y, z1], [x1, y, z1], [x1, h, m])
-         s.triangle([x2, y, z1], [x1, h, m], [x2, h, m])
-         b.triangle([c[3], y, z2], [c[3], y, z1], [c[3], h, m])
-         b.triangle([c[1], y, z1], [c[1], y, z2], [c[1], h, m])
-         }
-      else {
-         h := y + 0.42 * (x2 - x1); m := (x1 + x2) / 2.0
-         s.triangle([x2, y, z2], [x2, y, z1], [m, h, z1])
-         s.triangle([x2, y, z2], [m, h, z1], [m, h, z2])
-         s.triangle([x1, y, z1], [x1, y, z2], [m, h, z2])
-         s.triangle([x1, y, z1], [m, h, z2], [m, h, z1])
-         b.triangle([x1, y, c[4]], [x2, y, c[4]], [m, h, c[4]])
-         b.triangle([x2, y, c[2]], [x1, y, c[2]], [m, h, c[2]])
+   #
+   # Roofs.
+   #
+   # flat ones have a low wall around them, and something on them
+   method flat_roof(b, y, color)
+      local s, w, t, x, z
+      s := solid(GROUND, "#77736b")
+      every t := !triangles(b.pts) do
+         every w := !t do s.vertex(w[1], y - 0.35, w[2], 0.0, 1.0, 0.0)
+      s := solid(PLASTIC, color)
+      every w := walls(b.pts) do bar(s, w, -0.15, length_of(w) + 0.15, y, 0.28, 0.17, 1)
+      if b.kind == "house" | b.storeys < 2 then return
+      # what is there for the air
+      x := (b.x1 + b.x2) / 2.0; z := (b.z1 + b.z2) / 2.0
+      if in_block(b, x, z, 0) & from_block(b, x, z) > 6 then {
+         solid(PLASTIC, "#a7aaad").box(x - 1.5, y + 0.9, z, 5.0, 2.6, 3.2)
+         solid(PLASTIC, "#8b8e90").box(x + 3.0, y + 0.4, z + 1.0, 1.8, 1.6, 1.8)
          }
       return
    end
 
-   # a tower with a clock that is right, on the side to the street
-   method tower(c, y, top)
-      local x, z, w, s, h, q, i, k
-      x := (c[1] + c[3]) / 2.0
-      z := if c[2] > middle[2] then c[2] else c[4]
+   #
+   # triangles(pts) - an outline as triangles, whose corners go around as the
+   # outline does: each is cut off where nothing else is in it.
+   #
+   method triangles(pts)
+      local P, T, i, a, b, c, q, n
+      P := copy(pts); T := []
+      while *P > 3 do {
+         every i := 1 to *P do {
+            a := P[if i = 1 then *P else i - 1]; b := P[i]; c := P[i % *P + 1]
+            n := side(a, b, c)
+            if n >= 0 then next
+            if q := !P & not (q === (a | b | c)) & side(a, b, q) <= 0 & side(b, c, q) <= 0 & side(c, a, q) <= 0 then next
+            put(T, [a, b, c])
+            P := P[1:i] ||| P[i + 1:0]
+            break next
+            }
+         break                     # it crosses itself
+         }
+      return put(T, P)
+   end
+
+   # below 0 if one who goes from a to b turns left for c
+   method side(a, b, c)
+      return (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])
+   end
+
+   #
+   # frame(b) - the rectangle along the longest wall that b is in: [x, z] of
+   # its middle, the way of its longer side, and half of its two sides.  Fails
+   # if b does not fill it.
+   #
+   method frame(b)
+      local w, len, u, a1, a2, c1, c2, p, a, c, size, i, q
+      len := 0
+      every w := walls(b.pts) do if len <:= length_of(w) then u := [(w[3] - w[1]) / len, (w[4] - w[2]) / len]
+      a1 := c1 := 1.0e6; a2 := c2 := -1.0e6
+      every p := !b.pts do {
+         a := p[1] * u[1] + p[2] * u[2]; c := p[2] * u[1] - p[1] * u[2]
+         a1 >:= a; a2 <:= a; c1 >:= c; c2 <:= c
+         }
+      size := 0.0
+      every i := 1 to *b.pts do {
+         p := b.pts[i]; q := b.pts[i % *b.pts + 1]
+         size +:= (p[1] * q[2] - q[1] * p[2]) / 2.0
+         }
+      if abs(size) < 0.80 * (a2 - a1) * (c2 - c1) then fail
+      a := (a1 + a2) / 2.0; c := (c1 + c2) / 2.0
+      p := [a * u[1] - c * u[2], a * u[2] + c * u[1]]
+      a := (a2 - a1) / 2.0; c := (c2 - c1) / 2.0
+      return if a >= c then [p, u, a, c] else [p, [-u[2], u[1]], c, a]
+   end
+
+   # a triangle that is seen from the side that dir points to
+   method facing(s, a, b, c, dir)
+      local n
+      n := (b[2] - a[2]) * (c[3] - a[3]) * dir[1] - (b[3] - a[3]) * (c[2] - a[2]) * dir[1] +
+           (b[3] - a[3]) * (c[1] - a[1]) * dir[2] - (b[1] - a[1]) * (c[3] - a[3]) * dir[2] +
+           (b[1] - a[1]) * (c[2] - a[2]) * dir[3] - (b[2] - a[2]) * (c[1] - a[1]) * dir[3]
+      if n < 0 then s.triangle(a, c, b) else s.triangle(a, b, c)
+      return
+   end
+
+   # a roof with two sides; the walls below its ends are of what s is
+   method gable(b, y, s)
+      local f, h, at, roofing, i, r
+      f := frame(b) | fail
+      if f[4] > 12 then fail
+      r := integer(abs(7 * b.x1 + 13 * b.z1))
+      roofing := solid(ROOFING, ["#6b5a50", "#58585a", "#7a4a3c"][r % 3 + 1])
+      h := y + min(0.72 * f[4], 6.0)
+      every i := -1 | 1 do {
+         at := [corner_of(f, -f[3] - 0.4, i * (f[4] + 0.4), y - 0.15), corner_of(f, f[3] + 0.4, i * (f[4] + 0.4), y - 0.15),
+                corner_of(f, f[3] + 0.4, 0, h), corner_of(f, -f[3] - 0.4, 0, h)]
+         facing(roofing, at[1], at[2], at[3], [0, 1, 0])
+         facing(roofing, at[1], at[3], at[4], [0, 1, 0])
+         facing(s, corner_of(f, i * f[3], -f[4], y - 0.15), corner_of(f, i * f[3], f[4], y - 0.15),
+                corner_of(f, i * f[3], 0, h - 0.1), [i * f[2][1], 0, i * f[2][2]])
+         }
+      return
+   end
+
+   # a place of a frame, a along it and c across
+   method corner_of(f, a, c, y)
+      return [f[1][1] + a * f[2][1] - c * f[2][2], y, f[1][2] + a * f[2][2] + c * f[2][1]]
+   end
+
+   # a round roof over most of a large building, from west to east
+   method dome(b, y)
+      local s, e, x1, x2, m, r, i, a, c, h, p, q
+      s := solid(PLASTIC, "#dedad0"); e := solid(PLASTIC, "#c9c3b4")
+      x1 := b.x1 + 3; x2 := b.x1 + 0.80 * (b.x2 - b.x1)
+      m := (b.z1 + b.z2) / 2.0; r := (b.z2 - b.z1) / 2.0 - 5; h := 30.0
+      every i := 0 to 23 do {
+         a := i * &pi / 24; c := (i + 1) * &pi / 24
+         p := [y + h * sin(a), m + r * cos(a)]; q := [y + h * sin(c), m + r * cos(c)]
+         facing(s, [x1, p[1], p[2]], [x2, p[1], p[2]], [x2, q[1], q[2]], [0, sin(a), cos(a)])
+         facing(s, [x1, p[1], p[2]], [x2, q[1], q[2]], [x1, q[1], q[2]], [0, sin(a), cos(a)])
+         facing(e, [x1, y, m], [x1, p[1], p[2]], [x1, q[1], q[2]], [-1, 0, 0])
+         facing(e, [x2, y, m], [x2, p[1], p[2]], [x2, q[1], q[2]], [1, 0, 0])
+         }
+      return
+   end
+
+   method steeple(x, z, y, top)
+      local s, w
+      s := solid(BRICK, "#9a5a45")
+      s.box(x, (y + top + 6) / 2.0, z, 4.0, top + 6 - y, 4.0)
+      s := solid(ROOFING, "#58646b")
+      every w := sides(x - 2.3, z - 2.3, x + 2.3, z + 2.3) do
+         s.triangle([w[1], top + 6, w[2]], [w[3], top + 6, w[4]], [x, top + 17, z])
+      return
+   end
+
+   # a tower with a clock that is right
+   method tower(x, z, y, top)
+      local w, s, h, q, i, k
       h := top + 11.0
       q := [x - 3.2, z - 3.2, x + 3.2, z + 3.2]
-      put(things, q)
+      stop_at(q[1], q[2], q[3], q[4])
       s := solid(BRICK, "#8a5040")
       every w := sides(q[1], q[2], q[3], q[4]) do {
          wall(s, w[1], w[2], w[3], w[4], y - 3, h)
@@ -639,68 +1024,132 @@ class Land(
       return
    end
 
-   # round bays on the side to the street, as the new building to the east has
-   method bays(c, y, n, top)
-      local x, z, i, k, j, a, b, r, s, len, w, p, q
-      len := c[3] - c[1]; k := integer(len / 13.0); r := 3.6
-      z := if c[2] > middle[2] then c[2] else c[4]
-      j := if c[2] > middle[2] then -1.0 else 1.0
-      every i := 0 to k - 1 do {
-         x := c[1] + len * (i + 0.5) / k
-         if abs(x - (c[1] + c[3]) / 2.0) < 5.5 then next
-         put(things, [x - r, z - r, x + r, z + r])
-         every a := 0 to 7 do {
-            b := (a + 1) * &pi / 8; q := a * &pi / 8
-            w := [x - r * cos(q) * j, z + r * sin(q) * j, x - r * cos(b) * j, z + r * sin(b) * j]
-            wall(solid(BRICK, "#8f4434"), w[1], w[2], w[3], w[4], y - 2, top + 0.2)
-            every p := 1 to n - 1 do
-               pane(w, y + p * STOREY + 0.6, y + p * STOREY + 3.0)
+   #
+   # paint() - the lines in the middle of the wider streets, and crosswalks.
+   #
+   method paint()
+      local s, l, i, p, q, len, d, at, ends, k
+      # where streets meet there is no line
+      ends := table(0)
+      every l := !lanes do if l.kind == "street" & l.wide > 6 then
+         every i := 1 to *l.pts do {
+            k := l.pts[i][1] || " " || l.pts[i][2]
+            ends[k] +:= if i = (1 | *l.pts) then 1 else 2
             }
-         s := solid(PLASTIC, "#efece4")
-         s.rod(x, top - 0.3, z, x, top + 0.7, z, r + 0.25)
-         s.rod(x, top + 0.7, z, x, top + 0.71, z, r + 0.25, 0.0)
+      look.made_of(PAINT, room)
+      look.attrib_set("texmode=off")
+      Fg(win, "#c9b26a")
+      s := Solid(win)
+      every l := !lanes do if l.kind == "street" & l.wide > 6 then
+         every i := 1 to *l.pts - 1 do {
+            p := l.pts[i]; q := l.pts[i + 1]
+            len := sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
+            every d := 6.0 to len by 12.0 do {
+               if d < 11 & ends[p[1] || " " || p[2]] > 2 | len - d < 11 & ends[q[1] || " " || q[2]] > 2 then next
+               at := [p[1] + (q[1] - p[1]) * d / len, p[2] + (q[2] - p[2]) * d / len]
+               if off(paths, at[1], at[2]) > 1.5 then
+                  stripe(s, at, (q[1] - p[1]) / len, (q[2] - p[2]) / len, 3.0, 0.13)
+               }
+            }
+      s.draw()
+      look.made_of(PAINT, room)
+      Fg(win, "#d9d9d6")
+      s := Solid(win)
+      every l := !crosses do {
+         len := sqrt((l[4] - l[2]) ^ 2 + (l[5] - l[3]) ^ 2)
+         if len < 2 then next
+         p := (l[4] - l[2]) / len; q := (l[5] - l[3]) / len
+         every d := 0.5 to len by 1.15 do {
+            at := [l[2] + p * d, l[3] + q * d]
+            if off(streets, at[1], at[2]) < -0.3 then stripe(s, at, -q, p, l[1], 0.55)
+            }
          }
+      s.draw()
       return
    end
 
-   # glass on one side of a bay
-   method pane(w, y1, y2)
-      local len, dx, dz
-      len := sqrt((w[3] - w[1]) ^ 2 + (w[4] - w[2]) ^ 2)
-      dx := (w[3] - w[1]) / len; dz := (w[4] - w[2]) / len
-      put(panes, [GLASS, [w[1] - 0.03 * dz, y1, w[2] + 0.03 * dx, w[3] - 0.03 * dz, y1, w[4] + 0.03 * dx,
-                          w[3] - 0.03 * dz, y2, w[4] + 0.03 * dx, w[1] - 0.03 * dz, y2, w[2] + 0.03 * dx],
-                  [-dz, 0.0, dx], numbered(1)])
+   # a stripe on the ground around the place at, along dx, dz
+   method stripe(s, at, dx, dz, long, wide)
+      local P, k, p
+      P := []
+      every k := [-1, -1] | [1, -1] | [1, 1] | [-1, 1] do {
+         p := [at[1] + k[1] * dx * long / 2.0 - k[2] * dz * wide / 2.0,
+               at[2] + k[1] * dz * long / 2.0 + k[2] * dx * wide / 2.0]
+         put(P, [p[1], height(p[1], p[2]) + 0.012, p[2], 0.0, 1.0, 0.0])
+         }
+      every k := 1 | 3 | 2 | 1 | 4 | 3 do s.vertex ! P[k]
       return
    end
 
    #
-   # panel() - the building across the street: glass and patterned panels over
-   # a ground floor that stands back behind columns.
+   # leaves() - all the trees.  One mesh has each with a few large leaves; its
+   # shader leaves out those near the eye, which are copies that have all of
+   # their leaves: update() puts them there.
    #
-   method panel(c, y, n)
-      local w, s, i, len, y1, q, x, z
-      q := [c[1] + 2.4, c[2] + 2.4, c[3] - 2.4, c[4] - 2.4]
-      s := solid(PLASTIC, "#4d5866")
-      every w := sides(q[1], q[2], q[3], q[4]) do {
-         wall(s, w[1], w[2], w[3], w[4], foot(c) - 1, y + STOREY)
-         row(w, 1.0, length_of(w) - 1.0, y + 1.7, y + 2.9, 1.2)
+   method leaves()
+      local v, t, L, part, s, m
+      look.gather()
+      every t := !trees do {
+         # what the shader knows a tree by: see wind.glsl
+         m := 2048 * integer((t[1] + 2000) / 2.0) + integer((t[2] + 2000) / 2.0)
+         t[1] := 2.0 * (m / 2048) - 1999.0; t[2] := 2.0 * (m % 2048) - 1999.0
+         look.settle("tree" || t[4] || " far", room, t[1], height(t[1], t[2]) - 0.05, t[2], t[5], , t[3], -16.0 - m)
          }
-      s := solid(PLASTIC, "#c3c6c8")
-      every x := c[1] + 0.4 to c[3] - 0.4 by (c[3] - c[1] - 0.8) / 6.0 & z := c[2] + 0.4 | c[4] - 0.4 do
-         s.box(x, y + STOREY / 2.0 - 0.5, z, 0.4, STOREY + 1.0, 0.4)
-      s.box((c[1] + c[3]) / 2.0, y + STOREY + 0.1, (c[2] + c[4]) / 2.0, c[3] - c[1], 0.2, c[4] - c[2])
-      every w := sides(c[1], c[2], c[3], c[4]) do {
-         len := length_of(w)
-         wall(solid(PLASTIC, "#8d97a0"), w[1], w[2], w[3], w[4], y + STOREY, y + n * STOREY + 0.5)
-         every i := 1 to n - 1 do {
-            y1 := y + i * STOREY
-            row(w, 0, len, y1 + 0.2, y1 + 1.35, 0.62, PANEL)
-            row(w, 0, len, y1 + 1.5, y1 + 3.6, 1.3)
+      look.spread()
+      pools := []
+      every v := 1 to 3 do {
+         look.parts := []
+         look.garden.draw("tree" || v, room)
+         WSection(win)
+         part := look.parts
+         look.parts := &null
+         every (!part)[2].skip := 1
+         put(pools, L := [])
+         # for each tree: its copies, where they are, which way they face, how
+         # large they are, and what stands there now
+         every 1 to POOL do put(L, [[], [], [], [], &null])
+         every s := !part do {
+            look.made_of(s[1], room)
+            look.attrib_set("texmode=off")
+            every t := !L do {
+               PushMatrix(win)
+               put(t[2], Translate(win, 0, 0, 0))
+               put(t[3], Rotate(win, 0, 0, 1, 0))
+               put(t[4], Scale(win, 1, 1, 1))
+               put(t[1], look.Copy(win, 0, 0, 0, s[2]))
+               t[1][-1].skip := 1
+               PopMatrix(win)
+               }
             }
          }
-      roof(c, y + n * STOREY + 0.6, "#e6e7e4")
-      door([(c[1] + c[3]) / 2.0 + 6, q[2], (c[1] + c[3]) / 2.0 + 10, q[4]], y)
+      return
+   end
+
+   # the trees around the eye e get all their leaves, up to far meters away
+   method unfold(e, far)
+      local L, t, d, v, i, c, m
+      L := [[], [], []]
+      every t := !trees do
+         if abs(t[1] - e[1]) < far & abs(t[2] - e[3]) < far then {
+            d := sqrt((t[1] - e[1]) ^ 2 + (t[2] - e[3]) ^ 2)
+            if d < far then put(L[t[4]], [d, t])
+            }
+      every v := 1 to 3 do {
+         L[v] := sortf(L[v], 1)
+         if *L[v] > POOL then far >:= L[v][POOL + 1][1]
+         }
+      leafy[1] := e[1]; leafy[2] := e[3]; leafy[3] := far
+      every v := 1 to 3 & i := 1 to POOL do {
+         c := pools[v][i]
+         if t := L[v][i] & t[1] < far then {
+            t := t[2]
+            c[5] := t
+            every m := !c[2] do { m.x := t[1]; m.y := height(t[1], t[2]) - 0.05; m.z := t[2] }
+            every (!c[3]).angle := t[5]
+            every m := !c[4] do m.x := m.y := m.z := t[3]
+            }
+         else c[5] := &null
+         }
       return
    end
 
@@ -719,12 +1168,14 @@ class Land(
             corner(s, p[1], p[2])
          }
       s.draw()
+      paint()
       every build(!blocks)
       flush()
       if \hands then clock()
       forest()
       look.garden.plant(room)
       raise()
+      leaves()
       sow()
       shell := WSection(win, "house")
       the_house()
@@ -753,10 +1204,11 @@ class Land(
          every 1 to 6 * n do {
             if n = 0 then break
             x := w[1] + ?0 * (w[3] - w[1]); z := w[2] + ?0 * (w[4] - w[2])
-            if edge(x, z) < 3.0 | blocked(x, z, 5.0) | not has(x, z) then next
-            look.garden.fir(s, wood, x, height(x, z) - 0.2, z, 8.0 + ?0 * 9.0)
+            if edge(x, z) < 2.9 | blocked(x, z, 5.0) then next
+            if has(x, z) then look.garden.fir(s, wood, x, height(x, z) - 0.2, z, 8.0 + ?0 * 9.0)
+            else look.garden.far_fir(s, x, height(x, z) - 0.2, z, 8.0 + ?0 * 9.0)
             if limits[1] < x < limits[3] & limits[2] < z < limits[4] then
-               put(things, [x, z, x, z])
+               stop_at(x, z, x, z)
             n -:= 1
             }
          }
@@ -772,59 +1224,28 @@ class Land(
 
    #
    # stand(name, x, y, z, turn, size) - a thing that garden.icn draws is to be
-   # there.  A tree has all its leaves near the eye, and fewer and larger ones
-   # far away.
+   # there.
    #
    method stand(name, x, y, z, turn, size)
-      local t
-      if match("tree", name) then {
-         put(lods, t := [x, z, [], [], 0.0])
-         stand_(name, x, y, z, turn, size, t[3])
-         stand_(name || " far", x, y, z, turn, size, t[4])
+      if match("tree", name) then put(trees, [x, z, \size | 1.0, integer(name[5]), turn])
+      else {
+         /placed[name] := []
+         put(placed[name], [x, y, z, turn, \size | 1.0])
          }
-      else stand_(name, x, y, z, turn, size)
-      return
-   end
-
-   method stand_(name, x, y, z, turn, size, sections)
-      /placed[name] := []
-      put(placed[name], [x, y, z, turn, \size | 1.0, sections])
       return
    end
 
    #
-   # raise() - draw the things that stand there: together, but for the trees,
-   # which are copies of their parts.  A section of its own around each would
-   # take the renderer longer than the copy.
+   # raise() - draw the things that stand there, all together.
    #
    method raise()
-      local name, part, t, s
+      local name, t
+      every t := !cars do
+         stand("car" || integer(t[4]), t[1], height(t[1], t[2]), t[2], t[3])
       look.gather()
-      every name := key(placed) & not match("tree", name) do
+      every name := key(placed) do
          every t := !placed[name] do look.settle(name, room, t[1], t[2], t[3], t[4], , t[5])
       look.spread()
-      every name := !sort(placed) do {
-         name := name[1]
-         if not match("tree", name) then next
-         look.parts := []
-         look.garden.draw(name, room)
-         WSection(win)
-         part := look.parts
-         look.parts := &null
-         every (!part)[2].skip := 1
-         every s := !part do {
-            look.made_of(s[1], room)
-            look.attrib_set("texmode=off")
-            every t := !placed[name] do {
-               PushMatrix(win)
-               Translate(win, t[1], t[2], t[3])
-               Rotate(win, t[4], 0, 1, 0)
-               if t[5] ~= 1 then Scale(win, t[5], t[5], t[5])
-               put(\t[6] | [], look.Copy(win, 0, 0, 0, s[2]))
-               PopMatrix(win)
-               }
-            }
-         }
       return
    end
 
@@ -905,8 +1326,7 @@ class Land(
       if abs(e[1] - looked[1]) + abs(e[3] - looked[2]) > 0.5 |
          look.quality ~== looked[3] | here ~=== looked[4] then {
          looked := [e[1], e[3], look.quality, here]
-         every t := !lods do
-            t[5] := sqrt((t[1] - e[1]) ^ 2 + (t[2] - e[3]) ^ 2)
+         unfold(e, far)
          graze(e, here)
          # the three nearest lamps give light
          L := []
@@ -921,11 +1341,8 @@ class Land(
       dx := world.cam.lookx - e[1]; dz := world.cam.lookz - e[3]
       d := sqrt(dx * dx + dz * dz)
       if d > 0 then { dx /:= d; dz /:= d }
-      every t := !lods do {
-         d := t[5] > 40 & (t[1] - e[1]) * dx + (t[2] - e[3]) * dz < 0.2 * t[5] - 8 | &null
-         every (!t[3]).skip := if /d & t[5] < far then 0 else 1
-         every (!t[4]).skip := if /d & t[5] >= far then 0 else 1
-         }
+      every t := !!pools do
+         every (!t[1]).skip := if (d := \t[5]) & (d[1] - e[1]) * dx + (d[2] - e[3]) * dz > -8 then 0 else 1
       every t := !turf do
          t[1].skip := if \t[4] & (t[2].x - e[1]) * dx + (t[2].z - e[3]) * dz > -0.8 then 0 else 1
       return
@@ -938,10 +1355,11 @@ initially(l, w, file)
    middle := [0.0, 0.0, 100.0]
    limits := [-100.0, -100.0, 100.0, 100.0]
    house := [0.0, 0.0, 0.01, 0.01]
-   map_ := [-50.0, -50.0, 50.0, 50.0]
    shells := []; blocks := []; woods := []; places := []
-   tracks := []; broads := []
-   things := []; lamps := []; lods := []; panes := []
+   lanes := []; crosses := []; trees := []; cars := []
+   leafy := [0.0, 0.0, 0.0, 0.0]
+   lamps := []; panes := []; pools := []
+   things := table()
    solids := table(); placed := table()
    looked := [1.0e6, 1.0e6, "", &null]
    if not load(file) then fail

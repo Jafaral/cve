@@ -1,0 +1,631 @@
+#
+# mkland.icn - make the open land of a model from a map of OpenStreetMap.
+#
+#    cd src/tools; make mkland
+#    cd ../..; src/tools/mkland MAP.osm dat/looks/uidaho
+#
+# A map is what "Export" on www.openstreetmap.org gives for a part of the
+# world.  The file osm.dat of the directory says where the model is in it, and
+# what the map does not know.  A line each:
+#
+#    at LAT LON X Z            a place, on the map and in the model
+#    box X1 Z1 X2 Z2           how much of the map is wanted, in meters
+#    pixel P                   the detail of streets and paths, in meters
+#    plan P                    that of the plan
+#    drop NAME                 a building that is not wanted
+#    kind STOREYS KIND NAME    how high a building is, and what it looks like
+#    front X Z NAME            its door is on the wall that is near there
+#    name NAME = OTHER         another name for something
+#    extra path WIDE X Z X Z ...    what the map does not have
+#    trees N, cars N           so many more than the map has
+#
+# It writes two files there, which land.icn reads.  campus.dat has a line for
+# each street, path, building, tree, car and crosswalk.  campus.map is three
+# pictures: how far each place is from the edge of a street, and of a path,
+# and the plan.  Each row of them is written one after another, a character
+# for each place; a character 0 says that the one after the next is repeated
+# as often as the next one says.
+#
+# The map is © OpenStreetMap contributors, and what is made from it is under
+# the same license, the Open Database License: see the head of campus.dat.
+#
+$define REACH 3.0          # distances are known so far, in meters
+$define STEP 42.0          # and are so many units each
+
+record way(id, tags, points, refs)
+
+global nodes, ways, spots            # what the map has
+global lat0, lon0, x0, z0, mx, mz    # from the map to the model
+global box, pixel, plan, drop, kinds, fronts, names, extra, want
+global wide, high                    # the size of the pictures
+
+procedure main(args)
+   local dir, out, f, streets, paths, places, w, t, b, L, i, solids, lots, n, p, h, k
+   *args = 2 | stop("usage: mkland MAP.osm DIRECTORY")
+   dir := args[2]
+   &random := 46729
+   hints(dir || "/osm.dat")
+   read_map(args[1])
+   wide := integer((box[3] - box[1]) / pixel)
+   high := integer((box[4] - box[2]) / pixel)
+
+   out := open(dir || "/campus.dat", "w") | stop("cannot write to ", dir)
+   write(out, "# Made by src/tools/mkland from a map of OpenStreetMap; do not edit.\n",
+         "# (c) OpenStreetMap contributors, www.openstreetmap.org/copyright.  This file\n",
+         "# and campus.map are available under the Open Database License, version 1.0:\n",
+         "# opendatacommons.org/licenses/odbl/1-0\n#")
+   write(out, "chart ", box[1], " ", box[2], " ", pixel, " ", wide, " ", high, " ", plan)
+
+   streets := grid(); paths := grid()
+   lots := []
+   every w := !ways do {
+      t := w.tags
+      if t["amenity"] === "parking" & *w.points > 3 & inbox(w.points) then {
+         area(streets, w.points)
+         put(lots, w.points)
+         }
+      else if t["highway"] === "pedestrian" & t["area"] === "yes" then area(paths, w.points)
+      }
+   every w := !ways do {
+      t := w.tags
+      if not inbox(w.points) | t["area"] === "yes" | not (h := width(t)) then next
+      k := if h[1] == "street" then streets else paths
+      line(k, w.points, h[2] / 2.0)
+      write(out, h[1], " ", h[2], coordinates(w.points), " : ", called(\t["name"]) | "")
+      if t["footway"] === "crossing" then writes_cross(out, w)
+      }
+   every w := !extra do {
+      line(if w[1] == "street" then streets else paths, w[3], w[2] / 2.0)
+      write(out, w[1], " ", w[2], coordinates(w[3]), " : ")
+      }
+
+   solids := []
+   every w := !ways do
+      if \w.tags["building"] & *w.points > 3 & inside(middle(w.points)) then {
+         b := outline(w.points)
+         put(solids, b)
+         if member(drop, w.tags["name"]) | *b < 3 then next
+         k := looks(w.tags, b)
+         write(out, "building ", k[1], " ", k[2], " ", door(b, streets, paths, \fronts[\w.tags["name"]] | &null), coordinates(b),
+               " : ", called(\w.tags["name"]) | "")
+         }
+   solids := buckets(solids)
+
+   plants(out, streets, paths, solids, lots)
+   parked(out, lots, solids)
+   every p := !spots["street_lamp"] do
+      if inside(p) then write(out, "lamp ", round(p[1]), " ", round(p[2]))
+   close(out)
+
+   f := open(dir || "/campus.map", "uw") | stop("cannot write to ", dir)
+   every pack(f, !streets)
+   every pack(f, !paths)
+   every pack(f, drawn(streets, paths))
+   close(f)
+end
+
+procedure round(v)
+   local s
+   v := integer(v * 10 + (if v < 0 then -0.5 else 0.5))
+   s := if v < 0 then "-" else ""
+   v := abs(v)
+   return s || v / 10 || (if v % 10 = 0 then "" else "." || v % 10)
+end
+
+procedure coordinates(L)
+   local s, p
+   s := " "
+   every p := !L do s ||:= " " || round(p[1]) || " " || round(p[2])
+   return s
+end
+
+procedure called(s)
+   return \names[s] | s
+end
+
+#
+# What the user wants.
+#
+procedure hints(name)
+   local f, s, w, k, n
+   f := open(name) | stop("cannot read ", name)
+   drop := set(); kinds := table(); fronts := table(); names := table(); extra := []; want := table(0)
+   pixel := 0.55; plan := 1.25
+   while s := trim(read(f)) do s ? {
+      tab(many(' \t'))
+      if ="#" | pos(0) then next
+      w := tab(upto(' \t')); tab(many(' \t'))
+      case w of {
+         "at": { lat0 := number(); lon0 := number(); x0 := number(); z0 := number() }
+         "box": box := [number(), number(), number(), number()]
+         "pixel": pixel := number()
+         "plan": plan := number()
+         "drop": insert(drop, tab(0))
+         "kind": {
+            n := integer(number())
+            k := tab(upto(' \t')); tab(many(' \t'))
+            kinds[tab(0)] := [k, n]
+            }
+         "front": { k := [number(), number()]; fronts[tab(0)] := k }
+         "name": { k := trim(tab(find("="))); move(1); tab(many(' ')); names[k] := tab(0) }
+         "extra": {
+            k := [tab(upto(' \t')), (tab(many(' \t')), number()), []]
+            while put(k[3], [number(), number()])
+            put(extra, k)
+            }
+         "trees" | "cars": want[w] := integer(number())
+         default: stop(name, ": not understood: ", s)
+         }
+      }
+   close(f)
+   # a degree of latitude and of longitude there, in meters
+   mz := 111190.0
+   mx := 111320.0 * cos(dtor(lat0))
+   return
+end
+
+procedure number()
+   local v
+   v := real(tab(many(&digits ++ '-.'))) | fail
+   tab(many(' \t'))
+   return v
+end
+
+#
+# The map: each thing is on a line of its own.
+#
+procedure read_map(name)
+   local f, s, w, k, v, id, p
+   f := open(name) | stop("cannot read ", name)
+   nodes := table(); ways := []; spots := table()
+   while s := read(f) do s ? {
+      tab(many(' \t'))
+      if ="<node " then {
+         id := field(s, "id")
+         p := nodes[id] := [x0 + (field(s, "lon") - lon0) * mx, z0 - (field(s, "lat") - lat0) * mz]
+         w := &null
+         }
+      else if ="<way " then put(ways, w := way(field(s, "id"), table(), [], []))
+      else if ="<relation " then w := p := &null
+      else if ="<nd " then { put((\w).refs, k := field(s, "ref")); put((\w).points, \nodes[k]) }
+      else if ="<tag " then {
+         k := field(s, "k"); v := field(s, "v")
+         if \w then w.tags[k] := v
+         else if \p & k == ("natural" | "highway") then { /spots[v] := []; put(spots[v], p) }
+         }
+      }
+   close(f)
+   return
+end
+
+procedure field(s, name)
+   local v, c
+   s ? if tab(find(" " || name || "=\"")) & tab(upto('"')) & move(1) then v := tab(upto('"')) | fail
+   /v & fail
+   c := ""
+   v ? {
+      while c ||:= tab(upto('&')) do
+         c ||:= (="&amp;", "&") | (="&quot;", "\"") | (="&apos;", "'") | (="&lt;", "<") | (="&gt;", ">") | move(1)
+      return c || tab(0)
+      }
+end
+
+# what a way is, and how wide; most have no width on the map
+procedure width(t)
+   local v
+   v := case t["highway"] of {
+      "trunk" | "primary": ["street", 11.0]
+      "secondary" | "tertiary": ["street", 9.0]
+      "residential" | "unclassified": ["street", 8.0]
+      "service": ["street", if t["service"] === "parking_aisle" then 5.5
+                            else if t["service"] === ("alley" | "driveway") then 3.6 else 4.8]
+      "pedestrian": ["path", 6.0]
+      "cycleway": ["path", 2.8]
+      "footway" | "steps": ["path", 2.0]
+      "path": ["path", 1.5]
+      default: fail
+      }
+   return v
+end
+
+procedure inside(p)
+   return box[1] < p[1] < box[3] & box[2] < p[2] < box[4]
+end
+
+procedure inbox(L)
+   if inside(!L) then return
+end
+
+procedure middle(L)
+   local x, z, p
+   x := z := 0.0
+   every p := !L do { x +:= p[1]; z +:= p[2] }
+   return [x / *L, z / *L]
+end
+
+#
+# The pictures.  A value is 128 on an edge, less inside and more outside.
+#
+procedure grid()
+   local G
+   G := []
+   every 1 to high do put(G, list(wide, 254))
+   return G
+end
+
+procedure value(d)
+   return 128 + integer(STEP * max(-REACH, min(REACH, d)) + (if d < 0 then -0.5 else 0.5))
+end
+
+# a line of streets or paths; h is half of its width
+procedure line(G, L, h)
+   local i, n, a, b, len, k
+   every i := 1 to *L - 1 do {
+      a := L[i]; b := L[i + 1]
+      len := distance(a, b)
+      # in short pieces, around each of which there is little to do
+      n := integer(len / 8.0) + 1
+      every k := 0 to n - 1 do
+         piece(G, a[1] + (b[1] - a[1]) * k / n, a[2] + (b[2] - a[2]) * k / n,
+                  a[1] + (b[1] - a[1]) * (k + 1.0) / n, a[2] + (b[2] - a[2]) * (k + 1.0) / n, h)
+      }
+   return
+end
+
+procedure piece(G, ax, az, bx, bz, h, sign)
+   local i, j, i1, i2, j1, j2, r, row, x, z, dx, dz, k, len2, v, d
+   r := h + REACH
+   i1 := max(1, integer((min(ax, bx) - r - box[1]) / pixel) + 1)
+   i2 := min(wide, integer((max(ax, bx) + r - box[1]) / pixel) + 1)
+   j1 := max(1, integer((min(az, bz) - r - box[2]) / pixel) + 1)
+   j2 := min(high, integer((max(az, bz) + r - box[2]) / pixel) + 1)
+   dx := bx - ax; dz := bz - az
+   len2 := max(1.0e-6, dx * dx + dz * dz)
+   every j := j1 to j2 do {
+      row := G[j]
+      z := box[2] + (j - 0.5) * pixel - az
+      every i := i1 to i2 do {
+         x := box[1] + (i - 0.5) * pixel - ax
+         k := (x * dx + z * dz) / len2
+         if k < 0 then k := 0.0 else if k > 1 then k := 1.0
+         d := sqrt((x - k * dx) ^ 2 + (z - k * dz) ^ 2) - h
+         if d < REACH then {
+            v := value(d)
+            row[i] >:= v
+            }
+         }
+      }
+   return
+end
+
+# the inside of L, and as far around it as distances are known
+procedure area(G, L)
+   local H, x1, z1, x2, z2, save, p, i, j, a, b, w, h, inner, row, saved
+   x1 := z1 := 1.0e6; x2 := z2 := -1.0e6
+   every p := !L do { x1 >:= p[1]; x2 <:= p[1]; z1 >:= p[2]; z2 <:= p[2] }
+   # as a picture of its own
+   save := box; w := wide; h := high
+   i := max(0, integer((x1 - REACH - box[1]) / pixel)); j := max(0, integer((z1 - REACH - box[2]) / pixel))
+   box := [save[1] + i * pixel, save[2] + j * pixel]
+   wide := min(w - i, integer((x2 - x1 + 2 * REACH) / pixel) + 2)
+   high := min(h - j, integer((z2 - z1 + 2 * REACH) / pixel) + 2)
+   if wide > 0 & high > 0 then {
+      H := grid(); inner := []
+      every 1 to high do put(inner, list(wide))
+      every a := 1 to *L - 1 do line(H, L[a:a + 2], 0.0)
+      every p := spans(L, pixel, high) do every inner[p[1]][max(1, p[2]) to min(wide, p[3])] := 1
+      every b := 1 to high do {
+         row := G[b + j]
+         every a := 1 to wide do
+            row[a + i] >:= if \inner[b][a] then 256 - H[b][a] else H[b][a]
+         }
+      }
+   box := save; wide := w; high := h
+   return
+end
+
+#
+# spans(L, size, n) - what of each of n rows of pixels is inside of L: [row,
+# from, to], for those whose middle is.
+#
+procedure spans(L, size, n)
+   local j, z, X, i, a, b
+   every j := 1 to n do {
+      z := box[2] + (j - 0.5) * size
+      X := []
+      every i := 1 to *L do {
+         a := L[i]; b := L[i % *L + 1]
+         if (a[2] <= z < b[2]) | (b[2] <= z < a[2]) then
+            put(X, a[1] + (z - a[2]) / (b[2] - a[2]) * (b[1] - a[1]))
+         }
+      X := sort(X)
+      while a := get(X) & b := get(X) do
+         suspend [j, up((a - box[1]) / size + 0.5), up((b - box[1]) / size + 0.5) - 1]
+      }
+end
+
+procedure up(v)
+   local i
+   i := integer(v)
+   return if i < v then i + 1 else i
+end
+
+# the plan: a letter for each place
+procedure drawn(streets, paths)
+   local G, w, h, i, j, p, a, k, x, z, t, c, L, n
+   w := integer((box[3] - box[1]) / plan); h := integer((box[4] - box[2]) / plan)
+   G := []
+   every 1 to h do put(G, list(w, "g"))
+   every a := !ways do {
+      t := a.tags
+      if *a.points > 3 & (t["landuse"] === ("grass" | "recreation_ground") | t["leisure"] === ("park" | "pitch")) then
+         every p := spans(a.points, plan, h) do
+            every G[p[1]][max(1, p[2]) to min(w, p[3])] := "l"
+      }
+   every j := 1 to h & i := 1 to w do {
+      x := integer((i - 0.5) * plan / pixel) + 1; z := integer((j - 0.5) * plan / pixel) + 1
+      if (\paths[z])[x] < 136 then G[j][i] := "p"
+      if (\streets[z])[x] < 128 then G[j][i] := "s"
+      }
+   every a := !ways do
+      if \a.tags["building"] & *a.points > 3 then {
+         c := if member(drop, a.tags["name"]) then "j" else "b"
+         every p := spans(a.points, plan, h) do
+            every G[p[1]][max(1, p[2]) to min(w, p[3])] := c
+         every k := 1 to *a.points - 1 do {
+            L := a.points[k:k + 2]
+            n := integer(distance(L[1], L[2]) / plan * 1.5) + 1
+            every t := 0 to n do {
+               x := integer((L[1][1] + (L[2][1] - L[1][1]) * t / n - box[1]) / plan) + 1
+               z := integer((L[1][2] + (L[2][2] - L[1][2]) * t / n - box[2]) / plan) + 1
+               if 0 < x <= w & 0 < z <= h then G[z][x] := "o"
+               }
+            }
+         }
+   every j := 1 to h do every i := 1 to w do G[j][i] := ord(G[j][i])
+   suspend !G
+end
+
+# a row, with what is repeated only once
+procedure pack(f, row)
+   local i, n, v, s
+   s := ""
+   i := 1
+   while i <= *row do {
+      v := row[i]
+      n := 1
+      while n < 255 & row[i + n] = v do n +:= 1
+      s ||:= if n > 3 then "\0" || char(n) || char(v) else repl(char(v), n)
+      i +:= n
+      }
+   writes(f, s)
+   return
+end
+
+#
+# Buildings.
+#
+
+# the corners of a building, so that the outside is on the right hand of one
+# who goes around it
+procedure outline(L)
+   local a, i, p, q, r, M
+   M := []
+   every p := !L do if *M = 0 | distance(M[-1], p) > 0.25 then put(M, p)
+   if distance(M[1], M[-1]) < 0.25 then pull(M)
+   # what is on a straight line is no corner
+   i := 1
+   while i <= *M & *M > 3 do {
+      p := M[(i + *M - 2) % *M + 1]; q := M[i]; r := M[i % *M + 1]
+      if abs((q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1])) < 0.12 * distance(p, r) then
+         M := M[1:i] ||| M[i + 1:0]
+      else i +:= 1
+      }
+   a := 0.0
+   every i := 1 to *M do { p := M[i]; q := M[i % *M + 1]; a +:= p[1] * q[2] - q[1] * p[2] }
+   if a > 0 then { r := []; every push(r, !M); M := r }
+   return M
+end
+
+procedure size(L)
+   local i, p, q, a
+   a := 0.0
+   every i := 1 to *L do { p := L[i]; q := L[i % *L + 1]; a +:= p[1] * q[2] - q[1] * p[2] }
+   return abs(a) / 2
+end
+
+procedure distance(a, b)
+   return sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+end
+
+# [kind, storeys]
+procedure looks(t, L)
+   local a, k, n
+   if k := \kinds[\t["name"]] then return k
+   a := size(L)
+   n := integer(\t["building:levels"]) | &null
+   if t["building"] === "greenhouse" then return ["glass", 1]
+   if \t["man_made"] then return ["silo", 3]
+   if a < 270 | t["building"] === ("house" | "detached") then return ["house", \n | (if a < 60 then 1 else 2)]
+   if \t["name"] & a < 800 then return ["hall", \n | 3]
+   if t["building"] === "apartments" then return ["hall", \n | 3]
+   if a < 700 then return ["brick", \n | 2]
+   return ["shop", \n | 1]
+end
+
+# the wall with the door: the one with a path or street in front of it
+procedure door(L, streets, paths, front)
+   local i, a, b, len, best, far, d, x, z, at
+   best := 1.0e6; at := 1
+   every i := 1 to *L do {
+      a := L[i]; b := L[i % *L + 1]
+      if (len := distance(a, b)) < 5.0 then next
+      if \front then {
+         if best > (d := beside(front, a, b)) then { best := d; at := i }
+         next
+         }
+      every d := 1.0 to 45.0 do {
+         x := (a[1] + b[1]) / 2 - (b[2] - a[2]) / len * d
+         z := (a[2] + b[2]) / 2 + (b[1] - a[1]) / len * d
+         if look(paths, x, z) < 128 then break
+         if look(streets, x, z) < 128 & (d +:= 4) then break
+         }
+      # a long one, rather
+      far := d - min(len, 40.0) / 4.0
+      if far < best then { best := far; at := i }
+      }
+   return at
+end
+
+procedure look(G, x, z)
+   return (\G[integer((z - box[2]) / pixel) + 1])[integer((x - box[1]) / pixel) + 1] | 254
+end
+
+#
+# buckets(S) - outlines by the squares of 20 meters that they are in or near.
+#
+procedure buckets(S)
+   local T, L, p, x1, z1, x2, z2, i, j, k
+   T := table()
+   every L := !S do {
+      x1 := z1 := 1.0e6; x2 := z2 := -1.0e6
+      every p := !L do { x1 >:= p[1]; x2 <:= p[1]; z1 >:= p[2]; z2 <:= p[2] }
+      every i := integer((x1 + 990) / 20) to integer((x2 + 1010) / 20) &
+            j := integer((z1 + 990) / 20) to integer((z2 + 1010) / 20) do {
+         k := i || "," || j
+         /T[k] := []
+         put(T[k], L)
+         }
+      }
+   return T
+end
+
+# whether x, z is in one of them, or nearer than near
+procedure built(T, x, z, near)
+   local L, i, a, b, p
+   p := [x, z]
+   every L := !\T[integer((x + 1000) / 20) || "," || integer((z + 1000) / 20)] do {
+      if within(L, x, z) then return
+      every i := 1 to *L do
+         if beside(p, L[i], L[i % *L + 1]) < near then return
+      }
+end
+
+procedure within(L, x, z)
+   local i, a, b, n
+   n := 0
+   every i := 1 to *L do {
+      a := L[i]; b := L[i % *L + 1]
+      if (a[2] <= z < b[2]) | (b[2] <= z < a[2]) then
+         if a[1] + (z - a[2]) / (b[2] - a[2]) * (b[1] - a[1]) > x then n +:= 1
+      }
+   if n % 2 = 1 then return
+end
+
+procedure beside(p, a, b)
+   local dx, dz, k
+   dx := b[1] - a[1]; dz := b[2] - a[2]
+   k := ((p[1] - a[1]) * dx + (p[2] - a[2]) * dz) / max(1.0e-6, dx * dx + dz * dz)
+   k := max(0.0, min(1.0, k))
+   return sqrt((p[1] - a[1] - k * dx) ^ 2 + (p[2] - a[2] - k * dz) ^ 2)
+end
+
+#
+# Trees: those of the map, and more along the paths, where there is room.
+#
+procedure plants(out, streets, paths, solids, lots)
+   local L, p, w, i, n, a, b, len, d, s, x, z, near, closed, k, T, c
+   L := []; near := table()
+   every put(L, !\spots["tree"])
+   every w := !ways do
+      if w.tags["natural"] === "tree_row" then
+         every i := 1 to *w.points - 1 do {
+            a := w.points[i]; b := w.points[i + 1]
+            n := max(1, integer(distance(a, b) / 9.0 + 0.5))
+            every k := 0 to (if i = *w.points - 1 then n else n - 1) do
+               put(L, [a[1] + (b[1] - a[1]) * k / real(n), a[2] + (b[2] - a[2]) * k / real(n)])
+            }
+   T := []
+   every p := !L do if inside(p) & free(near, p, 3.0) then put(T, p)
+   closed := []
+   every w := !ways do if w.tags["leisure"] === ("pitch" | "track") then put(closed, w.points)
+   # places along the paths, in any order
+   L := []
+   every w := !ways do
+      if w.tags["highway"] === ("footway" | "cycleway" | "path") & inbox(w.points) then
+         every i := 1 to *w.points - 1 do {
+            a := w.points[i]; b := w.points[i + 1]
+            len := distance(a, b)
+            d := ?0 * 14
+            while d < len do {
+               s := (3.1 + ?0 * 2.5) * (if ?2 = 1 then -1 else 1)
+               put(L, [a[1] + (b[1] - a[1]) * d / len - (b[2] - a[2]) / len * s,
+                       a[2] + (b[2] - a[2]) * d / len + (b[1] - a[1]) / len * s])
+               d +:= 11 + ?0 * 9
+               }
+            }
+   every i := *L to 2 by -1 do L[?i] :=: L[i]
+   n := want["trees"]
+   every p := !L do {
+      if n = 0 then break
+      x := p[1]; z := p[2]
+      if not inside(p) | look(streets, x, z) < 200 | look(paths, x, z) < 180 |
+         built(solids, x, z, 5.0) | (within(c := !closed, x, z)) then next
+      if free(near, p, 7.0) then { put(T, p); n -:= 1 }
+      }
+   every p := !T do
+      write(out, "tree ", round(p[1]), " ", round(p[2]), " ", round(6.5 + ?0 * 6.5))
+   return
+end
+
+# whether there is nothing yet around p; then there is p
+procedure free(T, p, far)
+   local i, j, k, q
+   i := integer((p[1] + 1000) / 10); j := integer((p[2] + 1000) / 10)
+   every k := i + (-1 to 1) || "," || j + (-1 to 1) do
+      if q := !\T[k] & distance(p, q) < far then fail
+   k := i || "," || j
+   /T[k] := []
+   put(T[k], p)
+   return
+end
+
+#
+# Cars on both sides of the lanes of the parking lots.
+#
+procedure parked(out, lots, solids)
+   local w, L, a, b, i, len, d, s, p, n, near, turn
+   L := []
+   every w := !ways do
+      if w.tags["service"] === "parking_aisle" & inbox(w.points) then
+         every i := 1 to *w.points - 1 do {
+            a := w.points[i]; b := w.points[i + 1]
+            len := distance(a, b)
+            if len < 12 then next
+            turn := atan(-(b[2] - a[2]), b[1] - a[1])
+            every d := 5.0 to len - 5.0 by 2.7 & s := -5.4 | 5.4 do
+               put(L, [a[1] + (b[1] - a[1]) * d / len - (b[2] - a[2]) / len * s,
+                       a[2] + (b[2] - a[2]) * d / len + (b[1] - a[1]) / len * s,
+                       rtod(turn) + (if s < 0 then 0 else 180)])
+            }
+   every i := *L to 2 by -1 do L[?i] :=: L[i]
+   n := want["cars"]
+   near := table()
+   every p := !L do {
+      if n = 0 then break
+      if not inside(p) | built(solids, p[1], p[2], 2.5) | not within(!lots, p[1], p[2]) |
+         not free(near, p, 2.4) then next
+      write(out, "car ", round(p[1]), " ", round(p[2]), " ", integer(p[3] + 360) % 360, " ", ?4)
+      n -:= 1
+      }
+   return
+end
+
+# a crosswalk, from one end to the other
+procedure writes_cross(out, w)
+   local a, b
+   a := w.points[1]; b := w.points[-1]
+   if inside(a) & inside(b) & distance(a, b) < 40 then
+      write(out, "cross 2.4", coordinates([a, b]))
+   return
+end

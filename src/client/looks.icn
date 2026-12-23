@@ -296,7 +296,7 @@ class Looks(
       self.kind := kind; whose := r
       if \meshes then return
       if \parts & *parts > 0 then WSection(win)
-      s := Shade(win, if /still & kind = (LEAVES | GRASS | FLOWERS) then PLANT() else SURFACE(),
+      s := Shade(win, if /still & kind = (LEAVES | GRASS | FLOWERS | TRUNK) then PLANT() else SURFACE(),
                  kind, , if \r.land & kind = (LAND | GRASS) then r.land.paved
                          else room(r)["set"])
       if \parts then {
@@ -837,7 +837,7 @@ class Looks(
    #
    # settle() - add a piece of furniture to the meshes of the room.
    #
-   method settle(name, r, x, y, z, turn, color, size)
+   method settle(name, r, x, y, z, turn, color, size, mark)
       local k, save, L, p, m, i, c, s, V, N, sways
       k := name || " " || (\color | "")
       if /shapes[k] then {
@@ -856,7 +856,7 @@ class Looks(
          made_of(p[1], r)
          attrib_set("texmode=off")
          fg := p[3]
-         sways := if p[1] = (LEAVES | GRASS | FLOWERS) then 1 else &null
+         sways := if p[1] = (LEAVES | GRASS | FLOWERS | TRUNK) then 1 else &null
          m := mesh(, sways)
          V := p[5]; N := p[6]
          every i := 1 to *V by 3 do {
@@ -864,7 +864,7 @@ class Looks(
                 z + size * (V[i + 2] * c - V[i] * s))
             put(m[6], N[i] * c + N[i + 2] * s, N[i + 1], N[i + 2] * c - N[i] * s)
             # how high above its foot it is, for the wind
-            if \sways then put(m[7], size * V[i + 1], -9.0)
+            if \sways then put(m[7], size * V[i + 1], \mark | -9.0)
             }
          }
       return
@@ -1943,26 +1943,27 @@ class Solid(win, verts, norms)
       return lump(x, y, z, dx, dy, dz, lean, 0)
    end
 
-   # a box with round edges
-   method pillow(x, y, z, dx, dy, dz, lean)
+   # a box with round edges, or edges that are only cut if rough is given
+   method pillow(x, y, z, dx, dy, dz, lean, rough)
       local e
       e := min(dx, dy, dz) / 2.0
-      return lump(x, y, z, dx, dy, dz, lean, e)
+      return lump(x, y, z, dx, dy, dz, lean, e, rough)
    end
 
    #
    # lump() - a box whose edges are cut by e.  The six sides are flat in the
    # middle; the strips around them bend from one side to the next.
    #
-   method lump(x, y, z, dx, dy, dz, lean, e)
-      local a, s, q, i, j, h, p, n, u, v, w, g, k, c, ca, sa, foot
+   method lump(x, y, z, dx, dy, dz, lean, e, rough)
+      local a, s, q, i, j, h, p, n, u, v, w, g, k, c, ca, sa, foot, bend
+      bend := if \rough then [-0.8, 0.0, 0.0, 0.8] else [-1.0, -0.6, 0.0, 0.0, 0.6, 1.0]
       h := [dx / 2.0, dy / 2.0, dz / 2.0]
       ca := cos(dtor(\lean | 0)); sa := sin(dtor(\lean | 0))
       foot := -h[2]
       every a := 1 to 3 & s := -1 | 1 do {
          u := a % 3 + 1; v := u % 3 + 1
          # a grid of points on this side; the outer ones bend away
-         g := if e > 0 then [-1.0, -0.94, -0.7, 0.7, 0.94, 1.0] else [-1.0, 1.0]
+         g := if e > 0 then if \rough then [-1.0, -0.7, 0.7, 1.0] else [-1.0, -0.94, -0.7, 0.7, 0.94, 1.0] else [-1.0, 1.0]
          w := []
          every i := 1 to *g do {
             put(w, [])
@@ -1971,8 +1972,8 @@ class Solid(win, verts, norms)
                if e > 0 then {
                   # place on a rounded box: core plus e times a direction
                   n[a] := real(s)
-                  n[u] := [-1.0, -0.6, 0.0, 0.0, 0.6, 1.0][i]
-                  n[v] := [-1.0, -0.6, 0.0, 0.0, 0.6, 1.0][j]
+                  n[u] := bend[i]
+                  n[v] := bend[j]
                   c := sqrt(n[1] ^ 2 + n[2] ^ 2 + n[3] ^ 2)
                   every !n /:= c
                   every k := 1 to 3 do {
@@ -2029,9 +2030,10 @@ class Solid(win, verts, norms)
    end
 
    # a round bar between two points
-   method rod(x1, y1, z1, x2, y2, z2, r, e)
+   method rod(x1, y1, z1, x2, y2, z2, r, e, sides)
       local d, len, u, v, i, a, b, p, q, n1, n2, k
       /e := r                    # the radius at the other end
+      /sides := 10
       d := [x2 - x1, y2 - y1, z2 - z1]
       len := sqrt(d[1] ^ 2 + d[2] ^ 2 + d[3] ^ 2)
       if len = 0 then return
@@ -2041,8 +2043,8 @@ class Solid(win, verts, norms)
       every !u /:= len
       v := [d[2] * u[3] - d[3] * u[2], d[3] * u[1] - d[1] * u[3],
             d[1] * u[2] - d[2] * u[1]]
-      every i := 0 to 9 do {
-         a := i * &pi / 5; b := (i + 1) * &pi / 5
+      every i := 0 to sides - 1 do {
+         a := 2 * i * &pi / sides; b := 2 * (i + 1) * &pi / sides
          n1 := []; n2 := []
          every k := 1 to 3 do {
             put(n1, cos(a) * u[k] + sin(a) * v[k])
@@ -2086,7 +2088,7 @@ end
 # the same for plants, which bend in the wind
 procedure PLANT()
    static s
-   initial s := shader_file("wind.glsl") || SURFACE()
+   initial s := SURFACE() || shader_file("wind.glsl")
    return s
 end
 

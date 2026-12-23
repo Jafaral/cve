@@ -42,7 +42,7 @@ class Plan(looks, win, ink,
       a := \c.avatar | &null
       x := (\a).X | c.x; y := (\a).Y | (c.y - 1.5); z := (\a).Z | c.z
       angle := (\a).angle | atan(c.lookx - c.x, c.lookz - c.z)
-      s := floor_of(here) | return hide()
+      s := (if \here.land then ground(here.land, x, z) else floor_of(here)) | return hide()
       if /marks then draw_marks()
       marks.skip := 0
       if s ~=== seen then {
@@ -156,17 +156,6 @@ class Plan(looks, win, ink,
    #
    method floor_of(r)
       local L, o, key_, x1, z1, x2, z2, s, open
-      if \r.land then {
-         if s := \sheets["land"] then return s
-         o := r.land.map_
-         s := sheet()
-         s.scale := min((WIDE - 4) / (o[3] - o[1]), (HIGH - 4) / (o[4] - o[2]))
-         s.x := WIDE / 2.0 - s.scale * (o[1] + o[3]) / 2.0
-         s.y := HIGH / 2.0 - s.scale * (o[2] + o[4]) / 2.0
-         sheets["land"] := s
-         draw_land(s, r.land)
-         return s
-         }
       if \stairs(r) then return \seen | &fail
       open := looks.garden.is_open(r) | &null
       L := []
@@ -192,66 +181,65 @@ class Plan(looks, win, ink,
       return s
    end
 
-   # the streets, paths and buildings of the open land
-   method draw_land(s, land)
-      local i, k, b, p, t, dx, dz, len, L
+   #
+   # ground(land, x, z) - the plan of the open land around x, z.  There is one
+   # for each square of the land, which shows more than that.
+   #
+   method ground(land, x, z)
+      local s, p, i, j, k
+      p := (\land.chart)[6] | fail
+      # in pixels of the whole plan
+      x := (x - land.chart[1]) / p; z := (z - land.chart[2]) / p
+      i := integer(x / 60 + 100) - 100; j := integer(z / 36 + 100) - 100
+      k := "land " || i || " " || j
+      if s := \sheets[k] then return s
+      s := sheet()
+      s.scale := 1.0 / p
+      i := 60 * i + 30 - (WIDE - 4) / 2; j := 36 * j + 18 - (HIGH - 4) / 2
+      s.x := 2 - i - land.chart[1] / p; s.y := 2 - j - land.chart[2] / p
       WAttrib(ink, "layer=0")
       s.section := WSection(ink, "land")
       PushMatrix(ink)
       s.at := Translate(ink, 0, 0, 0)
+      WAttrib(ink, "texmode=off")
       Fg(ink, "3000,4500,8000,42000")
       FillRectangle(ink, 0, 0, WIDE, HIGH + TEXT)
-      Fg(ink, "#7f9a63")
-      FillRectangle(ink, 2, 2, WIDE - 4, HIGH - 4)
-      every k := "path" | "street" do {
-         Fg(ink, if k == "path" then "#d8d2c2" else "#5b616b")
-         every i := 1 to *land.tracks do {
-            b := land.broads[i]
-            if not (if k == "path" then b > 0 else b < 0) then next
-            t := land.tracks[i]
-            dx := t[3] - t[1]; dz := t[4] - t[2]
-            len := sqrt(dx * dx + dz * dz)
-            b := max(abs(b) * s.scale, 0.7) / len
-            L := []
-            every p := [t[1], t[2], b] | [t[1], t[2], -b] | [t[3], t[4], -b] | [t[3], t[4], b] do
-               put(L, within(s.x + p[1] * s.scale - dz * p[3], WIDE),
-                      within(s.y + p[2] * s.scale + dx * p[3], HIGH))
-            FillPolygon ! ([ink] ||| L)
-            }
-         }
-      every b := !land.blocks do box(s, b[2:6], "#a8765f")
-      every b := !land.shells do box(s, b[1:5], "#e9e6dd")
-      Fg(ink, "#3f5f36")
-      L := []
-      every t := !(\looks.garden.places[land.name]) do
-         if t[1] == ("tree" | "fir") & inside(s.x + t[2] * s.scale, WIDE) = s.x + t[2] * s.scale &
-            inside(s.y + t[3] * s.scale, HIGH) = s.y + t[3] * s.scale then
-            every i := -1.0 | 0.0 | 1.0 do
-               put(L, s.x + t[2] * s.scale - 1.5 + abs(i) / 2.0, s.y + t[3] * s.scale + i,
-                   s.x + t[2] * s.scale + 1.5 - abs(i) / 2.0, s.y + t[3] * s.scale + i)
-      if *L > 0 then DrawSegment ! ([ink] ||| L)
+      Fg(ink, "white")
+      WAttrib(ink, "texmode=on")
+      if Texture(ink, piece(land.drawing, i, j, WIDE - 4, HIGH - 4)) then
+         FillRectangle(ink, 2, 2, WIDE - 4, HIGH - 4)
+      WAttrib(ink, "texmode=off")
       Font(ink, "sans,12")
       Fg(ink, "white")
       DrawString(ink, WIDE - 14, 14, "N")
       PopMatrix(ink)
       WSection(ink)
       s.section.skip := 1
+      return sheets[k] := s
    end
 
-   method within(v, most)
-      return max(2.0, min(most - 2.0, v))
-   end
-
-   method box(s, b, color)
-      local x1, y1, x2, y2
-      x1 := within(s.x + b[1] * s.scale, WIDE); x2 := within(s.x + b[3] * s.scale, WIDE)
-      y1 := within(s.y + b[2] * s.scale, HIGH); y2 := within(s.y + b[4] * s.scale, HIGH)
-      if x2 - x1 < 1 | y2 - y1 < 1 then return
-      Fg(ink, "#4b5563")
-      FillRectangle(ink, x1, y1, x2 - x1, y2 - y1)
-      Fg(ink, color)
-      FillRectangle(ink, x1 + 1, y1 + 1, x2 - x1 - 1.6, y2 - y1 - 1.6)
-      return
+   #
+   # piece(G, i, j, w, h) - the part of the picture G from i, j on.  Its
+   # letters are those that mkland writes.
+   #
+   method piece(G, i, j, w, h)
+      local s, k, r, a, b
+      static colors
+      initial {
+         colors := ""
+         every k := "#7f9a63" | "#6b9450" | "#d8d2c2" | "#5b616b" | "#a8765f" | "#4b5563" | "#e9e6dd" do
+            colors ||:= PaletteKey("c6", k)
+         }
+      s := w || ",c6,"
+      every k := j to j + h - 1 do {
+         r := ""
+         if 0 <= k < *G then {
+            a := max(0, i); b := min(*G[k + 1], i + w)
+            if a < b then r := repl("g", a - i) || G[k + 1][a + 1:b + 1]
+            }
+         s ||:= left(r, w, "g")
+         }
+      return w || ",c6," || map(s[*w + 5:0], "glpsboj", colors)
    end
 
    method draw_sheet(s, L)
