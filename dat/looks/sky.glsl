@@ -63,7 +63,7 @@ vec3 skycolor(vec3 d, float t) {
       vec2 f = fract(q) - 0.5 - 0.6 * (vec2(shash(id + 7.0), shash(id + 19.0)) - 0.5);
       float glint = 0.75 + 0.25 * sin(t * (1.0 + 3.0 * h) + 40.0 * h);
       c += vec3(0.9, 0.95, 1.0) * night * step(0.955, h) * glint *
-           smoothstep(0.16, 0.02, length(f)) * smoothstep(0.02, 0.25, d.y) *
+           (1.0 - smoothstep(0.02, 0.16, length(f))) * smoothstep(0.02, 0.25, d.y) *
            (0.3 + 0.9 * fract(h * 57.0));
       float m = dot(d, normalize(vec3(-0.45, 0.42, 0.79)));
       c += night * (vec3(0.95, 0.93, 0.85) * smoothstep(0.99955, 0.99965, m) *

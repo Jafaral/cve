@@ -42,21 +42,35 @@ class Garden(
    end
 
    method load(name)
-      local f, line, room, L
+      local f, line, room, L, n
       f := open(name) | fail
+      n := 0
       while line := trim(read(f)) do {
+         n +:= 1
          line ?:= { tab(many(' \t')); tab(find("#") | 0) }
          L := []
          line ? while tab(many(' \t')) | put(L, tab(upto(' \t') | many(~' \t')))
          if *L = 0 then next
-         if L[1] == "room" then {
+         if L[1] == "room" & *L > 1 then {
             room := L[2]
             /places[room] := []
             if L[3] === "open" then insert(open_rooms, room)
             }
-         else put(places[room], [L[1]] ||| numbers(L))
+         else if \room & *numbers(L) + 1 = *L >= needs(L[1]) then
+            put(places[room], [L[1]] ||| numbers(L))
+         else write(&errout, name, ", line ", n, ": not understood: ", line)
          }
       close(f)
+   end
+
+   # how many words a line needs, at least; fails for what is not known
+   method needs(kind)
+      return case kind of {
+         "lamp" | "lectern": 3
+         "tree" | "bush" | "pot" | "bench": 4
+         "seats" | "slide" | "grass" | "flowers": 5
+         "curtain": 5
+         }
    end
 
    method numbers(L)

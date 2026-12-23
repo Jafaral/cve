@@ -36,6 +36,7 @@ class Sounds(looks, win, Play, Attrib, Stop,
    waiting,             # what that program is at work on: [who, name of the file]
    made,                # how many it was given
    spoken,              # what it made and was heard: [until when, name]
+   voices_,             # the sounds of those who talk, by who it is
    last,                # when update() was called last
    log, ids, listed     # for the pictures of a tour: see tour.icn
    )
@@ -296,6 +297,7 @@ class Sounds(looks, win, Play, Attrib, Stop,
          if exists(waiting[2] || ".wav") then {
             if L := waiting & /talking[L[1]] | talking[L[1]] < t then {
                speak(L[1], L[2] || ".wav", t)
+               delete(lengths, L[2] || ".wav")
                remove(L[2] || ".txt")
                put(spoken, [talking[L[1]] + 1.0, L[2] || ".wav"])
                waiting := &null
@@ -349,8 +351,8 @@ class Sounds(looks, win, Play, Attrib, Stop,
    method speak(who, name, t)
       local n
       n := \lengths[name] | (lengths[name] := wave_seconds(name)) | 1.0
-      if who === "guide" then play(name, 0.9)
-      else play(name, 1.0, mouth(who), 9.0)
+      voices_[who] := (if who === "guide" then play(name, 0.9)
+                       else play(name, 1.0, mouth(who), 9.0)) | &null
       talking[who] := t + n + 0.15
    end
 
@@ -360,7 +362,7 @@ class Sounds(looks, win, Play, Attrib, Stop,
    #
    method synthesize(s, voice)
       local name, f, cmd, i, v
-      made := made % 8 + 1
+      made +:= 1
       name := (\WDAT | "dat") || PS || "speech-" || getpid() || "-" || made
       every remove(name || (".wav" | ".part.wav" | ".txt"))
       f := open(name || ".txt", "w") | fail
@@ -384,8 +386,10 @@ class Sounds(looks, win, Play, Attrib, Stop,
             }
          cmd ||:= tab(0)
          }
-      system("(" || cmd || " && mv " || quoted(name || ".part.wav") || " " ||
-             quoted(name || ".wav") || ") >/dev/null 2>&1 &")
+      # without its text nobody waits for it any more
+      system("(" || cmd || " && test -f " || quoted(name || ".txt") || " && mv " ||
+             quoted(name || ".part.wav") || " " || quoted(name || ".wav") ||
+             " || rm -f " || quoted(name || ".part.wav") || ") >/dev/null 2>&1 &")
       return name
    end
 
@@ -412,13 +416,23 @@ class Sounds(looks, win, Play, Attrib, Stop,
       return &null
    end
 
+   # silence() - nobody talks any more, and their files go
+   method silence()
+      every end_sound(\!voices_)
+      say_ := table(); talking := table(); voices_ := table()
+      if \waiting then every remove(waiting[2] || (".txt" | ".wav"))
+      waiting := &null
+      every remove((!spoken)[2])
+      spoken := []
+      return
+   end
+
    # all is quiet, as when a tour goes on to its next scene
    method hush()
       local b
       every b := !beds do if \b.id then { end_sound(b.id); b.id := &null }
       beds := table()
-      say_ := table(); talking := table()
-      waiting := &null
+      silence()
       feet := table(); dancing := table()
    end
 
@@ -441,7 +455,11 @@ class Sounds(looks, win, Play, Attrib, Stop,
    end
 
    method set_level(s)
-      if \Play & s == "none" then { hush(); Stop() }
+      if \Play then
+         case s of {
+            "none": { hush(); Stop() }
+            "no voices": silence()
+            }
       level := s
    end
 
@@ -449,7 +467,7 @@ initially(l)
    looks := l
    win := looks.win
    beds := table(); feet := table(); doors := table(); dancing := table()
-   say_ := table(); talking := table(); lengths := table()
+   say_ := table(); talking := table(); lengths := table(); voices_ := table()
    made := ids := 0
    spoken := []
    load_sounds_level()

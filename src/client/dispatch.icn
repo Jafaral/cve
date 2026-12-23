@@ -2082,10 +2082,7 @@ end
    while *Pending()>0 do {
       ev := Event()
       if \(\looks).tour.at then {
-	 # a key or a click ends the tour
-	 if type(ev) == "string" |
-	    ev === (&lpress | &rpress | Key_Up | Key_Down | Key_Left | Key_Right) then
-	    looks.tour.stop()
+	 if ends_tour(ev) then looks.tour.stop()
 	 next
 	 }
       #
@@ -2538,6 +2535,12 @@ $endif
 		  break next
 		  }
 	       else if member(dialogwins, x) then {
+		  # any key or click ends the tour, also beside the 3D view
+		  if \(\looks).tour.at & ends_tour(Pending(x)[1]) then {
+		     ::Event(x)
+		     looks.tour.stop()
+		     break next
+		     }
 		  do_event()
 		  if \(av_user := world.get_avatar() ) then
 		     av_user.update_active_time()

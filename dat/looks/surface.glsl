@@ -96,10 +96,10 @@ float sunbeam(vec3 P, vec3 N, vec3 at, vec4 way, vec2 pane, vec2 row) {
 // the street lamps are lit when the sun is down
 float dusk() { return 1.0 - smoothstep(-0.02, 0.20, sunat.y); }
 
-vec3 streetlamp(vec3 P, vec3 N, vec3 at, bool round) {
+vec3 streetlamp(vec3 P, vec3 N, vec3 at, bool both) {
    vec3 v = at - P;
    float d2 = dot(v, v), nl = dot(N, v / sqrt(d2 + 1e-4));
-   nl = round ? 0.5 + 0.5 * abs(nl) : max(nl, 0.0);
+   nl = both ? 0.5 + 0.5 * abs(nl) : max(nl, 0.0);
    return at.y == 0.0 ? vec3(0) : vec3(1.0, 0.78, 0.48) * 9.0 * nl / (d2 + 1.5);
 }
 
@@ -240,7 +240,7 @@ vec4 surface(vec4 color)
       base = mix(base, vec3(0.80), 0.62);
       float pit = vnoise(P.xz * 130.0) * vnoise(P.xz * 61.0 + 3.0);
       base *= 1.0 - 0.55 * smoothstep(0.42, 0.62, pit) * seen(0.008) * (1.0 - rail);
-      base *= 1.0 - 0.35 * (smoothstep(0.020, 0.013, min(f.x, f.y)) - rail);
+      base *= 1.0 - 0.35 * (1.0 - smoothstep(0.013, 0.020, min(f.x, f.y)) - rail);
       base = mix(base, vec3(0.78), rail);
       rough = mix(1.0, 0.35, rail);
       F0 = 0.02;
@@ -255,7 +255,7 @@ vec4 surface(vec4 color)
       base *= 0.97 + 0.06 * fbm(q * 1.1);
       float up = P.y - lo.y;
       if (trim > 0.5 && up < 0.105) {
-         float top = smoothstep(0.105, 0.098, up);
+         float top = 1.0 - smoothstep(0.098, 0.105, up);
          base = mix(base, vec3(0.030, 0.028, 0.028), top);
          bump = mix(bump, vec3(0, 0.6 * smoothstep(0.088, 0.103, up), 0), top);
          rough = 0.3;
@@ -376,7 +376,7 @@ vec4 surface(vec4 color)
             vec3 l = v / sqrt(d2 + 1e-4);
             float nl = max(dot(N, l) * 0.88 + 0.12, 0.0);
             float ll = max(l.y, 0.0) * 0.86 + 0.14;
-            float e = nl * ll / (d2 + 0.55) * smoothstep(150.0, 80.0, d2);
+            float e = nl * ll / (d2 + 0.55) * (1.0 - smoothstep(80.0, 150.0, d2));
             if (distance(L.xz, key0.xz) < 0.1) e *= vis.x;
             else if (distance(L.xz, key1.xz) < 0.1) e *= vis.y;
             else if (distance(L.xz, key2.xz) < 0.1) e *= vis.z;

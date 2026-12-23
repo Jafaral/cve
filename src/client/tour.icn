@@ -37,43 +37,70 @@ class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text
            name)
 
    method load()
-      local f, s, p, S, w, L
+      local f, s, p, S, w, L, n, x
       scenes := []
       f := open(name) | fail
+      n := 0
       while s := trim(read(f)) do {
+         n +:= 1
          if s == "" | match("#", s) then next
          p := []
          s ? while tab(many(' \t')) | not pos(0) do put(p, tab(upto(' \t') | 0))
          if p[1] == "scene" then {
             S := scene(real(p[2]), real(p[3] | p[2]), [], [], table(), [], [], [], 0.0,
-                       [], table())
+                       [], table()) | { bad(n, s); next }
             put(scenes, S)
             next
             }
+         if /S then { bad(n, s); next }
          case p[1] of {
-            "eye": { L := []; every put(L, real(p[2 to 8])); put(S.eyes, L) }
+            "eye": {
+               L := []; every put(L, real(p[2 to 8]))
+               if *L = 7 & (*S.eyes = 0 | L[1] >= S.eyes[-1][1]) then put(S.eyes, L)
+               else bad(n, s)
+               }
             "title" | "show": {
                s ? { every 1 to 3 do { tab(upto(' \t')); tab(many(' \t')) }; w := tab(0) }
-               put(S.words, [real(p[2]), real(p[3]), w, p[1]])
+               put(S.words, [real(p[2]), real(p[3]), w, p[1]]) | bad(n, s)
                }
             "person": {
-               L := [real(p[3])]
-               every put(L, real(p[4 to *p]))
-               S.people[p[2]] := L
+               L := []
+               every put(L, real(p[3 to *p]))
+               if *L = *p - 2 & *L > 3 & *L % 3 = 1 then S.people[p[2]] := L
+               else bad(n, s)
                }
-            "voice": S.voices[p[2]] := p[3]
-            "sound": put(S.sounds, [real(p[2]), real(p[3]), p[4]])
-            "do": put(S.moves, [real(p[3]), p[2], p[5], real(p[4])])
-            "turn": put(S.turns, [p[2], real(p[3]), real(p[4]), real(p[5])])
+            "voice": (S.voices[p[2]] := p[3]) | bad(n, s)
+            "sound": put(S.sounds, [real(p[2]), real(p[3]), p[4]]) | bad(n, s)
+            "do": put(S.moves, [real(p[3]), p[2], p[5], real(p[4])]) | bad(n, s)
+            "turn": put(S.turns, [p[2], real(p[3]), real(p[4]), real(p[5])]) | bad(n, s)
             "say": {
                s ? { every 1 to 3 do { tab(upto(' \t')); tab(many(' \t')) }; w := tab(0) }
-               put(S.says, [real(p[3]), p[2], w])
+               put(S.says, [real(p[3]), p[2], w]) | bad(n, s)
                }
+            default: bad(n, s)
             }
-         S.long := (\S.eyes[-1])[1]
+         S.long := S.eyes[-1][1]
          }
       close(f)
+      # a scene needs a place for the eye, and people who are there
+      L := scenes; scenes := []
+      every S := !L do {
+         if *S.eyes = 0 then next
+         put(scenes, S)
+         every 1 to *S.says do {
+            x := get(S.says)
+            if \S.people[x[2]] then put(S.says, x)
+            }
+         every 1 to *S.moves do {
+            x := get(S.moves)
+            if \S.people[x[2]] then put(S.moves, x)
+            }
+         }
       return *scenes > 0
+   end
+
+   method bad(n, s)
+      write(&errout, name, ", line ", n, ": not understood: ", s)
    end
 
    #
@@ -118,9 +145,8 @@ class Tour(looks, scenes, at, began, clock, cast, before, frame, out, last, text
             stop("cannot write to ", out)
          }
       every n := key(S.people) do {
-         # not the name of somebody who is really there
-         id := n
-         while \world.TAvatars[id] do id ||:= "_"
+         # nobody who is really there has a name with a space
+         id := "tour " || n
          cast[n] := avatron(id, place(S.people[n], 0.0)[1], S.people[n][1],
                             place(S.people[n], 0.0)[2], 0.0, world)
          cast[n].initialize()
