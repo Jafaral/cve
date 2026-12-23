@@ -1,0 +1,298 @@
+#
+# plan.icn - where one is.  In a corner of the 3D view is a plan of the floor,
+# with north up: an arrow for oneself, dots for the others, the numbers of the
+# rooms, and stripes for stairs.  Below it are the name of the place, the way
+# one faces, and what is ahead.
+#
+# The plan is made from the rooms themselves, and drawn with overlay= of the
+# newer Unicon.  Without that, or with the look "classic", there is none.
+#
+$include "../common/defaults.icn"
+
+$define WIDE 210           # the plan, in pixels
+$define HIGH 125
+$define MARGIN 10
+$define TEXT 56            # the height of the three lines of text
+$define FLAT 1.3           # rooms so far up or down are on the same plan
+$define DOTS 12            # so many others are shown
+
+# a plan: x, y is where 0,0 is on it, and scale the pixels in a meter
+record sheet(section, at, x, y, scale)
+
+class Plan(looks, win, ink,
+   names,               # what the rooms are called
+   sheets,              # the plans drawn before, by the rooms on them
+   seen,                # the one that is there now
+   marks, at,           # what is over the plans, and its place
+   me, turn,            # the arrow
+   dots, spots,         # the others
+   lines,               # the three lines of text
+   hidden,              # the user does not want it
+   last                 # when the text was made
+   )
+
+   #
+   # update(here) - called before each redraw; one is in room here.
+   #
+   method update(here)
+      local a, c, s, i, x, y, z, w, t, o, angle
+      if /ink then fail
+      if \hidden | \looks.tour.at | /here then return hide()
+      c := world.cam
+      a := \c.avatar | &null
+      x := (\a).X | c.x; y := (\a).Y | (c.y - 1.5); z := (\a).Z | c.z
+      angle := (\a).angle | atan(c.lookx - c.x, c.lookz - c.z)
+      s := floor_of(here) | return hide()
+      if /marks then draw_marks()
+      marks.skip := 0
+      if s ~=== seen then {
+         (\seen).section.skip := 1
+         s.section.skip := 0
+         seen := s
+         }
+      w := WAttrib(win, "width") - WIDE - MARGIN
+      at.x := s.at.x := w
+      at.y := s.at.y := MARGIN
+      me.x := inside(s.x + x * s.scale, WIDE)
+      me.y := inside(s.y + z * s.scale, HIGH)
+      # an angle of 0 is south, which is down on the plan
+      turn.angle := 180.0 - rtod(angle)
+      i := 0
+      every o := !world.TAvatars do {
+         if o === a | abs(o.Y - y) > 2 * FLAT then next
+         if i = DOTS then break
+         i +:= 1
+         spots[i].x := inside(s.x + o.X * s.scale, WIDE)
+         spots[i].y := inside(s.y + o.Z * s.scale, HIGH)
+         dots[i].skip := 0
+         }
+      every dots[i + 1 to DOTS].skip := 1
+      t := looks.now()
+      if 0 <= t - \last < 0.2 then return
+      last := t
+      s := place(here)
+      lines[1].str := fit(map(s[1], &lcase, &ucase) || s[2:0])
+      lines[2].str := "Facing " || way(angle)
+      lines[3].str := fit(ahead(here, x, y, z, angle))
+      return
+   end
+
+   method hide()
+      (\marks).skip := 1
+      (\seen).section.skip := 1
+      seen := &null
+      return
+   end
+
+   method inside(v, most)
+      return max(4.0, min(most - 4.0, v))
+   end
+
+   # s, or what there is room for
+   method fit(s)
+      if TextWidth(ink, s) <= WIDE - 16 then return s
+      while *s > 0 & TextWidth(ink, s || "...") > WIDE - 16 do s[-1] := ""
+      return s || "..."
+   end
+
+   # what room r is called; names in small letters are for within a line
+   method place(r)
+      local s, t
+      if s := \names[r.name] then return s
+      if \stairs(r) then return "On the stairs"
+      # words with a capital letter, and a number by itself
+      t := ""
+      map(r.name, "_-", "  ") ? while not pos(0) do {
+         tab(many(' '))
+         s := tab(many(&digits) | many(&letters) | many(~(&letters ++ &digits ++ ' ')))
+         t ||:= (if *t > 0 & not ((*\s = 1) & any(&lcase, s)) then " " else "") || \s
+         }
+      if match("cooridoor ", t) then t := "Corridor " || t[11:0]
+      if match("SH ", t) then t := "Room " || t[4:0]
+      t[1] := map(t[1], &lcase, &ucase)
+      return t
+   end
+
+   method stairs(r)
+      local o
+      every o := !r.obstacles do
+         if type(o)[1:7] == "Ramp__" & o.type = (1 | 2 | 4) then return o
+   end
+
+   method way(angle)
+      return ["south", "south-east", "east", "north-east", "north", "north-west",
+              "west", "south-west"][integer(rtod(angle) / 45.0 + 8.5) % 8 + 1]
+   end
+
+   # ahead(r, x, y, z, angle) - what the exit in front of somebody leads to
+   method ahead(r, x, y, z, angle)
+      local e, dx, dz, far, best, d, o, k, w
+      best := 12.0
+      dx := sin(angle); dz := cos(angle)
+      every e := !r.exits do {
+         w := \e.width | 1.0
+         o := [(\e.x | e["x1"]) - x, (\e.z | e["z1"]) - z]
+         o[if e.plane === 3 then 1 else 2] +:= w / 2.0
+         d := sqrt(o[1] * o[1] + o[2] * o[2])
+         # as far to a side as the exit is wide, or by a quarter of the way
+         if o[1] * dx + o[2] * dz < 0.2 |
+            abs(o[1] * dz - o[2] * dx) > max(w / 2.0, 0.35 * d) then next
+         if d < best then { best := d; far := e.other(r) }
+         }
+      if /far then return " "
+      if o := stairs(far) then {
+         k := if y < (o.miny + o.maxy) / 2.0 then "up" else "down"
+         # where they lead
+         every e := !far.exits do
+            if d := e.other(far) & d ~=== r then return "Stairs " || k || " to " || place(d)
+         return "Stairs " || k
+         }
+      return "Ahead: " || place(far)
+   end
+
+   #
+   # floor_of(r) - the plan of the rooms that are as high as r.  On stairs it
+   # is the last one.
+   #
+   method floor_of(r)
+      local L, o, key_, x1, z1, x2, z2, s, open
+      if \stairs(r) then return \seen | &fail
+      open := looks.garden.is_open(r) | &null
+      L := []
+      every o := !world.Rooms do {
+         if /o.minx then o.calc_boundbox()
+         if \stairs(o) then {
+            if o.miny - FLAT < r.y < o.miny + 2.05 + FLAT then put(L, o)
+            }
+         else if abs(o.y - r.y) < FLAT & (\open | not looks.garden.is_open(o)) then put(L, o)
+         }
+      key_ := (\open | "") || integer(r.y * 10)
+      if s := \sheets[key_] then return s
+      x1 := z1 := 1.0e6; x2 := z2 := -1.0e6
+      every o := !L do {
+         x1 >:= o.minx; z1 >:= o.minz; x2 <:= o.maxx; z2 <:= o.maxz
+         }
+      s := sheet()
+      s.scale := min((WIDE - 16) / max(1.0, x2 - x1), (HIGH - 16) / max(1.0, z2 - z1), 14.0)
+      s.x := WIDE / 2.0 - s.scale * (x1 + x2) / 2.0
+      s.y := HIGH / 2.0 - s.scale * (z1 + z2) / 2.0
+      sheets[key_] := s
+      draw_sheet(s, L)
+      return s
+   end
+
+   method draw_sheet(s, L)
+      local r, e, x, y, w, h, n, i, d
+      WAttrib(ink, "layer=0")
+      s.section := WSection(ink, "plan")
+      PushMatrix(ink)
+      s.at := Translate(ink, 0, 0, 0)
+      Fg(ink, "3000,4500,8000,42000")
+      FillRectangle(ink, 0, 0, WIDE, HIGH + TEXT)
+      # large ones first
+      n := []
+      every r := !L do put(n, [-(r.maxx - r.minx) * (r.maxz - r.minz), r])
+      every r := (!sortf(n, 1))[2] do {
+         x := s.x + r.minx * s.scale; y := s.y + r.minz * s.scale
+         w := (r.maxx - r.minx) * s.scale; h := (r.maxz - r.minz) * s.scale
+         Fg(ink, if looks.garden.is_open(r) then "#7f9a63"
+                 else if \stairs(r) then "#e0b45a" else "#e9e6dd")
+         FillRectangle(ink, x, y, w, h)
+         Fg(ink, "#4b5563")
+         if d := \stairs(r) then
+            every i := 1 to 5 do
+               if d.type = 1 then FillRectangle(ink, x, y + i * h / 6.0, w, 1)
+               else FillRectangle(ink, x + i * w / 6.0, y, 1, h)
+         FillRectangle(ink, x, y, w, 1); FillRectangle(ink, x, y + h, w, 1)
+         FillRectangle(ink, x, y, 1, h); FillRectangle(ink, x + w, y, 1, h)
+         }
+      # the openings, as gaps in the walls
+      Fg(ink, "#f59e0b")
+      every r := !L & e := !r.exits do {
+         w := max(3.0, (\e.width | 1.0) * s.scale)
+         x := s.x + (\e.x | e["x1"]) * s.scale; y := s.y + (\e.z | e["z1"]) * s.scale
+         if e.plane === 3 then FillRectangle(ink, x, y - 1, w, 3)
+         else FillRectangle(ink, x - 1, y, 3, w)
+         }
+      # the number of a room
+      Font(ink, "sans,9")
+      Fg(ink, "#1f2937")
+      every r := !L do {
+         if not (r.name ? (tab(upto(&digits)) & n := tab(many(&digits)))) | *n ~= 3 then next
+         w := TextWidth(ink, n)
+         if w > (r.maxx - r.minx) * s.scale - 2 | WAttrib(ink, "ascent") > (r.maxz - r.minz) * s.scale then next
+         DrawString(ink, s.x + s.scale * (r.minx + r.maxx) / 2.0 - w / 2.0,
+                    s.y + s.scale * (r.minz + r.maxz) / 2.0 + WAttrib(ink, "ascent") / 2.0 - 1, n)
+         }
+      Font(ink, "sans,12")
+      Fg(ink, "white")
+      DrawString(ink, WIDE - 14, 14, "N")
+      PopMatrix(ink)
+      WSection(ink)
+      s.section.skip := 1
+   end
+
+   method draw_marks()
+      local i
+      WAttrib(ink, "layer=1")
+      marks := WSection(ink, "marks")
+      PushMatrix(ink)
+      at := Translate(ink, 0, 0, 0)
+      dots := []; spots := []
+      every i := 1 to DOTS do {
+         put(dots, WSection(ink, "dot"))
+         PushMatrix(ink)
+         put(spots, Translate(ink, 0, 0, 0))
+         Fg(ink, "white")
+         FillCircle(ink, 0, 0, 4)
+         Fg(ink, "#1f5fc0")
+         FillCircle(ink, 0, 0, 3)
+         PopMatrix(ink)
+         WSection(ink)
+         }
+      PushMatrix(ink)
+      me := Translate(ink, 0, 0, 0)
+      turn := Rotate(ink, 0, 0, 0, 1)
+      Fg(ink, "white")
+      FillPolygon(ink, 0, -11, 7, 8, 0, 4, -7, 8)
+      Fg(ink, "#d62828")
+      FillPolygon(ink, 0, -8, 5, 6, 0, 3, -5, 6)
+      PopMatrix(ink)
+      Fg(ink, "white")
+      Font(ink, "sans,12")
+      lines := []
+      every put(lines, DrawString(ink, 8, HIGH + (14 to 46 by 16), " "))
+      PopMatrix(ink)
+      WSection(ink)
+   end
+
+   # shown, or not
+   method toggle()
+      hidden := if /hidden then 1 else &null
+      return
+   end
+
+   method load(name)
+      local f, s, k
+      f := open(name) | fail
+      while s := trim(read(f)) do s ? {
+         if ="#" | not (k := tab(upto(' \t'))) then next
+         tab(many(' \t'))
+         names[k] := tab(0)
+         }
+      close(f)
+   end
+
+initially(l)
+   local save
+   looks := l
+   win := looks.win
+   names := table()
+   sheets := table()
+   load(place_file("places.dat"))
+   # an older Unicon does not know the attribute
+   save := &error
+   &error := -1
+   ink := Clone(win, "overlay=on", "font=sans,12") | &null
+   &error := save
+end

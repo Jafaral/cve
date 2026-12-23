@@ -483,6 +483,22 @@ $endif
       chat_filter_flag := "high"
    end
 
+   method on_viewmode(ev)
+      world.cam.toggle_viewmode()
+   end
+
+   method on_plan(ev)
+      (\looks).plan.toggle()
+   end
+
+   method on_narrower(ev)
+      world.cam.widen(-6)
+   end
+
+   method on_wider(ev)
+      world.cam.widen(6)
+   end
+
    method on_tour(ev)
       (\looks).tour.start()
    end
@@ -1227,7 +1243,7 @@ $endif
    end
 
    method Menu_Bar()
-      local graphics, tour_menu
+      local graphics, tour_menu, view_menu, s, i
       menu_bar_1 := MenuBar()
       menu_bar_1.set_pos("0", "0")
       menu_bar_1.set_size("60%", "4.5%")
@@ -1448,6 +1464,19 @@ $endif
       about_menu.connect(self, "on_about", ACTION_EVENT)
       menu_2.add(about_menu)
       menu_bar_1.add(menu_2)
+
+      view_menu := Menu()
+      view_menu.set_label("3D")
+      every s := ["Own eyes / over the shoulder (Ctrl+V)", "on_viewmode"] |
+                 ["Floor plan (F2)", "on_plan"] |
+                 ["Narrower view (F3)", "on_narrower"] |
+                 ["Wider view (F4)", "on_wider"] do {
+         i := TextMenuItem()
+         i.set_label(s[1])
+         i.connect(self, s[2], ACTION_EVENT)
+         view_menu.add(i)
+         }
+      menu_bar_1.add(view_menu)
 
       menu_6 := Menu()
       menu_6.set_label("View")

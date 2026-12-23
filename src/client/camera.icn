@@ -8,7 +8,7 @@
 # were changed to "world.cam.*insert class variable*"
 
 class Camera(x,y,z,lookx,looky,lookz, lx, lz, angle, avatar, view_mode,
-	     oldx, oldy, oldz, oldlx, oldly, oldlz, need_Eye_refresh)
+	     oldx, oldy, oldz, oldlx, oldly, oldlz, need_Eye_refresh, fov)
 
    method eye(i:0)
    #static  tm
@@ -74,6 +74,19 @@ class Camera(x,y,z,lookx,looky,lookz, lx, lz, angle, avatar, view_mode,
       view_mode := 3
    end
 
+   # look(degrees) - how wide the view is, from the top to the bottom of the
+   # window; 0 is what Unicon does by itself
+   method look(degrees)
+      WAttrib(mynsh.subwin.cwin, "fovangle=" || degrees)
+      return
+   end
+
+   # more or less of it, by d degrees
+   method widen(d)
+      fov := max(40, min(100, fov + d))
+      return look(fov)
+   end
+
    # cycle through view_modes 2 and 3; re-add 1 as a privilege later
    method toggle_viewmode()
    static been_here_before
@@ -92,4 +105,5 @@ class Camera(x,y,z,lookx,looky,lookz, lx, lz, angle, avatar, view_mode,
 
 initially
     x := y := z := lookx := looky := lookz := 0
+    fov := 72
 end

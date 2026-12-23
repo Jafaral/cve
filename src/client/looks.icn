@@ -44,6 +44,7 @@ class Looks(
    clock,               # the time, for the pictures of a tour, or null
    garden,              # what grows outdoors
    sounds,              # what is heard
+   plan,                # where one is: the plan in a corner
    behind,              # where the eye is, over the shoulder: see follow()
    started
    )
@@ -111,7 +112,7 @@ class Looks(
       L := []
       every w := pictures(!r.decorations | !r.obstacles) do {
          if not is_window(w.texture) then next
-         if w.plane = 2 then next
+         if /w.plane | w.plane = 2 then next
          if /w.minx then w.calc_boundbox()
          area := (w.maxy - w.miny) * ((w.maxx - w.minx) + (w.maxz - w.minz))
          if area < 0.3 then next
@@ -1073,6 +1074,7 @@ class Looks(
          }
       show_plans(here, S)
       sounds.update(here, S)
+      plan.update(\world.curr_room)
       # doors are lit by the room that the eye is in, if it is one of theirs
       every x := !world.DoorsTable do if \x.dle then {
          r := if x.rooms[2] === here then here else x.rooms[1]
@@ -1357,6 +1359,21 @@ class Looks(
       return
    end
 
+   # the same, also through an open door or an opening into the next room
+   method goes_on(r, x, z, y)
+      local e, o, at
+      if r.isinside(x, z) then return is_clear(r, x, z, y)
+      every e := !r.exits do {
+         o := e.other(r) | next
+         if /o | not o.isinside(x, z, y) then next
+         # not through the wall over it, or the step under it
+         if \e.y & not (e.y + 0.5 < y < e.y + (\e.height | 2.0) - 0.15) then fail
+         if type(e)[1:7] == "Door__" & e.openness < 0.7 then next
+         at := if e.plane === 3 then x - (\e.x | e["x1"]) else z - (\e.z | e["z1"])
+         if 0.1 < at < (\e.width | 1.0) - 0.1 then return is_clear(o, x, z, y)
+         }
+   end
+
    #
    # follow(a) - the view over the shoulder of avatar a: behind it, a little
    # to the right and above, and nearer where a wall is in the way.  The eye
@@ -1387,7 +1404,9 @@ class Looks(
       z := -cos(at) + 0.24 * sin(at)
       r := \world.curr_room
       f := 0.4
-      while f < 3.2 & (/r | is_clear(r, a.X + x * (f + 0.1), a.Z + z * (f + 0.1), a.Y + 1.5)) do
+      tall := \(\a.figure)["tall"] | 1.6
+      while f < 3.2 & (/r | goes_on(r, a.X + x * (f + 0.1), a.Z + z * (f + 0.1),
+                                    behind["y"] + 0.84 * tall + 0.26 * f)) do
          f +:= 0.1
       /behind["far"] := f
       # come nearer at once, and go back slowly
@@ -1592,6 +1611,7 @@ initially(w)
    garden := Garden(self, win)
    sounds := Sounds(self)
    tour := Tour(self)
+   plan := Plan(self)
    fg := "white"
    frames := slow := 0
 end
