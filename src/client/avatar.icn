@@ -87,13 +87,16 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    body_part,
    currObjID,
    model3d,
-   model3d_filename
+   model3d_filename,
+   figure            # what looks knows of this avatar, if it draws it
 )
 
    method initialize()
       face_path := world.avatar_path
       parser( world.avatar_path || uid || PS || uid || ".avt")
-      if \model3d_filename then
+      if \looks then
+         figure := looks.person(self)
+      else if \model3d_filename then
          load3dmodel()
       setup( X, Y, Z, angle)
    end
@@ -330,6 +333,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    # sets avatar talking state to true
    #
    method isTalking()
+      (\looks).gesture(self, "talk")
       h.isTalking()
       if (self === world.cam.avatar) & session.isUp() then {
 	 put(grouping, moveuid || "mouth")
@@ -340,6 +344,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
    # sets avatar talking state to  state="ON" or "OFF"
    #
    method SetTalkState(state)
+      if state == "ON" then (\looks).gesture(self, "talk")
       h.SetTalkState(state)
       if (self === world.cam.avatar) & session.isUp() then {
 	 put(grouping, moveuid || "mouth")
@@ -400,6 +405,10 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
                           select3D.RIGHT_CLICK, self)
 
       avatarWS := WSection(select_id)
+      # an avatar can be older than the window that it is drawn in
+      if /figure then
+         if figure := (\looks).person(self) then model3d := &null
+      if \figure then looks.begin_person(self)
       PushMatrix()
       height := 0.5
 
@@ -409,7 +418,8 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
 
       renderHalo()
 
-      if \model3d then {
+      if \figure then looks.render_person(self)
+      else if \model3d then {
          Translate(0.0, -2.0, 0.0)
          Scale(0.03, 0.04, 0.03)
 	 model3d.render()
@@ -427,6 +437,7 @@ class avatron : avatar ( X,Y,Z,              # avatar's coordinates
       ra.render("r", color, scolor)
       lg.render("l", pcolor, shcolor)
       rg.render("r", pcolor, shcolor)
+      if \figure then looks.end_person(self)
       PopMatrix()
       WAttrib("texmode=on")
       WSection()

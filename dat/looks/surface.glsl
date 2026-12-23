@@ -1,0 +1,331 @@
+// surface.glsl - how a point of CVE's world looks.
+//
+// The renderer of Unicon gives the color of a point under three spots of
+// red, green and blue, one at each of the lamps nearest to the eye.  They
+// serve only to tell which of these lamps the point is in the shadow of.
+// The light itself is worked out here, for all the lamps of the room.
+// See src/client/looks.icn, which sets the uniforms.
+
+uniform vec3 lo, hi;           // the corners of the room
+uniform vec3 eye;              // where the eye is
+uniform vec4 grid;             // the first lamp (x, z), and from one to the next
+uniform vec2 count, halfs;     // lamps each way; half the sides of one
+uniform vec3 key0, key1, key2; // the lamps that cast shadows
+uniform vec3 keyw;             // and how much of a shadow each casts
+uniform vec3 win1, win2, win3; // the middles of up to three windows
+uniform vec4 way1, way2, way3; // the ways they face, and their areas
+uniform vec4 plan1, plan2, plan3; // floors around the eye that are mirrors
+uniform vec2 storey;           // their height, and whether there are any
+uniform float outdoors, power, trim, mirror;
+
+const vec3 LAMP = vec3(1.0, 0.955, 0.89);
+const vec3 DAY = vec3(0.80, 0.91, 1.0);
+
+float hash(vec2 p) {
+   p = fract(p * vec2(123.34, 456.21));
+   p += dot(p, p + 45.32);
+   return fract(p.x * p.y);
+}
+float noise2(vec2 p) {
+   vec2 i = floor(p), f = fract(p);
+   f = f * f * (3.0 - 2.0 * f);
+   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
+              mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) {
+   return 0.5 * noise2(p) + 0.25 * noise2(p * 2.03 + 7.1) +
+          0.125 * noise2(p * 4.1 + 3.7) + 0.125 * noise2(p * 8.3 + 1.3);
+}
+// how much of a detail that is so large, in meters, can be seen from here
+float seen(float len) {
+   return clamp(len / (depth * 0.0016 + 1e-5) - 0.6, 0.0, 1.0);
+}
+
+// how much a shadow lets through of lamp k, whose light is one of the
+// channels of the color that the renderer gives
+float dim;                     // what the renderer gives without any spot
+
+float through(float got, float own, vec3 key, vec3 P, vec3 N, float much) {
+   if (much <= 0.0 || own < 0.02) return 1.0;
+   vec3 v = key - P;
+   vec3 l = normalize(v);
+   float nl = dot(N, l);
+   float cone = smoothstep(0.4384, 0.5333, l.y);
+   float vis = clamp((got / own - dim) / 0.714 / max(nl, 0.02), 0.0, 1.0);
+   vis = clamp(vis + 1.0 - cone, 0.0, 1.0);
+   return mix(1.0, vis, much * smoothstep(0.03, 0.14, nl));
+}
+
+vec3 daylight(vec3 P, vec3 N, vec3 at, vec4 way) {
+   if (way.w <= 0.0) return vec3(0);
+   vec3 v = at - P;
+   float d2 = dot(v, v);
+   vec3 l = v / sqrt(d2 + 1e-4);
+   float nl = max(dot(N, l) * 0.8 + 0.2, 0.0);
+   float wl = max(dot(way.xyz, -l) * 0.9 + 0.1, 0.0);
+   return DAY * (0.9 * way.w * nl * wl / (d2 + 0.5 * way.w + 0.3));
+}
+
+vec3 film(vec3 c) {            // bright things turn white by and by
+   c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);
+   return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+
+bool over(vec3 at, vec4 p) {
+   return at.x > p.x && at.z > p.y && at.x < p.z && at.z < p.w;
+}
+
+vec4 surface(vec4 color)
+{
+   int kind = int(amount + 0.5);
+   vec3 P = scene, N = scenenormal, E = eye;
+   // what is drawn under the floor is the picture in it
+   bool image = mirror > 0.5 && P.y < lo.y - 0.004;
+   if (image) {
+      P.y = 2.0 * lo.y - P.y;
+      N.y = -N.y;
+      E.y = 2.0 * lo.y - E.y;
+   }
+   else if (storey.y > 0.5 && kind != 1 && kind != 15 &&
+            P.y < storey.x + 0.004) {
+      // a floor that is a mirror hides the storey under it
+      vec3 at = mix(eye, P, (eye.y - storey.x) / (eye.y - P.y));
+      if (over(at, plan1) || over(at, plan2) || over(at, plan3)) discard;
+   }
+   vec3 V = normalize(E - P);
+   bool back = dot(N, V) < 0.0;
+   if (kind == 3 && abs(dot(N, V)) < 0.004) discard;   // seen edge on
+   vec3 shown = N;             // the side that the renderer lit
+   if (back) {
+      // the wall of the next room may be in the very same place
+      if (kind == 1 || kind == 2 || kind == 3 || kind == 12 || kind == 15) discard;
+      N = -N;
+   }
+
+   dim = kind == 16 ? 0.2 : 0.007;
+   vec3 base = pow(max(albedo.rgb, 0.0), vec3(2.2));
+   if (kind == 16) base *= 0.55;
+   float rough = 0.45, F0 = 0.04, metal = 0.0, gloss = 1.0;
+   vec3 bump = vec3(0), glow = vec3(0);
+
+   if (kind == 5) {            // a lamp: a panel in a thin frame
+      vec2 at = P.xz - grid.xy;
+      at -= grid.zw * clamp(floor(at / grid.zw + 0.5), vec2(0), count - 1.0);
+      vec2 e = halfs - abs(at);
+      if (abs(P.y - hi.y) < 0.05) {
+         float frame = smoothstep(0.012, 0.016, min(e.x, e.y));
+         float prism = 0.96 + 0.04 * sin(at.x * 420.0) * sin(at.y * 420.0) *
+                       seen(0.015);
+         return vec4(mix(vec3(0.62), vec3(1.0, 0.99, 0.965) * prism, frame), 1.0);
+      }
+      if (length(texcoord) == 0.0 && base.r > 0.95) base = LAMP;
+      return vec4(film(base * 2.4), 1.0);
+   }
+   if (kind == 13)             // a name over a head
+      return vec4(albedo.rgb, 1.0);
+   if (kind == 14) {           // a screen: some lines of a program
+      vec2 q = point.xy * vec2(1.0, -1.0);
+      vec2 cell = vec2(q.x + 0.265, q.y + 0.50) / vec2(0.0068, 0.0145);
+      float line = floor(cell.y), at = floor(cell.x);
+      float from = 2.0 + 3.0 * floor(hash(vec2(line, 3.0)) * 3.0);
+      float to = from + 8.0 + 34.0 * hash(vec2(line, 9.0));
+      float on = step(from, at) * step(at, to) * step(0.16, hash(vec2(at, line))) *
+                 step(0.12, hash(vec2(line, 1.0)));
+      vec2 f = fract(cell);
+      on *= step(0.22, f.y) * step(f.y, 0.78) * step(f.x, 0.8);
+      float word = hash(vec2(floor((at + 3.0 * line) / 6.0), line));
+      vec3 ink = word < 0.3 ? vec3(0.45, 0.75, 1.0) : word < 0.5 ?
+                 vec3(0.95, 0.65, 0.40) : word < 0.65 ? vec3(0.55, 0.85, 0.5) :
+                 vec3(0.85, 0.87, 0.9);
+      vec3 c = mix(vec3(0.075, 0.085, 0.115), ink, on * mix(0.45, 1.0, seen(0.007)));
+      if (cell.x < 1.0) c = vec3(0.12, 0.13, 0.17);
+      return vec4(c * 1.05, 1.0);
+   }
+
+   if (kind == 1) {            // vinyl tiles, waxed
+      vec2 g = (P.xz - lo.xz) / 0.305;
+      vec2 id = floor(g), f = abs(fract(g) - 0.5);
+      float joint = smoothstep(0.488, 0.497, max(f.x, f.y)) * seen(0.006);
+      float tone = hash(id) - 0.5;
+      float grain = noise2(P.xz * 95.0) * 0.6 + noise2(P.xz * 210.0) * 0.4;
+      float cloud = fbm(P.xz * 7.0 + id * 3.1);
+      base *= 0.80 * (1.0 + 0.16 * tone + 0.22 * (cloud - 0.5));
+      base *= mix(1.0, 0.78 + 0.44 * smoothstep(0.25, 0.75, grain), 0.7 * seen(0.011));
+      base *= 1.0 - 0.45 * joint;
+      rough = 0.10 + 0.12 * fbm(P.xz * 1.7);
+      F0 = 0.05;
+      bump.xz = 0.012 * vec2(noise2(P.xz * 3.0) - 0.5, noise2(P.xz * 3.0 + 9.0) - 0.5);
+      gloss = 1.0 - joint;
+   }
+   else if (kind == 15 || kind == 7) {   // wood: floor boards, or furniture
+      vec2 q = kind == 15 ? P.xz : point.xz + point.yy * vec2(0.3, 1.0);
+      float lane = 0.0;
+      if (kind == 15) {
+         lane = floor(q.y / 0.085);
+         q.x += 1.7 * hash(vec2(lane, 2.0));
+         float end = floor(q.x / 1.4);
+         lane += 17.0 * end;
+         base *= 0.82 + 0.36 * hash(vec2(lane, 5.0));
+         float j = abs(fract(q.y / 0.085) - 0.5);
+         base *= 1.0 - 0.5 * smoothstep(0.47, 0.495, j) * seen(0.005);
+      }
+      float warp = fbm(vec2(q.x * 0.9, q.y * 5.0) + lane);
+      float ring = 0.5 + 0.5 * sin((q.y * 34.0 + warp * 9.0) * 2.2);
+      float pore = noise2(vec2(q.x * 9.0, q.y * 330.0));
+      base *= 0.74 + 0.30 * ring * (0.5 + 0.5 * warp) + 0.12 * warp;
+      base *= mix(1.0, 0.86 + 0.28 * pore, seen(0.004));
+      rough = kind == 15 ? 0.16 : 0.28;
+      F0 = 0.045;
+   }
+   else if (kind == 12) {      // carpet
+      float a = noise2(P.xz * 230.0), b = noise2(P.xz * 90.0 + 5.0);
+      float s = seen(0.006);
+      base *= mix(1.0, 0.55 + 0.9 * a, 0.75 * s) * (0.9 + 0.2 * b);
+      base *= 0.93 + 0.14 * fbm(P.xz * 1.3);
+      bump.xz = 0.45 * s * vec2(a - 0.5, b - 0.5);
+      rough = 1.0; F0 = 0.0;
+   }
+   else if (kind == 2) {       // tiles of a hung ceiling, in white rails
+      vec2 g = fract((P.xz - lo.xz) / 0.6);
+      vec2 f = 0.6 * (0.5 - abs(g - 0.5));
+      float rail = 1.0 - smoothstep(0.010, 0.013, min(f.x, f.y));
+      base = mix(vec3(dot(base, vec3(0.33))), base, 0.35);
+      base = mix(base, vec3(0.80), 0.62);
+      float pit = noise2(P.xz * 130.0) * noise2(P.xz * 61.0 + 3.0);
+      base *= 1.0 - 0.55 * smoothstep(0.42, 0.62, pit) * seen(0.008) * (1.0 - rail);
+      base *= 1.0 - 0.35 * (smoothstep(0.020, 0.013, min(f.x, f.y)) - rail);
+      base = mix(base, vec3(0.78), rail);
+      rough = mix(1.0, 0.35, rail);
+      F0 = 0.02;
+   }
+   else if (kind == 3) {       // painted plaster, with a skirting board
+      vec2 q = abs(N.x) > 0.5 ? P.zy : P.xy;
+      float s = seen(0.012);
+      float a = noise2(q * 85.0), b = noise2(q * 85.0 + vec2(0.35, 0.0) + 0.0);
+      float c = noise2(q * 85.0 + vec2(0.0, 0.35));
+      vec3 side = abs(N.x) > 0.5 ? vec3(0, 0, 1) : vec3(1, 0, 0);
+      bump = 0.22 * s * ((a - b) * side + (a - c) * vec3(0, 1, 0));
+      base *= 0.97 + 0.06 * fbm(q * 1.1);
+      float up = P.y - lo.y;
+      if (trim > 0.5 && up < 0.105) {
+         float top = smoothstep(0.105, 0.098, up);
+         base = mix(base, vec3(0.030, 0.028, 0.028), top);
+         bump = mix(bump, vec3(0, 0.6 * smoothstep(0.088, 0.103, up), 0), top);
+         rough = 0.3;
+      }
+      else rough = 0.62;
+   }
+   else if (kind == 9) {       // woven cloth
+      vec2 w = point.xz * 420.0 + point.yy * vec2(0.0, 420.0);
+      float t = 0.5 + 0.25 * (sin(w.x) + sin(w.y));
+      base *= mix(1.0, 0.55 + 0.9 * t, 0.6 * seen(0.012));
+      rough = 1.0; F0 = 0.0;
+      glow += base * 0.10 * pow(1.0 - max(dot(N, V), 0.0), 3.0);
+   }
+   else if (kind == 8) { metal = 1.0; rough = 0.24; }
+   else if (kind == 0 || kind == 16) { rough = 0.36; }
+   else if (kind == 4) { rough = 0.30; }
+   else if (kind == 11) { rough = 0.9; F0 = 0.02; }
+
+   vec3 flatN = N;
+   N = normalize(N + bump);
+   float NV = max(dot(N, V), 0.02);
+
+   // corners and edges of a room get less light
+   vec3 a = max(P - lo, 0.0), b = max(hi - P, 0.0), w = step(abs(flatN), vec3(0.7));
+   vec3 near = exp(-3.6 * a) + exp(-3.6 * b);
+   float ao = 1.0;
+   if (outdoors < 0.5)
+      ao = (1.0 - 0.42 * w.x * near.x) * (1.0 - 0.42 * w.y * near.y) *
+           (1.0 - 0.42 * w.z * near.z);
+
+   vec3 light = vec3(0), shine = vec3(0);
+   vec3 R = reflect(-V, N);
+
+   if (outdoors > 0.5) {
+      const vec3 SUN = vec3(-0.4216, 0.7497, 0.5154);
+      if (kind == 10)          // the buildings are photographs of a sunny day
+         return vec4(albedo.rgb, 1.0);
+      float nl = max(dot(N, SUN), 0.0), own = max(dot(shown, SUN), 0.0);
+      float vis = 1.0;
+      if (keyw.x > 0.0 && !back && own > 0.03 && albedo.r > 0.02)
+         vis = clamp((color.r / albedo.r - dim) / min(own, 0.78), 0.0, 1.0);
+      light = vec3(1.0, 0.92, 0.78) * 1.05 * nl * vis +
+              mix(vec3(0.20, 0.18, 0.16), vec3(0.22, 0.29, 0.42), 0.5 + 0.5 * N.y);
+      shine = vec3(0.6, 0.7, 0.85) * 0.5 +
+              vec3(6.0) * vis * pow(max(dot(R, SUN), 0.0), 2.0 / (rough * rough + 0.01));
+   }
+   else {
+      vec3 vis = vec3(1);
+      if (!back && !image) {
+         vis.x = through(color.r, albedo.r, key0, P, shown, keyw.x);
+         vis.y = through(color.g, albedo.g, key1, P, shown, keyw.y);
+         vis.z = through(color.b, albedo.b, key2, P, shown, keyw.z);
+      }
+      float sum = 0.0, y = hi.y - 0.03;
+      // the top of a wall gets light from the ceiling too
+      vec3 Q = abs(N.y) < 0.5 ? vec3(P.x, min(P.y, y - 0.35), P.z) : P;
+      int nx = int(count.x), nz = int(count.y);
+      for (int i = 0; i < nx; i++)
+         for (int j = 0; j < nz; j++) {
+            vec3 L = vec3(grid.x + grid.z * float(i), y, grid.y + grid.w * float(j));
+            vec3 v = L - Q;
+            float d2 = dot(v, v);
+            if (d2 > 150.0) continue;
+            vec3 l = v / sqrt(d2 + 1e-4);
+            float nl = max(dot(N, l) * 0.88 + 0.12, 0.0);
+            float ll = max(l.y, 0.0) * 0.86 + 0.14;
+            float e = nl * ll / (d2 + 0.55);
+            if (distance(L.xz, key0.xz) < 0.1) e *= vis.x;
+            else if (distance(L.xz, key1.xz) < 0.1) e *= vis.y;
+            else if (distance(L.xz, key2.xz) < 0.1) e *= vis.z;
+            sum += e;
+         }
+      light = LAMP * sum * 7.4 * power;
+      // where a lamp near by is hidden, less comes from around it too
+      float hid = dot(1.0 - vis, vec3(1)) / max(dot(keyw, vec3(1)), 1.0);
+      ao *= 1.0 - 0.55 * hid;
+      light += daylight(P, N, win1, way1) + daylight(P, N, win2, way2) +
+               daylight(P, N, win3, way3);
+      // light that the walls, the floor and the ceiling send on
+      light += LAMP * (0.15 + 0.36 * max(-N.y, 0.0)) * mix(ao, 1.0, 0.25);
+      light *= mix(1.0, ao, 0.55);
+
+      // the lamps, seen in what is smooth
+      if (rough < 0.7 && R.y > 0.02) {
+         float t = (y - P.y) / R.y;
+         vec2 q = P.xz + R.xz * t - grid.xy;
+         vec2 n = clamp(floor(q / grid.zw + 0.5), vec2(0), count - 1.0);
+         vec2 d = max(abs(q - n * grid.zw) - halfs, 0.0);
+         float soft = 0.02 + rough * rough * t * 1.6;
+         float s = exp(-dot(d, d) / (soft * soft));
+         float inside = step(lo.x, P.x + R.x * t) * step(P.x + R.x * t, hi.x) *
+                        step(lo.z, P.z + R.z * t) * step(P.z + R.z * t, hi.z);
+         float size = halfs.x * halfs.y;
+         shine += LAMP * 5.0 * s * inside * size / (size + soft * soft);
+      }
+      shine += LAMP * 0.34 * ao;
+   }
+
+   float fres = F0 + (1.0 - F0) * pow(1.0 - NV, 5.0) * (1.0 - rough) * (1.0 - rough);
+   vec3 refl = mix(vec3(fres), base * 1.1, metal);
+   vec3 c = base * light * (1.0 - 0.85 * metal) + shine * refl + glow;
+
+   if (kind == 6) {            // a window: what is bright in it is the day
+      float bright = dot(albedo.rgb, vec3(0.3, 0.6, 0.1));
+      c = mix(c, base * 1.5 + 0.35 * DAY * smoothstep(0.55, 0.95, bright),
+              smoothstep(0.35, 0.65, bright));
+   }
+
+   float alpha = albedo.a;
+   if (kind == 1 || kind == 15) {
+      if (mirror > 0.5) {      // the room under the floor shows through it
+         float m = 0.10 + 0.55 * pow(1.0 - NV, 2.6);
+         m *= (1.0 - 0.8 * rough) * gloss;
+         c = base * light;
+         alpha = 1.0 - m;
+      }
+      else alpha = 1.0;
+   }
+   return vec4(film(c * 0.92), alpha);
+}

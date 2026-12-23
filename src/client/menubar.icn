@@ -483,6 +483,26 @@ $endif
       chat_filter_flag := "high"
    end
 
+   #
+   # Set how good the 3D world looks: high, medium, low, classic and high
+   # again.  "Classic" is the world without shaders; it is there from the
+   # next start on, and so is leaving it.
+   #
+   method on_graphics(ev)
+      local q
+      q := case \looks_quality | (\looks).quality | "classic" of {
+         "high": "medium"
+         "medium": "low"
+         "low": "classic"
+         default: "high"
+         }
+      save_looks_quality(q)
+      if q ~== "classic" then (\looks).set_quality(q)
+      world.write_chat("Graphics: " || q ||
+                       (if q == "classic" | /looks then
+                        ", from the next start on" else ""))
+   end
+
    method on_compile_only(ev)
       if view.editor_tab()==="yes" & fileOpened === "TRUE" then {
          view.uide.compile()
@@ -1183,7 +1203,9 @@ $endif
 
    method set_isShaded()
       menu_6.set_is_shaded()
-      menu_7.set_is_shaded()
+      # the graphics can be set without an open file
+      if proc("Shading", 0) then fontItem.set_is_shaded()
+      else menu_7.set_is_shaded()
       menu_9.set_is_shaded()
       menu_11.set_is_shaded()
       hide_toolbar.set_is_shaded()
@@ -1193,6 +1215,7 @@ $endif
    method clear_isShaded()
       menu_6.clear_is_shaded()
       menu_7.clear_is_shaded()
+      fontItem.clear_is_shaded()
       menu_9.clear_is_shaded()
       menu_11.clear_is_shaded()
       hide_toolbar.clear_is_shaded()
@@ -1200,6 +1223,7 @@ $endif
    end
 
    method Menu_Bar()
+      local graphics
       menu_bar_1 := MenuBar()
       menu_bar_1.set_pos("0", "0")
       menu_bar_1.set_size("60%", "4.5%")
@@ -1563,6 +1587,13 @@ $endif
       fontItem.set_label("Font ...")
       fontItem.connect(self, "on_font", ACTION_EVENT)
       menu_7.add(fontItem)
+      if proc("Shading", 0) then {
+         # (the 3D window hides all but the first items of this menu)
+         graphics := TextMenuItem()
+         graphics.set_label("Next graphics level")
+         graphics.connect(self, "on_graphics", ACTION_EVENT)
+         menu_7.add(graphics)
+         }
       menu_bar_1.add(menu_7)
 
       menu_9 := Menu()

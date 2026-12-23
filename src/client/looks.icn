@@ -1,0 +1,1495 @@
+#
+# looks.icn - how the 3D world looks on a Unicon with shaders
+#
+# On a Unicon that has Shading(), the rooms, doors, furniture and people
+# are drawn by the global object looks: lit by the lamps of each room, with
+# shadows, floors that reflect, and materials.  On an older Unicon, or with
+# the look "classic", looks is null and everything draws itself as before.
+#
+# The functions of the newer Unicon are called by name, so that this file
+# compiles with the older one too.
+#
+
+$include "../common/defaults.icn"
+
+# What a surface is made of: the amount of its Shading() record.
+$define PLASTIC   0
+$define FLOOR     1
+$define CEILING   2
+$define WALL      3
+$define PICTURE   4
+$define LAMP      5
+$define WINDOW    6
+$define WOOD      7
+$define METAL     8
+$define FABRIC    9
+$define OUTSIDE  10
+$define GROUND   11
+$define CARPET   12
+$define NAMETAG  13
+$define SCREEN   14
+$define BOARDS   15
+$define PERSON   16
+
+$define FAR_AWAY 1.0e6
+
+global looks            # the one object of class Looks, or null
+global looks_quality    # what to start with: high, medium, low or classic
+
+class Looks(
+   win,                 # the 3D window
+   quality,             # "high", "medium" or "low"
+   Shade, Shadows, Effect, Copy, Model, Skybox,   # functions of Unicon
+   rooms,               # what is known of each room, by the room
+   means,               # average colors of the textures
+   eye,                 # where the eye is, shared by all rooms
+   plans, storey,       # the mirrors on its storey, shared too
+   lit,                 # the room whose lamps cast shadows
+   lamps,               # the lamps that do
+   shadow, glow,        # the records of Shadows() and Effect()
+   people,              # the avatars that looks draws
+   shapes,              # furniture drawn before, for copies
+   textured, fg,        # see attrib()
+   frames, since, slow, # see watch_speed()
+   sky,                 # what is behind everything
+   started
+   )
+
+   #
+   # room(r) - what is known of room r: a table with the settings of its
+   # shader in "set", and more.
+   #
+   method room(r)
+      local t, w, l, h, nx, nz, px, pz, name, i
+
+      if t := \rooms[r] then return t
+      t := table()
+      rooms[r] := t
+      w := real(r.w); l := real(r.l); h := real(r.h)
+      name := \(\r.ceiling).texture | ""
+      if find("sky" | "cloud", name) | find("outside", \(\(r.walls[1])["texture"])) then
+         t["open"] := 1
+
+      # The lamps: one about every three meters, on the tiles of the ceiling.
+      nx := integer(w / 3.3 + 0.5); nx <:= 1
+      nz := integer(l / 3.3 + 0.5); nz <:= 1
+      px := 0.6 * integer(w / nx / 0.6 + 0.5); px <:= 0.6
+      pz := 0.6 * integer(l / nz / 0.6 + 0.5); pz <:= 0.6
+      t["nx"] := nx; t["nz"] := nz
+      t["half"] := if w < 2 | l < 2 then [0.3, 0.3]
+                   else if w >= l then [0.6, 0.3] else [0.3, 0.6]
+      t["grid"] := [r.x + tile(w / 2 - px * (nx - 1) / 2.0, t["half"][1]),
+                    r.z + tile(l / 2 - pz * (nz - 1) / 2.0, t["half"][2]),
+                    px, pz]
+      t["set"] := table()
+      every t["set"]["lo"] := [real(r.x), real(r.y), real(r.z)]
+      t["set"]["hi"] := [r.x + w, r.y + h, r.z + l]
+      t["set"]["eye"] := eye
+      every i := 1 to 3 do t["set"]["plan" || i] := plans[i]
+      t["set"]["storey"] := storey
+      t["set"]["grid"] := t["grid"]
+      t["set"]["count"] := [real(nx), real(nz)]
+      t["set"]["halfs"] := t["half"]
+      t["set"]["outdoors"] := if \t["open"] then 1.0 else 0.0
+      # small rooms are not to be brighter than large ones
+      t["set"]["power"] := 1.0
+      t["set"]["trim"] := if find("brent", name) then 0.0 else 1.0
+      t["set"]["mirror"] := 0.0
+      t["set"]["keyw"] := [0.0, 0.0, 0.0]
+      t["set"]["key0"] := [0.0, 0.0, 0.0]
+      t["set"]["key1"] := [0.0, 0.0, 0.0]
+      t["set"]["key2"] := [0.0, 0.0, 0.0]
+      windows(r, t)
+      return t
+   end
+
+   # the middle of a lamp, moved so that its edges are on lines of the tiles
+   method tile(at, half)
+      if half < 0.5 then return 0.6 * integer(at / 0.6) + 0.3
+      return 0.6 * integer(at / 0.6 + 0.5)
+   end
+
+   #
+   # windows(r, t) - the up to three largest windows of the room, which let
+   # daylight in.
+   #
+   method windows(r, t)
+      local w, L, n, i, area, c
+
+      L := []
+      every w := pictures(!r.decorations | !r.obstacles) do {
+         if not is_window(w.texture) then next
+         if w.plane = 2 then next
+         if /w.minx then w.calc_boundbox()
+         area := (w.maxy - w.miny) * ((w.maxx - w.minx) + (w.maxz - w.minz))
+         if area < 0.3 then next
+         c := [(w.minx + w.maxx) / 2.0, (w.miny + w.maxy) / 2.0,
+               (w.minz + w.maxz) / 2.0]
+         n := inward(r, w)
+         put(L, [-area, c, n])
+         }
+      L := sortf(L, 1)
+      every i := 1 to 3 do {
+         t["set"]["win" || i] := if i <= *L then L[i][2] else [0.0, 0.0, 0.0]
+         t["set"]["way" || i] :=
+            if i <= *L then L[i][3] ||| [-L[i][1]] else [0.0, 0.0, 0.0, 0.0]
+         }
+   end
+
+   # the Wall objects that x is, or is made of
+   method pictures(x)
+      case type(x)[1:find("__", type(x))|0] of {
+         "Wall": suspend x
+         "TiledWall" | "Box": suspend !x.walls
+         }
+   end
+
+   method is_window(name)
+      name := map(\name) | fail
+      if find("window" | "blind" | "frontdoor" | "wind1" | "glass", name) &
+         not find("glassdoor", name) then return
+   end
+
+   #
+   # inward(r, w) - the direction that a wall or picture faces: into the room
+   # if it is at the edge of it, away from a box that it hangs on, and else
+   # to the side that its texture reads right from.
+   #
+   method inward(r, w)
+      local c, o, at, lo, hi, k, d, u
+      c := w.coords
+      # (the plane field of a strip a few centimeters wide can be wrong)
+      k := thinnest(c)
+      at := c[k]
+      lo := [r.x, r.y, r.z][k]
+      hi := lo + [r.w, r.h, r.l][k]
+      if k ~= 2 & lo + 0.15 < at < hi - 0.15 then {
+         d := list(3, 0.0)
+         every o := !r.obstacles do if type(o)[1:6] == "Box__" then {
+            if /o.minx then o.calc_boundbox()
+            lo := [o.minx, o.miny, o.minz]; hi := [o.maxx, o.maxy, o.maxz]
+            if not inside_box(lo, hi, c) then next
+            if abs(at - hi[k]) < 0.06 then d[k] := 1.0
+            else if abs(at - lo[k]) < 0.06 then d[k] := -1.0
+            else next
+            return d
+            }
+         # texture coordinates go right from the second corner to the third
+         u := if k = 1 then c[9] - c[6] else c[7] - c[4]
+         if u ~= 0 then {
+            d[k] := if k = 1 then (if u < 0 then 1.0 else -1.0)
+                    else (if u > 0 then 1.0 else -1.0)
+            return d
+            }
+         }
+      return case k of {
+         1: if c[1] < r.x + r.w / 2.0 then [1.0, 0.0, 0.0] else [-1.0, 0.0, 0.0]
+         2: if c[2] < r.y + r.h / 2.0 then [0.0, 1.0, 0.0] else [0.0, -1.0, 0.0]
+         default: if c[3] < r.z + r.l / 2.0 then [0.0, 0.0, 1.0]
+                  else [0.0, 0.0, -1.0]
+         }
+   end
+
+   # the direction in which the rectangle c is flat: 1, 2 or 3
+   method thinnest(c)
+      local i, k
+      k := 1
+      every i := 2 | 3 do
+         if abs(c[i] - c[i + 6]) < abs(c[k] - c[k + 6]) then k := i
+      return k
+   end
+
+   # whether w is the top that a table was given; the new ones have their own
+   method on_table(w, r)
+      local o, c
+      c := w.coords
+      every o := !r.obstacles & find("ATable", type(o)) do
+         if abs((c[1] + c[7]) / 2.0 - o.x) < 0.5 &
+            abs((c[3] + c[9]) / 2.0 - o.z) < 0.5 &
+            0.7 < c[2] - r.y < 1.1 then return
+   end
+
+   # whether the middle of the rectangle c is in a box, or on it
+   method inside_box(lo, hi, c)
+      local i, m
+      every i := 1 to 3 do {
+         m := (c[i] + c[i + 6]) / 2.0
+         if not (lo[i] - 0.05 <= m <= hi[i] + 0.05) then fail
+         }
+      return
+   end
+
+   #
+   # made_of(kind, r) - what is drawn next is of that kind, in room r.
+   #
+   method made_of(kind, r)
+      return Shade(win, SURFACE(), kind, , room(r)["set"])
+   end
+
+   #
+   # fine(name) - the clean copy of a texture, or the name itself.
+   #
+   method fine(name)
+      local model, base, f
+      name ? {
+         ="./"
+         if ="dat" & any('/\\') & move(1) then
+            model := tab(upto('/\\')) | &null
+         while tab(upto('/\\')) do move(1)
+         base := tab(0)
+         }
+      if /model | map(model) == "textures" then model := map(DAT ? {
+            while tab(upto('/\\')) do move(1); tab(0) })
+      if base := base[1:-4] || ".jpg" &
+         stat(f := "dat" || PS || "looks" || PS || model || PS || base) then
+         return f
+      return name
+   end
+
+   # the average color of a texture
+   method mean(name)
+      local f, line, k
+      /name := ""
+      if /means then {
+         means := table()
+         if f := open("dat" || PS || "looks" || PS || "colors.dat") then {
+            while line := read(f) do line ? {
+               if ="#" then next
+               k := tab(find(" ")); move(1)
+               k ? { tab(find("/") + 1); means[tab(0)] := 1 }
+               means[k] := []
+               while put(means[k], integer(tab(many(&digits)))) do move(1)
+               }
+            close(f)
+            }
+         }
+      name := map(name, "\\", "/")
+      name ? { while tab(find("/") + 1); k := tab(0) }
+      line := if find("uidaho", name) then "uidaho/" else if find("nmsu", name)
+              then "nmsu/" else map(DAT ? {
+                 while tab(upto('/\\')) do move(1); tab(0) }) || "/"
+      return \means[line || k] | [200, 198, 192]
+   end
+
+   # a color string from numbers of 0 to 255, each times f
+   method rgb(L, f)
+      local s, c
+      /f := 1.0
+      s := "#"
+      every c := integer(f * !L) do {
+         c >:= 255
+         s ||:= "0123456789abcdef"[c / 16 + 1] || "0123456789abcdef"[c % 16 + 1]
+         }
+      return s
+   end
+
+   #
+   # attrib(argv) - the attributes that the classes of the model set, in the
+   # terms of the lit world: a texture is lit, with no color of its own.
+   # Called by WAttrib() and Fg() for the 3D window.
+   #
+   method attrib(argv)
+      local i, name
+      i := 1
+      while i <= *argv do {
+         if argv[i] == "texmode=on" then {
+            argv[i] := "texmode=modulate"
+            /textured := 1
+            put(argv, "fg=white")
+            }
+         else if argv[i] == "texmode=off" then {
+            textured := &null
+            put(argv, "fg=" || \fg)
+            }
+         else if argv[i][1:9] == "texture=" then {
+            name := argv[i][9:0]
+            argv[i] := "texture=" || fine(name)
+            }
+         else if argv[i][1:4] == "fg=" & \textured then {
+            fg := argv[i][4:0]
+            argv[i] := "fg=white"
+            }
+         i +:= 1
+         }
+      return argv
+   end
+
+   #
+   # rect(c, r, t, dir, tex) - a rectangle with the corners c, seen from the
+   # side that dir points to, with the texture t or none.  tex is a list of
+   # texture coordinates that the data gives, or how often the texture goes
+   # across and up.
+   #
+   method rect(c, dir, tex)
+      local n, i, a, b, d, u, v, right, lo, hi, L, T, k
+
+      # the normal that the order of the corners gives
+      a := [c[4] - c[1], c[5] - c[2], c[6] - c[3]]
+      b := [c[7] - c[1], c[8] - c[2], c[9] - c[3]]
+      n := [a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3],
+            a[1] * b[2] - a[2] * b[1]]
+      if abs(n[1]) + abs(n[2]) + abs(n[3]) < 1.0e-7 then fail
+      d := n[1] * dir[1] + n[2] * dir[2] + n[3] * dir[3]
+
+      # upright pictures are the right way round, as seen from the front
+      T := []
+      if \tex & *tex > 2 then T := copy(tex)
+      else if \tex & abs(dir[2]) < 0.5 then {
+         right := [dir[3], 0.0, -dir[1]]
+         every i := 1 to 4 do {
+            u := c[3 * i - 2] * right[1] + c[3 * i] * right[3]
+            v := c[3 * i - 1]
+            put(T, u, v)
+            }
+         every k := 1 | 2 do {
+            lo := hi := T[k]
+            every i := 1 to 4 do { lo >:= T[2 * i - 2 + k]; hi <:= T[2 * i - 2 + k] }
+            if hi - lo < 1.0e-6 then fail
+            every i := 1 to 4 do
+               T[2 * i - 2 + k] := (T[2 * i - 2 + k] - lo) / (hi - lo) * tex[k]
+            }
+         }
+      else if \tex then
+         T := [0.0, 0.0, 0.0, tex[2], tex[1], tex[2], tex[1], 0.0]
+      if d < 0 then {
+         L := []
+         every i := 10 to 1 by -3 do every put(L, c[i to i + 2])
+         c := L
+         if *T >= 8 then
+            T := [T[7], T[8], T[5], T[6], T[3], T[4], T[1], T[2]]
+         }
+      if *T > 0 then Texcoord ! ([win] ||| T)
+      return FillPolygon ! ([win] ||| c)
+   end
+
+   #
+   # picture(w, r, dir) - a Wall object with its texture, that faces dir.
+   #
+   method picture(w, r, dir)
+      local name, kind, tex, d
+      if /w.plane then return
+      if w.plane = 2 & on_table(w, r) then return
+      /dir := inward(r, w)
+      if /w.texture then {                # it was not found
+         made_of(WALL, r)
+         attrib_set("texmode=off")
+         Fg(win, "#c8c6c0")
+         return rect(w.coords, dir)
+         }
+      name := map(w.texture)
+      if /(room(r)["open"]) & plain(name) then {
+         # a photograph of nothing but a surface: only its color is used
+         made_of(if find("wall", name) then WALL else PLASTIC, r)
+         attrib_set("texmode=off")
+         Fg(win, rgb(mean(name)))
+         return rect(w.coords, dir)
+         }
+      kind := if is_window(name) & w.plane ~= 2 then WINDOW
+              else if find("light" | "lite", name) & not find("switch", name) then LAMP
+              else if \room(r)["open"] then OUTSIDE
+              else PICTURE
+      made_of(kind, r)
+      attrib_set("texmode=on")
+      Texture(win, w.texture) | write("no texture ", image(w.texture))
+      tex := \w.texcoords
+      if /tex then {
+         tex := [1.0, 1.0]
+         d := w.tex.CalcTexCoords(1, w.coords)
+         tex[1] := real(integer(\d[1])); tex[2] := real(integer(\d[2]))
+         tex[1] <:= 1.0; tex[2] <:= 1.0
+         }
+      rect(w.coords, dir, tex)
+   end
+
+   method plain(name)
+      if find("board" | "cover" | "door", name) then fail
+      return find("wall" | "desk", name)
+   end
+
+   method attrib_set(s[])
+      WAttrib ! ([win] ||| s)
+   end
+
+   #
+   # render_room(r) - draw a room for the first time.
+   #
+   method render_room(r)
+      local t, inside, w, same, name
+
+      t := room(r)
+      r.dle := WSection(win, r.name)
+      r.isRendered := 1
+      attrib_set("texfilter=linear")
+
+      # All but the floor, which shows it again upside down, as a mirror.
+      t["inside"] := WSection(win, r.name || " inside")
+      every (!r.exits).render(r.render_level)
+      ceiling(r, t)
+
+      # The walls of one texture are one mesh.
+      same := table()
+      every w := !r.walls do {
+         if type(w)[1:10] == "TiledWall" then every picture(!w.walls, r)
+         else {
+            /same[\w.texture | "wall"] := []
+            put(same[\w.texture | "wall"], w)
+            }
+         }
+      every name := key(same) do {
+         if \t["open"] then every picture(!same[name], r)
+         else {
+            made_of(WALL, r)
+            attrib_set("texmode=off")
+            Fg(win, rgb(mean(name)))
+            every w := !same[name] do rect(w.coords, inward(r, w))
+            }
+         }
+      every furnish(!r.obstacles | !r.decorations, r)
+      every (!r.tools).render(r.render_level)
+      WSection(win)
+
+      if /t["open"] then {
+         t["mirror"] := WSection(win, r.name || " mirror")
+         PushMatrix(win)
+         Translate(win, 0, 2.0 * r.y, 0)
+         Scale(win, 1, -1, 1)
+         Copy(win, 0, 0, 0, t["inside"])
+         PopMatrix(win)
+         WSection(win)
+         t["mirror"].skip := 1
+         }
+      floor(r, t)
+      WSection(win)
+   end
+
+   method ceiling(r, t)
+      local x, z, i, j, y, hx, hz
+      if \t["open"] then return
+      if type(r.ceiling)[1:10] == "TiledWall" then
+         every picture(!r.ceiling.walls, r, [0.0, -1.0, 0.0])
+      else {
+         made_of(CEILING, r)
+         attrib_set("texmode=off")
+         Fg(win, rgb(mean(r.ceiling.texture)))
+         rect(r.ceiling.coords, [0.0, -1.0, 0.0])
+         }
+      made_of(LAMP, r)
+      attrib_set("texmode=off")
+      Fg(win, "white")
+      y := r.y + r.h - 0.015
+      hx := t["half"][1]; hz := t["half"][2]
+      every i := 0 to t["nx"] - 1 & j := 0 to t["nz"] - 1 do {
+         x := t["grid"][1] + i * t["grid"][3]
+         z := t["grid"][2] + j * t["grid"][4]
+         rect([x - hx, y, z - hz, x + hx, y, z - hz, x + hx, y, z + hz,
+               x - hx, y, z + hz], [0.0, -1.0, 0.0])
+         }
+   end
+
+   method floor(r, t)
+      local name, f
+      f := r.floor
+      if type(f)[1:10] == "TiledWall" then {
+         every picture(!f.walls, r, [0.0, 1.0, 0.0])
+         return
+         }
+      if \t["open"] then {
+         # the ground is a height field, if there is one
+         if type(!r.obstacles)[1:12] == "HeightField" then return
+         made_of(GROUND, r)
+         attrib_set("texmode=on")
+         Texture(win, f.texture)
+         rect(f.coords, [0.0, 1.0, 0.0], [r.w / 4.0, r.l / 4.0])
+         return
+         }
+      name := map(f.texture)
+      if find("carpet" | "jeb237floor" | "blacktop", name) then {
+         made_of(CARPET, r)
+         attrib_set("texmode=off")
+         Fg(win, rgb(mean(name)))
+         }
+      else if find("wood", name) then {
+         made_of(BOARDS, r)
+         attrib_set("texmode=off")
+         Fg(win, rgb(mean(name)) || "fe")
+         t["shiny"] := 1
+         }
+      else {
+         made_of(FLOOR, r)
+         attrib_set("texmode=off")
+         Fg(win, rgb(mean(name)) || "fe")      # see-through, so drawn last
+         t["shiny"] := 1
+         }
+      rect(f.coords, [0.0, 1.0, 0.0])
+   end
+
+   #
+   # furnish(o, r) - draw a thing of a room.
+   #
+   method furnish(o, r)
+      local w, c, m, dir
+      case type(o)[1:find("__", type(o))|0] of {
+         "Wall": picture(o, r)
+         "TiledWall": every picture(!o.walls, r)
+         "Box": {
+            # the sides of a box face away from its middle
+            o.calc_boundbox()
+            m := [(o.minx + o.maxx) / 2, (o.miny + o.maxy) / 2,
+                  (o.minz + o.maxz) / 2]
+            every w := !o.walls do {
+               c := w.coords
+               dir := [0.0, 0.0, 0.0]
+               if /w.plane then next
+               dir[w.plane] := if c[w.plane] >= m[w.plane] then 1.0 else -1.0
+               picture(w, r, dir)
+               }
+            }
+         "Chair": chair(o, r)
+         "ATable": table_of(o, r)
+         "Computer": computer(o, r)
+         "HeightField": {
+            made_of(GROUND, r)
+            attrib_set("texmode=on")
+            o.render(r.render_level)
+            attrib_set("texmode=on")
+            }
+         "Ramp": if o.type = 3 then platform(o, r) else {
+            made_of(PLASTIC, r)      # its faces are seen from both sides
+            o.render(r.render_level)
+            attrib_set("texmode=on")
+            }
+         default: {
+            made_of(PLASTIC, r)
+            o.render(r.render_level)
+            attrib_set("texmode=on")
+            }
+         }
+   end
+
+   #
+   # platform(o, r) - a raised floor.
+   #
+   method platform(o, r)
+      local x1, x2, y1, y2, z1, z2, m
+      x1 := o.x; x2 := o.x + o.length
+      y1 := o.y; y2 := o.y + o.height
+      z1 := o.z - o.width; z2 := o.z
+      made_of(CARPET, r)
+      attrib_set("texmode=off")
+      Fg(win, rgb(mean(map(r.floor.texture))))
+      rect([x1,y2,z1, x2,y2,z1, x2,y2,z2, x1,y2,z2], [0.0, 1.0, 0.0])
+      made_of(WOOD, r)
+      Fg(win, "#a8683a")
+      m := Solid(win)
+      m.box((x1 + x2) / 2.0, (y1 + y2 - 0.004) / 2.0, (z1 + z2) / 2.0,
+            x2 - x1 - 0.004, y2 - y1 - 0.004, z2 - z1 - 0.004)
+      m.draw()
+   end
+
+   #
+   # shape(name, r, x, y, z, turn) - draw a copy of a piece of furniture; the
+   # method of that name draws the first one, with its feet at 0,0,0 and its
+   # front to the south.
+   #
+   method shape(name, r, x, y, z, turn, color)
+      local k, s
+      # each room has its own, since the room is part of the material
+      k := name || " " || r.name || " " || (\color | "")
+      if /shapes[k] then {
+         s := WSection(win, k)
+         attrib_set("texmode=off")
+         case name of {
+            "student_chair": student_chair(r, color)
+            "office_chair": office_chair(r, color)
+            "desk": desk(r, color)
+            "lab_table": lab_table(r, color)
+            "monitor": monitor(r)
+            "tower": tower(r)
+            "keyboard": keyboard(r)
+            }
+         WSection(win)
+         s.skip := 1
+         shapes[k] := s
+         }
+      PushMatrix(win)
+      Translate(win, x, y, z)
+      Rotate(win, numeric(turn) | 0, 0, 1, 0)
+      Copy(win, 0, 0, 0, shapes[k])
+      PopMatrix(win)
+   end
+
+   # a calmer version of a color of the data, that names only a few
+   method calm(color)
+      local c, L, m
+      color := map(string(color))
+      color ? { ="diffuse"; tab(many(' ')); color := tab(0) }
+      c := ColorValue(win, color) | "30000,30000,30000"
+      L := []
+      c ? every 1 to 3 do { put(L, integer(tab(many(&digits))) / 257); move(1) }
+      m := (L[1] + L[2] + L[3]) / 3
+      every !L := integer(0.55 * !L)
+      return rgb([L[1] + m * 0.3 + 20, L[2] + m * 0.3 + 20, L[3] + m * 0.3 + 20])
+   end
+
+   method chair(o, r)
+      if o.type == "desk" then
+         shape("student_chair", r, o.x, r.y, o.z, o.position_cube, calm(o.color))
+      else
+         shape("office_chair", r, o.x, r.y, o.z, o.position_cube, calm(o.color))
+   end
+
+   method table_of(o, r)
+      if o.type == "lab" then
+         shape("lab_table", r, o.x, r.y, o.z, o.angle, calm(o.color))
+      else
+         shape("desk", r, o.x, r.y, o.z, o.angle, calm(o.color))
+   end
+
+   method office_chair(r, color)
+      local m, i, a
+      made_of(FABRIC, r)
+      Fg(win, color)
+      m := Solid(win)
+      m.pillow(0, 0.49, 0.02, 0.50, 0.09, 0.48)
+      m.pillow(0, 0.86, -0.25, 0.46, 0.52, 0.07, -8)
+      m.draw()
+      made_of(PLASTIC, r)
+      Fg(win, "#1c1d20")
+      m := Solid(win)
+      m.box(0, 0.425, 0, 0.40, 0.03, 0.36)
+      m.box(0, 0.60, -0.29, 0.07, 0.42, 0.025, -8)
+      every i := -1 | 1 do {
+         m.box(i * 0.29, 0.56, -0.02, 0.03, 0.24, 0.05)
+         m.pillow(i * 0.29, 0.69, 0.0, 0.07, 0.035, 0.28)
+         m.box(i * 0.24, 0.44, -0.02, 0.12, 0.02, 0.05)
+         }
+      every i := 0 to 4 do {
+         a := i * 72.0
+         m.spoke(0, 0.075, 0, 0.30, 0.05, 0.035, a)
+         m.ball(0.30 * sin(dtor(a)), 0.035, 0.30 * cos(dtor(a)), 0.035)
+         }
+      m.draw()
+      made_of(METAL, r)
+      Fg(win, "#a8abb0")
+      m := Solid(win)
+      m.tube(0, 0.08, 0, 0.35, 0.028)
+      m.draw()
+   end
+
+   method student_chair(r, color)
+      local m, i, j
+      made_of(PLASTIC, r)
+      Fg(win, color)
+      m := Solid(win)
+      m.pillow(0, 0.45, 0.02, 0.44, 0.03, 0.42)
+      m.pillow(0, 0.74, -0.24, 0.43, 0.34, 0.03, -12)
+      m.draw()
+      made_of(METAL, r)
+      Fg(win, "#9b9ea3")
+      m := Solid(win)
+      every i := -1 | 1 & j := -1 | 1 do
+         m.rod(i * 0.17, 0.44, j * 0.15, i * 0.21, 0, j * 0.21, 0.012)
+      every i := -1 | 1 do
+         m.rod(i * 0.17, 0.42, -0.15, i * 0.17, 0.80, -0.27, 0.011)
+      m.rod(0.21, 0.42, 0.05, 0.27, 0.68, 0.05, 0.012)
+      m.draw()
+      made_of(WOOD, r)
+      Fg(win, "#c08a4e")
+      m := Solid(win)
+      m.box(0.16, 0.69, 0.22, 0.42, 0.022, 0.34)
+      m.box(0.31, 0.69, -0.02, 0.14, 0.022, 0.18)
+      m.draw()
+   end
+
+   method desk(r, color)
+      local m, i, j
+      made_of(WOOD, r)
+      Fg(win, "#a8733f")
+      m := Solid(win)
+      m.box(0, 0.895, 0, 1.80, 0.04, 1.08)
+      m.draw()
+      made_of(PLASTIC, r)
+      Fg(win, color)
+      m := Solid(win)
+      every i := -1 | 1 do {
+         m.box(i * 0.62, 0.465, 0, 0.46, 0.82, 0.96)
+         every j := 0 to 2 do
+            m.box(i * 0.62, 0.20 + j * 0.265, 0.488, 0.42, 0.245, 0.02)
+         }
+      m.box(0, 0.62, -0.42, 0.80, 0.50, 0.025)
+      m.draw()
+      made_of(METAL, r)
+      Fg(win, "#c4c6ca")
+      m := Solid(win)
+      every i := -1 | 1 & j := 0 to 2 do
+         m.box(i * 0.62, 0.27 + j * 0.265, 0.512, 0.16, 0.014, 0.02)
+      m.draw()
+   end
+
+   method lab_table(r, color)
+      local m, i, j
+      made_of(WOOD, r)
+      Fg(win, "#b98d5c")
+      m := Solid(win)
+      m.box(0, 0.895, 0, 1.71, 0.035, 0.70)
+      m.draw()
+      made_of(METAL, r)
+      Fg(win, "#55585e")
+      m := Solid(win)
+      every i := -1 | 1 & j := -1 | 1 do
+         m.box(i * 0.78, 0.44, j * 0.28, 0.045, 0.88, 0.045)
+      every i := -1 | 1 do {
+         m.box(0, 0.85, i * 0.28, 1.53, 0.05, 0.025)
+         m.box(i * 0.78, 0.12, 0, 0.03, 0.03, 0.54)
+         }
+      m.draw()
+   end
+
+   #
+   # computer(o, r) - a flat screen, a keyboard and the machine itself.
+   #
+   method computer(o, r)
+      shape("monitor", r, o.x_mntr, o.y_mntr - 0.06, o.z_mntr, o.angle)
+      shape("tower", r, o.x_cpu, o.y_cpu + 0.12 - 0.25, o.z_cpu, o.angle)
+      shape("keyboard", r, o.x_kb, o.y_kb, o.z_kb, o.angle)
+      attrib_set("texmode=on")
+   end
+
+   method monitor(r)
+      local m
+      made_of(PLASTIC, r)
+      Fg(win, "#17181a")
+      m := Solid(win)
+      m.box(0, 0.01, 0.12, 0.24, 0.016, 0.17)
+      m.box(0, 0.14, 0.09, 0.05, 0.26, 0.02)
+      m.box(0, 0.34, 0.12, 0.56, 0.345, 0.03)
+      m.draw()
+      made_of(SCREEN, r)
+      Fg(win, "white")
+      FillPolygon(win, -0.265, 0.185, 0.136, 0.265, 0.185, 0.136,
+                  0.265, 0.50, 0.136, -0.265, 0.50, 0.136)
+   end
+
+   method tower(r)
+      local m
+      made_of(PLASTIC, r)
+      Fg(win, "#26282c")
+      m := Solid(win)
+      m.box(0, 0.25, 0, 0.19, 0.44, 0.44)
+      m.box(0, 0.40, 0.222, 0.15, 0.03, 0.006)
+      m.draw()
+      made_of(LAMP, r)
+      Fg(win, "#40a0ff")
+      FillPolygon(win, 0.055, 0.32, 0.223, 0.07, 0.32, 0.223,
+                  0.07, 0.33, 0.223, 0.055, 0.33, 0.223)
+   end
+
+   method keyboard(r)
+      local m, i, j
+      made_of(PLASTIC, r)
+      Fg(win, "#202226")
+      m := Solid(win)
+      m.box(0, 0, 0, 0.46, 0.018, 0.16)
+      m.draw()
+      Fg(win, "#3c3f45")
+      m := Solid(win)
+      every i := 0 to 14 & j := 0 to 4 do
+         m.box(-0.203 + i * 0.029, 0.013, -0.056 + j * 0.028, 0.024, 0.01, 0.023)
+      m.draw()
+   end
+
+   #
+   # begin_door(d), end_door(d) - around the drawing of a door: its material,
+   # and the frame that it hangs in.
+   #
+   method begin_door(d)
+      local m, x, z, w, h, s, wide
+      d.dle := WSection(win, "door" || d.id)
+      s := Shade(win, SURFACE(), PLASTIC, , room(d.rooms[1])["set"])
+      put(doors_of(d), s)
+      attrib_set("texfilter=linear", "texmode=off")
+      Fg(win, "#5c5448")
+      x := real(d.x); z := real(d.z); w := real(d.width); h := real(d.height)
+      wide := 0.07
+      m := Solid(win)
+      if d.plane = 3 then {
+         m.box(x - wide / 2, d.y + h / 2, z, wide, h, 0.13)
+         m.box(x + w + wide / 2, d.y + h / 2, z, wide, h, 0.13)
+         m.box(x + w / 2, d.y + h + wide / 2, z, w + 2 * wide, wide, 0.13)
+         }
+      else {
+         m.box(x, d.y + h / 2, z - wide / 2, 0.13, h, wide)
+         m.box(x, d.y + h / 2, z + w + wide / 2, 0.13, h, wide)
+         m.box(x, d.y + h + wide / 2, z + w / 2, 0.13, wide, w + 2 * wide)
+         }
+      m.draw()
+      s := Shade(win, SURFACE(), PICTURE, , room(d.rooms[1])["set"])
+      put(doors_of(d), s)
+      attrib_set("texmode=on")
+   end
+
+   # a door without a texture is of painted wood
+   method plain_door(d)
+      local s
+      s := Shade(win, SURFACE(), WOOD, , room(d.rooms[1])["set"])
+      put(doors_of(d), s)
+      attrib_set("texmode=off")
+      Fg(win, "#8d6440")
+   end
+
+   method doors_of(d)
+      local t
+      t := room(d.rooms[1])
+      /t["doors"] := table()
+      /t["doors"][d] := []
+      return t["doors"][d]
+   end
+
+   #
+   # attract(r) - the lamps of room r near the eye cast shadows.  Each fades
+   # out as others come nearer, so that none goes off at once.
+   #
+   method choose_lamps(r)
+      local t, L, i, j, x, z, fx, fz, d, c, far, n, k, s
+
+      t := room(r)
+      n := case quality of { "high": 3; "medium": 2; default: 0 }
+      if \t["open"] & n > 0 then n := 1
+      s := t["set"]
+      if n = 0 then return
+      if \t["open"] then {
+         if lit ~=== r then {
+            WAttrib(win, "light1=on, diffuse red; specular black; " ||
+                         "ambient black; from -0.45,0.8,0.55")
+            WAttrib(win, "light2=off"); WAttrib(win, "light3=off")
+            shadow.light := [1]; shadow.amount := 0.95; shadow.size := 9
+            s["keyw"][1] := 1.0
+            }
+         lit := r
+         return
+         }
+      # the lamps nearest to a point a little ahead of the eye
+      c := world.cam
+      fx := c.x + 1.2 * sign(c.lookx - c.x, c.lookz - c.z)
+      fz := c.z + 1.2 * sign(c.lookz - c.z, c.lookx - c.x)
+      L := []
+      every i := 0 to t["nx"] - 1 & j := 0 to t["nz"] - 1 do {
+         x := t["grid"][1] + i * t["grid"][3]
+         z := t["grid"][2] + j * t["grid"][4]
+         put(L, [sqrt((x - fx) ^ 2 + (z - fz) ^ 2), x, z])
+         }
+      L := sortf(L, 1)
+      far := (\(L[n + 1]))[1] | &null
+      if lit ~=== r then {
+         if \lit then every !room(lit)["set"]["keyw"] := 0.0
+         lamps := list(3)
+         }
+      # a lamp keeps its light as long as it is one of the nearest
+      every k := 1 to n do
+         if \lamps[k] & not (lamps[k][1] = L[i := 1 to min(n, *L)][2] &
+            lamps[k][2] = L[i][3]) then lamps[k] := &null
+      every i := 1 to min(n, *L) do {
+         if not (k := 1 to n & (\lamps[k])[1] = L[i][2] & lamps[k][2] = L[i][3]) then {
+            if not (k := 1 to n & /lamps[k]) then next
+            lamps[k] := [L[i][2], L[i][3]]
+            place_light(k, lamps[k], r)
+            s["key" || (k - 1)] := [lamps[k][1], r.y + r.h - 0.03, lamps[k][2]]
+            }
+         s["keyw"][k] := if /far then 1.0
+                         else max(0.0, min(1.0, (far - L[i][1]) / (0.3 * far + 0.01)))
+         }
+      every k := 1 to 3 do if /lamps[k] then {
+         s["keyw"][k] := 0.0
+         }
+      if lit ~=== r then {
+         k := []
+         every i := 1 to n do if \lamps[i] then put(k, i)
+         every i := 1 to 3 do
+            if i > n | /lamps[i] then WAttrib(win, "light" || i || "=off")
+         shadow.light := k; shadow.amount := 0.92; shadow.size := &null
+         }
+      lit := r
+   end
+
+   # a / |a,b|
+   method sign(a, b)
+      local len
+      len := sqrt(a * a + b * b)
+      return if len > 0 then a / len else 0.0
+   end
+
+   #
+   # Light k is a spot at the lamp, in a color of its own: from the color
+   # that it gives a surface, the shader tells its shadow from the others.
+   #
+   method place_light(k, at, r)
+      WAttrib(win, "light" || k || "=on, diffuse " || ("red" | "green" | "blue")\k ||
+              "; specular black; ambient black; point " ||
+              at[1] || "," || (r.y + r.h - 0.03) || "," || at[2] ||
+              "; spot 0,-1,0; cutoff 64; attenuation 1.4,0,0")
+   end
+
+   #
+   # seen(r) - the set of rooms that can be seen from room r: those that
+   # openings and open doors in front of the eye lead to.
+   #
+   method seen(r)
+      local S, L, x, depth, e, o
+      S := set([r])
+      L := [r, 0]
+      while x := get(L) do {
+         depth := get(L)
+         if depth > 7 then next
+         every e := !x.exits do {
+            if type(e)[1:4] == "Door" & (\e.openness | 0) <= 0.01 then next
+            if not in_front(e) then next
+            o := e.other(x) | next
+            if /o | member(S, o) then next
+            insert(S, o)
+            put(L, o, depth + 1)
+            }
+         }
+      return S
+   end
+
+   method in_front(e)
+      local dx, dz, x, z, x2, z2, w
+      dx := world.cam.lookx - world.cam.x
+      dz := world.cam.lookz - world.cam.z
+      x := (e.x | e["x1"]) - world.cam.x
+      z := (e.z | e["z1"]) - world.cam.z
+      w := \e.width | 1.0
+      x2 := x; z2 := z
+      if e.plane === 3 then x2 +:= w else z2 +:= w
+      # near ones count always, since the eye may be in them
+      if abs(x) < 2 & abs(z) < 2 then return
+      return x * dx + z * dz > 0 | x2 * dx + z2 * dz > 0
+   end
+
+   #
+   # update() - called before each redraw.
+   #
+   method update()
+      local r, S, x, t, here, a, level, c
+
+      c := world.cam
+      if /c | /c.x then fail
+      eye[1] := real(c.x); eye[2] := real(c.y); eye[3] := real(c.z)
+      here := \world.curr_room | fail
+      if /started then start()
+      # over the shoulder, the eye may be in another room
+      if not here.isinside(c.x, c.z, c.y) then
+         every r := !world.Rooms do
+            if r.isinside(c.x, c.z, c.y) then { here := r; break }
+
+      watch_speed()
+      S := seen(here)
+      choose_lamps(here)
+      show_sky(S)
+      move_people(here)
+      level := here.y
+      if type(!here.obstacles)[1:4] == "Ramp" then level := &null
+      every r := !world.Rooms do {
+         if /r.dle then next
+         if /r.isRendered | not member(S, r) then { r.dle.skip := 1; next }
+         r.dle.skip := 0
+         t := room(r)
+         # a floor is a mirror only on the storey where the eye is
+         x := if quality == "high" & \t["shiny"] & \level &
+                 abs(r.y - level) < 0.05 then 1.0 else 0.0
+         t["set"]["mirror"] := x
+         (\t["mirror"]).skip := if x = 0.0 then 1 else 0
+         }
+      show_plans(here, S)
+      # doors are lit by the room that the eye is in, if it is one of theirs
+      every x := !world.DoorsTable do if \x.dle then {
+         r := if x.rooms[2] === here then here else x.rooms[1]
+         every a := !doors_of(x) do a.params := room(r)["set"]
+         }
+      return
+   end
+
+   #
+   # People.  Each avatar is an animated model that stands, walks and waves:
+   # the robot, unless its .avt file names another of dat/3dmodels.  Its
+   # "3d model" may be girl.x, warrior.x or robot.x, for example.
+   #
+   method person(a)
+      local f, t
+      f := \a.model3d_filename | ""
+      if f == ("" | "warrior.x") & not \a.isNPC then f := "robot.x"
+      f := exists(world.avatar_path || a.uid || PS || f) |
+           exists(MODEL3D_PATH || (f | "robot.x"))
+      if /f then fail
+      t := table()
+      t["file"] := \f | fail
+      t["acts"] := []
+      people[a] := t
+      return t
+   end
+
+   method exists(name)
+      if stat(name) then return name
+   end
+
+   # which animation of the model means what
+   method acts(m)
+      local t, k, a
+      t := table()
+      every k := key(m.animations) do {
+         a := map(k)
+         case a of {
+            "walk" | "walking": t["walk"] := k
+            "idle" | "loiter": t["stand"] := k
+            "wave" | "spell": t["talk"] := k
+            "yes": t["yes"] := k
+            "no": t["no"] := k
+            "dance": t["dance"] := k
+            "sitting": t["sit"] := k
+            "thumbsup": t["thumbsup"] := k
+            "jump": t["jump"] := k
+            }
+         }
+      return t
+   end
+
+   method begin_person(a)
+      local r
+      r := \world.curr_room | !world.Rooms
+      a.figure["material"] := Shade(win, SURFACE(), PERSON, , room(r)["set"])
+   end
+
+   #
+   # render_person(a) - the model, inside the matrices of the avatar, which
+   # are at its waist and half as high as the rest.
+   #
+   method render_person(a)
+      local t, m, b, size, s, grow
+      t := a.figure
+      attrib_set("texmode=off")
+      t["body"] := WSection(win, "body")
+      PushMatrix(win)
+      Scale(win, 1.0 / a.xsize, 1.0 / a.height, 1.0 / a.zsize)
+      Translate(win, 0, -2.0 * a.height, 0)
+      grow := Scale(win, 1, 1, 1)
+      m := Model(win, 0, 0, 0, t["file"]) | stop("cannot draw ", t["file"])
+      b := m.bounds
+      t["model"] := m
+      t["acts"] := acts(m)
+      size := 1.6 / (b[5] - b[2])
+      # a model that lies on its back in its file is taken as it is
+      m.y := -b[2]
+      PopMatrix(win)
+      WSection(win)
+      grow.x := grow.y := grow.z := size
+      t["size"] := size
+      t["at"] := [a.X, a.Y, a.Z]
+      t["moved"] := 0.0
+      m.fade := 0.25
+      m.animation := \t["acts"]["stand"]
+      every s := key(m.parts) do
+         if s == "Main" then m.parts[s] := person_color(a)
+         else if s == "Grey" then m.parts[s] := "#8d9299"
+      if a.a_name ~== world.userId then nametag(a, t)
+      # the old body is still there, but is not drawn
+      t["old"] := WSection(win, "old body")
+   end
+
+   method end_person(a)
+      WSection(win)
+      a.figure["old"].skip := 1
+   end
+
+   # the color of the shirt, or one that goes with the name
+   method person_color(a)
+      local n, c
+      static colors
+      initial colors := ["#c8641a", "#1f5fc0", "#1f7f45", "#a02a28", "#64389c",
+                         "#b88a10", "#157c88", "#a83c70"]
+      c := map(\a.scolor | "")
+      if c == ("" | "red" | "gray" | "black") | not ColorValue(win, c) then {
+         n := 0
+         every n := (n * 31 + ord(!a.a_name)) % 9973
+         return colors[n % *colors + 1]
+         }
+      return calm(c)
+   end
+
+   method nametag(a, t)
+      local w, n
+      t["tag"] := WSection(win, "name")
+      made_of(NAMETAG, !world.Rooms)
+      PushMatrix(win)
+      Scale(win, 1.0 / a.xsize, 1.0 / a.height, 1.0 / a.zsize)
+      Translate(win, 0, 1.82 - 2.0 * a.height, 0)
+      t["turn"] := Rotate(win, 0, 0, 1, 0)
+      w := 0.0014
+      Scale(win, w, w, w)
+      Font(win, "sans,100,bold,polygon")
+      Fg(win, "#1d3a5f")
+      n := *a.a_name
+      DrawString(win, -0.43 * n, 0, 0, a.a_name)
+      PopMatrix(win)
+      WSection(win)
+   end
+
+   method gesture(a, act)
+      local t
+      t := \a.figure | fail
+      t["act"] := \(\t["acts"])[act] | fail
+      t["until"] := now() + 2.2
+   end
+
+   method now()
+      local t
+      t := gettimeofday()
+      return t.sec % 1000000 + t.usec / 1000000.0
+   end
+
+   #
+   # move_people() - each figure walks while its avatar moves, else stands.
+   #
+   method move_people(here)
+      local a, t, m, d, at, r, clock, act
+      clock := now()
+      every a := !world.TAvatars do {
+         t := \(a["figure"]) | next
+         m := \t["model"] | next
+         at := t["at"]
+         d := sqrt((a.X - at[1]) ^ 2 + (a.Z - at[3]) ^ 2)
+         if d > 0.0005 then {
+            t["moved"] := clock
+            at[1] := a.X; at[2] := a.Y; at[3] := a.Z
+            every r := !world.Rooms do
+               if r.isinside(a.X, a.Z, a.Y + 0.5) & \r.dle then {
+                  a.figure["material"].params := room(r)["set"]
+                  t["room"] := r
+                  break
+                  }
+            }
+         act := if clock - t["moved"] < 0.35 then "walk" else "stand"
+         if act == "stand" & \t["until"] > clock then m.animation := t["act"]
+         else m.animation := \t["acts"][act]
+         m.speed := 1.0
+         (\t["turn"]).angle := rtod(atan(eye[1] - a.X, eye[3] - a.Z) - a.angle)
+         # nobody sees the head that they look out of
+         t["body"].skip := (\t["tag"] | t["body"]).skip :=
+            if a === world.cam.avatar & world.cam.view_mode = 3 then 1 else 0
+         }
+   end
+
+   method start()
+      started := 1
+      WAttrib(win, "light0=off")
+      sky := Skybox(win, "#4d86cf")
+      shadow := Shadows(win, 0.92, , [1])
+      glow := Effect(win, FRAME(), 1)
+      set_quality(quality)
+   end
+
+   #
+   # set_quality(q) - "high" has shadows from the three nearest lamps, and
+   # floors that reflect the room; "medium" shadows from two, and only the
+   # lamps in the floor; "low" no shadows and no glow.
+   #
+   method set_quality(q)
+      local r, i
+      quality := q
+      if /started then return
+      glow.amount := if q == "low" then 0 else 1
+      shadow.amount := 0.92
+      shadow.light := [1]
+      # begin again with the lamps
+      every i := 1 to 3 do WAttrib(win, "light" || i || "=off")
+      every r := key(rooms) do every !rooms[r]["set"]["keyw"] := 0.0
+      lit := &null
+      if q == "low" then shadow.amount := 0
+   end
+
+   #
+   # show_plans(here, S) - note the floors that are mirrors, of the room that
+   # the eye is in and of the largest others that are seen.
+   #
+   method show_plans(here, S)
+      local r, L, i, p
+      storey[1] := real(here.y)
+      storey[2] := room(here)["set"]["mirror"]
+      L := []
+      every r := !S do
+         if r ~=== here & room(r)["set"]["mirror"] > 0 then
+            put(L, [r.w * r.l, r])
+      L := sortf(L, 1)
+      L := [here, (\L[-1])[2] | here, (\L[-2])[2] | here]
+      every i := 1 to 3 do {
+         p := plans[i]; r := room(L[i])["set"]
+         p[1] := r["lo"][1]; p[2] := r["lo"][3]
+         p[3] := r["hi"][1]; p[4] := r["hi"][3]
+         }
+   end
+
+   #
+   # show_sky(S) - what is behind the rooms in S: the sky where the outdoors
+   # can be seen, else the dark of a building, in the gaps between rooms.
+   #
+   method show_sky(S)
+      if \room(!S)["open"] then {
+         sky.top := "#4d86cf"; sky.horizon := "#d5e4f0"
+         sky.bottom := "#8f9296"
+         }
+      else sky.top := sky.horizon := sky.bottom := "#8a8783"
+   end
+
+   #
+   # watch_speed() - without a choice of the user, a computer that is too
+   # slow for a quality gets the next lower one.
+   #
+   method watch_speed()
+      local t
+      frames +:= 1
+      t := now()
+      /since := t
+      if t - since < 6 then return
+      slow := if frames / (t - since) < 15 then slow + 1 else 0
+      frames := 0
+      since := t
+      if slow < 2 | \looks_quality | quality == "low" then return
+      slow := 0
+      set_quality(if quality == "high" then "medium" else "low")
+      world.write_chat("The graphics are set to " || quality ||
+                       ", to be faster; see the Config menu.")
+   end
+
+initially(w)
+   load_looks_quality()
+   if \looks_quality == "classic" then fail
+   Shade := proc("Shading", 0) | fail
+   Shadows := proc("Shadows", 0) | fail
+   Effect := proc("Effect", 0) | fail
+   Copy := proc("DrawSection", 0) | fail
+   Model := proc("DrawModel", 0) | fail
+   Skybox := proc("Skybox", 0) | fail
+   win := w
+   quality := \looks_quality | "high"
+   rooms := table()
+   shapes := table()
+   people := table()
+   eye := [0.0, 0.0, 0.0]
+   plans := [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
+   storey := [0.0, 0.0]
+   fg := "white"
+   frames := slow := 0
+end
+
+#
+# Solid - triangles with normals, put together into one mesh.
+#
+class Solid(win, verts, norms)
+
+   method vertex(x, y, z, nx, ny, nz)
+      put(verts, x, y, z)
+      put(norms, nx, ny, nz)
+   end
+
+   method triangle(a, b, c)
+      local u, v, n, len
+      u := [b[1] - a[1], b[2] - a[2], b[3] - a[3]]
+      v := [c[1] - a[1], c[2] - a[2], c[3] - a[3]]
+      n := [u[2] * v[3] - u[3] * v[2], u[3] * v[1] - u[1] * v[3],
+            u[1] * v[2] - u[2] * v[1]]
+      len := sqrt(n[1] ^ 2 + n[2] ^ 2 + n[3] ^ 2)
+      if len = 0 then return
+      every !n /:= len
+      every vertex ! ((a | b | c) ||| n)
+   end
+
+   #
+   # box(x, y, z, dx, dy, dz, lean) - a box with its middle at x, y, z, that
+   # leans by some degrees around the x axis through its foot.
+   #
+   method box(x, y, z, dx, dy, dz, lean)
+      return lump(x, y, z, dx, dy, dz, lean, 0)
+   end
+
+   # a box with round edges
+   method pillow(x, y, z, dx, dy, dz, lean)
+      local e
+      e := min(dx, dy, dz) / 2.0
+      return lump(x, y, z, dx, dy, dz, lean, e)
+   end
+
+   #
+   # lump() - a box whose edges are cut by e.  The six sides are flat in the
+   # middle; the strips around them bend from one side to the next.
+   #
+   method lump(x, y, z, dx, dy, dz, lean, e)
+      local a, s, q, i, j, h, p, n, u, v, w, g, k, c, ca, sa, foot
+      h := [dx / 2.0, dy / 2.0, dz / 2.0]
+      ca := cos(dtor(\lean | 0)); sa := sin(dtor(\lean | 0))
+      foot := -h[2]
+      every a := 1 to 3 & s := -1 | 1 do {
+         u := a % 3 + 1; v := u % 3 + 1
+         # a grid of points on this side; the outer ones bend away
+         g := if e > 0 then [-1.0, -0.94, -0.7, 0.7, 0.94, 1.0] else [-1.0, 1.0]
+         w := []
+         every i := 1 to *g do {
+            put(w, [])
+            every j := 1 to *g do {
+               p := list(3); n := list(3, 0.0)
+               if e > 0 then {
+                  # place on a rounded box: core plus e times a direction
+                  n[a] := real(s)
+                  n[u] := [-1.0, -0.6, 0.0, 0.0, 0.6, 1.0][i]
+                  n[v] := [-1.0, -0.6, 0.0, 0.0, 0.6, 1.0][j]
+                  c := sqrt(n[1] ^ 2 + n[2] ^ 2 + n[3] ^ 2)
+                  every !n /:= c
+                  every k := 1 to 3 do {
+                     c := h[k] - e
+                     p[k] := (if k = a then s else if k = u then
+                                 (if i > *g / 2 then 1 else -1)
+                              else (if j > *g / 2 then 1 else -1)) * c + e * n[k]
+                     }
+                  }
+               else {
+                  n[a] := real(s)
+                  p[a] := s * h[a]; p[u] := g[i] * h[u]; p[v] := g[j] * h[v]
+                  }
+               p := [x + p[1],
+                     y + foot + (p[2] - foot) * ca - p[3] * sa,
+                     z + (p[2] - foot) * sa + p[3] * ca]
+               n := [n[1], n[2] * ca - n[3] * sa, n[2] * sa + n[3] * ca]
+               put(w[i], p ||| n)
+               }
+            }
+         every i := 1 to *g - 1 & j := 1 to *g - 1 do {
+            if s > 0 then
+               every vertex ! (w[i][j] | w[i + 1][j] | w[i + 1][j + 1] |
+                               w[i][j] | w[i + 1][j + 1] | w[i][j + 1])
+            else
+               every vertex ! (w[i][j] | w[i + 1][j + 1] | w[i + 1][j] |
+                               w[i][j] | w[i][j + 1] | w[i + 1][j + 1])
+            }
+         }
+   end
+
+   # a flat bar from x, y, z outward, len long, in the direction turn
+   method spoke(x, y, z, len, wide, high, turn)
+      local s, c, n, i
+      n := *verts
+      box(0, 0, len / 2.0, wide, high, len)
+      s := sin(dtor(turn)); c := cos(dtor(turn))
+      every i := n + 1 to *verts by 3 do
+         every turned(verts | norms, i, s, c)
+      every i := n + 1 to *verts by 3 do {
+         verts[i] +:= x; verts[i + 1] +:= y; verts[i + 2] +:= z
+         }
+   end
+
+   method turned(L, i, s, c)
+      local x, z
+      x := L[i]; z := L[i + 2]
+      L[i] := x * c + z * s
+      L[i + 2] := z * c - x * s
+   end
+
+   method tube(x, y, z, high, r)
+      rod(x, y, z, x, y + high, z, r)
+   end
+
+   # a round bar between two points
+   method rod(x1, y1, z1, x2, y2, z2, r)
+      local d, len, u, v, i, a, b, p, q, n1, n2, k
+      d := [x2 - x1, y2 - y1, z2 - z1]
+      len := sqrt(d[1] ^ 2 + d[2] ^ 2 + d[3] ^ 2)
+      if len = 0 then return
+      every !d /:= len
+      u := if abs(d[1]) < 0.7 then [0.0, d[3], -d[2]] else [-d[3], 0.0, d[1]]
+      len := sqrt(u[1] ^ 2 + u[2] ^ 2 + u[3] ^ 2)
+      every !u /:= len
+      v := [d[2] * u[3] - d[3] * u[2], d[3] * u[1] - d[1] * u[3],
+            d[1] * u[2] - d[2] * u[1]]
+      every i := 0 to 9 do {
+         a := i * &pi / 5; b := (i + 1) * &pi / 5
+         n1 := []; n2 := []
+         every k := 1 to 3 do {
+            put(n1, cos(a) * u[k] + sin(a) * v[k])
+            put(n2, cos(b) * u[k] + sin(b) * v[k])
+            }
+         every vertex ! ((ring(x1, y1, z1, n1, r) ||| n1) |
+            (ring(x1, y1, z1, n2, r) ||| n2) | (ring(x2, y2, z2, n2, r) ||| n2) |
+            (ring(x1, y1, z1, n1, r) ||| n1) | (ring(x2, y2, z2, n2, r) ||| n2) |
+            (ring(x2, y2, z2, n1, r) ||| n1))
+         }
+   end
+
+   method ring(x, y, z, n, r)
+      return [x + r * n[1], y + r * n[2], z + r * n[3]]
+   end
+
+   method ball(x, y, z, r)
+      return pillow(x, y, z, 2 * r, 2 * r, 2 * r)
+   end
+
+   method draw()
+      WAttrib(win, "meshmode=triangles", "normode=on")
+      Normals ! ([win] ||| norms)
+      FillPolygon ! ([win] ||| verts)
+      WAttrib(win, "meshmode=polygon", "normode=auto")
+   end
+
+initially(w)
+   win := w
+   verts := []
+   norms := []
+end
+
+#
+# The shaders, from the files that hold them.
+#
+procedure SURFACE()
+   static s
+   initial s := shader_file("surface.glsl")
+   return s
+end
+
+procedure FRAME()
+   static s
+   initial s := shader_file("frame.glsl")
+   return s
+end
+
+#
+# The quality that the user chose is kept in a file of its own.
+#
+procedure load_looks_quality()
+   local f
+   looks_quality := getenv("CVE_LOOKS") | &null
+   if /looks_quality & f := open(looks_file()) then {
+      looks_quality := read(f) | &null
+      close(f)
+      }
+   if not (\looks_quality == ("high" | "medium" | "low" | "classic")) then
+      looks_quality := &null
+end
+
+procedure save_looks_quality(q)
+   local f
+   looks_quality := q
+   if f := open(looks_file(), "w") then {
+      write(f, q)
+      close(f)
+      }
+end
+
+procedure looks_file()
+   return (\WDAT | "dat") || PS || "looks.cfg"
+end
+
+procedure shader_file(name)
+   local f, s
+   f := open("dat" || PS || "looks" || PS || name) |
+      stop("cannot open dat", PS, "looks", PS, name)
+   s := ""
+   while s ||:= read(f) || "\n"
+   close(f)
+   return s
+end

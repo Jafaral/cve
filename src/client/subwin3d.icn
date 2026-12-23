@@ -17,6 +17,10 @@ initial real_fg := proc("Fg", 0)
    else win := &window
 
    if  (type(argv[1])=="string") & member(\subwins3d, win) then {
+      if \(\looks).textured then {
+         looks.fg := argv[1]
+         return
+         }
       L := WindowContents(win)
       real_fg ! push(argv, win)
       return L[*L]
@@ -48,14 +52,29 @@ initial real_wattrib := proc("WAttrib", 0)
    }
 
    if  find("=", argv[1]) & member(\subwins3d, win) then {
+      if \looks then looks.attrib(argv)
       L := WindowContents(win)
       len := *L
       real_wattrib ! push(argv, win)
       suspend L[len+1 to *L]
       }
    else {
+      if argv[1] == "texmode" & \(\looks).textured & member(\subwins3d, win) then
+         return "on"
       return real_wattrib ! push(argv, win)
       }
+end
+
+#
+# Texture() takes the clean copy of a texture, if the world has looks.
+#
+procedure Texture(argv[])
+local i
+static real_texture
+initial real_texture := proc("Texture", 0)
+   if \looks & type(argv[i := 1 | 2]) == "string" then
+      argv[i] := looks.fine(argv[i])
+   return real_texture ! argv
 end
 
 global subwins3d
@@ -86,6 +105,7 @@ class Subwindow3D : Component (xbtn_x, xbtn_y)
       WAttrib(self.cwin,"pick=on", "slices=4", "rings=3", "buffer=on")
       /subwins3d := set()
       insert(subwins3d, self.cwin)
+      looks := Looks(self.cwin) | &null
 
       set_accepts_focus()
       dispatcher.add_subwin(self.cwin)
