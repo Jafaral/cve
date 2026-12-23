@@ -1,0 +1,109 @@
+#
+# retouch.icn - make clean, larger copies of the textures of the models
+#
+# Most textures of CVE are photographs that were reduced to the 256
+# dithered colors of a GIF file.  For each texture that a model or the
+# client uses, this program takes the largest copy it finds, smooths the
+# dithering out and doubles it if it is small.  The results go to
+# dat/looks/MODEL/NAME.jpg, and the average color of each to
+# dat/looks/colors.dat.  See class Looks in src/client/looks.icn.
+#
+# Run it from the top directory of CVE, after a texture changed:
+#
+#    src/tools/retouch
+#
+# It needs the command convert of ImageMagick.
+#
+
+$define LIMIT 640         # the longer side of a result, in pixels
+
+link basename
+
+global colors
+
+procedure main()
+   local model, name, n
+
+   stat("dat/uidaho/model.dat") | stop("run me in the top directory of CVE")
+   mkdir("dat/looks")
+   colors := open("dat/looks/colors.dat", "w") | stop("cannot write colors.dat")
+   write(colors, "# model/texture and its average red, green and blue; ",
+         "made by src/tools/retouch")
+   every model := "uidaho" | "nmsu" do {
+      mkdir("dat/looks/" || model)
+      n := 0
+      every name := !sort(used(model)) do
+         n +:= retouch(model, name)
+      write(model, ": ", n, " textures")
+      }
+   close(colors)
+end
+
+#
+# used(model) - the names of the textures that the data of a model names,
+# and those that the source of the client does.
+#
+procedure used(model)
+   local names, f, line, p, c
+   static letters
+   initial letters := &letters ++ &digits ++ '_-.'
+
+   names := set()
+   p := open("find dat/" || model || " src/model src/client -name '*.dat' " ||
+             "-o -name '*.icn'", "pr")
+   every f := open(!p) do {
+      while line := read(f) do line ? {
+         tab(many(' \t'))
+         if ="#" then next
+         while tab(upto(letters)) do {
+            c := tab(many(letters))
+            if map(c[-4:0]) == (".gif" | ".jpg" | ".png") then
+               insert(names, c)
+            }
+         }
+      close(f)
+      }
+   close(p)
+   return names
+end
+
+#
+# retouch(model, name) - 1 if there is such a texture, else 0.
+#
+procedure retouch(model, name)
+   local dir, from, w, h, most, side, size, p, out, c
+
+   most := 0
+   every dir := ("dat/" || model || "/" || ("textures/" | "texsmall/")) |
+                "dat/textures/" do
+      if stat(dir || name) then {
+         # open() fails for a picture that identify cannot read
+         p := open("identify -format '%w %h\\n' '" || dir || name ||
+                   "[0]' 2>/dev/null", "pr") | next
+         if size := read(p) then size ? {
+            w := integer(tab(many(&digits))); move(1)
+            h := integer(tab(0))
+            if w * h > most then {
+               most := w * h
+               from := dir || name
+               side := if w > h then w else h
+               }
+            }
+         close(p)
+         }
+   if /from then return 0
+   size := 2 * side
+   size >:= LIMIT
+   out := "dat/looks/" || model || "/" || basename(name)
+   out[-4:0] := ".jpg"
+   system("convert '" || from || "[0]' -background white -flatten " ||
+          "-colorspace sRGB -blur 0x0.7 -statistic Median 3x3 -resize " ||
+          size || "x" || size || " -blur 0x0.5 -unsharp 0x1.4+0.7+0.02 " ||
+          "-strip -quality 84 '" || out || "' 2>/dev/null")
+   if not stat(out) then return 0
+   p := open("convert '" || out || "' -resize 1x1! -format " ||
+             "'%[fx:int(255*r)] %[fx:int(255*g)] %[fx:int(255*b)]' info:-", "pr")
+   if c := read(p) then write(colors, model, "/", name, " ", c)
+   close(p)
+   return 1
+end

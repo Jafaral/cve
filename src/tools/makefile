@@ -1,4 +1,4 @@
-all: gencity delta svnutil
+all: gencity delta svnutil retouch
 
 gencity: gencity.icn svnutil.u
 	unicon gencity svnutil.u
@@ -11,3 +11,6 @@ svnutil: svnutil.icn
 
 svnutil.u: svnutil.icn
 	unicon -c svnutil
+
+retouch: retouch.icn
+	unicon retouch
