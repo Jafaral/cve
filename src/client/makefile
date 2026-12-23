@@ -209,7 +209,7 @@ newsfeed.u: newsfeed.icn
 	$(UC) -c -u newsfeed
 
 amaker.u: amaker.icn
-	unicon -c amaker
+	$(UC) -c amaker
 
 version.u: ../common/version.icn
 	$(UC) -c -u ../common/version

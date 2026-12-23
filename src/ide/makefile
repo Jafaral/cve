@@ -7,88 +7,88 @@ all: ide.u classbrowser.u templates.u definitions.u utags.u buffertabset.u buffe
 UNICONPACKAGE=idol.u preproce.u unicon.u unigram.u unilex.u yyerror.u
 
 ide.u: ide.icn utags.u templates.u definitions.u cetl.u buffertabitem.u buffertabset.u uproject.u cproject.u jproject.u projeditor.u hfiledialog.u classbrowser.u imgs.u shelletl.u langabstract.u syntaxetl.u scetl.u
-	unicon $(UFLAGS) ide
+	$(UC) $(UFLAGS) ide
 
 classbrowser.u: classbrowser.icn imgs.u
-	unicon $(UFLAGS) classbrowser
+	$(UC) $(UFLAGS) classbrowser
 
 buffertabset.u: buffertabset.icn
-	unicon $(UFLAGS) buffertabset
+	$(UC) $(UFLAGS) buffertabset
 
 buffertabitem.u: buffertabitem.icn
-	unicon $(UFLAGS) buffertabitem
+	$(UC) $(UFLAGS) buffertabitem
 
 templates.u: templates.icn
-	unicon $(UFLAGS) templates
+	$(UC) $(UFLAGS) templates
 
 definitions.u: definitions.icn
-	unicon $(UFLAGS) definitions
+	$(UC) $(UFLAGS) definitions
 
 utags.u: utags.icn
-	unicon $(UFLAGS) utags
+	$(UC) $(UFLAGS) utags
 
 imgs.u: imgs.icn
-	unicon $(UFLAGS) imgs
+	$(UC) $(UFLAGS) imgs
 
 matchparen.u: matchparen.icn
-	unicon $(UFLAGS)  matchparen
+	$(UC) $(UFLAGS)  matchparen
 
 configoptions.u: configoptions.icn
-	unicon $(UFLAGS) configoptions
+	$(UC) $(UFLAGS) configoptions
 
 cproject.u: cproject.icn
-	unicon $(UFLAGS) cproject
+	$(UC) $(UFLAGS) cproject
 
 jproject.u: jproject.icn
-	unicon $(UFLAGS) jproject
+	$(UC) $(UFLAGS) jproject
 
 uproject.u: uproject.icn
-	unicon $(UFLAGS) uproject
+	$(UC) $(UFLAGS) uproject
 
 projeditor.u: projeditor.icn
-	unicon $(UFLAGS) projeditor
+	$(UC) $(UFLAGS) projeditor
 
 hfiledialog.u: hfiledialog.icn
-	unicon $(UFLAGS) hfiledialog
+	$(UC) $(UFLAGS) hfiledialog
 
 shelletl.u: shelletl.icn
-	unicon $(UFLAGS) shelletl
+	$(UC) $(UFLAGS) shelletl
 
 syntaxetl.u: syntaxetl.icn ytab_h.icn
-	unicon $(UFLAGS) syntaxetl
+	$(UC) $(UFLAGS) syntaxetl
 
 scetl.u: scetl.icn syntaxetl.u cetl.u
-	unicon $(UFLAGS) scetl
+	$(UC) $(UFLAGS) scetl
 
 cetl.u: cetl.icn $(UNICONPACKAGE)
-	unicon $(UFLAGS) cetl
+	$(UC) $(UFLAGS) cetl
 
 langabstract.u: langabstract.icn ytab_h.icn
-	unicon $(UFLAGS) langabstract
+	$(UC) $(UFLAGS) langabstract
 
 #cetl.icn:
 #	cvs update cetl.icn
 
 idol.u: idol.icn ytab_h.icn
-	unicon $(UFLAGS) idol
+	$(UC) $(UFLAGS) idol
 
 preproce.u: preproce.icn
-	unicon $(UFLAGS) preproce
+	$(UC) $(UFLAGS) preproce
 
 yyerror.u: yyerror.icn
-	unicon $(UFLAGS) yyerror
+	$(UC) $(UFLAGS) yyerror
 
 unigram.u: unigram.icn
-	unicon $(UFLAGS) unigram
+	$(UC) $(UFLAGS) unigram
 
 unilex.u: unilex.icn ytab_h.icn
-	unicon $(UFLAGS) unilex
+	$(UC) $(UFLAGS) unilex
 
 unix.u : unix.icn
-	unicon $(UFLAGS) unix
+	$(UC) $(UFLAGS) unix
 
 unicon.u: unicon.icn
-	unicon $(UFLAGS) unicon
+	$(UC) $(UFLAGS) unicon
 
 clean:
 	$(DEL) $(UFILES) uniclass.dir uniclass.pag *~

@@ -1,29 +1,31 @@
+include ../../makedefs
+
 all: gencity delta svnutil retouch mksound narrate mixsound
 
 gencity: gencity.icn svnutil.u
-	unicon gencity svnutil.u
+	$(UC) gencity svnutil.u
 
 delta: delta.icn
-	unicon delta
+	$(UC) delta
 
 svnutil: svnutil.icn
-	unicon -DMAIN svnutil
+	$(UC) -DMAIN svnutil
 
 svnutil.u: svnutil.icn
-	unicon -c svnutil
+	$(UC) -c svnutil
 
 retouch: retouch.icn
-	unicon retouch
+	$(UC) retouch
 
 
 wave.u: wave.icn
-	unicon -c wave
+	$(UC) -c wave
 
 mksound: mksound.icn wave.u
-	unicon mksound
+	$(UC) mksound
 
 narrate: narrate.icn wave.u
-	unicon narrate
+	$(UC) narrate
 
 mixsound: mixsound.icn wave.u
-	unicon mixsound
+	$(UC) mixsound
