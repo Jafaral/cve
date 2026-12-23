@@ -890,6 +890,16 @@ $define MINDELTA 0.08
       }
    end
 
+   # the limbs of one who walks swing 30 times in a second
+   method swing()
+      local t
+      static last
+      t := gui::dispatcher.curr_time_of_day()
+      if 0 <= t - \last < 33 then fail
+      last := t
+      return
+   end
+
    method actions(act, step )
    local deltax, deltaz, newpos
       case act of {
@@ -912,7 +922,8 @@ $define MINDELTA 0.08
 
 	       move(X, Y, Z, angle)
 
-	       if fint < 3 then {
+	       if not swing() then &null
+	       else if fint < 3 then {
 		  if rarm = 0 & isPointing = 0 then {
 		     move_part("right_arm", "fb", 10)
 		     }
@@ -965,7 +976,8 @@ $define MINDELTA 0.08
 
 	       move(X, Y, Z, angle)
 
-	       if fint < 3 then {
+	       if not swing() then &null
+	       else if fint < 3 then {
 		  if rarm = 0 & isPointing = 0 then {
 		     move_part("right_arm", "fb", 10)
 		     }
@@ -1051,7 +1063,8 @@ $define MINDELTA 0.08
 	       lx +:= deltax
 	       lz +:= deltaz
 
-	       if fint < 3 then {
+	       if not swing() then &null
+	       else if fint < 3 then {
 		  move_part("right_leg", "s", -10)
 		  move(X, Y, Z, angle)
 		  fint +:= 1
@@ -1089,7 +1102,8 @@ $define MINDELTA 0.08
 	       lx +:= deltax
 	       lz +:= deltaz
 
-	       if fint < 3 then {
+	       if not swing() then &null
+	       else if fint < 3 then {
 		  move_part("left_leg", "s", 10)
 		  move( X, Y, Z, angle)
 		  fint +:= 1

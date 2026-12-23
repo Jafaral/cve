@@ -18,6 +18,11 @@ global openedprojfileTable,  #stores opened files associated with their projects
        msgfrom, fwdrply_action, avatloc, latency, latency_timestamp, postsTbl,
        mouse_nav
 
+# What a key moves: way is 1, -1 or 0 at rest, first the step of a press, slow
+# and fast are speeds for each second, and it takes ramp seconds from one to
+# the other.  The rest are times, but repeats, which is set if the key repeats.
+record motion(way, first, slow, fast, ramp, since, last, heard, up, repeats)
+
 class N3Dispatcher : Dispatcher(ptys,
 				subwins,
 				subwins_2d,
@@ -25,9 +30,8 @@ class N3Dispatcher : Dispatcher(ptys,
 				connections,
 				whiteboards,
 				raw_wins,   # raw (non-GUI-class) windows
-				xdelta,
-				ydelta,
-				lookdelta)
+				walk, turn, look,  # what the keys move
+				last_key)          # the one of them pressed last
    method add_subwin(sw)
       insert(subwins, sw)
       if not (!connections === sw) then put(connections, sw)
@@ -1748,8 +1752,8 @@ method do_netline(buffer)
 end
 
    method do_nullstep()
-   static last_attempt
-   local moved, dor, cam, av
+   static last_attempt, last_pass
+   local moved, dor, step, t, n
 
    if \ (session.reconnecting) then {
       if /last_attempt | (&time - last_attempt > 1000) then {
@@ -1758,50 +1762,111 @@ end
          }
       }
 
+      # doors make 30 steps in a second
+      t := curr_time_of_day()
+      n := max(0.0, min(3.0, (t - \last_pass) * 0.03)) | 0.0
+      last_pass := t
+
       moved := 0
-      if xdelta ~= 0 then {
-	 if av := \ (world.cam.avatar) then {
-	    if xdelta > 0 then {
-	       av.actions("move_forward", xdelta)
-               xdelta +:= 0.05
-	       }
-	    else {
-	       av.actions("move_backward", xdelta)
-	       }
-	    }
-	 else cam_move(xdelta)      # Move Forward
+      if step := stride(walk) then {
+         step_by(step)
 	 moved +:= 1
 	 }
-      if ydelta ~= 0 then {
-	 if av := \ (world.cam.avatar) then {
-	    if ydelta > 0 then {
-	       av.actions("turn_left", ydelta)
-	       }
-	    else {
-	       av.actions("turn_right", ydelta)
-	       }
-	    }
-	 else cam_turn(ydelta)      # Turn
+      if step := stride(turn) then {
+         turn_by(step)
 	 moved +:= 1
-	 if cam_turn(0.000000001) then
-	     moved +:= 1
          }
-
-      if lookdelta ~= 0 then {
-	 world.cam.looky +:= lookdelta; moved +:= 1
+      if step := stride(look) then {
+	 world.cam.looky +:= step
+	 moved +:= 1
 	 }
       every (\((dor := !((\ (world.curr_room)).exits)).delt)) ~= 0 do {
 	 if find("Opening", type(dor)) then {
 	    dor.delt := 0
 	    next
 	    }
-	 if dor.delta() then moved +:= 2
+	 if dor.delta(n) then moved +:= 2
 	 else dor.done_opening()
 	 }
       if \moved>0 then {
 	 world.cam.eye(moved)
 	 return
 	 }
+   end
+
+   #
+   # The keys that walk, turn and look.  How far they go depends on how long
+   # they are held, by the clock, and not on the number of frames: a press
+   # is one small step, and one that is held gets faster.
+   #
+   # press(m, way) - a key is pressed that moves m, forward (1) or back (-1)
+   #
+   method press(m, way)
+      local t
+      t := curr_time_of_day() / 1000.0
+      m.heard := t
+      if m.way = way then {
+         # it repeats; some systems tell each time that it came up before
+         m.up := &null
+         m.repeats := 1
+         return
+         }
+      m.way := way
+      m.since := m.last := t
+      m.up := m.repeats := &null
+      last_key := m
+      case m of {
+         walk: step_by(way * m.first)
+         turn: turn_by(way * m.first)
+         look: world.cam.looky +:= way * m.first
+         }
+      world.cam.eye(1)
+      return
+   end
+
+   method release(m, way)
+      if m.way = way then m.up := curr_time_of_day() / 1000.0
+      return
+   end
+
+   # stride(m) - how far m goes now; fails if it is at rest
+   method stride(m)
+      local t, d
+      if m.way = 0 then fail
+      t := curr_time_of_day() / 1000.0
+      if \m.up then {
+         # up and down again at once is only a repeat
+         if t - m.up > 0.04 then m.way := 0
+         fail
+         }
+      # A key that repeats, and no longer does, came up where it was not seen.
+      if \m.repeats & m === last_key & t - m.heard > 0.7 then {
+         m.way := 0
+         fail
+         }
+      d := max(0.0, min(0.1, t - m.last))
+      m.last := t
+      if d = 0 then fail
+      return m.way * d * (m.slow + (m.fast - m.slow) *
+                                   max(0.0, min(1.0, (t - m.since) / m.ramp)))
+   end
+
+   # step_by(d) - walk d, in small moves for better collision handling
+   method step_by(d)
+      local av, n
+      if not (av := \ (world.cam.avatar)) then return cam_move(d)
+      n := integer(abs(d) / 0.15) + 1
+      every 1 to n do
+         av.actions(if d > 0 then "move_forward" else "move_backward", d / n)
+      return
+   end
+
+   method turn_by(d)
+      local av
+      if av := \ (world.cam.avatar) then
+         av.actions(if d > 0 then "turn_left" else "turn_right", d)
+      else cam_turn(d)
+      return
    end
 
 # break up a "big" move into smaller moves for better collision handling
@@ -1955,54 +2020,10 @@ end
 	  ev -:= 2
       select3D.handle_event(ev)
       case ev of {
-      Key_Up: {
-	 xdelta := 0.15
-	 while L[1]===(Key_Up|Key_Up_Release) & (L[1|4]===Key_Up) do {
-	    Event()
-	    if L[1] === Key_Up then Event()
-	    xdelta +:= 0.15
-	    }
-	 if av := \ (world.cam.avatar) then {
-	    av.actions("move_forward", xdelta)
-	    }
-	 else { cam_move(xdelta) }       # Move Forward
-	 }
-      Key_Down: {
-	xdelta := -0.12
-	while L[1]===(Key_Down|Key_Down_Release) & (L[1|4]===Key_Down) do {
-	   Event()
-	   if L[1] === Key_Down then Event()
-	   xdelta -:= 0.12
-	   }
-	if av := \ (world.cam.avatar) then {
-	   av.actions("move_backward", xdelta)
-	   }
-	else        cam_move(xdelta)        # Move Backward
-	}
-      Key_Left: {
-	 ydelta := 0.05
-	 while L[1]===(Key_Left|Key_Left_Release) & (L[1|4]===Key_Left) do {
-	    Event();
-	    if L[1] === Key_Left then Event()
-	    ydelta +:= 0.05
-	    }
-	if av := \ (world.cam.avatar) then
-	   av.actions("turn_left", ydelta)
-	else
-	   cam_turn(ydelta) # Turn Left
-	}
-      Key_Right: {
-	ydelta := -0.05
-	while L[1]===(Key_Right|Key_Right_Release) & (L[1|4]===Key_Right) do {
-	   Event()
-	   if L[1] === Key_Right then Event()
-	   ydelta -:= 0.05
-	   }
-	if av := \ (world.cam.avatar) then
-	   av.actions("turn_right", ydelta)
-	else
-	   cam_turn(ydelta) # Turn Left
-	}
+      Key_Up:     press(walk, 1)
+      Key_Down:   press(walk, -1)
+      Key_Left:   press(turn, 1)
+      Key_Right:  press(turn, -1)
       "\^t": {
 	 if /Maps then {
 	    world.nsh_dialog.write_to_chat_win(
@@ -2064,8 +2085,7 @@ end
 	    session.Write(message)
 	}
      "\^q":  { world.close_cve("closed from quit! command"); exit(0) }
-     Key_PgDn|"\^s":    world.cam.looky +:= (lookdelta := -0.05) #Look Down
-     -65494|-162:      lookdelta := 0.0 #Look Down
+     Key_PgDn | "\^s":     press(look, -1)
      "\^u" : { (\ (world.cam.avatar)).actions( "raise_right_arm" ,
 						     world.avat_step_move) }
      "\^e" : { (\ (world.cam.avatar)).actions( "raise_left_arm" ,
@@ -2205,15 +2225,14 @@ $endif
 	    world.nsh_dialog.write_to_chat_win("Audio unavailable; goodbye")
 	 }
 
-     Key_PgUp|"\^w":     world.cam.looky +:= (lookdelta := 0.05)  #Look Up
-     -65493|-161:      lookdelta := 0.0  # Stop Looking Up
-     Key_Up_Release | Key_Down_Release |
-     -166 | -168 | (-(Key_Up|Key_Down) - 128) : { xdelta := 0 }
-     Key_Left_Release | Key_Right_Release |
-     -165 | -167 | (-(Key_Left|Key_Right) - 128) : {
-	ydelta := 0
-	}
-     -215 | -211 :  lookdelta := 0
+     Key_PgUp | "\^w":     press(look, 1)
+     # a key comes up: the negative of its code, less 128
+     Key_Up_Release | -166 | (-Key_Up - 128):        release(walk, 1)
+     Key_Down_Release | -168 | (-Key_Down - 128):    release(walk, -1)
+     Key_Left_Release | -165 | (-Key_Left - 128):    release(turn, 1)
+     Key_Right_Release | -167 | (-Key_Right - 128):  release(turn, -1)
+     -65493 | -161 | (-Key_PgUp - 128) | -215 | -151: release(look, 1)
+     -65494 | -162 | (-Key_PgDn - 128) | -211 | -147: release(look, -1)
      &lpress: {
 	left_ispressed := 1
 	left_x := &x
@@ -2673,7 +2692,10 @@ $endif
 
 initially
    connections := []
-   xdelta := ydelta := lookdelta := 0
+   # meters, radians, and as steep as one looks a meter ahead
+   walk := motion(0, 0.15, 1.3, 3.2, 2.0)
+   turn := motion(0, 0.05, 0.7, 1.9, 0.8)
+   look := motion(0, 0.05, 0.4, 1.2, 1.0)
    ptys := set()
    subwins := set()
    subwins_2d := set()
