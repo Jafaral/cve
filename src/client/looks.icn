@@ -20,6 +20,7 @@ $define TALL 1.6           # a person is no taller, in meters,
 $define WIDE 0.85          # and no wider, from hand to hand
 
 global looks            # the one object of class Looks, or null
+global looks_missing    # why the world, or a part of it, is without shaders
 global looks_quality    # what to start with: high, medium, low or classic
 
 class Looks(
@@ -45,6 +46,7 @@ class Looks(
    garden,              # what grows outdoors
    sounds,              # what is heard
    plan,                # where one is: the plan in a corner
+   still,               # set if plants cannot move in the wind
    behind,              # where the eye is, over the shoulder: see follow()
    started
    )
@@ -271,7 +273,7 @@ class Looks(
    # made_of(kind, r) - what is drawn next is of that kind, in room r.
    #
    method made_of(kind, r)
-      return Shade(win, if kind = (LEAVES | GRASS) then PLANT() else SURFACE(),
+      return Shade(win, if /still & kind = (LEAVES | GRASS) then PLANT() else SURFACE(),
                    kind, , room(r)["set"])
    end
 
@@ -1490,24 +1492,38 @@ class Looks(
    end
 
    #
-   # compiles() - whether the graphics driver takes the shaders.  If not, the
-   # world has its classic look.
+   # compiles() - whether the graphics driver takes the shaders.  Without the
+   # one for the world, that has its classic look; without those for plants and
+   # for the frame, plants stand still and there is no glow.
    #
    method compiles()
-      local try, ok, save, s
+      local try, save, ok
       save := &error
       &error := -1
       try := WSection(win, "try")
-      ok := 1
-      every s := SURFACE() | PLANT() do Shade(win, s, 0, , table()) | (ok := &null)
-      Effect(win, FRAME(), 0) | (ok := &null)
+      if Shade(win, SURFACE(), 0, , table()) then ok := 1
+      else refused("the surfaces")
+      if \ok & not Shade(win, PLANT(), 0, , table()) then {
+         refused("plants in the wind")
+         still := 1
+         }
+      if \ok & not Effect(win, FRAME(), 0) then {
+         refused("the glow")
+         glow := no_glow(0)
+         }
       WSection(win)
       &error := save
       try.skip := 1
-      if \ok then return
-      write(&errout, "This computer does not take the shaders; the look is classic.")
+      return \ok
+   end
+
+   # refused(what) - tell why there is no such thing
+   method refused(what)
+      write(&errout, "This computer does not take the shader for ", what, ".")
       write(&errout, &errortext, ": ", image(&errorvalue))
-      fail
+      looks_missing := "this computer does not take the shader for " || what ||
+         "; the terminal says why."
+      return
    end
 
    method start()
@@ -1515,7 +1531,7 @@ class Looks(
       WAttrib(win, "light0=off")
       Skybox(win, "#8a8783", "#8a8783", "#8a8783")
       shadow := Shadows(win, 0.92, , [1])
-      glow := Effect(win, FRAME(), 1)
+      /glow := Effect(win, FRAME(), 1)
       set_quality(quality)
    end
 
@@ -1623,13 +1639,18 @@ class Looks(
 
 initially(w)
    load_looks_quality()
-   if \looks_quality == "classic" then fail
+   if \looks_quality == "classic" then {
+      looks_missing := "that was chosen; Config > Next graphics level changes it."
+      fail
+      }
+   looks_missing := "this Unicon is without shaders; build CVE with one that has them."
    Shade := proc("Shading", 0) | fail
    Shadows := proc("Shadows", 0) | fail
    Effect := proc("Effect", 0) | fail
    Copy := proc("DrawSection", 0) | fail
    Model := proc("DrawModel", 0) | fail
    Skybox := proc("Skybox", 0) | fail
+   looks_missing := &null
    win := w
    if not compiles() then fail
    quality := \looks_quality | "high"
@@ -1648,6 +1669,9 @@ initially(w)
    fg := "white"
    frames := slow := 0
 end
+
+# in place of the record of Effect(), where there is no glow
+record no_glow(amount)
 
 #
 # Solid - triangles with normals, put together into one mesh.
