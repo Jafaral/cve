@@ -217,7 +217,11 @@ class CVESceneGraph(
 			     self.nodeRPath||PS||dirName|| PS||fileName)
 
 		     avtName := fileName[1:-6]
-		     tblAvatars[avtName] := \(cveBuilder.parseplace("",fin))
+		     tblAvatars[avtName] := whole_state(cveBuilder.parseplace("",fin)) | {
+			write(&errout, "not a whole state file: ", fileName)
+			close(fin)
+			next
+			}
 
 		  #
 		  # Populate the universal table too but make
@@ -274,7 +278,7 @@ class CVESceneGraph(
 		  }
 	       TavtInfo := \ (cveBuilder.parseplace("",fin))
 	       close(fin)
-               if /TavtInfo | /TavtInfo["node"] | /TavtInfo["name"] then next
+               if not whole_state(TavtInfo) | /TavtInfo["name"] then next
 	       if find(" "|"-", TavtInfo["node"]) then
 		  TavtInfo["node"] := map(TavtInfo["node"], " -", "__")
 
@@ -314,7 +318,7 @@ class CVESceneGraph(
 	       #
 	       # load them in the per node avatar table.
 	       #
-	       nodesTable[TavtInfo["node"]].Tavatars[avtName] := TavtInfo
+	       (\nodesTable[TavtInfo["node"]]).Tavatars[avtName] := TavtInfo
 
 	       } # if not (avtName == ("."|".."|"CVS"))
 	    } # every dirName := !usrRDirHandle
@@ -1103,4 +1107,15 @@ initially()
    self.nodeRPath   := NODERPATH
    self.edgeRPath   := EDGERPATH
    #logHandler := Logger() # initialize the logging mechanism
+end
+
+#
+# whole_state(t) - t, the table made of a .state file, if it tells the place
+# of an avatar in full.
+#
+procedure whole_state(t)
+   local k
+   every k := "x" | "y" | "z" | "angle" do
+      if not (abs(numeric(\t[k])) < 100000) then fail
+   if type(t["node"]) == "string" then return t
 end

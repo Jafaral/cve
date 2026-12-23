@@ -85,7 +85,7 @@ class StateHandler(
 
    method saveAvatarState(Cmds, sock, userToSave, args)
       local params := ""
-      local user_id
+      local user_id, i
 
       if /userToSave then {
          write(&errout, "saveAvatarState skipped for unknown user")
@@ -97,6 +97,9 @@ class StateHandler(
       params := Cmds.SplitArgs(args)
       user_id := userToSave.name
       if params[2] == "body" then {
+         # a place that is none is not kept
+         every i := 3 to 6 do
+            if not (abs(numeric(params[i])) < 100000) then fail
          saveSafeAvtState([params[3],params[4],params[5],params[6]],
                           userToSave,&null,sock)
          }

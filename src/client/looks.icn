@@ -1090,7 +1090,9 @@ class Looks(
    #
    method person(a)
       local f, t
-      f := \a.model3d_filename | ""
+      # the name comes from the file of somebody else: it is to be only a name
+      f := string(\a.model3d_filename) | ""
+      if not (f ? (tab(many(&letters ++ &digits ++ '_-')) & =".x" & pos(0))) then f := ""
       if f == ("" | "warrior.x") & not \a.isNPC then f := "robot.x"
       f := exists(world.avatar_path || a.uid || PS || f) |
            exists(MODEL3D_PATH || (f | "robot.x"))
@@ -1149,7 +1151,8 @@ class Looks(
       Scale(win, 1.0 / a.xsize, 1.0 / a.height, 1.0 / a.zsize)
       Translate(win, 0, -2.0 * a.height, 0)
       grow := Scale(win, 1, 1, 1)
-      m := Model(win, 0, 0, 0, t["file"]) | stop("cannot draw ", t["file"])
+      m := Model(win, 0, 0, 0, t["file"] | (MODEL3D_PATH || "robot.x")) |
+         stop("cannot draw ", t["file"])
       b := m.bounds
       t["model"] := m
       t["acts"] := acts(m)

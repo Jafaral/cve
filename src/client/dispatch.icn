@@ -278,15 +278,26 @@ end
    # Now they only receive a single (rest) argument.
    #
    ###
+   # a key or a click ends the tour; what comes up, or moves, does not
+   method ends_tour(ev)
+      return type(ev) == "string" | ev === (&lpress | &rpress) | integer(ev) > 0
+   end
+
+   # place(s) - a number for a place or an angle; fails for all else
+   method place(s)
+      s := real(s) | fail
+      if abs(s) < 100000 then return s
+   end
+
    method do_move(rest)
    local userarglist, avat, u
       userarglist := world.nsh_dialog.cmds.SplitArgs( rest )
       if \(avat := world.get_avatar( userarglist[1] )) then {
 	 u := userarglist
 	 case u[2] of {
-	    "body":  avat.move(real(u[3]), real(u[4]), real(u[5]), real(u[6]))
-	    "part":  avat.move_part( u[3], u[4], real(u[5]) )
-	    "part2": avat.move_part_complex(u[3],u[4],u[5],u[6])
+	    "body":  avat.move(place(u[3]), place(u[4]), place(u[5]), place(u[6]))
+	    "part":  avat.move_part( u[3], u[4], place(u[5]) )
+	    "part2": avat.move_part_complex(u[3],place(u[4]),place(u[5]),place(u[6]))
 	    "mouth": avat.isTalking()
 	    default: write("unknown move type")
 	    }
@@ -307,7 +318,7 @@ end
       else if \(avat := world.get_avatar( u[1] )) then {
 	 # I have this avatar Already, Just update it position. This happen
 	 #after disconnect/connect after losing connection with the server
-	 avat.move( real(u[2]), real(u[3]), real(u[4]), real(u[5]))
+	 avat.move( place(u[2]), place(u[3]), place(u[4]), place(u[5]))
 	 view.all_users()
 	 return
 	 }
@@ -326,12 +337,12 @@ end
 	 shape := world.parser(USER_GLOBALPATH||PS|| u[1] ||PS|| u[1]||".avt")
 
 	 if not (avat := case shape of {
-	       "dog": dog(u[1], real(u[2]), real(u[3]),
-			  real(u[4]), real(u[5]), u[6])
-	       "penguin": penguinj( u[1], real(u[2]), real(u[3]),
-				   real(u[4]), real(u[5]), u[6])
-	       "human": avatron( u[1], real(u[2]), real(u[3]),
-				  real(u[4]), real(u[5]),  u[6])
+	       "dog": dog(u[1], place(u[2]), place(u[3]),
+			  place(u[4]), place(u[5]), u[6])
+	       "penguin": penguinj( u[1], place(u[2]), place(u[3]),
+				   place(u[4]), place(u[5]), u[6])
+	       "human": avatron( u[1], place(u[2]), place(u[3]),
+				  place(u[4]), place(u[5]),  u[6])
 		}) then {
 	    world.nsh_dialog.write_to_chat_win("no avatar for ", image(u[1]))
 	    fail

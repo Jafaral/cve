@@ -412,7 +412,10 @@ method parsefield(x, s, f)
 local field, val
    s ? {
       tab(many(' \t'))
-      (field := tab(upto(' \t'))) | stop("fieldname expected: ", image(tab(0)))
+      if not (field := tab(upto(' \t'))) then {
+         write(&errout, "fieldname expected: ", image(tab(0)))
+         fail
+         }
       tab(many(' \t'))
       val := parseval(tab(0),f)
       if map(opMode) == "c" then {
