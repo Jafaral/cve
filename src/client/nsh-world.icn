@@ -248,7 +248,7 @@ class World(
 	 init_x := cam.x # + 3 * cam.lx #avatArgs[2]
 	 init_y := cam.y - 1.5 #avatArgs[3]
 	 init_z := cam.z # + 3 * cam.lz#avatArgs[4]
-	 init_angle := 0.0
+	 init_angle := real(\AVATAR_ANGLE) | 0.0
          }
 
       # Unnecessary code to handle bad database data
@@ -291,6 +291,13 @@ class World(
       # this should only happen at first creation
       cam.avatar     :=   TAvatars[avat.uid]
       cam.reset()
+      # begin with a look along the angle of the avatar, not at a wall
+      if avatArgs[1] == "guest" & isFirst === 1 then {
+         avat.X := cam.x; avat.Y := init_y; avat.Z := cam.z
+         avat.angle := init_angle
+         avat.cam_follows()
+         cam.eye(2)
+         }
 
    end
 
