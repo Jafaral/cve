@@ -39,6 +39,7 @@ class Looks(
    sunat,               # the way to the sun, shared by all rooms
    hour,                # the hour that was chosen, or null
    garden,              # what grows outdoors
+   behind,              # where the eye is, over the shoulder: see follow()
    started
    )
 
@@ -1043,6 +1044,7 @@ class Looks(
 
       watch_speed()
       move_sun()
+      if c.view_mode = 2 then follow(\c.avatar)
       S := seen(here)
       choose_lamps(here)
       show_sky(S)
@@ -1150,7 +1152,16 @@ class Looks(
       every s := key(m.parts) do
          if s == "Main" then m.parts[s] := person_color(a)
          else if s == "Grey" then m.parts[s] := "#8d9299"
+      # its picture in a floor that is a mirror
+      t["image"] := WSection(win, "image")
+      PushMatrix(win)
+      Translate(win, 0, -4.0, 0)
+      Scale(win, 1, -1, 1)
+      Copy(win, 0, 0, 0, t["body"])
+      PopMatrix(win)
+      WSection(win)
       if a.a_name ~== world.userId then nametag(a, t)
+      bubble(a, t)
       # the old body is still there, but is not drawn
       t["old"] := WSection(win, "old body")
    end
@@ -1200,6 +1211,44 @@ class Looks(
       WSection(win)
    end
 
+   # what somebody says, in a bubble over the head: three lines at most
+   method bubble(a, t)
+      local w, i
+      t["bubble"] := WSection(win, "bubble")
+      made_of(FLAT, !world.Rooms)
+      PushMatrix(win)
+      Scale(win, 1.0 / a.xsize, 1.0 / a.height, 1.0 / a.zsize)
+      Translate(win, 0, 1.96 - 2.0 * a.height, 0)
+      t["bubble turn"] := Rotate(win, 0, 0, 1, 0)
+      t["bubble size"] := Scale(win, 1, 1, 1)
+      # the panel: 1 by 1, made as large as the words need
+      Fg(win, "#ffffff")
+      FillPolygon(win, -0.05, 0.075, -0.004, 0.05, 0.075, -0.004, 0.0, 0.0, -0.004)
+      t["panels"] := []
+      every i := 1 to 2 do {
+         PushMatrix(win)
+         w := Translate(win, 0, 0, -0.006 * i)
+         put(t["panels"], w, Scale(win, 1, 1, 1))
+         Fg(win, ["#ffffff", "#3f6ea5"][i])
+         rounded(0.5)
+         PopMatrix(win)
+         }
+      Fg(win, "#1b2733")
+      t["lines"] := []
+      every i := 1 to 3 do {
+         PushMatrix(win)
+         w := Translate(win, 0, 0, 0)
+         Scale(win, 0.0011, 0.0011, 0.0011)
+         Font(win, "sans,100,bold,polygon")
+         put(t["lines"], w, DrawString(win, 0, 0, 0, " "))
+         PopMatrix(win)
+         }
+      PopMatrix(win)
+      WSection(win)
+      t["bubble"].skip := 1
+      t["said until"] := t["said"] := 0.0
+   end
+
    # a square with a side of 2r and soft corners, around the origin
    method rounded(r)
       local L, i, a, c, s
@@ -1213,11 +1262,130 @@ class Looks(
       FillPolygon ! ([win] ||| L)
    end
 
-   method gesture(a, act)
+   method say(a, s)
+      local t, L, line, word, i, wide, high, n
+      t := \a.figure | fail
+      if /t["bubble"] then fail
+      L := []; line := ""
+      s ? while tab(many(' \t')) | not pos(0) do {
+         word := tab(upto(' \t') | 0)
+         if *line > 0 & *line + *word > 26 then { put(L, line); line := "" }
+         line ||:= (if *line > 0 then " " else "") || word[1:27 | 0]
+         }
+      put(L, 0 < *line & line)
+      if *L = 0 then fail
+      if *L > 3 then { L := L[1:4]; L[3] ||:= " ..." }
+      wide := 0.0
+      every wide <:= garden.wide_as(!L) * 0.0011
+      high := 0.125 * *L + 0.075
+      every i := 1 to 3 do {
+         t["lines"][2 * i - 1].x := -0.5 * garden.wide_as(L[i] | " ") * 0.0011
+         t["lines"][2 * i - 1].y := 0.06 + high - 0.135 * i + 0.01 * i
+         t["lines"][2 * i].str := L[i] | " "
+         }
+      every i := 1 to 2 do {
+         n := 0.012 * (i - 1)
+         t["panels"][2 * i - 1].y := 0.06 + high / 2
+         t["panels"][2 * i].x := wide + 0.20 + 2 * n
+         t["panels"][2 * i].y := high + 2 * n
+         }
+      t["said"] := now()
+      t["said until"] := t["said"] + 3.5 + 0.07 * *s
+   end
+
+   #
+   # heard(s) - a line of the chat, "name: words".  They show over the head
+   # of who said them, and some words make the figure move.
+   #
+   method heard(s)
+      local a, name, said, words, act
+      s ? {
+         name := trim(tab(find(": "))) | fail
+         =": "
+         said := trim(tab(0))
+         }
+      a := \world.TAvatars[name] | fail
+      if /a.figure then fail
+      say(a, said)
+      words := set()
+      map(said) ? while tab(upto(&lcase)) do insert(words, tab(many(&lcase)))
+      act := if member(words, "dance" | "party" | "yay" | "haha" | "lol" | "woohoo") then "dance"
+             else if member(words, "hello" | "hi" | "hey" | "bye" | "goodbye" |
+                            "welcome" | "morning" | "salam") then "talk"
+             else if member(words, "thanks" | "thank" | "great" | "cool" | "awesome" |
+                            "nice" | "perfect" | "agreed") then "thumbsup"
+             else if member(words, "wow" | "jump" | "amazing") then "jump"
+             else if member(words, "yes" | "yeah" | "yep" | "ok" | "okay" | "sure" |
+                            "right") then "yes"
+             else if member(words, "no" | "nope") then "no"
+      gesture(a, \act, if act == "dance" then 6.0 else if act == "jump" then 1.0 else 2.2)
+   end
+
+   method gesture(a, act, len)
       local t
       t := \a.figure | fail
       t["act"] := \(\t["acts"])[act] | fail
-      t["until"] := now() + 2.2
+      t["until"] := now() + (\len | 2.2)
+   end
+
+   # whether an eye at x, y, z of room r can see
+   method is_clear(r, x, z, y)
+      local o
+      if not r.isinside(x, z) then fail
+      every o := !r.obstacles do
+         if type(o)[1:6] == "Box__" then {
+            if /o.minx then o.calc_boundbox()
+            if o.minx - 0.15 < x < o.maxx + 0.15 & o.minz - 0.15 < z < o.maxz + 0.15 &
+               o.miny - 0.1 < y < o.maxy then fail
+            }
+      return
+   end
+
+   #
+   # follow(a) - the view over the shoulder of avatar a: behind it, a little
+   # to the right and above, and nearer where a wall is in the way.  The eye
+   # follows smoothly.
+   #
+   method follow(a)
+      local c, r, t, k, dt, turn, at, x, y, z, f
+      c := world.cam
+      t := now()
+      if /behind | t - behind["time"] > 1.0 | abs(a.X - behind["x"]) + abs(a.Z - behind["z"]) > 4 then
+         behind := table()
+      /behind["time"] := t - 1.0
+      dt := t - behind["time"]
+      if dt <= 0 then return
+      behind["time"] := t
+      k := 1.0 - exp(-7.0 * dt)
+      /behind["angle"] := a.angle
+      turn := a.angle - behind["angle"]
+      while turn > &pi do turn -:= 2 * &pi
+      while turn < -&pi do turn +:= 2 * &pi
+      behind["angle"] +:= turn * k
+      behind["x"] := a.X; behind["z"] := a.Z
+      at := behind["angle"]
+      # the feet may climb steps; the eye does not feel each one
+      /behind["y"] := a.Y
+      behind["y"] +:= (a.Y - behind["y"]) * k
+      x := -sin(at) - 0.24 * cos(at)
+      z := -cos(at) + 0.24 * sin(at)
+      r := \world.curr_room
+      f := 0.4
+      while f < 3.2 & (/r | is_clear(r, a.X + x * (f + 0.1), a.Z + z * (f + 0.1), a.Y + 1.5)) do
+         f +:= 0.1
+      /behind["far"] := f
+      # come nearer at once, and go back slowly
+      if f < behind["far"] then behind["far"] := f
+      else behind["far"] +:= (f - behind["far"]) * k * 0.4
+      f := behind["far"]
+      y := behind["y"] + 1.35 + 0.26 * f
+      if \r then y >:= r.y + r.h - 0.3
+      c.x := a.X + x * f; c.y := y; c.z := a.Z + z * f
+      c.lookx := a.X + 1.5 * sin(at); c.lookz := a.Z + 1.5 * cos(at)
+      c.looky := behind["y"] + 1.3
+      c.angle := a.angle
+      c.eye()
+      return
    end
 
    method now()
@@ -1251,11 +1419,23 @@ class Looks(
          if act == "stand" & \t["until"] > clock then m.animation := t["act"]
          else m.animation := \t["acts"][act]
          m.speed := 1.0
-         (\t["turn"]).angle :=
+         every (\t["turn" | "bubble turn"]).angle :=
             rtod(atan(eye[1] - a.X, eye[3] - a.Z) - a.angle)
-         # nobody sees the head that they look out of
+         # nobody sees the head that they look out of, or that is very near
          every (\t["body" | "tag"]).skip :=
-            if a === world.cam.avatar & world.cam.view_mode = 3 then 1 else 0
+            if a === world.cam.avatar & (world.cam.view_mode = 3 |
+               (world.cam.view_mode = 2 & (\behind)["far"] < 1.0)) then 1 else 0
+         t["image"].skip :=
+            if t["body"].skip = 0 & room(\t["room"])["set"]["mirror"] = 1.0 then 0 else 1
+         # a bubble grows, and is gone after a while
+         if t["body"].skip = 0 & t["said until"] > clock then {
+            t["bubble"].skip := 0
+            d := (clock - t["said"]) / 0.22
+            d >:= (t["said until"] - clock) / 0.22
+            d >:= 1.0; d <:= 0.01
+            every r := "x" | "y" | "z" do t["bubble size"][r] := d * (1.6 - 0.6 * d)
+            }
+         else t["bubble"].skip := 1
          }
    end
 
