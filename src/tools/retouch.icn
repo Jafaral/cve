@@ -22,11 +22,12 @@ link basename
 global colors
 
 procedure main()
-   local model, name, n
+   local model, name, n, total
 
    stat("dat/uidaho/model.dat") | stop("run me in the top directory of CVE")
    mkdir("dat/looks")
-   colors := open("dat/looks/colors.dat", "w") | stop("cannot write colors.dat")
+   total := 0
+   colors := open("dat/looks/colors.new", "w") | stop("cannot write colors.new")
    write(colors, "# model/texture and its average red, green and blue; ",
          "made by src/tools/retouch")
    every model := "uidaho" | "nmsu" do {
@@ -35,8 +36,14 @@ procedure main()
       every name := !sort(used(model)) do
          n +:= retouch(model, name)
       write(model, ": ", n, " textures")
+      total +:= n
       }
    close(colors)
+   if total = 0 then {
+      remove("dat/looks/colors.new")
+      stop("no texture was made; is ImageMagick installed?")
+      }
+   rename("dat/looks/colors.new", "dat/looks/colors.dat")
 end
 
 #

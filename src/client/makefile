@@ -5,6 +5,9 @@
 # Inherit common definitions. Mainly platform specific command names.
 include ../../makedefs
 
+# several commands write the same files: unicon compiles what is out of date
+.NOTPARALLEL:
+
 #
 # Object file macros. Used mainly in gigantic link commands.
 #
