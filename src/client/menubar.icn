@@ -504,23 +504,35 @@ $endif
    end
 
    #
-   # Set how good the 3D world looks: high, medium, low, classic and high
-   # again.  "Classic" is the world without shaders; it is there from the
-   # next start on, and so is leaving it.
+   # Set how good the 3D world looks: high, medium, low and high again.
    #
    method on_graphics(ev)
       local q
       q := case \looks_quality | (\looks).quality | "classic" of {
          "high": "medium"
          "medium": "low"
-         "low": "classic"
          default: "high"
          }
       save_looks_quality(q)
-      if q ~== "classic" then (\looks).set_quality(q)
+      (\looks).set_quality(q)
       world.write_chat("Graphics: " || q ||
-                       (if q == "classic" | /looks then
-                        ", from the next start on" else ""))
+                       (if /looks then ", from the next start on" else ""))
+   end
+
+   #
+   # The classic look is the world without shaders.  It comes and goes with
+   # the next start.
+   #
+   method on_classic(ev)
+      if \looks_quality == "classic" then {
+         save_looks_quality("high")
+         world.write_chat("The new look is back from the next start on.")
+         }
+      else {
+         save_looks_quality("classic")
+         world.write_chat("The classic look, without shaders, is there from " ||
+                          "the next start on.  Choose it again to undo this.")
+         }
    end
 
    method on_compile_only(ev)
@@ -1623,17 +1635,21 @@ $endif
 
       menu_7 := Menu()
       menu_7.set_label("Config")
-      fontItem := TextMenuItem()
-      fontItem.set_label("Font ...")
-      fontItem.connect(self, "on_font", ACTION_EVENT)
-      menu_7.add(fontItem)
+      # the 3D window hides all but the first two items
       if proc("Shading", 0) then {
-         # (the 3D window hides all but the first items of this menu)
          graphics := TextMenuItem()
          graphics.set_label("Next graphics level")
          graphics.connect(self, "on_graphics", ACTION_EVENT)
          menu_7.add(graphics)
+         graphics := TextMenuItem()
+         graphics.set_label("Classic look, on or off")
+         graphics.connect(self, "on_classic", ACTION_EVENT)
+         menu_7.add(graphics)
          }
+      fontItem := TextMenuItem()
+      fontItem.set_label("Font ...")
+      fontItem.connect(self, "on_font", ACTION_EVENT)
+      menu_7.add(fontItem)
       menu_bar_1.add(menu_7)
 
       menu_9 := Menu()
