@@ -405,115 +405,6 @@ class CETL : EditableTextList (
       handle_cetl_messages("default", e, "handle_default", " ", "\\CETLevent ",
 			   (counter-1) || " " || e)
    end
-   #
-   # Method modified by RAE
-   #
-   method handle_event(e)
-      local old_contents_size, old_mw, E
-
-      if E := (\vsb).handle_event(e) then {
-	 #
-	 # Handled by VSB; amend line number and refresh contents
-	 #
-	 constrain_cursor()
-	 refresh()
-	 text_area_to_high()
-	 }
-      else if E := (\hsb).handle_event(e) then {
-	 #
-	 # Handled by HSB; amend left offset and refresh
-	 #
-	 constrain_cursor()
-	 refresh()
-	 text_area_to_high()
-	 }
-      else {
-	 if e === -11 then fail # window closed, nothing to do?
-	 old_contents_size := *contents
-
-	 changed := moved := &null
-	 if integer(e) = &lpress then
-	    handle_press(e)
-	 else if integer(e) = &ldrag then
-	    handle_drag(e)
-	 else if integer(e) = &mpress then
-	    simulate_wheelbutton()
-	 else if integer(e) = &lrelease then
-	    handle_release(e)
-	 else if \has_focus then {
-	    case e of {
-	       Key_Home  : handle_key_home(e)
-	       Key_End   : handle_key_end(e)
-	       Key_PgUp  : handle_key_page_up(e)
-	       Key_PgDn  : handle_key_page_down(e)
-	       Key_Up    : handle_key_up(e)
-	       Key_Down  : handle_key_down(e)
-	       Key_Left  : handle_key_left(e)
-	       Key_Right : handle_key_right(e)
-	       #"\t"     : handle_tab_text(e)    #not working
-	       "\b"      : handle_delete_left(e)
-	       "\r" | "\l": handle_return(e)
-	       "\^k" : handle_delete_line() #handle_nodefault()
-	       "\^a" : handle_start_of_line(e)
-	       "\^e" : handle_end_of_line(e)
-	       "\d" | "\^d" : handle_delete_right(e)
-	       "\^x" :  handle_cut(e)
-	       "\^c" :  handle_copy(e)
-	       "\^v" :  handle_paste(e)
-	       "\^z" :  handle_undo(e)
-	       "\^y" :  handle_redo(e)
-	       "\^s" :  handle_save()
-	       "\^f" :  ide.handle_files()
-	       "\^n" :  ide.find_next()
-	       default : handle_default(e)    #not working
-	    }
-	 }
-
-	 if \moved then {
-	    #
-	    # Cursor moved.  Make sure still on screen; update scrollbars,
-	    # and refresh text.
-	    #
-
-    	    # Reparse code when the cursor moves in the Y axis
-	    case e of {
-	       Key_PgUp | Key_PgDn | Key_Up | Key_Down | Key_Home | Key_End : {
-		# Clear line error since the cursor moved
-		ReparseCode()
-	       }
-	    }
-
-	    constrain_line()
-	    refresh(1)
-	    text_area_to_high()
-
-	    return _Event(e, self, 0)
-	 }
-	 else if \changed then {
-	    if (*contents ~= old_contents_size) | \long_line |
-	       (old_mw ~= TextWidth(cwin, detab(contents[long_line],
-						tab_width + 1))) then {
-	       #
-	       # Contents changed.  Re-compute all internal fields, ensure on
-	       # screen and re-display whole object.
-	       #
-	       set_internal_fields()
-	       constrain_line()
-	       display()
-
-	       # Set reparse flag
-	       doReparse := 1
-	       }
-	    else {
-	       constrain_line()
-	       refresh(1)
-	       text_area_to_high()
-	       }
-	    return _Event(e, self, 0)
-	 }
-      }
-   end
-
    # width of subject object may include line numbering
    method get_subject_width()
       local lineno_space
@@ -525,31 +416,6 @@ class CETL : EditableTextList (
    method toggle_autoindent()
       if \autoindent then autoindent :=  &null
       else autoindent := 1
-   end
-
-   #Not a very good simulation !!!
-   method simulate_wheelbutton()
-
-      if \has_focus then {
-	 scroll_y := &y
-
-	 while Event() === &mdrag do {
-	    if &y > scroll_y then {
-	       handle_key_down()
-	       handle_key_down()
-	       handle_key_down()
-	       }
-
-	    if &y < scroll_y  then {
-	       handle_key_up()
-	       handle_key_up()
-	       handle_key_up()
-	       }
-	    constrain_line()
-	    refresh(1)
-	    text_area_to_high()
-	    }
-	 }
    end
 
    method set_cursor_from_pos()
@@ -698,6 +564,7 @@ method update_changed_lines(lineno)
 end
 
 method update_changed_lines_events(change_str)
+   local fileName, projName
 
    ide.CurrentTabItem().label ? {
       fileName := tab(find("(PF):"))
@@ -721,6 +588,5 @@ end
       startdragx := enddragx := startdragy := enddragy := 1
       donedrag := noedit := 0
       undolist := []
-      redolist := []
       wordlist := []
 end

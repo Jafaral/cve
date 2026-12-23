@@ -40,7 +40,7 @@ class SyntaxETL : EditableTextList(
   #
   #
   method handle_return()
-     local tlbl, i, str
+     local i, str
      #self.EditableTextList.handle_return(e)
       if \autoindent then{ 
 	 str := contents[cursor_y - 1]
@@ -49,17 +49,12 @@ class SyntaxETL : EditableTextList(
          while i < *str + 1  do {	    
             case str[i] of { 
                " "     : handle_default(" ")
-               "\t"    : handle_tab_text("\t")
+               "\t"    : handle_default("\t")
                default : i := *str +2
                }
             i +:= 1
 	    }
         }
-      # Reparse code when the cursor moves in the Y axis
-      tlbl := ide.CurrentTabItem().label
-
-      if find(".icn", tlbl) then ReparseCode()
-      #set_line_color_table()
    end
 
    method handle_save(e)
@@ -67,7 +62,7 @@ class SyntaxETL : EditableTextList(
    end
 
    method handle_event(e)
-      local old_contents_size, old_mw, E, i
+      local old_contents_size, old_mw, old_x, old_y, E
 
       if E := (\vsb).handle_event(e) then {
          #
@@ -75,32 +70,28 @@ class SyntaxETL : EditableTextList(
          #
          constrain_cursor()
          refresh()
-         text_area_to_high()
-         } 
+         }
       else if E := (\hsb).handle_event(e) then {
          #
          # Handled by HSB; amend left offset and refresh
          #
          constrain_cursor()
          refresh()
-         text_area_to_high() 
          }
       else {
          if e === -11 then fail # window closed, nothing to do?
          old_contents_size := *contents
          #old_mw := TextWidth(cwin, contents[long_line])
-         changed := moved := &null
-         every i:= 1 to *contents do
-            if contents[i] == contents[cursor_y] then {
-               selected_line := i
-               }
-         
+         changed := &null
+         old_x := cursor_x
+         old_y := cursor_y
+
          if integer(e) = &lpress then
             handle_press(e)
          else if integer(e) = &ldrag then
             handle_drag(e)
-         else if integer(e) = &mpress then
-            simulate_wheelbutton()
+         else if integer(e) = (&mpress | &mdrag) then
+            simulate_wheelbutton(e)
          else if integer(e) = &lrelease then
             handle_release(e)
          else if \has_focus then {
@@ -113,7 +104,7 @@ class SyntaxETL : EditableTextList(
                Key_Down : handle_key_down(e)
                Key_Left :    handle_key_left(e)
                Key_Right : handle_key_right(e)
-               #"\t" : handle_tab_text(e)    #not working
+               #"\t" : handle_default(e)
                "\b" : handle_delete_left(e)
                "\r" | "\l": handle_return(e)
                "\^k" : handle_delete_line() 
@@ -137,7 +128,7 @@ class SyntaxETL : EditableTextList(
                default : handle_default(e)    #not working
                }
             }
-         if \moved then {
+         if /changed & (cursor_x ~= old_x | cursor_y ~= old_y) then {
             #
             # Cursor moved.  Make sure still on screen; update scrollbars,
             # and refresh text.
@@ -152,7 +143,6 @@ class SyntaxETL : EditableTextList(
 	       }
             constrain_line()
             refresh(1)
-            text_area_to_high()
 
             return _Event(e, self, 0)
             } 
@@ -169,17 +159,23 @@ class SyntaxETL : EditableTextList(
 
                # Set reparse flag
 	       doReparse := 1
-
-               #text_area_to_high()
                }
             else {
                constrain_line()
                refresh(1)
-               text_area_to_high()
                }
             return _Event(e, self, 0)
             }
          }
+   end
+
+   #
+   # Scroll while the middle button drags up or down.
+   #
+   method simulate_wheelbutton(e)
+      if integer(e) = &mpress then scroll_y := &y
+      else if &y > scroll_y then every 1 to 3 do handle_key_down()
+      else if &y < scroll_y then every 1 to 3 do handle_key_up()
    end
 
    method draw(subject_x, subject_y, vx, vy, vw, vh)
@@ -354,7 +350,7 @@ class SyntaxETL : EditableTextList(
 # New left_string for the UniconTextList
 #
    method left_string_unicon(win, x, y, s, currentLine)
-      local i, last_s_Position, new_s_Position, off
+      local label
 
       y +:= (WAttrib(win, "ascent") - WAttrib(win, "descent")) / 2
 
@@ -371,22 +367,14 @@ class SyntaxETL : EditableTextList(
 	    }
 	 }		
 		
-      # Reinitialize error counter in the yyerror function.  This is done in
-      # order to avoid the istop function being called from within the yyerror
-      # function when the merr error counter gets to 10.  This is only helpful
-      # within this syntax coloring procedure.
-      UniconPackage::yyerror( "reinitilize merr errors" )
-
       # Reinitialize lexical analyzer
       yyin := s
-      UniconPackage::yylex_reinit()
+      parsingErrors := []
+      label := ide.CurrentTabItem().label
+      UniconPackage::yylex_reinit(find(".java" | ".cpp" | ".c" | ".h", label) |
+				  &null)
 
-      # Initialize string s position variables
-      off             := 0
-      new_s_Position  := 1
-      last_s_Position := 1
-      labstracts.token_highlighter(ide.CurrentTabItem().label,win,s,
-				   last_s_Position,x,y,off)
+      labstracts.token_highlighter(label, win, s, 1, x, y, 0)
    end
 
    method SetErrorLineNumber ( lineNumber )
@@ -395,134 +383,23 @@ class SyntaxETL : EditableTextList(
       else errorLineNumber := lineNumber
    end
 
-   method ReparseCode ()
-      local s, rv, x, errorObject, timeElapsed, lineNumberOffset
-      if doReparse == 1 then {
-         # Get time spent in reparsing the code
-         timeElapsed := &time
+   #
+   # Check the syntax, and mark the line of the first error.
+   #
+   method ReparseCode()
+      if doReparse = 1 & find(".icn", ide.CurrentTabItem().label) then {
+         SetErrorLineNumber(0)
 
-         # Clear errors
-         SetErrorLineNumber ( 0 )
-
-         # Initialize preprocessor variables
-         uni_predefs := predefs()
-
-         # Get the line number offset and the code
-         s := []
-         x := 1
-         s |||:= GetCode()
-
-         # Extract the line number offset		
-         lineNumberOffset := s[1]
-
-         # Remove the line number offset from the list
-         pop( s )
-
-         # Call the preprocessor but instead of passing a file name, 
-         # we will pass a list containing the code
-         yyin := ""
-         every yyin ||:= preprocessor(s, uni_predefs) do yyin ||:= "\n"
-
-         # Reinitialize lexical analyzer
-         yylex_reinit()
-
-         # Initialize variables
-         /yydebug := 0
          parsingErrors := []
-
-         # Reparse the code
-         rv := UniconPackage::yyparse()
-
-         # Display errors	
-         if errors + yynerrs > 0 then {
-            #write ("(" || *parsingErrors ||") Errors found")
-            every errorObject := !parsingErrors do {
-               # Add error object line number the line number offset
-               errorObject.lineNumber +:= lineNumberOffset
-               SetErrorLineNumber( errorObject.lineNumber )
-               }
-	    }
-         doReparse := 0
-	}
-   end
-
-   method GetCode()
-      local codeSubStringList, originalPositionY, currentPositionY,
-	  startPositionY, endPositionY, token
-
-      # Initialize positions	
-      startPositionY := 0
-      endPositionY := 0
-
-      # Search up for the enclosing procedure, method or class
-      originalPositionY := currentPositionY := cursor_y
-      while currentPositionY > 0 do {
-         # Reinitialize lexical analyzer
-         yyin := contents[currentPositionY]
+         uni_predefs := predefs()
+         yyin := ""
+         every yyin ||:= preprocessor(copy(contents), uni_predefs) do yyin ||:= "\n"
          yylex_reinit()
+         UniconPackage::yyparse()
 
-         # Get string s tokens
-         while (token := yylex()) ~=== EOFX do {
-            # Get tokens
-            case token of {
-               METHOD | PROCEDURE | CLASS : {
-                  startPositionY := currentPositionY
-                  break 
-                  }
-               END : {
-                  if originalPositionY ~= currentPositionY then {
-                     startPositionY := currentPositionY + 1
-                     break
-                     }
-                  }
-               default : break
-               }
-            }
-
-            if startPositionY ~= 0 then break
-            # go up
-            currentPositionY -:= 1 
-	}
-        # Search down for the enclosing end
-        currentPositionY := cursor_y
-        while currentPositionY < *contents + 1 do {
-           # Reinitilize lexical analyze
-           yyin := contents[ currentPositionY ]
-           yylex_reinit()
-
-           # Get string s tokens
-           while (token := yylex()) ~=== EOFX do {
-              # Get tokens
-              case token of {
-                 END : {
-                    endPositionY := currentPositionY
-                    break
-                    }
-                CLASS | PROCEDURE | METHOD : {
-                   endPositionY := currentPositionY - 1
-                   break
-                   }
-                default : break
-                }
-              }
-           if endPositionY ~= 0 then break
-           # go down
-           currentPositionY +:= 1 
-          }
-
-        # Check if a valid enclosing end was found
-        if endPositionY = 0 then {
-           # Return all code
-           codeSubStringList := [ 0 ] ||| contents
-           return codeSubStringList
-           }
-
-        # Send only the enclosing sub string list
-        if startPositionY = 0 then startPositionY := 1
-        codeSubStringList := [ startPositionY ] |||
-	    contents[ startPositionY : endPositionY + 1 ]
-        # Return the sub string list
-        return codeSubStringList
+         SetErrorLineNumber(parsingErrors[-1].lineNumber)
+         doReparse := 0
+         }
    end
 
    initially

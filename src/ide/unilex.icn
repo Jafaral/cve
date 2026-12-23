@@ -6,7 +6,7 @@ package UniconPackage
 
 link escape
 
-global yytext, yyin, yytoken, debuglex
+global yytext, yyin, yytoken, yylval, debuglex
 
 global O, D, L, H, R, FS, IS, W, idchars
 
@@ -46,11 +46,18 @@ global tokflags
 $define Beginner 1
 $define Ender 2
 $define Newline 4
-global lastid
+global cj_words    # nonnull when reading C++ or Java
+global in_critical    # nonnull between "critical" and its colon
 
 global buffer
 global lastchar
 
+#
+# The grammar is older than some of Unicon's syntax.  The lexer gives the
+# parser a token with the same place in an expression for that: CREATE for
+# "thread", AT for @>, QMARK for ??, and so on; "critical x: e" is read as
+# "every x do e".
+#
 procedure reswords()
 static t
 initial {
@@ -62,7 +69,7 @@ initial {
    t["case"] := [Beginner, CASE]
    t["class"] := [0, CLASS]
    t["create"] := [Beginner, CREATE]
-   t["critical"] := [Beginner, CRITICAL]
+   t["critical"] := [Beginner, EVERY]
    t["default"] := [Beginner, DEFAULT]
    t["do"] := [0, DO]
    t["else"] := [0, ELSE]
@@ -89,10 +96,21 @@ initial {
    t["static"] := [Beginner, STATIC]
    t["suspend"] := [Beginner+Ender, SUSPEND]
    t["then"] := [0, THEN]
-   t["thread"] := [Beginner, THREAD]
+   t["thread"] := [Beginner, CREATE]
    t["to"] := [0, TO]
    t["until"] := [Beginner, UNTIL]
    t["while"] := [Beginner, WHILE]
+}
+   return t
+end
+
+#
+# The reserved words of C++ and Java, for highlighting them.
+#
+procedure cjreswords()
+static t
+initial {
+   t := table([Beginner+Ender, IDENT])
 
    ########################
    # C++  resword 	  #
@@ -241,7 +259,6 @@ initial {
    t["main"] := [Beginner, MAIN]
    t["init"] := [Beginner, INIT]
    t["close"] := [Beginner, CLOSE]
-
 }
    return t
 end
@@ -257,6 +274,7 @@ static punc_table
 initial {
    init_csets()
    reswords := reswords()
+   cjreswords := cjreswords()
    punc_table := table(uni_error)
    punc_table["'"] := do_literal
    punc_table["\""] := do_literal
@@ -308,8 +326,8 @@ initial {
 	       tab(find("\n") | 0)
 	       next
 	   }
-       if 
-	   ="/*" | ="*" | ="*/" | ="//" then {
+       if \cj_words &
+	   (="/*" | ="*" | ="*/" | ="//") then {
 	       if ="line " then {
 		   if yylineno := integer(tab(many(&digits))) then {
 		       =" \""
@@ -342,7 +360,8 @@ end
 procedure do_letters()
    local x
 	  yytext ||:= tab(many(idchars))
-	  x := reswords[yytext]
+	  x := (if \cj_words then cjreswords else reswords)[yytext]
+	  if yytext == "critical" & /cj_words then in_critical := 1
 	  tokflags +:= x[1]
 	  return x[2]
 end
@@ -377,7 +396,7 @@ procedure do_dollar()
 	      if yytext ||:= =")" then { tokflags +:= Ender; return RBRACE }
 	      if yytext ||:= ="<" then { tokflags +:= Beginner; return LBRACK }
 	      if yytext ||:= =">" then { tokflags +:= Ender; return RBRACK }
-	      if yytext ||:= ="$" then { return PIMDASSN }
+	      if yytext ||:= ="$" then { return AT }
 	      return DOLLAR
 end
 
@@ -386,6 +405,7 @@ procedure do_comma()
 end
 
 procedure do_lbrack()
+   yytext ||:= =":"     # [: e :] is read as [ e ]
 tokflags +:= Beginner; return LBRACK
 end
 
@@ -463,11 +483,11 @@ procedure do_at()
     if yytext ||:= =":=" then { return AUGAT }
     if yytext ||:= =">>" then { 
        tokflags +:= Beginner + Ender
-       return SNDBK 
+       return AT 
        }
     if yytext ||:= =">" then {
        tokflags +:= Beginner + Ender
-       return SND 
+       return AT 
        }
     tokflags +:= Beginner
     return AT
@@ -475,7 +495,7 @@ end
 
 procedure do_qmark()
 	      if yytext ||:= =":=" then { return AUGQMARK }
-	      else if yytext ||:= = "?" then {return PMATCH }
+	      else if yytext ||:= = "?" then {return QMARK }
 	      tokflags +:= Beginner
 	      return QMARK
 end
@@ -516,7 +536,7 @@ end
 procedure do_less()
    if yytext ||:= ="@" then {
       tokflags +:= Beginner + Ender
-      return RCV
+      return AT
       }
 	      if yytext ||:= =":=" then { return AUGNMLT }
 	      if yytext ||:= ="-" then {
@@ -526,7 +546,7 @@ procedure do_less()
 	      if yytext ||:= ="<" then {
 		  if yytext ||:= ="@" then {
 		     tokflags +:= Beginner + Ender
-		     return RCVBK 
+		     return AT 
 		     }
 		  if yytext ||:= =":=" then { return AUGSLT }
 		  if yytext ||:= ="=" then {
@@ -543,6 +563,10 @@ procedure do_less()
 end
 
 procedure do_colon()
+	      if yytext ||:= ="]" then {
+		  tokflags +:= Ender
+		  return RBRACK
+	      }
 	      if yytext ||:= ="=" then {
 		  if yytext ||:= =":" then { return SWAP }
 		  return ASSIGN
@@ -550,6 +574,11 @@ procedure do_colon()
 	      if yytext ||:= =":" then {
                   tokflags +:= Beginner
 		  return COLONCOLON
+	      }
+	      if \in_critical then {
+		  in_critical := &null
+                  tokflags +:= Beginner
+		  return DO
 	      }
 	      return COLON
 end
@@ -566,10 +595,10 @@ procedure do_dot()
 	return REALLIT
     }
     else if yytext ||:= ="|" then {
-	return POR
+	return BAR
 	}
     else if yytext ||:= ="$" then {
-	return PSETCUR
+	return DOT
 	}
     else {
 	tokflags +:= Beginner
@@ -588,19 +617,13 @@ procedure do_minus()
 	return DIFF
     }
     if yytext ||:= =">" then {
-	return PASSNONMATCH
+	return AT
 	}
     tokflags +:= Beginner
     return MINUS
 end
 
 procedure do_plus()
-   # if we just saw a : and now a +, issue a warning.
-   if (\yytoken).s == ":" & yytoken.column + 1 = yycolno then {
-      yytext := ":+"
-      warning("token may be malformed, did you mean +: ?")
-      yytext := "+"
-      }
    if yytext ||:= =":" then {
       if yytext ||:= ="=" then { return AUGPLUS }
       return PCOLON
@@ -628,10 +651,7 @@ end
 procedure do_and()
    if yytext ||:= =":=" then { return AUGAND }
    else if yytext ||:= ="&" then {
-$ifndef _PATTERNS
-      warning("pattern operator && is non-standard, did you mean & ?");
-$endif
-      return PAND 
+      return AND 
       }
    tokflags +:= Beginner
    return AND
@@ -663,15 +683,14 @@ procedure do_literal()
 		  if yytext[-1] == "\n" then {
 		      # discard newline. discard trailing whitespace.
 		      yytext := trim(yytext[1:-1])
-		      yylineno +:= 1
-		      yycolno := 1
 		      if not (yytext[-1] == "_") then {
-			  yytext := yytext[1:-1]
 			  uni_error("unterminated string constant")
+			  yylineno +:= 1
+			  yycolno := 1
 			  break
 			  }
 		      else {
-			  yytext := yytext[1:-2]
+			  yytext := yytext[1:-1]
 			  yylineno +:= 1
 			  yycolno := 1
 			  if eat := tab(many(' \t')) then {
@@ -700,7 +719,7 @@ procedure do_backquote()
       until yytext ||:= ="``" do {
 	 if not (yytext ||:= move(1)) then {
 	    uni_error(yytext)
-	    return PUNEVAL
+	    return STRINGLIT
 	    }
 	 }
       }
@@ -708,7 +727,7 @@ procedure do_backquote()
       until yytext ||:= ="`" do {
 	 if not (yytext ||:= move(1)) then {
 	    uni_error(yytext)
-	    return PUNEVAL
+	    return STRINGLIT
 	    }
 	 }
       }
@@ -719,14 +738,19 @@ procedure do_backquote()
 #			else uni_error(yytext)
       }
    tokflags +:= Ender
-   return PUNEVAL
+   return STRINGLIT
 end
 
 global fName
-
 global errors
+global saved_tok, saved_yytext   # a token to give after a semicolon
 
-procedure yylex_reinit()
+#
+# Starts on the text in yyin; it is C++ or Java if cj is nonnull.
+#
+procedure yylex_reinit(cj)
+   cj_words := cj
+   in_critical := saved_tok := &null
    yytext := ""
    yylineno := 0
    yycolno := 1
@@ -736,10 +760,10 @@ procedure yylex_reinit()
       else
          buffer := yyin
       tokflags := 0
+   return
 end
 
 procedure yylex()
-  static saved_tok, saved_yytext
   local rv, ender
   initial {
       if /buffer then
@@ -756,7 +780,7 @@ procedure yylex()
     yytext := saved_yytext
     yylval := yytoken := token(rv, yytext, yylineno, yycolno, yyfilename)
     if \debuglex then
-      write("yylex() : ", tokenstr(rv), "\t", image(yytext))
+      write("yylex() : ", rv, "\t", image(yytext))
     return rv
   }
   ender := iand(tokflags, Ender)
@@ -787,7 +811,7 @@ procedure yylex()
     }
    yylval := yytoken := token(rv, yytext, yylineno, yycolno, yyfilename)
    if \debuglex then
-      write("yylex() : ", tokenstr(rv), "\t", image(yytext))
+      write("yylex() : ", rv, "\t", image(yytext))
    return rv
 end
 

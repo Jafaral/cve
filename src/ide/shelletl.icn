@@ -551,7 +551,7 @@ class ShellETL : EditableTextList (
 	    while i < *str + 1  do {
 	       case str[i] of {
 		  " "     : handle_default(" ")
-		  "\t"    : handle_tab_text("\t")
+		  "\t"    : handle_default("\t")
 		  default : i := *str +2
 		  }
 	       i +:= 1
@@ -624,7 +624,7 @@ class ShellETL : EditableTextList (
    #
 
    method handle_event(e)
-      local old_contents_size, old_mw, E
+      local old_contents_size, old_mw, old_x, old_y, E
 
       if E := (\vsb).handle_event(e) then {
          #
@@ -632,7 +632,6 @@ class ShellETL : EditableTextList (
          #
          constrain_cursor()
          refresh()
-         text_area_to_high()
 	 }
       else if E := (\hsb).handle_event(e) then {
          #
@@ -640,18 +639,19 @@ class ShellETL : EditableTextList (
          #
          constrain_cursor()
          refresh()
-         text_area_to_high()
 	 }
       else {
          if e === -11 then fail # window closed, nothing to do?
          old_contents_size := *contents
-         changed := moved := &null
+         changed := &null
+         old_x := cursor_x
+         old_y := cursor_y
          if integer(e) = &lpress then
             handle_press(e)
          else if integer(e) = &ldrag then
             handle_drag(e)
-         else if integer(e) = &mpress then
-            simulate_wheelbutton()
+         else if integer(e) = (&mpress | &mdrag) then
+            simulate_wheelbutton(e)
          else if integer(e) = &lrelease then
             handle_release(e)
          else if \has_focus then {
@@ -664,7 +664,7 @@ class ShellETL : EditableTextList (
                Key_Down : handle_key_down(e)
                Key_Left :    handle_key_left(e)
                Key_Right : handle_key_right(e)
-               #"\t" : handle_tab_text(e)    #not working
+               #"\t" : handle_default(e)
                "\b" : handle_delete_left(e)
                "\r" | "\l": handle_return(e)
                "\^k" : handle_delete_line() #handle_nodefault()
@@ -680,14 +680,13 @@ class ShellETL : EditableTextList (
             }
          }
 
-         if \moved then {
+         if /changed & (cursor_x ~= old_x | cursor_y ~= old_y) then {
             #
             # Cursor moved.  Make sure still on screen; update scrollbars,
             # and refresh text.
             #
             constrain_line()
             refresh(1)
-            text_area_to_high()
             return _Event(e, self, 0)
 	    }
          else if \changed then {
@@ -700,12 +699,10 @@ class ShellETL : EditableTextList (
                set_internal_fields()
                constrain_line()
                display()
-               #text_area_to_high()
 	       }
             else {
                constrain_line()
                refresh(1)
-               text_area_to_high()
 	       }
             return _Event(e, self, 0)
          }
@@ -887,29 +884,12 @@ class ShellETL : EditableTextList (
       else autoindent := 1
    end
    #
-   # Not a very good simulation !!!
+   # Scroll while the middle button drags up or down.
    #
-   method simulate_wheelbutton()
-
-      if \has_focus then {
-         scroll_y := &y
-
-	 while Event() === &mdrag do {
-	    if &y > scroll_y then {
-	       handle_key_down()
-	       handle_key_down()
-	       handle_key_down()
-	       }
-	    if &y < scroll_y  then {
-	       handle_key_up()
-	       handle_key_up()
-	       handle_key_up()
-	       }
-	    constrain_line()
-	    refresh(1)
-	    text_area_to_high()
-	    }
-	 }
+   method simulate_wheelbutton(e)
+      if integer(e) = &mpress then scroll_y := &y
+      else if &y > scroll_y then every 1 to 3 do handle_key_down()
+      else if &y < scroll_y then every 1 to 3 do handle_key_up()
    end
    #
    #
@@ -991,7 +971,6 @@ initially(a[])
    enddragy := 1
    donedrag := 0
    undolist := []
-   redolist := []
    wordlist := []
    noedit := 0
 end
