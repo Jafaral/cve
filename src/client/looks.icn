@@ -12,25 +12,9 @@
 
 $include "../common/defaults.icn"
 
-# What a surface is made of: the amount of its Shading() record.
-$define PLASTIC   0
-$define FLOOR     1
-$define CEILING   2
-$define WALL      3
-$define PICTURE   4
-$define LAMP      5
-$define WINDOW    6
-$define WOOD      7
-$define METAL     8
-$define FABRIC    9
-$define OUTSIDE  10
-$define GROUND   11
-$define CARPET   12
-$define NAMETAG  13
-$define SCREEN   14
-$define BOARDS   15
-$define PERSON   16
+$include "materials.icn"
 
+$define CHUNK 18000        # numbers in a mesh; divides by nine
 $define FAR_AWAY 1.0e6
 
 global looks            # the one object of class Looks, or null
@@ -51,7 +35,10 @@ class Looks(
    shapes,              # furniture drawn before, for copies
    textured, fg,        # see attrib()
    frames, since, slow, # see watch_speed()
-   sky,                 # what is behind everything
+   dome,                # the section of the sky, and what moves it
+   sunat,               # the way to the sun, shared by all rooms
+   hour,                # the hour that was chosen, or null
+   garden,              # what grows outdoors
    started
    )
 
@@ -67,8 +54,8 @@ class Looks(
       rooms[r] := t
       w := real(r.w); l := real(r.l); h := real(r.h)
       name := \(\r.ceiling).texture | ""
-      if find("sky" | "cloud", name) | find("outside", \(\(r.walls[1])["texture"])) then
-         t["open"] := 1
+      if is_open(r) then t["open"] := 1
+      if garden.is_open(r) then t["garden"] := 1
 
       # The lamps: one about every three meters, on the tiles of the ceiling.
       nx := integer(w / 3.3 + 0.5); nx <:= 1
@@ -85,6 +72,8 @@ class Looks(
       every t["set"]["lo"] := [real(r.x), real(r.y), real(r.z)]
       t["set"]["hi"] := [r.x + w, r.y + h, r.z + l]
       t["set"]["eye"] := eye
+      t["set"]["sunat"] := sunat
+      every i := 1 to 3 do t["set"]["key" || (i - 1)] := [0.0, 0.0, 0.0]
       every i := 1 to 3 do t["set"]["plan" || i] := plans[i]
       t["set"]["storey"] := storey
       t["set"]["grid"] := t["grid"]
@@ -96,9 +85,6 @@ class Looks(
       t["set"]["trim"] := if find("brent", name) then 0.0 else 1.0
       t["set"]["mirror"] := 0.0
       t["set"]["keyw"] := [0.0, 0.0, 0.0]
-      t["set"]["key0"] := [0.0, 0.0, 0.0]
-      t["set"]["key1"] := [0.0, 0.0, 0.0]
-      t["set"]["key2"] := [0.0, 0.0, 0.0]
       windows(r, t)
       return t
    end
@@ -126,14 +112,69 @@ class Looks(
          c := [(w.minx + w.maxx) / 2.0, (w.miny + w.maxy) / 2.0,
                (w.minz + w.maxz) / 2.0]
          n := inward(r, w)
-         put(L, [-area, c, n])
+         put(L, [-area, c, n, pane(w, c, n, r)])
          }
-      L := sortf(L, 1)
+      L := sortf(in_rows(L), 1)
       every i := 1 to 3 do {
-         t["set"]["win" || i] := if i <= *L then L[i][2] else [0.0, 0.0, 0.0]
-         t["set"]["way" || i] :=
-            if i <= *L then L[i][3] ||| [-L[i][1]] else [0.0, 0.0, 0.0, 0.0]
+         w := L[i] | [0.0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0], 1.0, 0.0]
+         t["set"]["win" || i] := w[2]
+         t["set"]["way" || i] := w[3] ||| [-w[1] / w[5]]
+         t["set"]["pane" || i] := w[4]
+         t["set"]["row" || i] := [w[6], w[5]]
          }
+   end
+
+   #
+   # in_rows(L) - windows of one size, as far from each to the next, become
+   # one row: [-area of all, middle, way, pane, how many, distance].
+   #
+   method in_rows(L)
+      local R, x, y, k, G, g, at, i, step
+      G := table()
+      every x := !L do {
+         k := x[3][1] || " " || x[3][3] || " " || integer(20 * x[2][2]) || " " ||
+              integer(-20 * x[1]) || " " ||
+              integer(20 * (if x[3][1] ~= 0 then x[2][1] else x[2][3]))
+         /G[k] := []
+         # where it is along the row, which goes to way.z, -way.x
+         at := x[2][1] * x[3][3] - x[2][3] * x[3][1]
+         put(G[k], [at, x])
+         }
+      R := []
+      every g := !G do {
+         g := sortf(g, 1)
+         step := if *g > 1 then g[2][1] - g[1][1] else 0.0
+         if *g > 1 & step > 0.1 & *g <= 8 &
+            not (abs(g[i := 2 to *g][1] - g[i - 1][1] - step) > 0.1) then {
+            x := g[1][2]; y := g[-1][2]
+            put(R, [x[1] * *g, [(x[2][1] + y[2][1]) / 2, x[2][2],
+                                (x[2][3] + y[2][3]) / 2],
+                    x[3], x[4], real(*g), step])
+            }
+         else every x := (!g)[2] do put(R, x ||| [1.0, 0.0])
+         }
+      return R
+   end
+
+   #
+   # pane(w, c, n, r) - half the width and height of window w of room r, as
+   # far as the sun comes through it; zeros if another room is behind it.
+   # The middle of a wide picture of a window is open, the rest has blinds.
+   #
+   method pane(w, c, n, r)
+      local o, wide, high
+      every o := !world.Rooms do
+         if o ~=== r & not is_open(o) &
+            o.isinside(c[1] - n[1], c[3] - n[3], c[2]) then return [0.0, 0.0]
+      wide := (w.maxx - w.minx) + (w.maxz - w.minz)
+      high := w.maxy - w.miny
+      return [wide * (if wide > 1.5 * high then 0.19 else 0.44), high * 0.42]
+   end
+
+   method is_open(r)
+      if garden.is_open(r) |
+         find("sky" | "cloud", \(\r.ceiling).texture) |
+         find("outside", \(\(r.walls[1])["texture"])) then return
    end
 
    # the Wall objects that x is, or is made of
@@ -223,7 +264,8 @@ class Looks(
    # made_of(kind, r) - what is drawn next is of that kind, in room r.
    #
    method made_of(kind, r)
-      return Shade(win, SURFACE(), kind, , room(r)["set"])
+      return Shade(win, if kind = (LEAVES | GRASS) then PLANT() else SURFACE(),
+                   kind, , room(r)["set"])
    end
 
    #
@@ -414,7 +456,7 @@ class Looks(
    # render_room(r) - draw a room for the first time.
    #
    method render_room(r)
-      local t, inside, w, same, name
+      local t, inside, w, same, name, o
 
       t := room(r)
       r.dle := WSection(win, r.name)
@@ -436,15 +478,19 @@ class Looks(
             }
          }
       every name := key(same) do {
-         if \t["open"] then every picture(!same[name], r)
+         if \t["open"] & /t["garden"] then every picture(!same[name], r)
          else {
-            made_of(WALL, r)
+            made_of(if \t["open"] then BRICK else WALL, r)
             attrib_set("texmode=off")
-            Fg(win, rgb(mean(name)))
+            Fg(win, if \t["open"] then "#a8604a" else rgb(mean(name)))
             every w := !same[name] do rect(w.coords, inward(r, w))
             }
          }
-      every furnish(!r.obstacles | !r.decorations, r)
+      every o := !r.obstacles | !r.decorations do
+         # a garden has the sky over it, and not a picture of it
+         if not (\t["garden"] & type(o)[1:7] == "Wall__" & o.coords[2] > r.y + r.h - 0.3 &
+                 o.coords[2] = o.coords[5] = o.coords[8]) then furnish(o, r)
+      garden.plant(r)
       every (!r.tools).render(r.render_level)
       WSection(win)
 
@@ -554,7 +600,7 @@ class Looks(
             attrib_set("texmode=on")
             }
          "Ramp": if o.type = 3 then platform(o, r) else {
-            made_of(PLASTIC, r)      # its faces are seen from both sides
+            made_of(RUG, r)
             o.render(r.render_level)
             attrib_set("texmode=on")
             }
@@ -591,7 +637,7 @@ class Looks(
    # method of that name draws the first one, with its feet at 0,0,0 and its
    # front to the south.
    #
-   method shape(name, r, x, y, z, turn, color)
+   method shape(name, r, x, y, z, turn, color, size)
       local k, s
       # each room has its own, since the room is part of the material
       k := name || " " || r.name || " " || (\color | "")
@@ -606,6 +652,7 @@ class Looks(
             "monitor": monitor(r)
             "tower": tower(r)
             "keyboard": keyboard(r)
+            default: garden.draw(name, r)
             }
          WSection(win)
          s.skip := 1
@@ -614,6 +661,7 @@ class Looks(
       PushMatrix(win)
       Translate(win, x, y, z)
       Rotate(win, numeric(turn) | 0, 0, 1, 0)
+      if \size then Scale(win, size, size, size)
       Copy(win, 0, 0, 0, shapes[k])
       PopMatrix(win)
    end
@@ -858,11 +906,23 @@ class Looks(
       s := t["set"]
       if n = 0 then return
       if \t["open"] then {
-         if lit ~=== r then {
+         if sunat[2] < 0.02 then {           # there is no sun to cast any
+            s["keyw"][1] := 0.0
+            if lit ~=== r | \lamps then {
+               every WAttrib(win, "light" || (1 to 3) || "=off")
+               shadow.amount := 0
+               }
+            lamps := &null
+            lit := r
+            return
+            }
+         if lit ~=== r | /lamps | abs(lamps[1] - sunat[1]) > 0.004 then {
             WAttrib(win, "light1=on, diffuse red; specular black; " ||
-                         "ambient black; from -0.45,0.8,0.55")
+                         "ambient black; from " || sunat[1] || "," ||
+                         sunat[2] || "," || sunat[3])
             WAttrib(win, "light2=off"); WAttrib(win, "light3=off")
-            shadow.light := [1]; shadow.amount := 0.95; shadow.size := 9
+            lamps := [sunat[1]]
+            shadow.light := [1]; shadow.amount := 0.95; shadow.size := 15
             s["keyw"][1] := 1.0
             }
          lit := r
@@ -880,7 +940,7 @@ class Looks(
          }
       L := sortf(L, 1)
       far := (\(L[n + 1]))[1] | &null
-      if lit ~=== r then {
+      if lit ~=== r | /lamps then {
          if \lit then every !room(lit)["set"]["keyw"] := 0.0
          lamps := list(3)
          }
@@ -941,7 +1001,6 @@ class Looks(
          depth := get(L)
          if depth > 7 then next
          every e := !x.exits do {
-            if type(e)[1:4] == "Door" & (\e.openness | 0) <= 0.01 then next
             if not in_front(e) then next
             o := e.other(x) | next
             if /o | member(S, o) then next
@@ -983,12 +1042,13 @@ class Looks(
             if r.isinside(c.x, c.z, c.y) then { here := r; break }
 
       watch_speed()
+      move_sun()
       S := seen(here)
       choose_lamps(here)
       show_sky(S)
       move_people(here)
       level := here.y
-      if type(!here.obstacles)[1:4] == "Ramp" then level := &null
+      if type(!here.obstacles)[1:5] == "Ramp" then level := &null
       every r := !world.Rooms do {
          if /r.dle then next
          if /r.isRendered | not member(S, r) then { r.dle.skip := 1; next }
@@ -1023,7 +1083,7 @@ class Looks(
       if /f then fail
       t := table()
       t["file"] := \f | fail
-      t["acts"] := []
+      t["acts"] := table()
       people[a] := t
       return t
    end
@@ -1118,19 +1178,39 @@ class Looks(
    method nametag(a, t)
       local w, n
       t["tag"] := WSection(win, "name")
-      made_of(NAMETAG, !world.Rooms)
+      made_of(FLAT, !world.Rooms)
       PushMatrix(win)
       Scale(win, 1.0 / a.xsize, 1.0 / a.height, 1.0 / a.zsize)
       Translate(win, 0, 1.82 - 2.0 * a.height, 0)
       t["turn"] := Rotate(win, 0, 0, 1, 0)
-      w := 0.0014
+      w := 0.0013
+      n := garden.wide_as(a.a_name) * w
+      Fg(win, "#1d3a5f")
+      PushMatrix(win)
+      Translate(win, 0, 0.045, -0.004)
+      Scale(win, n + 0.12, 0.18, 1)
+      rounded(0.5)
+      PopMatrix(win)
+      Translate(win, -0.5 * n, 0, 0)
       Scale(win, w, w, w)
       Font(win, "sans,100,bold,polygon")
-      Fg(win, "#1d3a5f")
-      n := *a.a_name
-      DrawString(win, -0.43 * n, 0, 0, a.a_name)
+      Fg(win, "white")
+      DrawString(win, 0, 0, 0, a.a_name)
       PopMatrix(win)
       WSection(win)
+   end
+
+   # a square with a side of 2r and soft corners, around the origin
+   method rounded(r)
+      local L, i, a, c, s
+      L := []
+      every i := 0 to 39 do {
+         a := i * &pi / 20.0 + 0.0001
+         c := cos(a); s := sin(a)
+         put(L, r * (if c < 0 then -1 else 1) * abs(c) ^ 0.22,
+                r * (if s < 0 then -1 else 1) * abs(s) ^ 0.36, 0.0)
+         }
+      FillPolygon ! ([win] ||| L)
    end
 
    method gesture(a, act)
@@ -1157,8 +1237,8 @@ class Looks(
          m := \t["model"] | next
          at := t["at"]
          d := sqrt((a.X - at[1]) ^ 2 + (a.Z - at[3]) ^ 2)
-         if d > 0.0005 then {
-            t["moved"] := clock
+         if d > 0.0005 | /t["room"] then {
+            if d > 0.0005 then t["moved"] := clock
             at[1] := a.X; at[2] := a.Y; at[3] := a.Z
             every r := !world.Rooms do
                if r.isinside(a.X, a.Z, a.Y + 0.5) & \r.dle then {
@@ -1171,9 +1251,10 @@ class Looks(
          if act == "stand" & \t["until"] > clock then m.animation := t["act"]
          else m.animation := \t["acts"][act]
          m.speed := 1.0
-         (\t["turn"]).angle := rtod(atan(eye[1] - a.X, eye[3] - a.Z) - a.angle)
+         (\t["turn"]).angle :=
+            rtod(atan(eye[1] - a.X, eye[3] - a.Z) - a.angle)
          # nobody sees the head that they look out of
-         t["body"].skip := (\t["tag"] | t["body"]).skip :=
+         every (\t["body" | "tag"]).skip :=
             if a === world.cam.avatar & world.cam.view_mode = 3 then 1 else 0
          }
    end
@@ -1181,7 +1262,7 @@ class Looks(
    method start()
       started := 1
       WAttrib(win, "light0=off")
-      sky := Skybox(win, "#4d86cf")
+      Skybox(win, "#8a8783", "#8a8783", "#8a8783")
       shadow := Shadows(win, 0.92, , [1])
       glow := Effect(win, FRAME(), 1)
       set_quality(quality)
@@ -1228,15 +1309,44 @@ class Looks(
    end
 
    #
-   # show_sky(S) - what is behind the rooms in S: the sky where the outdoors
-   # can be seen, else the dark of a building, in the gaps between rooms.
+   # show_sky(S) - the sky, where a room in S is outdoors; else the dark of
+   # a building, in the gaps between rooms.
    #
    method show_sky(S)
-      if \room(!S)["open"] then {
-         sky.top := "#4d86cf"; sky.horizon := "#d5e4f0"
-         sky.bottom := "#8f9296"
+      local r
+      if \room(r := !S)["open"] then {
+         if /dome then {
+            WSection(win, "sky")
+            dome := [WSection(win, "dome")]
+            PushMatrix(win)
+            put(dome, Translate(win, 0, 0, 0))
+            made_of(SKY, r)
+            attrib_set("texmode=off")
+            Fg(win, "white")
+            DrawCube(win, 0, 0, 0, 300)
+            PopMatrix(win)
+            WSection(win)
+            WSection(win)
+            }
+         dome[2].x := eye[1]; dome[2].y := eye[2]; dome[2].z := eye[3]
          }
-      else sky.top := sky.horizon := sky.bottom := "#8a8783"
+      if \dome then dome[1].skip := if \room(!S)["open"] then 0 else 1
+   end
+
+   #
+   # The hour of the day, from 0 to 24: that of the computer, unless the
+   # user set another.
+   #
+   method the_hour()
+      return \hour | (&clock ? (move(2) + (move(1), move(2)) / 60.0))
+   end
+
+   method move_sun()
+      local a, x, y, z, len
+      a := (the_hour() - 6.0) * &pi / 12.0
+      x := cos(a); y := 1.1 * sin(a); z := 0.55
+      len := sqrt(x * x + y * y + z * z)
+      sunat[1] := x / len; sunat[2] := y / len; sunat[3] := z / len
    end
 
    #
@@ -1276,6 +1386,9 @@ initially(w)
    eye := [0.0, 0.0, 0.0]
    plans := [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]
    storey := [0.0, 0.0]
+   sunat := [0.0, 1.0, 0.0, 0.0]
+   hour := numeric(getenv("CVE_HOUR")) | &null
+   garden := Garden(self, win)
    fg := "white"
    frames := slow := 0
 end
@@ -1396,8 +1509,9 @@ class Solid(win, verts, norms)
    end
 
    # a round bar between two points
-   method rod(x1, y1, z1, x2, y2, z2, r)
+   method rod(x1, y1, z1, x2, y2, z2, r, e)
       local d, len, u, v, i, a, b, p, q, n1, n2, k
+      /e := r                    # the radius at the other end
       d := [x2 - x1, y2 - y1, z2 - z1]
       len := sqrt(d[1] ^ 2 + d[2] ^ 2 + d[3] ^ 2)
       if len = 0 then return
@@ -1415,9 +1529,9 @@ class Solid(win, verts, norms)
             put(n2, cos(b) * u[k] + sin(b) * v[k])
             }
          every vertex ! ((ring(x1, y1, z1, n1, r) ||| n1) |
-            (ring(x1, y1, z1, n2, r) ||| n2) | (ring(x2, y2, z2, n2, r) ||| n2) |
-            (ring(x1, y1, z1, n1, r) ||| n1) | (ring(x2, y2, z2, n2, r) ||| n2) |
-            (ring(x2, y2, z2, n1, r) ||| n1))
+            (ring(x1, y1, z1, n2, r) ||| n2) | (ring(x2, y2, z2, n2, e) ||| n2) |
+            (ring(x1, y1, z1, n1, r) ||| n1) | (ring(x2, y2, z2, n2, e) ||| n2) |
+            (ring(x2, y2, z2, n1, e) ||| n1))
          }
    end
 
@@ -1429,10 +1543,15 @@ class Solid(win, verts, norms)
       return pillow(x, y, z, 2 * r, 2 * r, 2 * r)
    end
 
+   # draw what there is, some thousand triangles at a time
    method draw()
+      local i, n
       WAttrib(win, "meshmode=triangles", "normode=on")
-      Normals ! ([win] ||| norms)
-      FillPolygon ! ([win] ||| verts)
+      every i := 1 to *verts by CHUNK do {
+         n := min(CHUNK, *verts - i + 1)
+         Normals(win, norms[i +: n])
+         FillPolygon ! ([win] ||| verts[i +: n])
+         }
       WAttrib(win, "meshmode=polygon", "normode=auto")
    end
 
@@ -1447,7 +1566,14 @@ end
 #
 procedure SURFACE()
    static s
-   initial s := shader_file("surface.glsl")
+   initial s := shader_file("sky.glsl") || shader_file("surface.glsl")
+   return s
+end
+
+# the same for plants, which bend in the wind
+procedure PLANT()
+   static s
+   initial s := shader_file("wind.glsl") || SURFACE()
    return s
 end
 

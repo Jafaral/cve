@@ -14,12 +14,13 @@ uniform vec3 key0, key1, key2; // the lamps that cast shadows
 uniform vec3 keyw;             // and how much of a shadow each casts
 uniform vec3 win1, win2, win3; // the middles of up to three windows
 uniform vec4 way1, way2, way3; // the ways they face, and their areas
+uniform vec2 pane1, pane2, pane3; // half their sizes, if the sun can reach them
+uniform vec2 row1, row2, row3; // from each window of a row to the next; how many
 uniform vec4 plan1, plan2, plan3; // floors around the eye that are mirrors
 uniform vec2 storey;           // their height, and whether there are any
 uniform float outdoors, power, trim, mirror;
 
 const vec3 LAMP = vec3(1.0, 0.955, 0.89);
-const vec3 DAY = vec3(0.80, 0.91, 1.0);
 
 float hash(vec2 p) {
    p = fract(p * vec2(123.34, 456.21));
@@ -56,14 +57,50 @@ float through(float got, float own, vec3 key, vec3 P, vec3 N, float much) {
    return mix(1.0, vis, much * smoothstep(0.03, 0.14, nl));
 }
 
-vec3 daylight(vec3 P, vec3 N, vec3 at, vec4 way) {
+vec3 daylight(vec3 P, vec3 N, vec3 at, vec4 way, vec2 row) {
    if (way.w <= 0.0) return vec3(0);
+   vec3 along = vec3(way.z, 0.0, -way.x) * row.x;
+   float sum = 0.0;
+   for (float i = 0.0; i < row.y; i++) {
+      vec3 v = at + along * (i - 0.5 * (row.y - 1.0)) - P;
+      float d2 = dot(v, v);
+      vec3 l = v / sqrt(d2 + 1e-4);
+      float nl = max(dot(N, l) * 0.8 + 0.2, 0.0);
+      float wl = max(dot(way.xyz, -l) * 0.9 + 0.1, 0.0);
+      sum += 0.9 * way.w * nl * wl / (d2 + 0.5 * way.w + 0.3);
+   }
+   return skylight() * sum;
+}
+
+// the sun through a window, on what it falls on
+float sunbeam(vec3 P, vec3 N, vec3 at, vec4 way, vec2 pane, vec2 row) {
+   vec3 sun = normalize(sunat.xyz);
+   float in_ = -dot(way.xyz, sun), nl = dot(N, sun);
+   if (pane.x <= 0.0 || in_ < 0.04 || nl < 0.02) return 0.0;
+   float t = -dot(at - P, way.xyz) / in_;
+   if (t < 0.02) return 0.0;
+   vec3 d = P + sun * t - at;
+   vec2 q = vec2(dot(d, vec3(way.z, 0.0, -way.x)), d.y);
+   if (row.y > 1.0) {          // the nearest window of the row
+      float odd = 0.5 * (row.y - 1.0);
+      q.x -= row.x * (clamp(floor(q.x / row.x + odd + 0.5), 0.0, row.y - 1.0) - odd);
+   }
+   float soft = 0.012 + 0.011 * t;
+   vec2 e = smoothstep(vec2(-soft), vec2(soft), pane - abs(q));
+   // the bars of the frame
+   vec2 bar = abs(q - vec2(0.0, 0.25 * pane.y));
+   e *= smoothstep(0.022 - soft, 0.030 + soft, bar) * 0.94 + 0.06;
+   return e.x * e.y * nl * smoothstep(0.04, 0.2, in_);
+}
+
+// the street lamps are lit when the sun is down
+float dusk() { return 1.0 - smoothstep(-0.02, 0.20, sunat.y); }
+
+vec3 streetlamp(vec3 P, vec3 N, vec3 at, bool round) {
    vec3 v = at - P;
-   float d2 = dot(v, v);
-   vec3 l = v / sqrt(d2 + 1e-4);
-   float nl = max(dot(N, l) * 0.8 + 0.2, 0.0);
-   float wl = max(dot(way.xyz, -l) * 0.9 + 0.1, 0.0);
-   return DAY * (0.9 * way.w * nl * wl / (d2 + 0.5 * way.w + 0.3));
+   float d2 = dot(v, v), nl = dot(N, v / sqrt(d2 + 1e-4));
+   nl = round ? 0.5 + 0.5 * abs(nl) : max(nl, 0.0);
+   return at.y == 0.0 ? vec3(0) : vec3(1.0, 0.78, 0.48) * 9.0 * nl / (d2 + 1.5);
 }
 
 vec3 film(vec3 c) {            // bright things turn white by and by
@@ -93,12 +130,15 @@ vec4 surface(vec4 color)
       if (over(at, plan1) || over(at, plan2) || over(at, plan3)) discard;
    }
    vec3 V = normalize(E - P);
+   if (kind == 17)             // the sky all around
+      return vec4(film(skycolor(-V, time) * 0.92), 1.0);
    bool back = dot(N, V) < 0.0;
-   if (kind == 3 && abs(dot(N, V)) < 0.004) discard;   // seen edge on
+   if ((kind == 3 || kind == 22) && abs(dot(N, V)) < 0.004) discard;   // seen edge on
    vec3 shown = N;             // the side that the renderer lit
    if (back) {
       // the wall of the next room may be in the very same place
-      if (kind == 1 || kind == 2 || kind == 3 || kind == 12 || kind == 15) discard;
+      if (kind == 1 || kind == 2 || kind == 3 || kind == 12 || kind == 15 ||
+          kind == 22 || (kind == 10 && outdoors > 0.5)) discard;
       N = -N;
    }
 
@@ -121,8 +161,11 @@ vec4 surface(vec4 color)
       if (length(texcoord) == 0.0 && base.r > 0.95) base = LAMP;
       return vec4(film(base * 2.4), 1.0);
    }
-   if (kind == 13)             // a name over a head
-      return vec4(albedo.rgb, 1.0);
+   if (kind == 20)             // the globe of a street lamp
+      return vec4(film(mix(vec3(0.55), vec3(2.6, 2.1, 1.4), dusk()) *
+                       (0.55 + 0.45 * abs(dot(N, V)))), 1.0);
+   if (kind == 13)             // a slide, a name over a head, or a bubble
+      return vec4(base, 1.0);
    if (kind == 14) {           // a screen: some lines of a program
       vec2 q = point.xy * vec2(1.0, -1.0);
       vec2 cell = vec2(q.x + 0.265, q.y + 0.50) / vec2(0.0068, 0.0145);
@@ -177,13 +220,15 @@ vec4 surface(vec4 color)
       rough = kind == 15 ? 0.16 : 0.28;
       F0 = 0.045;
    }
-   else if (kind == 12) {      // carpet
+   else if (kind == 12 || kind == 21) {  // carpet, on a floor or on steps
+      if (kind == 21) P.xz += P.yy;
       float a = noise2(P.xz * 230.0), b = noise2(P.xz * 90.0 + 5.0);
       float s = seen(0.006);
       base *= mix(1.0, 0.55 + 0.9 * a, 0.75 * s) * (0.9 + 0.2 * b);
       base *= 0.93 + 0.14 * fbm(P.xz * 1.3);
       bump.xz = 0.45 * s * vec2(a - 0.5, b - 0.5);
       rough = 1.0; F0 = 0.0;
+      if (kind == 21) P.xz -= P.yy;
    }
    else if (kind == 2) {       // tiles of a hung ceiling, in white rails
       vec2 g = fract((P.xz - lo.xz) / 0.6);
@@ -215,6 +260,25 @@ vec4 surface(vec4 color)
       }
       else rough = 0.62;
    }
+   else if (kind == 22) {      // a wall of bricks
+      vec2 q = (abs(N.x) > 0.5 ? P.zy : P.xy) / vec2(0.225, 0.075);
+      float line = floor(q.y);
+      q.x += 0.5 * mod(line, 2.0);
+      vec2 id = vec2(floor(q.x), line);
+      vec2 f = (0.5 - abs(fract(q) - 0.5)) * vec2(0.225, 0.075);
+      float joint = (1.0 - smoothstep(0.004, 0.007, min(f.x, f.y))) * seen(0.010);
+      float grain = noise2(q * vec2(38.0, 13.0));
+      base *= 0.66 + 0.62 * hash(id) * hash(id.yx + 4.0) + 0.24 * hash(id + 9.0);
+      base *= mix(1.0, 0.75 + 0.5 * grain, seen(0.006));
+      base *= 0.86 + 0.28 * fbm(q * 0.13);
+      base = mix(base, vec3(0.36, 0.34, 0.31), joint * 0.85);
+      // stone above and below
+      float up = P.y - lo.y, down = hi.y - P.y;
+      if (up < 0.35 || down < 0.22)
+         base = vec3(0.42, 0.40, 0.36) * (0.8 + 0.4 * fbm(q * 0.6));
+      rough = 0.85; F0 = 0.02;
+      bump = -0.4 * joint * vec3(0, sign(fract(q.y) - 0.5), 0);
+   }
    else if (kind == 9) {       // woven cloth
       vec2 w = point.xz * 420.0 + point.yy * vec2(0.0, 420.0);
       float t = 0.5 + 0.25 * (sin(w.x) + sin(w.y));
@@ -226,6 +290,13 @@ vec4 surface(vec4 color)
    else if (kind == 0 || kind == 16) { rough = 0.36; }
    else if (kind == 4) { rough = 0.30; }
    else if (kind == 11) { rough = 0.9; F0 = 0.02; }
+   else if (kind == 18 || kind == 19) {  // leaves and blades of grass
+      vec3 id = floor(point * vec3(7.0, 5.0, 7.0));
+      float tone = hash(id.xz + id.y);
+      base *= 0.32 + 0.46 * tone;
+      base = mix(base, base * vec3(1.7, 1.25, 0.45), 0.6 * hash(id.zx + 3.0));
+      rough = 0.7; F0 = 0.02;
+   }
 
    vec3 flatN = N;
    N = normalize(N + bump);
@@ -243,17 +314,45 @@ vec4 surface(vec4 color)
    vec3 R = reflect(-V, N);
 
    if (outdoors > 0.5) {
-      const vec3 SUN = vec3(-0.4216, 0.7497, 0.5154);
-      if (kind == 10)          // the buildings are photographs of a sunny day
-         return vec4(albedo.rgb, 1.0);
-      float nl = max(dot(N, SUN), 0.0), own = max(dot(shown, SUN), 0.0);
+      vec3 SUN = normalize(sunat.xyz);
+      bool plant = kind == 18 || kind == 19;
+      float nl = dot(N, SUN), own = max(dot(shown, SUN), 0.0);
+      nl = plant ? 0.35 + 0.65 * abs(nl) : max(nl, 0.0);
       float vis = 1.0;
       if (keyw.x > 0.0 && !back && own > 0.03 && albedo.r > 0.02)
          vis = clamp((color.r / albedo.r - dim) / min(own, 0.78), 0.0, 1.0);
-      light = vec3(1.0, 0.92, 0.78) * 1.05 * nl * vis +
-              mix(vec3(0.20, 0.18, 0.16), vec3(0.22, 0.29, 0.42), 0.5 + 0.5 * N.y);
-      shine = vec3(0.6, 0.7, 0.85) * 0.5 +
-              vec3(6.0) * vis * pow(max(dot(R, SUN), 0.0), 2.0 / (rough * rough + 0.01));
+      vec3 around = mix(vec3(0.20, 0.18, 0.16), vec3(0.22, 0.29, 0.42),
+                        0.5 + 0.5 * N.y);
+      light = sunlight() * 1.30 * nl * vis +
+              around * mix(vec3(0.085, 0.10, 0.17), skylight() * 1.15, day()) +
+              sunlight() * vec3(0.17, 0.15, 0.13) * (0.8 - 0.2 * N.y);  // sent on by what it shines on
+      float on = dusk();
+      if (on > 0.0)
+         light += on * (streetlamp(P, N, key0, plant) + streetlamp(P, N, key1, plant) +
+                        streetlamp(P, N, key2, plant));
+      if (kind == 19) light *= 0.45 + 0.9 * clamp(point.y * 6.0, 0.0, 1.0);
+      if (kind == 10) {        // the buildings are photographs of a sunny day
+         vec3 q = albedo.rgb;
+         // the sky in them is the sky of the hour
+         float hue = q.b / max(q.r, 0.02);
+         float blue = max(smoothstep(1.45, 1.8, hue) * smoothstep(0.42, 0.58, q.b),
+                          smoothstep(1.05, 1.20, hue) * smoothstep(0.76, 0.86, q.b)) *
+                      smoothstep(2.4, 3.4, P.y - lo.y);
+         blue = max(blue, smoothstep(0.76, 0.88, min(q.r, min(q.g, q.b))) *
+                    smoothstep(6.3, 6.9, P.y - lo.y));
+         if (hi.y - P.y < 0.07) discard;
+         vec3 lit = sunlight() * 0.62 +
+                    mix(vec3(0.030, 0.038, 0.070), 0.42 * skylight(), day());
+         vec3 c = base * lit * 1.55 + base * on * 1.5 *
+                  (streetlamp(P, N, key0, true) + streetlamp(P, N, key1, true) +
+                   streetlamp(P, N, key2, true));
+         vec4 day0 = vec4(albedo.rgb, 1.0);
+         vec3 mixed = mix(film(c * 0.92), day0.rgb, smoothstep(0.45, 0.75, sunat.y));
+         vec3 sky = film(skycolor(normalize(P - eye), time) * 0.92);
+         return vec4(mix(mixed, sky, blue), 1.0);
+      }
+      shine = skylight() * 0.4 +
+              6.0 * sunlight() * vis * pow(max(dot(R, SUN), 0.0), 2.0 / (rough * rough + 0.01));
    }
    else {
       vec3 vis = vec3(1);
@@ -275,7 +374,7 @@ vec4 surface(vec4 color)
             vec3 l = v / sqrt(d2 + 1e-4);
             float nl = max(dot(N, l) * 0.88 + 0.12, 0.0);
             float ll = max(l.y, 0.0) * 0.86 + 0.14;
-            float e = nl * ll / (d2 + 0.55);
+            float e = nl * ll / (d2 + 0.55) * smoothstep(150.0, 80.0, d2);
             if (distance(L.xz, key0.xz) < 0.1) e *= vis.x;
             else if (distance(L.xz, key1.xz) < 0.1) e *= vis.y;
             else if (distance(L.xz, key2.xz) < 0.1) e *= vis.z;
@@ -285,8 +384,11 @@ vec4 surface(vec4 color)
       // where a lamp near by is hidden, less comes from around it too
       float hid = dot(1.0 - vis, vec3(1)) / max(dot(keyw, vec3(1)), 1.0);
       ao *= 1.0 - 0.55 * hid;
-      light += daylight(P, N, win1, way1) + daylight(P, N, win2, way2) +
-               daylight(P, N, win3, way3);
+      light += daylight(P, N, win1, way1, row1) + daylight(P, N, win2, way2, row2) +
+               daylight(P, N, win3, way3, row3);
+      light += sunlight() * 2.4 *
+               (sunbeam(P, N, win1, way1, pane1, row1) + sunbeam(P, N, win2, way2, pane2, row2) +
+                sunbeam(P, N, win3, way3, pane3, row3));
       // light that the walls, the floor and the ceiling send on
       light += LAMP * (0.15 + 0.36 * max(-N.y, 0.0)) * mix(ao, 1.0, 0.25);
       light *= mix(1.0, ao, 0.55);
@@ -313,7 +415,8 @@ vec4 surface(vec4 color)
 
    if (kind == 6) {            // a window: what is bright in it is the day
       float bright = dot(albedo.rgb, vec3(0.3, 0.6, 0.1));
-      c = mix(c, base * 1.5 + 0.35 * DAY * smoothstep(0.55, 0.95, bright),
+      vec3 day0 = skylight();
+      c = mix(c, base * 1.6 * day0 + 0.35 * day0 * smoothstep(0.55, 0.95, bright),
               smoothstep(0.35, 0.65, bright));
    }
 

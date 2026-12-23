@@ -1,0 +1,458 @@
+#
+# garden.icn - what grows and stands outdoors, on a Unicon with shaders
+#
+# The file dat/looks/MODEL/garden.dat says what is where, a line each:
+#
+#    room NAME [open]          the lines that follow are for this room;
+#                              "open" makes it one without a ceiling
+#    tree X Z HEIGHT
+#    bush X Z SIZE
+#    grass X1 Z1 X2 Z2         a lawn between two corners
+#    flowers X1 Z1 X2 Z2
+#    lamp X Z                  a street lamp; the first three give light
+#    bench X Z TURN
+#    pot X Z SIZE              a plant in a pot
+#    seats X1 Z X2 TURN        a row of seats of a theater
+#    slide X Y Z WIDTH         a screen with a picture on it, to the south
+#    curtain X1 Z X2 HIGH
+#    lectern X Z
+#
+# See class Looks in looks.icn, which draws the rest of the world.
+#
+
+$include "../common/defaults.icn"
+$include "materials.icn"
+
+class Garden(
+   look,                # the object of class Looks
+   win,                 # the 3D window
+   places,              # a table: name of a room -> list of [what, numbers...]
+   open_rooms           # the names of the rooms without a ceiling
+   )
+
+   method is_open(r)
+      return member(open_rooms, r.name)
+   end
+
+   method load(name)
+      local f, line, room, L
+      f := open(name) | fail
+      while line := trim(read(f)) do {
+         line ?:= { tab(many(' \t')); tab(find("#") | 0) }
+         L := []
+         line ? while tab(many(' \t')) | put(L, tab(upto(' \t') | many(~' \t')))
+         if *L = 0 then next
+         if L[1] == "room" then {
+            room := L[2]
+            /places[room] := []
+            if L[3] === "open" then insert(open_rooms, room)
+            }
+         else put(places[room], [L[1]] ||| numbers(L))
+         }
+      close(f)
+   end
+
+   method numbers(L)
+      local R, i
+      R := []
+      every i := 2 to *L do put(R, real(L[i]))
+      return R
+   end
+
+   # the height of the ground of room r at x, z
+   method ground(r, x, z)
+      local o, i, j, u, v
+      every o := !r.obstacles do if type(o)[1:12] == "HeightField" then {
+         u := (x - o.x) / o.width * (*o.HF[1] - 1)
+         v := (z - o.z) / o.length * (*o.HF - 1)
+         i := integer(max(0.0, min(*o.HF[1] - 1.001, u)))
+         j := integer(max(0.0, min(*o.HF - 1.001, v)))
+         u -:= i; v -:= j
+         return o.y + (o.HF[j + 1][i + 1] * (1 - u) + o.HF[j + 1][i + 2] * u) * (1 - v) +
+                      (o.HF[j + 2][i + 1] * (1 - u) + o.HF[j + 2][i + 2] * u) * v
+         }
+      every o := !r.obstacles do
+         if type(o)[1:7] == "Ramp__" & o.type = 1 & o.minz < z < o.maxz then
+            return o.miny + (z - o.minz) / (o.maxz - o.minz) * (o.maxy - o.miny)
+      return real(r.y)
+   end
+
+   #
+   # plant(r) - draw what there is in room r.
+   #
+   # the height of the floor or the ground at x, z, for feet at about y
+   method level(x, y, z)
+      local r
+      every r := !world.Rooms do
+         if r.isinside(x, z, y + 1.0) & abs(y - r.y) < 0.01 then return ground(r, x, z)
+      return y
+   end
+
+   method plant(r)
+      local p, set, n, save, x, z, y, i
+      p := \places[r.name] | fail
+      set := look.room(r)["set"]
+      save := &random
+      &random := 1865
+      n := 0
+      every p := !p do {
+         x := p[2]; z := p[3]
+         y := ground(r, x, z)
+         case p[1] of {
+            "tree": look.shape("tree" || (?3), r, x, y, z, ?360, , p[4] / 6.0)
+            "bush": look.shape("bush", r, x, y - 0.05, z, ?360, , p[4])
+            "pot": look.shape("pot", r, x, y, z, ?360, , p[4])
+            "lectern": look.shape("lectern", r, x, y, z, 0)
+            "seats":
+               every i := 0 to integer((p[4] - x) / 0.58) do
+                  look.shape("seat", r, x + 0.58 * i, ground(r, x, z), z, p[5])
+            "slide": slide(r, x, p[3], p[4], p[5])
+            "curtain": curtain(r, p)
+            "bench": look.shape("bench", r, x, y, z, p[4])
+            "lamp": {
+               look.shape("street_lamp", r, x, y, z, 0)
+               if n < 3 then set["key" || n] := [x, y + 3.55, z]
+               n +:= 1
+               }
+            "grass" | "flowers": lawn(r, p)
+            }
+         }
+      &random := save
+   end
+
+   method lawn(r, p)
+      local x, z, x1, z1, x2, z2, i, j, nx, nz, dx, dz, L
+      x1 := p[2]; z1 := p[3]; x2 := p[4]; z2 := p[5]
+      nx := integer(x2 - x1 + 0.5); nx <:= 1; dx := (x2 - x1) / nx
+      nz := integer(z2 - z1 + 0.5); nz <:= 1; dz := (z2 - z1) / nz
+      if p[1] == "grass" then {         # the earth under it
+         look.made_of(GROUND, r)
+         WAttrib(win, "texmode=off")
+         Fg(win, "#3c4a22")
+         every i := 0 to nx - 1 do {
+            x := x1 + i * dx
+            L := [x, ground(r, x, z1) + 0.012, z1,
+                  x + dx, ground(r, x + dx, z1) + 0.012, z1,
+                  x + dx, ground(r, x + dx, z2) + 0.012, z2,
+                  x, ground(r, x, z2) + 0.012, z2]
+            look.rect(L, [0.0, 1.0, 0.0])
+            }
+         }
+      every i := 0 to nx - 1 & j := 0 to nz - 1 do {
+         x := x1 + (i + 0.5) * dx; z := z1 + (j + 0.5) * dz
+         look.shape(p[1], r, x, ground(r, x, z), z, 90 * ?4)
+         }
+   end
+
+   # the plants themselves, each around 0,0,0; shape() makes copies of them
+   method draw(name, r)
+      case name of {
+         "tree1": tree(r, 11, "#5c8a35")
+         "tree2": tree(r, 29, "#6d9a3c")
+         "tree3": tree(r, 47, "#4e8038")
+         "bush": bush(r)
+         "grass": blades(r)
+         "flowers": flowers(r)
+         "bench": bench(r)
+         "pot": pot(r)
+         "seat": seat(r)
+         "lectern": lectern(r)
+         "street_lamp": street_lamp(r)
+         default: fail
+         }
+      return
+   end
+
+   # a number around 0, at most a
+   method some(a)
+      return (?0 - 0.5) * 2.0 * a
+   end
+
+   #
+   # tree() - a trunk that divides four times, about six meters high, with
+   # leaves around the ends.
+   #
+   method tree(r, seed, color)
+      local wood, ends, green, e
+      &random := seed
+      wood := Solid(win); ends := []
+      branch(wood, ends, [0.0, 0.0, 0.0], [0.03, 1.0, 0.02], 1.75, 0.13, 1)
+      look.made_of(GROUND, r)
+      Fg(win, "#5a4838")
+      wood.draw()
+      look.made_of(LEAVES, r)
+      Fg(win, color)
+      green := Solid(win)
+      every e := !ends do
+         every 1 to 64 do
+            leaf(green, e[1] + some(0.55), e[2] + some(0.42), e[3] + some(0.55),
+                 0.0, 3.9, 0.0, 0.075)
+      green.draw()
+   end
+
+   method branch(wood, ends, p, d, len, thick, depth)
+      local q, i, n, e, turn, lean, len2, u, v, s, c, k
+      q := [p[1] + d[1] * len, p[2] + d[2] * len, p[3] + d[3] * len]
+      wood.rod(p[1], p[2], p[3], q[1], q[2], q[3], thick, 0.7 * thick)
+      if depth >= 3 then put(ends, q)
+      if depth = 5 then return
+      n := if depth = 1 then 4 else if depth < 4 then 3 else 2
+      turn := ?0 * 6.28
+      every i := 1 to n do {
+         turn +:= 6.28 / n + some(0.35)
+         lean := 0.62 + some(0.18)
+         if i = 1 & depth < 4 then lean := 0.18
+         # the new way: d, bent to the side by lean
+         u := if abs(d[1]) < 0.7 then [0.0, d[3], -d[2]] else [-d[3], 0.0, d[1]]
+         s := sqrt(u[1] ^ 2 + u[2] ^ 2 + u[3] ^ 2)
+         every !u /:= s
+         v := [d[2] * u[3] - d[3] * u[2], d[3] * u[1] - d[1] * u[3],
+               d[1] * u[2] - d[2] * u[1]]
+         e := list(3)
+         every k := 1 to 3 do
+            e[k] := d[k] * cos(lean) +
+                    (u[k] * cos(turn) + v[k] * sin(turn)) * sin(lean)
+         e[2] +:= 0.12
+         s := sqrt(e[1] ^ 2 + e[2] ^ 2 + e[3] ^ 2)
+         every !e /:= s
+         branch(wood, ends, q, e, len * (0.70 + some(0.08)), 0.66 * thick, depth + 1)
+         }
+   end
+
+   # a leaf at x, y, z, lit as if it were on a ball around mx, my, mz
+   method leaf(s, x, y, z, mx, my, mz, size)
+      local n, len, a, b, c, d, L
+      n := [x - mx, y - my + 0.6, z - mz]
+      len := sqrt(n[1] ^ 2 + n[2] ^ 2 + n[3] ^ 2) + 0.001
+      every !n /:= len
+      a := [some(size), some(size), some(size)]
+      b := [some(size), some(size), some(size)]
+      L := [[x - a[1], y - a[2], z - a[3]], [x + b[1], y + b[2], z + b[3]],
+            [x + a[1], y + a[2], z + a[3]], [x - b[1], y - b[2], z - b[3]]]
+      every c := !L[1 | 2 | 3 | 1 | 3 | 4] do put(s.verts, c)
+      every 1 to 6 do every put(s.norms, !n)
+   end
+
+   method bush(r)
+      local green, i, a, b, d
+      look.made_of(LEAVES, r)
+      Fg(win, "#4f7a34")
+      green := Solid(win)
+      every i := 1 to 900 do {
+         a := ?0 * 6.283; b := ?0 * 1.45; d := 0.42 + ?0 * 0.10
+         leaf(green, d * cos(a) * cos(b), 0.12 + 1.15 * d * sin(b),
+              d * sin(a) * cos(b), 0.0, 0.0, 0.0, 0.055)
+         }
+      green.draw()
+   end
+
+   method blades(r)
+      local s, x, z, h, a, w
+      look.made_of(GRASS, r)
+      Fg(win, "#6f9a3a")
+      s := Solid(win)
+      every 1 to 900 do {
+         x := some(0.53); z := some(0.53); h := 0.05 + ?0 * 0.09
+         a := ?0 * 3.14; w := 0.006 + ?0 * 0.006
+         put(s.verts, x - w * cos(a), 0.0, z - w * sin(a),
+             x + w * cos(a), 0.0, z + w * sin(a),
+             x + some(0.04), h, z + some(0.04))
+         every 1 to 3 do put(s.norms, 0.0, 1.0, 0.0)
+         }
+      s.draw()
+   end
+
+   method flowers(r)
+      local s, t, color, i, x, z, h, a, k
+      s := Solid(win)
+      every i := 1 to 3 do {
+         t := Solid(win)
+         every 1 to 7 do {
+            x := some(0.45); z := some(0.45); h := 0.16 + ?0 * 0.12
+            s.rod(x, 0, z, x, h, z, 0.004)
+            every k := 0 to 4 do {      # five petals
+               a := k * 1.2566
+               put(t.verts, x, h, z,
+                   x + 0.045 * cos(a), h + 0.018, z + 0.045 * sin(a),
+                   x + 0.045 * cos(a + 0.9), h + 0.018, z + 0.045 * sin(a + 0.9))
+               every 1 to 3 do put(t.norms, 0.0, 1.0, 0.0)
+               }
+            }
+         look.made_of(GRASS, r)
+         Fg(win, ["#f2c230", "#e9e6f2", "#d8508a"][i])
+         t.draw()
+         }
+      Fg(win, "#5f8a35")
+      s.draw()
+   end
+
+   method bench(r)
+      local s, i
+      look.made_of(WOOD, r)
+      Fg(win, "#9a6b3f")
+      s := Solid(win)
+      every i := 0 to 3 do s.box(0, 0.44, -0.18 + 0.12 * i, 1.7, 0.035, 0.10)
+      every i := 0 to 2 do s.box(0, 0.58 + 0.13 * i, -0.26 - 0.02 * i, 1.7, 0.10, 0.03, -8)
+      s.draw()
+      look.made_of(METAL, r)
+      Fg(win, "#3a3c40")
+      s := Solid(win)
+      every i := -1 | 1 do {
+         s.box(i * 0.68, 0.21, 0.16, 0.05, 0.42, 0.05)
+         s.box(i * 0.68, 0.44, -0.27, 0.05, 0.88, 0.05, -6)
+         s.box(i * 0.68, 0.40, -0.04, 0.05, 0.04, 0.44)
+         }
+      s.draw()
+   end
+
+   method pot(r)
+      local s, i, k, a, b, d, x, z, w, len, p, q
+      look.made_of(PLASTIC, r)
+      Fg(win, "#d9d5cc")
+      s := Solid(win)
+      s.rod(0, 0, 0, 0, 0.42, 0, 0.15, 0.21)
+      s.rod(0, 0.42, 0, 0, 0.40, 0, 0.21, 0.0)
+      s.draw()
+      # long leaves that rise and bend over
+      look.made_of(LEAVES, r)
+      Fg(win, "#4f7d36")
+      s := Solid(win)
+      every i := 1 to 34 do {
+         a := ?0 * 6.283; len := 0.65 + ?0 * 0.55; b := 0.5 + ?0 * 0.9
+         p := &null
+         every k := 0 to 6 do {
+            d := k / 6.0
+            w := 0.045 * sin(3.14 * (0.12 + 0.88 * d))
+            x := len * b * d * d * 0.75; z := 0.40 + len * (1.5 * d - 0.75 * b * d * d)
+            q := [[x * cos(a) - w * sin(a), z, x * sin(a) + w * cos(a)],
+                  [x * cos(a) + w * sin(a), z, x * sin(a) - w * cos(a)]]
+            if \p then {
+               s.triangle(p[1], p[2], q[2])
+               s.triangle(p[1], q[2], q[1])
+               }
+            p := q
+            }
+         }
+      s.draw()
+   end
+
+   method seat(r)
+      local s, i
+      look.made_of(FABRIC, r)
+      Fg(win, "#8c2430")
+      s := Solid(win)
+      s.pillow(0, 0.44, 0.04, 0.48, 0.10, 0.44)
+      s.pillow(0, 0.76, -0.22, 0.48, 0.62, 0.09, -10)
+      s.draw()
+      look.made_of(PLASTIC, r)
+      Fg(win, "#26272b")
+      s := Solid(win)
+      every i := -1 | 1 do {
+         s.box(i * 0.27, 0.33, 0.0, 0.035, 0.66, 0.34)
+         s.box(i * 0.27, 0.67, 0.05, 0.055, 0.03, 0.42)
+         }
+      s.draw()
+   end
+
+   method lectern(r)
+      local s
+      look.made_of(WOOD, r)
+      Fg(win, "#7a4a28")
+      s := Solid(win)
+      s.box(0, 0.52, 0, 0.55, 1.04, 0.36)
+      s.box(0, 1.10, 0.0, 0.66, 0.04, 0.50, 0)
+      s.draw()
+   end
+
+   # about how wide a string is in bold letters 100 high
+   method wide_as(s)
+      local n, c
+      n := 0.0
+      every c := !s do
+         n +:= if any(' ,.ilIjft', c) then 30 else if any('mwMW', c) then 86
+               else if any(&ucase, c) then 70 else 57
+      return n
+   end
+
+   # a screen, as wide as said, and what is on it
+   method slide(r, x, y, z, wide)
+      local w, h, L, i, s
+      h := wide * 0.5625; w := wide / 2.0
+      look.made_of(PLASTIC, r)
+      WAttrib(win, "texmode=off")
+      Fg(win, "#17181b")
+      s := Solid(win)
+      s.box(x, y, z - 0.03, wide + 0.10, h + 0.10, 0.04)
+      s.draw()
+      look.made_of(FLAT, r)
+      Fg(win, "#17406d")
+      s := Solid(win)
+      s.box(x, y, z, wide, h, 0.01)
+      s.draw()
+      Fg(win, "#f2b632")
+      s := Solid(win)
+      s.box(x, y - 0.02 * wide, z + 0.006, wide * 0.72, 0.012 * wide, 0.004)
+      s.draw()
+      Fg(win, "white")
+      L := [["Welcome to CVE", 0.085, 0.07], ["a virtual campus in Unicon", 0.042, -0.10],
+            ["say hello, and look around", 0.030, -0.19]]
+      every i := !L do {
+         PushMatrix(win)
+         Translate(win, x, y + i[3] * wide, z + 0.012)
+         s := i[2] * wide / 100.0
+         Scale(win, s, s, s)
+         Font(win, "sans,100,bold,polygon")
+         Translate(win, -0.5 * wide_as(i[1]), 0, 0)
+         DrawString(win, 0, 0, 0, i[1])
+         PopMatrix(win)
+         }
+   end
+
+   # cloth in folds, from x1 to x2
+   method curtain(r, p)
+      local s, i, n, x, y, z, a, b, c, d, dx
+      look.made_of(FABRIC, r)
+      WAttrib(win, "texmode=off")
+      Fg(win, "#7a1620")
+      y := real(r.y)
+      n := integer((p[4] - p[2]) / 0.05); dx := (p[4] - p[2]) / n
+      s := Solid(win)
+      every i := 0 to n - 1 do {
+         x := p[2] + i * dx
+         a := p[3] + 0.07 * sin(x * 21.0); b := p[3] + 0.07 * sin((x + dx) * 21.0)
+         s.triangle([x, y, a], [x + dx, y, b], [x + dx, y + p[5], b])
+         s.triangle([x, y, a], [x + dx, y + p[5], b], [x, y + p[5], a])
+         }
+      s.draw()
+   end
+
+   method street_lamp(r)
+      local s
+      look.made_of(METAL, r)
+      Fg(win, "#2c3033")
+      s := Solid(win)
+      s.rod(0, 0, 0, 0, 0.30, 0, 0.10, 0.07)
+      s.rod(0, 0.30, 0, 0, 3.30, 0, 0.045, 0.035)
+      s.rod(0, 3.28, 0, 0, 3.36, 0, 0.04, 0.12)
+      s.rod(0, 3.72, 0, 0, 3.82, 0, 0.17, 0.02)
+      s.draw()
+      look.made_of(GLOBE, r)
+      Fg(win, "white")
+      s := Solid(win)
+      s.rod(0, 3.36, 0, 0, 3.72, 0, 0.11, 0.16)
+      s.draw()
+   end
+
+initially(l, w)
+   look := l
+   win := w
+   places := table()
+   open_rooms := set()
+   load(place_file("garden.dat"))
+end
+
+# a file about the building, like dat/looks/uidaho/garden.dat
+procedure place_file(name)
+   return "dat" || PS || "looks" || PS ||
+          (DAT ? { while tab(upto('/\\')) & move(1); tab(0) }) || PS || name
+end

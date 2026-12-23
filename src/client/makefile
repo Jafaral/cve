@@ -12,7 +12,7 @@ include ../../makedefs
 #
 # UFILES are the .u files for the current directory (i.e. the client)
 #
-UFILES= looks.u nsh.u nsh-world.u avatar.u session.u voip.u \
+UFILES= looks.u garden.u nsh.u nsh-world.u avatar.u session.u voip.u \
 	camera.u nshdlg.u texture.u pop3Ddlg.u \
 	cSceneGr.u dispatch.u subwin3d.u subwin2d.u \
 	CourseTabItem.u Moodle.u dehtml.u  menubar.u \
@@ -140,8 +140,11 @@ dispatch.u: dispatch.icn questinvitationdlg.u questdlg.u ../npc/quest.u pop3Ddlg
 pop3Ddlg.u: pop3Ddlg.icn
 	 $(UC) -c -u pop3Ddlg
 
-looks.u: looks.icn
+looks.u: looks.icn materials.icn
 	$(UC) -c -u looks
+
+garden.u: garden.icn materials.icn
+	$(UC) -c -u garden
 
 subwin3d.u: subwin3d.icn
 	$(UC) -c -u subwin3d
