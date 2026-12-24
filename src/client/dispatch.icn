@@ -280,6 +280,7 @@ end
    ###
    # a key or a click ends the tour; what comes up, or moves, does not
    method ends_tour(ev)
+      if ev === Key_F11 then fail
       return type(ev) == "string" | ev === (&lpress | &rpress) | integer(ev) > 0
    end
 
@@ -2095,7 +2096,8 @@ end
       if \d.unique_flag | not (d.VCSC_tab.get_which_one().label === MODEL_NAME) then
          fail
       if not (e === (Key_Up | Key_Down | Key_Left | Key_Right | Key_PgUp |
-                     Key_PgDn | Key_F2 | Key_F3 | Key_F4 | Key_F5 | "\^v")) then
+                     Key_PgDn | Key_F2 | Key_F3 | Key_F4 | Key_F5 | Key_F11 | "\^v") |
+                 (\d.full & e === "\e")) then
          if not (e === ("v" | "V") & iand(p[2], 16r20000) ~= 0) then fail
       if e === ("v" | "V" | "\^v") then
          return not (find("TextField" | "ETL" | "TextList", type(\d.focus)))
@@ -2116,6 +2118,7 @@ end
    # if we are behind, let's try and catch up
    while (ev := \key) | (*Pending() > 0 & ev := Event()) do {
       key := &null
+      if ev === Key_F11 then { world.nsh_dialog.toggle_full(); next }
       if \(\looks).tour.at then {
 	 if ends_tour(ev) then looks.tour.stop()
 	 next
@@ -2128,6 +2131,7 @@ end
       if (&control | &shift) & (ev === (&lpress | &ldrag | &lrelease)) then
 	  ev -:= 2
       if (\(\looks).menu).handle(ev) then next
+      if ev === "\e" & \world.nsh_dialog.full then { world.nsh_dialog.set_full(); next }
       select3D.handle_event(ev)
       # on a Mac, command as well as control
       if &meta & map(ev) == "v" then ev := "\^v"

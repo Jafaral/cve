@@ -53,6 +53,8 @@ class Looks(
    plan,                # where one is: the plan in a corner
    menu,                # the one of a right click
    weather,
+   full,                # the chat over a full screen
+   windowed,            # what watch_speed() had chosen before that
    still,               # set if plants cannot move in the wind
    behind,              # where the eye is, over the shoulder: see follow()
    started
@@ -1283,6 +1285,7 @@ class Looks(
       show_plans(here, S)
       sounds.update(here, S)
       plan.update(\world.curr_room)
+      full.update()
       # doors are lit by the room that the eye is in, if it is one of theirs
       every x := !world.DoorsTable do if \x.dle then {
          r := if x.rooms[2] === here then here else x.rooms[1]
@@ -1864,7 +1867,9 @@ class Looks(
       if t - \last > 0.7 | /last then { frames := 0; since := t }
       last := t
       if t - since < 2.5 then return
-      slow := if frames / (t - since) < 25 then slow + 1 else 0
+      # on a full screen some pixels are hardly missed
+      slow := if frames / (t - since) < (if \world.nsh_dialog.full & part = 1.0 then 40 else 25) then slow + 1
+              else 0
       frames := 0
       since := t
       if slow < 2 then return
@@ -1874,6 +1879,18 @@ class Looks(
       choose(if quality == "high" then "medium" else "low")
       world.write_chat("The graphics are set to " || quality ||
                        ", to be faster; see the Config menu.")
+      return
+   end
+
+   #
+   # keep_speed(on) - a full screen has more pixels: what watch_speed() does
+   # there is undone after it.
+   #
+   method keep_speed(on)
+      last := &null
+      if \on then return windowed := [quality, part]
+      if part ~= windowed[2] then set_part(windowed[2])
+      if quality ~== windowed[1] then choose(windowed[1])
       return
    end
 
@@ -1925,6 +1942,7 @@ initially(w)
    sounds := Sounds(self)
    tour := Tour(self)
    plan := Plan(self)
+   full := FullView(self)
    menu := ViewMenu(self)
    weather := Weather(self)
    fg := "white"
