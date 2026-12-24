@@ -391,9 +391,11 @@ class Sounds(looks, win, Play, Attrib, Stop,
          cmd ||:= tab(0)
          }
       # without its text nobody waits for it any more
-      system("(" || cmd || " && test -f " || quoted(name || ".txt") || " && mv " ||
+      cmd := "(" || cmd || " && test -f " || quoted(name || ".txt") || " && mv " ||
              quoted(name || ".part.wav") || " " || quoted(name || ".wav") ||
-             " || rm -f " || quoted(name || ".part.wav") || ") >/dev/null 2>&1 &")
+             " || rm -f " || quoted(name || ".part.wav") || ") >/dev/null 2>&1 &"
+      # as a list, since system() waits for a string with both > and &
+      system(["/bin/sh", "-c", cmd])
       return name
    end
 
