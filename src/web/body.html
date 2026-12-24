@@ -107,9 +107,12 @@ document.querySelector("meta[name=viewport]").content =
    "width=device-width, initial-scale=1, user-scalable=no, " +
    "viewport-fit=cover, interactive-widget=overlays-content";
 if (fingers) {
+   /* the small screen of a phone has pixels to spare for a sharp picture */
+   const sharp = innerWidth * innerHeight < 500000 && devicePixelRatio >= 2;
    Module.preRun = ((was) => () => {
       was();
       Module.ENV.CVE_FINGERS = "1";
+      if (sharp) Module.ENV.UNICON_SCALE = "2";
       })(Module.preRun);
    document.body.classList.add("fingers");
    for (const it of document.querySelectorAll("#about .keys"))
@@ -148,20 +151,6 @@ say.onsubmit = async (e) => {
 /* what is typed there is not for the program yet */
 for (const type of ["keydown", "keypress", "keyup"])
    words.addEventListener(type, (e) => e.stopPropagation());
-
-/*
- * The browser asks the page for sound between two frames.  A buffer for a
- * sixth of a second lasts until a long frame is done.
- *
- * Unicon reads the 3D view back in each frame, all its pixels.  Only a small
- * sharp screen, like that of a phone, gets more than one for a point.
- */
-const sharp = innerWidth * innerHeight < 500000 && devicePixelRatio >= 2;
-Module.preRun = ((was) => () => {
-   was();
-   Module.ENV.SDL_AUDIO_DEVICE_SAMPLE_FRAMES = "4096";
-   Module.ENV.UNICON_SCALE = sharp ? "2" : "1";
-   })(Module.preRun);
 
 /* what the program writes is for the console, unless it stops */
 Module.onExit = ((was) => (status) => {
