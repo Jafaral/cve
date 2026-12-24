@@ -489,15 +489,18 @@ class CVESceneGraph(
    #
    method open_land(x, z)
       local f, line, w, L
-      if /land then {
+      # the server has another model until its configuration is read
+      if (\land)["of"] === DAT then &null
+      else {
          land := table()
+         land["of"] := DAT
          f := open("dat" || PS || "looks" || PS ||
                    (DAT ? { while tab(upto('/\\')) & move(1); tab(0) }) ||
                    PS || "land.dat") | fail
          while line := read(f) do line ? {
             tab(many(' \t'))
             w := tab(many(&letters)) | next
-            if w ~== ("room" | "house" | "walk") then next
+            if not (w == ("room" | "house" | "walk")) then next
             L := []
             while tab(many(' \t')) & not pos(0) do put(L, tab(upto(' \t') | 0))
             land[w] := L
