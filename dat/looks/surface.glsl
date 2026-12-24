@@ -109,6 +109,11 @@ vec3 streetlamp(vec3 P, vec3 N, vec3 at, bool both) {
    return at.y == 0.0 ? vec3(0) : vec3(1.0, 0.78, 0.48) * 9.0 * nl / (d2 + 1.5);
 }
 
+// a lamp at v, seen in what is wet
+float glint(vec3 R, vec3 v) {
+   return pow(max(dot(R, normalize(v)), 0.0), 90.0);
+}
+
 vec3 film(vec3 c) {            // bright things turn white by and by
    c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);
    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
@@ -170,10 +175,25 @@ vec3 ground(vec2 p, float d) {
    return mix(c, tar, road);
 }
 
+// drops that fall into water: which way the rings of the nearest make it lean
+vec2 rings(vec2 p) {
+   vec2 sum = vec2(0);
+   for (int k = 0; k < 2; k++) {
+      vec2 q = p * (3.1 + 1.7 * float(k)) + 5.3 * float(k), id = floor(q);
+      float h = hash(id + float(k)), t = time * 1.1 + h * 7.0;
+      vec2 at = q - id - 0.5 - 0.5 * (vec2(hash(id + floor(t)), hash(id.yx + floor(t) + 3.0)) - 0.5);
+      float r = length(at), big = 0.45 * fract(t);
+      float wave = sin((r - big) * 60.0) * exp(-abs(r - big) * 26.0) * (1.0 - fract(t));
+      sum += wave * at / (r + 0.01);
+   }
+   return sum;
+}
+
 // far things take the color of the air
 vec3 haze(vec3 c, vec3 way, float d) {
    vec3 flat_ = normalize(vec3(way.x, 0.02, way.z));
-   return mix(c, skycolor(flat_, time), 1.0 - exp(-pow(d / 900.0, 1.4)));
+   float far = 900.0 / (1.0 + 2.2 * wet() + 4.0 * smoothstep(0.0, 0.3, white()));
+   return mix(c, skycolor(flat_, time), 1.0 - exp(-pow(d / far, 1.4)));
 }
 
 bool over(vec3 at, vec4 p) {
@@ -203,6 +223,7 @@ vec4 surface(vec4 color)
    vec3 V = normalize(E - P);
    if (abs(amount - 19.0) < 0.1 && chart.z > 0.0) {   // blades grow around the eye, on grass
       float d = distance(E, P);
+      if (hash(floor(point.zx * 90.0) + 2.0) < 1.6 * white()) discard;   // or snow is on them
       if (hash(floor(point.xz * 90.0)) < smoothstep(3.5, 6.5, d)) discard;
       tracks(P.xz);
       if (min(trail, street - 0.16) < 0.03) discard;
@@ -409,6 +430,44 @@ vec4 surface(vec4 color)
    }
 
    vec3 flatN = N;
+   float water = 0.0;
+   if (outdoors > 0.5 && lo.y < -500.0) {     // under the open sky
+      float W = wet(), S = white();
+      bool leaf = kind == 18 || kind == 19 || kind == 28;
+      if (kind == 16) W = S = 0.0;
+      float hard = kind == 24 ? 1.0 - smoothstep(-0.03, 0.03, min(trail, street - 0.16)) :
+                   kind == 29 ? 1.0 : 0.0;
+      float top = smoothstep(0.55, 0.92, N.y);
+      if (W > 0.0) {
+         base *= mix(1.0, leaf ? 0.85 : hard > 0.0 ? 0.50 : 0.72, W * (kind == 25 ? 0.0 : 1.0));
+         // it stands in the low places of a street, and runs over the rest
+         float low = smoothstep(0.50, 0.62, fbm(P.xz * 0.35 + 3.0) + 0.10 * (W - 1.0));
+         water = W * hard * top * mix(0.35, 1.0, low);
+         bump = mix(bump, vec3(0), water);
+         if (low > 0.0 && water > 0.0)
+            bump.xz += 0.22 * W * low * seen(0.03) * rings(P.xz);
+         rough = mix(rough, leaf ? rough : 0.35, 0.8 * W * (1.0 - water));
+         rough = mix(rough, 0.03, water);
+      }
+      if (S > 0.0) {
+         float n = fbm(P.xz * 1.3 + P.y);
+         float lies = leaf ? 0.80 * smoothstep(-0.35, 0.55, N.y + 0.5 * (n - 0.5)) :
+                             smoothstep(0.42, 0.72, N.y + 0.30 * (n - 0.5));
+         if (kind == 24 || kind == 29) {
+            // cars and feet have been there
+            float worn = kind == 29 ? 1.0 : 1.0 - smoothstep(-0.9, 0.1, street);
+            float feet = (1.0 - smoothstep(-0.7, 0.0, trail)) * (1.0 - worn);
+            lies *= 1.0 - 0.75 * worn * smoothstep(0.25, 0.60, fbm(P.xz * vec2(0.9, 0.7) + 8.0) + 0.12)
+                        - 0.45 * feet * smoothstep(0.35, 0.6, fbm(P.xz * 2.3));
+         }
+         // it grows in spots, until all is covered
+         lies *= smoothstep(0.0, 0.35, S * 1.35 - n * 0.9);
+         vec3 snow = vec3(0.80, 0.84, 0.90) * (0.90 + 0.16 * fbm(P.xz * 0.8));
+         base = mix(base, snow, lies);
+         rough = mix(rough, 0.8, lies);
+         bump = mix(bump, vec3(0.10 * (vnoise(P.xz * 3.0) - 0.5), 0, 0.10 * (vnoise(P.zx * 3.0 + 7.0) - 0.5)), lies);
+      }
+   }
    N = normalize(N + bump);
    float NV = max(dot(N, V), 0.02);
 
@@ -435,6 +494,8 @@ vec4 surface(vec4 color)
       if (keyw.y > 0.0) vis = mix(vis, 1.0, smoothstep(0.65, 0.92, distance(E, P) / keyw.y));
       vec3 around = mix(vec3(0.20, 0.18, 0.16), vec3(0.22, 0.29, 0.42),
                         0.5 + 0.5 * N.y);
+      // clouds light everything evenly
+      around = mix(around, vec3(0.44, 0.45, 0.47) * (0.72 + 0.28 * N.y), cover());
       light = sunlight() * 1.30 * nl * vis +
               around * mix(vec3(0.13, 0.15, 0.24), skylight() * 1.15, day()) +
               sunlight() * vec3(0.17, 0.15, 0.13) * (0.8 - 0.2 * N.y);  // sent on by what it shines on
@@ -489,6 +550,14 @@ vec4 surface(vec4 color)
       }
       shine = skylight() * 0.4 +
               6.0 * sunlight() * vis * pow(max(dot(R, SUN), 0.0), 2.0 / (rough * rough + 0.01));
+      if (water > 0.0) {       // the sky in it, and the lamps
+         vec3 up = vec3(R.x, abs(R.y) + 0.03, R.z);
+         shine = mix(shine, skycolor(up, time) * smoothstep(-0.05, 0.25, R.y), water);
+         if (on > 0.0) {
+            shine += water * on * 6.0 * vec3(1.0, 0.78, 0.48) *
+                     (glint(R, key0 - P) + glint(R, key1 - P) + glint(R, key2 - P));
+         }
+      }
    }
    else {
       vec3 vis = vec3(1);

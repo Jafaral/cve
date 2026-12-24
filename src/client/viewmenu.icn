@@ -143,6 +143,7 @@ class ViewMenu(looks, win, ink,
           entry(if world.cam.view_mode = 3 then "Over the shoulder (Ctrl+V)" else "My own eyes (Ctrl+V)",
                 "view", "toggle"),
           entry((if \looks.plan.hidden then "Show" else "Hide") || " the plan (F2)", "view", "plan"),
+          entry("Time of day >", "hours"), entry("Weather >", "weather"),
           entry("Wider (F4)", "view", "wider"), entry("Narrower (F3)", "view", "narrower"))
       if stat(place_file("tour.dat")) then put(L, entry("Guided tour", "view", "tour"))
       show("", L, px, py)
@@ -171,6 +172,23 @@ class ViewMenu(looks, win, ink,
    method choices_of(c)
       local d
       every d := !c.choices do suspend entry(d.label, "choice", d)
+   end
+
+   # what is chosen now has a star
+   method hours()
+      local L, s
+      L := [entry("As the clock" || (if /looks.hour then " *" else ""), "hour")]
+      every s := "Dawn" | "Morning" | "Noon" | "Afternoon" | "Sunset" | "Evening" | "Night" do
+         put(L, entry(s || (if \looks.hour = looks.hours()[map(s)] then " *" else ""), "hour", looks.hours()[map(s)]))
+      return next_list("Time of day", L)
+   end
+
+   method weathers()
+      local L, s
+      L := []
+      every s := "Clear" | "Cloudy" | "Rain" | "Snow" do
+         put(L, entry(s || (if looks.weather.kind == map(s) then " *" else ""), "sky", s))
+      return next_list("Weather", L)
    end
 
    method buildings()
@@ -264,6 +282,10 @@ class ViewMenu(looks, win, ink,
          "buildings": return buildings()
          "streets": return streets()
          "people": return people()
+         "hours": return hours()
+         "weather": return weathers()
+         "hour": { looks.hour := e.arg; return close() }
+         "sky": { looks.weather.set(e.arg); return close() }
          "rooms": return rooms()
          "back": return go_back()
          "more": return show(title, all, x, y, e.arg)

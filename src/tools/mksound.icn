@@ -5,7 +5,7 @@
 #    cd src/tools; make mksound; ./mksound [name ...]
 #
 # writes dat/looks/sounds/NAME.wav, all of them if no name is given: birds,
-# crickets, wind, air, dance, theme, steps, doors, chime and teleport.
+# crickets, wind, rain, air, dance, theme, steps, doors, chime and teleport.
 # src/client/sounds.icn plays them.
 #
 link wave
@@ -24,6 +24,7 @@ procedure main(args)
    if want("birds") then keep("birds", round(birds(secs(28))), 0.5)
    if want("crickets") then keep("crickets", crickets(whole(secs(12))), 0.35)
    if want("wind") then keep("wind", round(wind(secs(19))), 0.4)
+   if want("rain") then keep("rain", round(rain(secs(13))), 0.45)
    if want("air") then keep("air", round(air(secs(9))), 0.3)
    if want("dance") then keep("dance", dance(), 0.8)
    # and these are heard once
@@ -321,6 +322,28 @@ procedure wind(n)
       z[i] := g * g * (v + 0.10 * y[i])
       }
    return z
+end
+
+# a thousand drops far away, and some near by, on stone and in puddles
+procedure rain(n)
+   local x, y, i, k, t, f, d, long
+   x := hiss(n, 900, 5200)
+   y := hiss(n, 150, 700)
+   every i := 1 to n do
+      x[i] := 0.55 * x[i] + (0.30 + 0.06 * sin(TWOPI * i / (3.7 * RATE))) * y[i]
+   long := real(n) / RATE
+   every 1 to integer(75 * long) do {
+      t := ?0 * (long - 0.1)
+      f := ?0
+      if ?4 = 1 then {
+         # into water: a bubble that rings, higher and higher
+         k := between(700, 1900)
+         d := whistle([[between(0.015, 0.045), k, 1.35 * k, 0.05 + 0.13 * f * f]])
+         }
+      else d := fade(hiss(secs(0.012), 1200, 7000), 0.0005, between(0.001, 0.003))
+      add(x, t, d, if *d = secs(0.012) then 0.5 + 1.6 * f * f else 1.0)
+      }
+   return x
 end
 
 # the air of a building: a fan far away

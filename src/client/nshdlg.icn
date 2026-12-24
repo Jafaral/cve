@@ -549,14 +549,25 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       return
       }
    "hour": {
-      # the hour of the day in the 3D view: 0 to 24, or now
+      # the hour of the day in the 3D view: 0 to 24, its name, or now
       if /looks then
          write_to_chat_win("The classic graphics have no hours.")
       else {
-         looks.hour := if 0 <= numeric(userargs) <= 24 then real(userargs) else &null
+         looks.hour := if 0 <= numeric(userargs) <= 24 then real(userargs)
+                       else \looks.hours()[map(trim(userargs, ' ', 0))] | &null
          write_to_chat_win("The hour is ",
                            if /looks.hour then "that of the clock" else integer(looks.hour))
          }
+      return
+      }
+   "weather": {
+      # clear, cloudy, rain or snow
+      if /looks then
+         write_to_chat_win("The classic graphics have no weather.")
+      else if looks.weather.set(trim(userargs, ' ', 0)) then
+         write_to_chat_win("The weather is ", looks.weather.kind)
+      else write_to_chat_win("The weather is ", looks.weather.kind,
+                             ".  It can be clear, cloudy, rain or snow.")
       return
       }
    "sounds": {

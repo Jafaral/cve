@@ -1,7 +1,13 @@
 // sky.glsl - the sky, and what light it gives at the hour of the day.
 // It stands before surface.glsl; see src/client/looks.icn.
 
-uniform vec4 sunat;            // the way to the sun; w: which season of clouds
+uniform vec4 sunat;            // the way to the sun; w: the weather, three in one
+
+// how much of the sky is covered, how wet it is, and how much snow lies there;
+// see src/client/weather.icn
+float cover() { return fract(sunat.w) / 0.996; }
+float wet() { return mod(floor(sunat.w), 201.0) / 200.0; }
+float white() { return floor(sunat.w / 201.0) / 200.0; }
 
 // 1 in the day, 0 at night
 float day() { return smoothstep(-0.10, 0.30, sunat.y); }
@@ -11,14 +17,17 @@ vec3 sunlight() {
    vec3 c = mix(vec3(1.0, 0.36, 0.12), vec3(1.0, 0.72, 0.42),
                 smoothstep(0.0, 0.25, sunat.y));
    c = mix(c, vec3(1.0, 0.92, 0.78), smoothstep(0.2, 0.55, sunat.y));
-   return c * smoothstep(-0.02, 0.14, sunat.y);
+   return c * smoothstep(-0.02, 0.14, sunat.y) * (1.0 - 0.95 * cover());
 }
 
 // what a window lets in from the sky
 vec3 skylight() {
    vec3 c = mix(vec3(0.016, 0.024, 0.055), vec3(0.80, 0.91, 1.0), day());
    float low = smoothstep(-0.12, 0.06, sunat.y) * (1.0 - smoothstep(0.1, 0.5, sunat.y));
-   return mix(c, vec3(0.85, 0.52, 0.42) * max(day(), 0.2), 0.55 * low);
+   c = mix(c, vec3(0.85, 0.52, 0.42) * max(day(), 0.2), 0.55 * low);
+   // clouds let through less, and take the colors away
+   return mix(c, vec3(0.90, 0.95, 1.0) * dot(c, vec3(0.3, 0.5, 0.2)) *
+                 (1.0 - 0.25 * wet() + 0.20 * white()), cover());
 }
 
 float shash(vec2 p) {
@@ -76,7 +85,7 @@ vec3 skycolor(vec3 d, float t) {
 
    // two layers of clouds that drift
    if (d.y > 0.015) {
-      vec2 p = d.xz / (d.y + 0.12) * 0.85 + vec2(0.012, 0.005) * t + sunat.w;
+      vec2 p = d.xz / (d.y + 0.12) * 0.85 + vec2(0.012, 0.005) * t;
       float v = clouds(p), thick = smoothstep(0.50, 0.78, v);
       float edge = clouds(p + 0.22 * sun.xz) - v;   // the side to the sun
       vec3 lit = mix(vec3(0.050, 0.058, 0.090), vec3(1.0, 1.0, 1.0), D);
@@ -84,6 +93,14 @@ vec3 skycolor(vec3 d, float t) {
       vec3 shade = lit * mix(vec3(0.55, 0.60, 0.72), vec3(0.45, 0.40, 0.55), low);
       vec3 cloud = mix(shade, lit, clamp(0.55 - 2.2 * edge, 0.0, 1.0));
       c = mix(c, cloud, thick * 0.88 * smoothstep(0.015, 0.16, d.y));
+   }
+   if (cover() > 0.0) {        // one cloud over everything
+      vec2 p = d.xz / (up + 0.25) * 0.7 + vec2(0.020, 0.008) * t;
+      float v = clouds(p) * smoothstep(0.0, 0.25, up) + 0.5 * (1.0 - smoothstep(0.0, 0.25, up));
+      vec3 gray = mix(vec3(0.020, 0.023, 0.034), vec3(0.62, 0.66, 0.71), D) *
+                  (1.0 - 0.32 * wet() + 0.12 * white());
+      gray = mix(gray, gray * vec3(1.15, 0.92, 0.86), low);
+      c = mix(c, gray * (0.62 + 0.76 * v) * (1.0 - 0.18 * up), cover());
    }
    return c;
 }

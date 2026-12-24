@@ -1,0 +1,143 @@
+#
+# weather.icn - clear, cloudy, rain or snow.  It changes by and by: the sky is
+# covered first, then it falls, and the ground gets wet or white.
+#
+# What the shaders are to know is one number, the last one of what looks says
+# of the sun, since all outdoors have that already; see dat/looks/sky.glsl.
+#
+$include "../common/defaults.icn"
+
+class Weather(looks, win,
+   kind,                # what it is to be
+   cover, wet, white,   # how it is now, each from 0 to 1
+   falls,               # how much of the rain or snow is coming down
+   what,                # and which of them
+   section, drops,      # what is drawn of it
+   door,                # a place before the main door, for who looks out
+   last, at, speed      # when that was, where the eye was, how fast it goes
+   )
+
+   # set(s) - the weather is to be s from now on; fails if there is none such
+   method set(s)
+      kind := case map(s) of {
+         "clear" | "sun" | "sunny" | "none": "clear"
+         "cloudy" | "clouds" | "cloud" | "overcast": "cloudy"
+         "rain" | "rainy": "rain"
+         "snow" | "snowy": "snow"
+         default: fail
+         }
+      return kind
+   end
+
+   #
+   # update(here, S) - called before each redraw; the eye is in the room here
+   # and sees the rooms of the set S.
+   #
+   method update(here, S)
+      local t, dt, k
+      t := looks.now()
+      /last := t
+      dt := t - last
+      last := t
+      if dt < 0 | dt > 0.5 then dt := 0.05
+      k := if \looks.tour.at then "clear" else kind
+      # the tour has its own sky, at once
+      if \looks.tour.at & cover + wet + white > 0 then cover := wet := white := falls := 0.0
+      cover := near(cover, if k == "clear" then 0.0 else if k == "cloudy" then 0.85 else 1.0, dt / 5.0)
+      if k == ("rain" | "snow") then what := k
+      falls := near(falls, if k == ("rain" | "snow") & cover > 0.6 then 1.0 else 0.0, dt / 5.0)
+      # it stays wet for a while, and what lies there longer
+      wet := near(wet, if k == "rain" & falls > 0 then 1.0 else 0.0, dt / (if k == "rain" then 8.0 else 20.0))
+      white := near(white, if k == "snow" & falls > 0 then 1.0 else 0.0,
+                    dt / (if k == "snow" then 25.0 else 12.0))
+      looks.sunat[4] := real(integer(wet * 200 + 0.5) + 201 * integer(white * 200 + 0.5)) + 0.996 * cover
+      fall(here, S, dt)
+      return
+   end
+
+   # v, a step nearer to w
+   method near(v, w, step)
+      return if v < w then min(w, v + step) else max(w, v - step)
+   end
+
+   #
+   # fall() - drops or flakes around the eye.  From inside, they are before the
+   # main door, if that is in view.
+   #
+   method fall(here, S, dt)
+      local e, x, y, z, d, c, day, much
+      if /drops | drops.kind ~== what then {
+         if falls = 0 then return
+         begin()
+         }
+      e := looks.eye
+      /at := [e[1], e[3]]
+      if dt > 0 then {
+         # what falls takes its time, so it starts where one will be
+         x := (e[1] - at[1]) / dt; z := (e[3] - at[2]) / dt
+         if abs(x) + abs(z) > 12 then x := z := 0.0
+         speed[1] +:= (x - speed[1]) * min(1.0, 3 * dt); speed[2] +:= (z - speed[2]) * min(1.0, 3 * dt)
+         at := [e[1], e[3]]
+         }
+      if \here.land then {
+         c := world.cam
+         x := c.lookx - c.x; z := c.lookz - c.z
+         d := sqrt(x * x + z * z) + 0.001
+         much := if what == "snow" then 2.5 else 0.7
+         x := e[1] + much * speed[1] + 4.0 * x / d; z := e[3] + much * speed[2] + 4.0 * z / d
+         y := e[2]
+         }
+      else if member(S, \(\looks.land).room) then {
+         if /door then door := world.travel.front() | return
+         # as far out as it is wide, for none is to fall in the hall
+         x := door.x - drops.area * sin(door.angle); z := door.z - drops.area * cos(door.angle)
+         y := door.y + 1.5
+         }
+      else { section.skip := 1; return }
+      section.skip := 0
+      drops.x := x; drops.z := z
+      drops.y := y + (if what == "snow" then 5.0 else 8.0)
+      much := case looks.quality of { "high": 1.0; "medium": 0.7; default: 0.4 }
+      drops.rate := integer(much * falls * (if what == "snow" then 2200 else 3500))
+      # they have no light of their own
+      day := max(0.10, min(1.0, 1.6 * looks.sunat[2] + 0.35))
+      drops.color := integer(day * (if what == "snow" then 60000 else 45000)) || "," ||
+                     integer(day * (if what == "snow" then 61500 else 49000)) || "," ||
+                     integer(day * (if what == "snow" then 64000 else 54000))
+      return
+   end
+
+   method begin()
+      (\section).skip := 1
+      (\drops).rate := 0
+      section := WSection(win, "weather")
+      drops := looks.Drops(win, 0, 0, 0, what)
+      WSection(win)
+      drops.rate := 0
+      if what == "snow" then {
+         drops.area := 16; drops.life := 7.0; drops.speed := 1.25; drops.size := 0.022
+         }
+      else {
+         drops.area := 11; drops.life := 0.95; drops.speed := 11.0; drops.size := 0.005
+         }
+      return
+   end
+
+   # how much is heard of it
+   method loud()
+      return if what === "rain" then falls else 0.0
+   end
+
+initially(l)
+   looks := l
+   win := looks.win
+   kind := "clear"
+   cover := wet := white := falls := 0.0
+   speed := [0.0, 0.0]
+   # from the start on
+   if set(\getenv("CVE_WEATHER")) & kind ~== "clear" then {
+      cover := if kind == "cloudy" then 0.85 else 1.0
+      if kind == "rain" then wet := falls := 1.0
+      if kind == "snow" then white := falls := 1.0
+      }
+end
