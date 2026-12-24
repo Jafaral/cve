@@ -1,0 +1,84 @@
+# Make CVE as a web page from its sources, and publish it with GitHub Pages:
+# https://jafaral.github.io/cve/.  No built page is kept in the repository.
+name: Web page
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The Unicon that makes the page: a commit of the branch unicon-apps.
+  UNICON_REPOSITORY: Jafaral/unicon
+  UNICON_COMMIT: 605b40227fa9cbc6cab82c085f814911ca4cbbd7
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build ffmpeg zlib1g-dev \
+            libx11-dev libgl-dev libjpeg-dev libpng-dev libfreetype-dev libxft-dev
+
+      # The built Unicon is used again until UNICON_COMMIT changes.
+      - uses: actions/cache@v6
+        id: unicon
+        with:
+          path: unicon
+          key: unicon-web-${{ env.UNICON_COMMIT }}
+      - uses: actions/checkout@v7
+        if: steps.unicon.outputs.cache-hit != 'true'
+        with:
+          repository: ${{ env.UNICON_REPOSITORY }}
+          ref: ${{ env.UNICON_COMMIT }}
+          path: unicon
+      - uses: actions/cache@v6
+        if: steps.unicon.outputs.cache-hit != 'true'
+        with:
+          path: ~/.unicon/web
+          key: web-tools-${{ hashFiles('unicon/mobile/web/tools.sh', 'unicon/mobile/libraries.sh') }}
+      - name: Build Unicon for web pages
+        if: steps.unicon.outputs.cache-hit != 'true'
+        working-directory: unicon
+        run: |
+          test -f ~/.unicon/web/version || sh mobile/web/tools.sh
+          ./configure --disable-iconc --enable-web
+          make -j4
+
+      - name: Make the page
+        run: PATH="$PWD/unicon/bin:$PATH" make web
+
+      - name: Open the page in Chrome
+        run: >
+          node unicon/config/scripts/ci-web-page.mjs src/web/index.html "Session Start" "The world is ready." "not:Run-time error"
+
+      - name: Put the page aside
+        run: mkdir site && cp src/web/index.html site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency:
+      group: pages
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: pages
