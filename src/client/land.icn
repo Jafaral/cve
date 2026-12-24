@@ -545,16 +545,41 @@ class Land(
    # [x, z, name].  Of a street, it is the part that is nearest to x, z.
    #
    method named(s, x, z)
-      local b, l, p, best, far, d, i, k
-      every b := !blocks do if find(short(\b.name), s) then
-         return [(b.x1 + b.x2) / 2.0, (b.z1 + b.z2) / 2.0, b.name]
+      local b
+      if b := building(s) then return [(b.x1 + b.x2) / 2.0, (b.z1 + b.z2) / 2.0, b.name]
+      return street(s, x, z)
+   end
+
+   # building(s, part) - the building whose name is in s, or has part in it
+   method building(s, part)
+      local b, best, n
+      n := 0
+      every b := !blocks do if \b.name then {
+         if find(\part, map(b.name)) then return b
+         # the longest: Art & Architecture is a part of other names
+         if find(short(b.name), \s) & n < *short(b.name) then { best := b; n := *short(b.name) }
+         }
+      return \best
+   end
+
+   method building_at(x, z)
+      local b
+      every b := !blocks do
+         if b.x1 - 1 < x < b.x2 + 1 & b.z1 - 1 < z < b.z2 + 1 & in_block(b, x, z, 1.0) then return b
+   end
+
+   # street(s, x, z) - [x, z, name, and which way it goes]
+   method street(s, x, z)
+      local l, p, q, best, far, d, i, k
       every l := !lanes do if find(short(\l.name), s) then
          every i := 1 to *l.pts - 1 & k := 0 to 10 do {
-            p := [l.pts[i][1] + (l.pts[i + 1][1] - l.pts[i][1]) * k / 10.0,
-                  l.pts[i][2] + (l.pts[i + 1][2] - l.pts[i][2]) * k / 10.0]
+            p := l.pts[i]; q := l.pts[i + 1]
+            p := [p[1] + (q[1] - p[1]) * k / 10.0, p[2] + (q[2] - p[2]) * k / 10.0,
+                  l.name, q[1] - p[1], q[2] - p[2]]
+            if not has(p[1], p[2]) then next
             d := sqrt((p[1] - x) ^ 2 + (p[2] - z) ^ 2)
             /far := d + 1
-            if d < far then { far := d; best := [p[1], p[2], l.name] }
+            if d < far then { far := d; best := p }
             }
       return \best
    end

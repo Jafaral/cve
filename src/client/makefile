@@ -15,7 +15,7 @@ include ../../makedefs
 #
 # UFILES are the .u files for the current directory (i.e. the client)
 #
-UFILES= looks.u garden.u land.u crowd.u sounds.u tour.u plan.u nsh.u nsh-world.u avatar.u session.u voip.u \
+UFILES= looks.u garden.u land.u crowd.u sounds.u tour.u plan.u travel.u viewmenu.u nsh.u nsh-world.u avatar.u session.u voip.u \
 	camera.u nshdlg.u texture.u pop3Ddlg.u \
 	cSceneGr.u dispatch.u subwin3d.u subwin2d.u \
 	CourseTabItem.u Moodle.u dehtml.u  menubar.u \
@@ -157,6 +157,12 @@ crowd.u: crowd.icn
 
 plan.u: plan.icn
 	$(UC) -c -u plan
+
+travel.u: travel.icn
+	$(UC) -c -u travel
+
+viewmenu.u: viewmenu.icn
+	$(UC) -c -u viewmenu
 
 sounds.u: sounds.icn
 	$(UC) -c -u sounds

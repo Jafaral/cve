@@ -333,6 +333,24 @@ class Plan(looks, win, ink,
       WSection(ink)
    end
 
+   # another() - a window to draw over the 3D view with.  An older Unicon does
+   # not know the attribute.
+   method another()
+      local save, w
+      save := &error
+      &error := -1
+      w := Clone(win, "overlay=on", "font=sans,12") | &null
+      &error := save
+      return \w
+   end
+
+   # under(px, py) - the place in the world that is at px, py on the plan
+   method under(px, py)
+      px -:= (\seen).at.x; py -:= seen.at.y
+      if 0 <= px <= WIDE & 0 <= py <= HIGH then
+         return [(px - seen.x) / seen.scale, (py - seen.y) / seen.scale]
+   end
+
    # shown, or not
    method toggle()
       hidden := if /hidden then 1 else &null
@@ -351,15 +369,10 @@ class Plan(looks, win, ink,
    end
 
 initially(l)
-   local save
    looks := l
    win := looks.win
    names := table()
    sheets := table()
    load(place_file("places.dat"))
-   # an older Unicon does not know the attribute
-   save := &error
-   &error := -1
-   ink := Clone(win, "overlay=on", "font=sans,12") | &null
-   &error := save
+   ink := another() | &null
 end

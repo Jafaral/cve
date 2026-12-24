@@ -355,14 +355,8 @@ class Crowd(looks, all, people, last, still, stood, answers, ready)
    # where(a, s) - the way from a to a room or a building that is named in s.
    #
    method where(a, s)
-      local r, name, n, best, x, y, z, d, up, b, L
-      every r := !world.Rooms do {
-         if \r.land then next
-         name := map(looks.plan.place(r))
-         n := &null
-         r.name ? if tab(upto(&digits)) then n := tab(many(&digits))
-         if (*\n = 3 & holds(s, n)) | (*name > 4 & find(name, s)) then { best := r; break }
-         }
+      local name, best, x, y, z, d, up, b
+      best := world.travel.room(s) | &null
       if \best then {
          x := best.x + best.w / 2.0; z := best.z + best.l / 2.0; y := best.y
          name := looks.plan.place(best)
@@ -387,13 +381,6 @@ class Crowd(looks, all, people, last, still, stood, answers, ready)
    # the number of a floor; the main door is on the first
    method storey(r)
       return integer((r.y - 8.2) / 4.1 + 1.5)
-   end
-
-   # whether the number n is in s by itself
-   method holds(s, n)
-      local i
-      every i := find(n, s) do
-         if not any(&digits, s[i - 1]) & not any(&digits, s[i + *n]) then return
    end
 
 initially(l)

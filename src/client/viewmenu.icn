@@ -1,0 +1,623 @@
+#
+# viewmenu.icn - the menu of the 3D view, for a right click there: places to
+# go to, how the view is, and what one can do with the person that was clicked.
+# A list that leads on takes the place of the one before it.  A map of the
+# campus is one of them: a click on it takes one there.
+#
+# All of it is drawn with overlay= of the newer Unicon, as the plan is, so that
+# no window has to open over the 3D view.  Without that, or with the look
+# "classic", class PopupMenu3D is there for the persons.
+#
+import gui
+import lang
+$include "keysyms.icn"
+$include "../common/defaults.icn"
+$include "guih.icn"
+
+$define EDGE 8             # around the lines of a menu, in pixels
+$define LINE 20            # the height of a line
+$define MOST 210           # the widest column
+$define POOL 40            # texts are made so many at a time
+
+# a line: what a click on it does, with what; x, y is where it is
+record entry(label, act, arg, x, y, wide)
+
+class ViewMenu(looks, win, ink,
+   section,             # all but the texts
+   shade, bar,          # the background, and what is behind a line
+   texts, heads,        # the texts there are, and the sections they are in
+   entries, now,        # what is shown, and the line that was chosen
+   x, y, wide, high,    # the box
+   title, before,       # its title, and the lists that led here
+   page, all, first,    # a long list is shown in parts
+   pressed,             # where the button went down, if it is down still
+   chart, sheet,        # the map: its section and rectangle
+   dot, scale,          # oneself on it, and pixels in a meter
+   mapped,              # set if the map is what is shown
+   somebody             # who was clicked on
+   )
+
+   method is_open()
+      return \entries
+   end
+
+   method close()
+      if /entries then fail
+      entries := now := pressed := mapped := &null
+      section.skip := 1
+      (\chart).skip := 1
+      every (!heads).skip := 1
+      world.NeedsRefresh()
+      return
+   end
+
+   #
+   # handle(ev) - the event ev of the 3D view, with the mouse at &x, &y.  It
+   # succeeds if ev was for the menu or the plan.
+   #
+   method handle(ev)
+      local e, p, u, v
+      if /ink then fail
+      if ev === &rpress then {
+         pressed := [&x, &y]
+         return open(&x, &y)
+         }
+      if ev === Key_F5 then return if \mapped then close() else show_map()
+      if /entries then {
+         if ev === &lpress & p := on_plan() then return world.travel.go(p)
+         fail
+         }
+      case ev of {
+         -12 | &ldrag | &rdrag: { hover(); return }
+         &lpress: {
+            hover()
+            if x <= &x < x + wide & y <= &y < y + high then return choose()
+            # beside it, it goes away; the click may be for the plan
+            close()
+            if p := on_plan() then world.travel.go(p)
+            return
+            }
+         &lrelease | &rrelease: {
+            # the button can also be held down on the way to a line
+            if ev === &rrelease & abs(&x - (\pressed)[1]) + abs(&y - pressed[2]) > 6 then {
+               pressed := &null
+               hover()
+               choose()
+               }
+            pressed := &null
+            return
+            }
+         "\e" | "\b": return if \mapped | *before = 0 then close() else go_back()
+         "\r" | "\n": { choose(); return }
+         Key_Down | Key_Up | Key_Left | Key_Right: {
+            if \mapped | *entries = 0 then return
+            u := if ev === (Key_Down | Key_Right) then 1 else -1
+            v := if \now then integer_of(now) else if u = 1 then 0 else *entries + 1
+            v +:= u * (if ev === (Key_Left | Key_Right) then column() else 1)
+            if v < 1 then v := 1; if v > *entries then v := *entries
+            while /entries[v].act & 1 < v < *entries do v +:= u
+            point_at(entries[v])
+            return
+            }
+         }
+      # another key is for the world, and the menu is not wanted any more
+      if type(ev) == "string" | integer(ev) > 0 then close()
+   end
+
+   method integer_of(e)
+      local i
+      every i := 1 to *entries do if entries[i] === e then return i
+   end
+
+   # how many lines a column has
+   method column()
+      local n
+      n := 0
+      every if (!entries).x = entries[1].x then n +:= 1
+      return n
+   end
+
+   #
+   # What the lists are.
+   #
+   method open(px, py)
+      local L, a
+      close()
+      before := []
+      somebody := &null
+      L := []
+      if a := at_mouse(px, py) then {
+         somebody := a
+         put(L, entry(a.a_name))
+         with_person(a, L)
+         }
+      put(L, entry("Go to"))
+      if \(\looks.land).drawing then put(L, entry("Map of the campus (F5)", "show_map"))
+      if \looks.land then
+         put(L, entry("Buildings >", "buildings"), entry("Streets >", "streets"))
+      put(L, entry("Rooms >", "rooms"))
+      if world.travel.people() then put(L, entry("People >", "people"))
+      put(L, entry(if \looks.land then "The front door" else "Where I began", "travel", "home"))
+      if \world.travel.back then put(L, entry("Back to where I was", "travel", "back"))
+      put(L, entry("View"),
+          entry(if world.cam.view_mode = 3 then "Over the shoulder (Ctrl+V)" else "My own eyes (Ctrl+V)",
+                "view", "toggle"),
+          entry((if \looks.plan.hidden then "Show" else "Hide") || " the plan (F2)", "view", "plan"),
+          entry("Wider (F4)", "view", "wider"), entry("Narrower (F3)", "view", "narrower"))
+      if stat(place_file("tour.dat")) then put(L, entry("Guided tour", "view", "tour"))
+      show("", L, px, py)
+      return
+   end
+
+   # with_person(a, L) - what one can do with a
+   method with_person(a, L)
+      local c
+      if looks.crowd.has(a) then {
+         put(L, entry("Say hello", "chat", "Hello, " || a.a_name || "!"),
+                entry("Ask where I am", "chat", "Where am I?"))
+         if world.travel.to_person(a) then put(L, entry("Go there", "travel", a.a_name))
+         return
+         }
+      if a ~=== world.cam.avatar then put(L, entry("Go there", "travel", a.a_name))
+      # the avatar knows the rest
+      pop3D := &null
+      a.on3d_avatar_right()
+      if c := \pop3D then every put(L, choices_of(c))
+      pop3D := &null
+      return
+   end
+
+   # the lines of a menu that is made as a PopupMenu3D is
+   method choices_of(c)
+      local d
+      every d := !c.choices do suspend entry(d.label, "choice", d)
+   end
+
+   method buildings()
+      local L, b, s
+      L := []
+      s := set()
+      every b := !looks.land.blocks do
+         if \b.name & not member(s, b.name) & world.travel.to_building(b) then {
+            insert(s, b.name)
+            put(L, [sortable(b.name), entry(b.name, "building", b)])
+            }
+      put(L, ["janssen", entry("Janssen Engineering Building", "travel", "home")])
+      return list_of("Buildings", L)
+   end
+
+   method streets()
+      local L, l, s, p
+      L := []
+      s := set()
+      every l := !looks.land.lanes do
+         if \l.name & not member(s, l.name) & (p := !l.pts & looks.land.has(p[1], p[2])) then {
+            insert(s, l.name)
+            put(L, [l.name, entry(l.name, "travel", l.name)])
+            }
+      return list_of("Streets", L)
+   end
+
+   method people()
+      local L, a
+      L := []
+      every a := world.travel.people() do put(L, [a.a_name, entry(a.a_name, "person", a)])
+      return list_of("People", L)
+   end
+
+   # the rooms, by floors
+   method rooms()
+      local L, r, k, floor, s
+      L := []
+      every r := world.travel.rooms() do {
+         if not world.travel.to_room(r) then next
+         s := world.travel.name(r)
+         put(L, [right(looks.crowd.storey(r) + 5, 2) || s, entry(s, "room", r)])
+         }
+      k := []
+      every r := (!sortf(L, 1)) do {
+         if floor ~=== r[1][1:3] then {
+            floor := r[1][1:3]
+            s := integer(floor) - 5
+            put(k, entry(if s < 0 then "Basement" else if s = 0 then "Ground floor" else "Floor " || s))
+            }
+         put(k, r[2])
+         }
+      return next_list("Rooms", k)
+   end
+
+   method sortable(s)
+      s := map(s)
+      s ? { ="the "; return tab(0) }
+   end
+
+   method list_of(name, L)
+      local k
+      k := []
+      every put(k, (!sortf(L, 1))[2])
+      return next_list(name, k)
+   end
+
+   # show another list where this one is
+   method next_list(name, L)
+      push(before, [title, all, first, x, y])
+      show(name, L, x, y)
+      return
+   end
+
+   method go_back()
+      local t
+      if t := pop(before) then show(t[1], t[2], t[4], t[5], t[3])
+      return
+   end
+
+   # what a click on the chosen line does
+   method choose()
+      local e, p, t
+      if \mapped then {
+         if p := on_map() then { close(); return world.travel.go(p) }
+         return
+         }
+      e := \now | return
+      case e.act of {
+         "show_map": return show_map()
+         "buildings": return buildings()
+         "streets": return streets()
+         "people": return people()
+         "rooms": return rooms()
+         "back": return go_back()
+         "more": return show(title, all, x, y, e.arg)
+         "view": {
+            case e.arg of {
+               "wider": { world.cam.widen(6); return }
+               "narrower": { world.cam.widen(-6); return }
+               "toggle": world.cam.toggle_viewmode()
+               "plan": looks.plan.toggle()
+               "tour": { close(); looks.tour.start() }
+               }
+            close()
+            return
+            }
+         "choice": return take(e.arg)
+         "chat": {
+            close()
+            t := world.nsh_dialog.chat_input.get_contents()
+            world.nsh_dialog.chat_input.set_contents(e.arg)
+            world.nsh_dialog.on_chat()
+            world.nsh_dialog.chat_input.set_contents(t)
+            return
+            }
+         }
+      close()
+      p := &null
+      t := world.travel
+      case e.act of {
+         "travel": p := t.find(e.arg)
+         "building": p := t.to_building(e.arg)
+         "room": p := t.to_room(e.arg)
+         "person": p := t.to_person(e.arg)
+         }
+      if not t.go(\p) then world.write_chat("There is no place to stand at ", e.label, ".")
+      return
+   end
+
+   # take(c) - a line that some other part of CVE has made.  That may make
+   # another list.
+   method take(c)
+      pop3DP := &null
+      if *c.meth > 0 then lang::find_method(c.obj, c.meth)(c.obj, c)
+      if \pop3DP then offer(pop3DP, c.label)
+      else close()
+      pop3DP := &null
+      return
+   end
+
+   # offer(c, name) - show the lines of c
+   method offer(c, name)
+      local L
+      L := []
+      every put(L, choices_of(c))
+      if *L = 0 then fail
+      if /entries then { before := []; show(name, L, 40, 40) }
+      else next_list(trim(name), L)
+      return
+   end
+
+   #
+   # show(name, L, px, py, n) - the list L from line n on, near px, py.
+   #
+   method show(name, L, px, py, n)
+      local w, h, e, rows, cols, k, i, j, room_, head, shown, last
+      if /section then make()
+      title := name; all := L; first := \n | 1
+      entries := []
+      now := mapped := &null
+      (\chart).skip := 1
+      w := WAttrib(win, "width"); h := WAttrib(win, "height")
+      Font(ink, "sans,12")
+      wide := 90
+      every e := !L do wide <:= TextWidth(ink, e.label) + 22
+      wide >:= min(MOST, w - 2 * EDGE)
+      head := if *name > 0 | *before > 0 then 1 else 0
+      rows := max(3, (h - 4 * EDGE) / LINE - head)
+      cols := max(1, (w - 4 * EDGE) / wide)
+      shown := L[first:0]
+      if *shown > rows * cols | first > 1 then {
+         # the last line leads to the rest
+         last := first + rows * cols - 1
+         if last > *L then last := 1
+         shown := shown[1:min(*shown, rows * cols - 1) + 1] ||| [entry("More >", "more", last)]
+         }
+      cols >:= (*shown + rows - 1) / rows
+      # columns that are about as long as they are wide
+      if cols > 1 then rows := (*shown + cols - 1) / cols
+      else rows := *shown
+      high := (rows + head) * LINE + 2 * EDGE
+      k := cols * wide
+      wide := k + 2 * EDGE
+      x := max(0, min(px, w - wide)); y := max(0, min(py, h - high))
+      if head = 1 then
+         put(entries, entry(if *before > 0 then "< " || name else name, "back", , x + EDGE, y + EDGE, k))
+      every i := 1 to *shown do {
+         e := copy(shown[i])
+         j := i - 1
+         e.x := x + EDGE + j / rows * (k / cols); e.wide := k / cols
+         e.y := y + EDGE + (j % rows + head) * LINE
+         put(entries, e)
+         }
+      box(x, y, wide, high)
+      every i := 1 to *entries do {
+         e := entries[i]
+         write_at(i, fit(e.label, e.wide - 14), e.x + (if /e.act then 4 else 10), e.y + 15, if /e.act then 1 else &null)
+         }
+      hide_from(*entries + 1)
+      every (!heads).skip := 0
+      if x <= &x < x + wide then hover()
+      world.NeedsRefresh()
+      return
+   end
+
+   # s, or what there is room for
+   method fit(s, room_)
+      s := map(s[1], &lcase, &ucase) || s[2:0]
+      if TextWidth(ink, s) <= room_ then return s
+      while *s > 0 & TextWidth(ink, s || "...") > room_ do s[-1] := ""
+      return s || "..."
+   end
+
+   method box(px, py, w, h)
+      section.skip := 0
+      shade.x := px; shade.y := py; shade.width := w; shade.height := h
+      bar.x := -10; bar.width := bar.height := 1
+      return
+   end
+
+   # which line the mouse is over
+   method hover()
+      local e
+      if \mapped then return name_place()
+      every e := !entries do
+         if \e.act & e.x <= &x < e.x + e.wide & e.y <= &y < e.y + LINE then return point_at(e)
+      return point_at()
+   end
+
+   method point_at(e)
+      if e === now then return
+      now := e
+      if /e then { bar.x := -10; bar.width := 1 }
+      else { bar.x := e.x; bar.y := e.y; bar.width := e.wide; bar.height := LINE }
+      world.NeedsRefresh()
+      return
+   end
+
+   #
+   # The texts.  What was drawn once is used again, so that the list of what is
+   # drawn does not grow.
+   #
+   method write_at(i, s, px, py, bold)
+      local t
+      while *texts < i do {
+         WAttrib(ink, "layer=4")
+         put(heads, WSection(ink, "menu text"))
+         every 1 to POOL do {
+            t := Fg(ink, "white")
+            put(texts, [DrawString(ink, -100, -100, " "), t])
+            }
+         # the titles are apart from them
+         Fg(ink, "#ffc857")
+         every t := texts[*texts - POOL + 1 to *texts] do put(t, DrawString(ink, -100, -100, " "))
+         WSection(ink)
+         }
+      t := texts[i]
+      hide_text(t)
+      t := if \bold then t[3] else t[1]
+      t.x := px; t.y := py; t.str := s
+      return
+   end
+
+   method hide_text(t)
+      every (t[1 | 3]).str := " "
+   end
+
+   method hide_from(i)
+      every hide_text(texts[i to *texts])
+      return
+   end
+
+   method make()
+      WAttrib(ink, "layer=2")
+      section := WSection(ink, "menu")
+      Fg(ink, "2500,3800,7000,57000")
+      shade := FillRectangle(ink, -10, -10, 1, 1)
+      Fg(ink, "#2f6fd0")
+      bar := FillRectangle(ink, -10, -10, 1, 1)
+      WSection(ink)
+      return
+   end
+
+   #
+   # The map.
+   #
+   method show_map()
+      local w, h, pw, ph, a, s
+      if not \(\looks.land).drawing then fail
+      if /section then make()
+      /before := []
+      w := WAttrib(win, "width"); h := WAttrib(win, "height")
+      pw := *looks.land.drawing[1]; ph := *looks.land.drawing
+      if /chart then {
+         WAttrib(ink, "layer=3")
+         chart := WSection(ink, "map")
+         Fg(ink, "white")
+         WAttrib(ink, "texmode=on")
+         Texture(ink, looks.plan.piece(looks.land.drawing, 0, 0, pw, ph))
+         sheet := FillRectangle(ink, 0, 0, 1, 1)
+         WAttrib(ink, "texmode=off")
+         PushMatrix(ink)
+         dot := Translate(ink, 0, 0, 0)
+         Fg(ink, "white")
+         FillCircle(ink, 0, 0, 6)
+         Fg(ink, "#d62828")
+         FillCircle(ink, 0, 0, 4.5)
+         PopMatrix(ink)
+         WSection(ink)
+         }
+      entries := []
+      now := &null
+      mapped := 1
+      # all of it, as large as there is room
+      s := min((w - 4.0 * EDGE) / pw, (h - 4.0 * EDGE - LINE) / ph)
+      wide := integer(s * pw) + 2 * EDGE; high := integer(s * ph) + LINE + 2 * EDGE
+      x := (w - wide) / 2; y := (h - high) / 2
+      box(x, y, wide, high)
+      sheet.x := x + EDGE; sheet.y := y + EDGE + LINE
+      sheet.width := wide - 2 * EDGE; sheet.height := high - 2 * EDGE - LINE
+      scale := s / looks.land.chart[6]
+      if a := \world.cam.avatar then {
+         dot.x := max(sheet.x, min(sheet.x + sheet.width, sheet.x + (a.X - looks.land.chart[1]) * scale))
+         dot.y := max(sheet.y, min(sheet.y + sheet.height, sheet.y + (a.Z - looks.land.chart[2]) * scale))
+         }
+      chart.skip := 0
+      hide_from(1)
+      Font(ink, "sans,12")
+      write_at(1, "Click where you want to go", x + EDGE + 2, y + EDGE + 13)
+      every (!heads).skip := 0
+      world.NeedsRefresh()
+      return
+   end
+
+   # the place on the map that the mouse is over: [x, z]
+   method map_place()
+      if sheet.x <= &x < sheet.x + sheet.width & sheet.y <= &y < sheet.y + sheet.height then
+         return [looks.land.chart[1] + (&x - sheet.x) / scale, looks.land.chart[2] + (&y - sheet.y) / scale]
+   end
+
+   method on_map()
+      local p
+      p := map_place() | fail
+      return world.travel.to_place(p[1], p[2])
+   end
+
+   method name_place()
+      local p, s, L
+      L := looks.land
+      if p := map_place() then {
+         if L.house[1] < p[1] < L.house[3] & L.house[2] < p[2] < L.house[4] then
+            s := "Janssen Engineering Building"
+         else s := \(L.building_at(p[1], p[2])).name | L.place(p[1], p[2])
+         }
+      else s := "Click where you want to go"
+      if texts[1][1].str ~== s then {
+         texts[1][1].str := fit(s, wide - 2 * EDGE)
+         world.NeedsRefresh()
+         }
+      return
+   end
+
+   # the spot on the plan in the corner that the mouse is over
+   method on_plan()
+      local p
+      p := looks.plan.under(&x, &y) | fail
+      if \world.curr_room.land then return world.travel.to_place(p[1], p[2])
+      return world.travel.to_floor(p[1], p[2], world.curr_room.y)
+   end
+
+   #
+   # at_mouse(px, py) - the person that is seen at px, py.
+   #
+   method at_mouse(px, py)
+      local c, f, r, u, a, w, h, t, p, q, k, best, far, tall
+      c := world.cam
+      w := WAttrib(win, "width") / 2.0; h := WAttrib(win, "height") / 2.0
+      f := unit([c.lookx - c.x, c.looky - c.y, c.lookz - c.z]) | fail
+      r := unit([-f[3], 0.0, f[1]]) | fail
+      u := [r[2] * f[3] - r[3] * f[2], r[3] * f[1] - r[1] * f[3], r[1] * f[2] - r[2] * f[1]]
+      k := h / tan(dtor(c.fov) / 2)
+      far := 30.0
+      every a := looks.everybody() do {
+         t := \a.figure | next
+         if (\t["body"]).skip ~= 0 then next
+         # behind a wall, one is not seen
+         if (\t["room"]) ~=== world.curr_room & not (\t["room"]).land then next
+         # with the name over the head
+         tall := (\t["tall"] | 1.6) + 0.5
+         p := on_screen(a.X - c.x, a.Y - c.y, a.Z - c.z, f, r, u, k) | next
+         q := on_screen(a.X - c.x, a.Y + tall - c.y, a.Z - c.z, f, r, u, k) | next
+         if p[3] < far & w + min(p[1], q[1]) - 0.35 * k / p[3] - 3 <= px <= w + max(p[1], q[1]) + 0.35 * k / p[3] + 3 &
+            h - q[2] - 4 <= py <= h - p[2] + 4 then { far := p[3]; best := a }
+         }
+      return \best
+   end
+
+   method unit(v)
+      local d
+      d := sqrt(v[1] ^ 2 + v[2] ^ 2 + v[3] ^ 2)
+      if d < 1.0e-6 then fail
+      return [v[1] / d, v[2] / d, v[3] / d]
+   end
+
+   # how far to the right and up of the middle dx, dy, dz is, and how far away
+   method on_screen(dx, dy, dz, f, r, u, k)
+      local d
+      d := dx * f[1] + dy * f[2] + dz * f[3]
+      if d < 0.2 then fail
+      return [k * (dx * r[1] + dy * r[2] + dz * r[3]) / d, k * (dx * u[1] + dy * u[2] + dz * u[3]) / d, d]
+   end
+
+initially(l)
+   looks := l
+   win := looks.win
+   ink := looks.plan.another() | &null
+   texts := []; heads := []; before := []
+end
+
+#
+# Choices - what a person or a project offers, for this menu.  It is filled
+# like a PopupMenu3D.
+#
+class Choices(choices, is_ready, is_open)
+   method add_menu_item(label, obj, meth)
+      put(choices, choice(trim(label), \obj | self, \meth | "nothing"))
+   end
+   method add_separator()
+   end
+   method nothing(ev)
+   end
+   method dispose()
+   end
+initially
+   choices := []
+end
+
+# a line of it, which is also the event that its method gets
+class choice(label, obj, meth)
+   method get_source()
+      return self
+   end
+end
+
+# a menu for what can be done, in the 3D view if that has one
+procedure choices_menu()
+   if \(\looks).menu.ink then return Choices()
+   return PopupMenu3D()
+end

@@ -88,26 +88,14 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       teleport(AVATAR_ORIGIN_X, AVATAR_ORIGIN_Y, AVATAR_ORIGIN_Z)
    end
 
-   # teleport to the middle of a room, should allow by name or room obj
+   # teleport into a room, by its name or itself
    method teleport_toroom(r)
-   local rx, rz, i, k
-      if string(r) then {
-	 r := map(r," ","-")
-	 if not (r := (\ (world.RoomsTable)[r])) then {
-	    write_to_chat_win("couldn't find ", image(r), " in roomstable of size ",
-		  *(world.RoomsTable))
-	    i := 0
-	    every k := key(world.RoomsTable) do {
-		writes("\t",image(k))
-		i +:= 1
-		if i % 2 = 0 then write_to_chat_win()
-		}
-	    fail
-	    }
-	 }
-      rx := r.x + r.w/2
-      rz := r.z + r.l/2
-      teleport(rx,r.y,rz)
+      if string(r) then
+         r := \world.RoomsTable[map(r, " ", "-") | r] | world.travel.room(map(r)) | {
+            write_to_chat_win("couldn't find room ", image(r))
+            fail
+            }
+      return world.travel.go(world.travel.to_room(r))
    end
 
    method component_setup()
@@ -540,6 +528,21 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       # local commands which affect only client can go here
 
    case usercmd of {
+   "teleport": {
+      # to a building, street, room or person by name, or to x y z
+      userarglist := cmds.SplitArgs(userargs)
+      if *userarglist = 3 & numeric(userarglist[1]) & numeric(userarglist[2]) &
+         numeric(userarglist[3]) then
+         teleport ! userarglist
+      else if *trim(userargs, ' ', 0) = 0 then {
+         if not (\looks).menu.show_map() then
+            write_to_chat_win("Where to?  For example, \\teleport JEB 230 or \\teleport the library")
+         }
+      else if not world.travel.go(world.travel.find(userargs)) then
+         write_to_chat_win("There is no place ", image(userargs), " here.")
+      reset_input_bufs()
+      return
+      }
    "tour": {
       if /looks then write_to_chat_win("The classic graphics have no tour.")
       else looks.tour.start()
@@ -841,19 +844,6 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
       CreateRoomProc(userarglist)
    }
 
-   if usercmd === "teleport" then {
-      userarglist := cmds.SplitArgs(userargs)
-      if *userarglist = 1 then {
-         teleport_toroom(userargs)
-         reset_input_bufs()
-         return
-      }
-      else if *userarglist = 3 then {
-         world.cam.teleport(userarglist[1], userarglist[2], userarglist[3])
-         reset_input_bufs()
-         return
-      }
-   }
    # FINALLY - send input_line to server
 
 #    write("sending:::" || input_line || ":::" )

@@ -1,0 +1,300 @@
+#
+# travel.icn - how to get somewhere at once.  A place is found by its name, and
+# one arrives where there is room to stand, with the place in view: in front of
+# the door of a building, inside the door of a room, beside a person.
+#
+# The names of places are those on the plan; see plan.icn and class Land.
+#
+import gui
+$include "../common/defaults.icn"
+
+$define ROOMY 0.6          # so far from walls and things one arrives
+
+record spot(x, y, z, angle, name)
+
+class Travel(
+   back                 # where one was before
+   )
+
+   #
+   # find(s) - the spot that s names; fails if there is none.
+   #
+   method find(s)
+      local a, b, r, p
+      s := map(trim(s, ' .!?', 0))
+      s ? { while =("to " | "the ") do tab(many(' ')); s := tab(0) }
+      if s == "" then fail
+      if s == "back" then return \back
+      if s == ("home" | "outside" | "front door" | "jeb" | "janssen") then return front()
+      if a := person(s) then return to_person(a)
+      if r := !world.Rooms & map(map(r.name), "_ ", "--") == map(s, "_ ", "--") then return to_room(r)
+      if *s > 2 & r := rooms() & match(s, map(name(r))) then return to_room(r)
+      if r := room(s) then return to_room(r)
+      if \(\looks).land then {
+         if b := looks.land.building(s) then if p := to_building(b) then return p
+         if p := to_street(s) then return p
+         }
+      # a part of a name will do
+      if *s > 2 then {
+         if r := rooms() & ::find(s, map(name(r))) then return to_room(r)
+         if r := (\(\looks).land).building(, s) then return to_building(r)
+         }
+   end
+
+   # what room r is called
+   method name(r)
+      return (\looks).plan.place(r) | map(r.name, "_-", "  ")
+   end
+
+   # the rooms where one may want to go
+   method rooms()
+      local r
+      every r := !world.Rooms do
+         if /r.land & not ramp(r) & not match("elevator" | "landing", map(r.name | name(r))) then suspend r
+   end
+
+   method ramp(r)
+      local o
+      every o := !r.obstacles do if match("Ramp__", type(o)) then return o
+   end
+
+   #
+   # room(s) - the room whose number or whole name is in s.
+   #
+   method room(s)
+      local r, n
+      every r := !world.Rooms do {
+         if \r.land then next
+         n := &null
+         r.name ? if tab(upto(&digits)) then n := tab(many(&digits))
+         if *\n = 3 & holds(s, n) then return r
+         n := map(name(r))
+         if *n > 4 & ::find(n, s) then return r
+         }
+   end
+
+   # whether the number n is in s by itself
+   method holds(s, n)
+      local i
+      every i := ::find(n, s) do
+         if not any(&digits, s[i - 1]) & not any(&digits, s[i + *n]) then return
+   end
+
+   # the others, those who belong to the place too
+   method people()
+      local a
+      every a := (\looks).everybody() | (/looks & !world.TAvatars) do
+         if a ~=== world.cam.avatar then suspend a
+   end
+
+   method person(s)
+      local a
+      every a := people() do if map(a.a_name) == s then return a
+   end
+
+   method to_person(a)
+      local r, p
+      r := room_at(a.X, a.Y + 0.5, a.Z) | fail
+      p := near(r, a.X + 2.6 * sin(a.angle), a.Z + 2.6 * cos(a.angle), a.Y) | fail
+      p.angle := direction(a.X - p.x, a.Z - p.z)
+      p.name := a.a_name
+      return p
+   end
+
+   #
+   # to_room(r) - just inside its widest door.  In a long room, like a
+   # corridor, it is the middle.
+   #
+   method to_room(r)
+      local e, wide, best, x, z, w, l, p
+      if \r.land then return front()
+      if /r.minx then r.calc_boundbox()
+      w := r.maxx - r.minx; l := r.maxz - r.minz
+      x := (r.minx + r.maxx) / 2.0; z := (r.minz + r.maxz) / 2.0
+      wide := 0
+      if max(w, l) < 3 * min(w, l) then
+         every e := !r.exits do
+            if not ramp(e.other(r)) & wide < \e.width then { wide := e.width; best := e }
+      if e := \best then {
+         x := \e.x | e["x1"]; z := \e.z | e["z1"]
+         if e.plane === 3 then { x +:= wide / 2.0; z +:= if z - r.minz < l / 2 then 1.5 else -1.5 }
+         else { z +:= wide / 2.0; x +:= if x - r.minx < w / 2 then 1.5 else -1.5 }
+         }
+      p := near(r, x, z, r.y) | fail
+      x := (r.minx + r.maxx) / 2.0 - p.x; z := (r.minz + r.maxz) / 2.0 - p.z
+      p.angle := if /best then if w > l then &pi / 2 else 0.0
+                 # away from the door; in a large room, to the middle of it
+                 else if abs(x) + abs(z) > 4.0 then direction(x, z)
+                 else if best.plane === 3 then direction(0, p.z - (\best.z | best["z1"]))
+                 else direction(p.x - (\best.x | best["x1"]), 0)
+      p.name := name(r)
+      return p
+   end
+
+   # before the main door of the building that the rooms are in, or where one
+   # began
+   method front()
+      local r, e, p, x, z
+      if not (r := !world.Rooms & \r.land) then
+         return to_room(\world.RoomsTable["FrontPorch"]) |
+                spot(AVATAR_ORIGIN_X, AVATAR_ORIGIN_Y, AVATAR_ORIGIN_Z, 0.0, "the start")
+      every e := !r.exits do {
+         x := (\e.x | e["x1"]) + (if e.plane === 3 then (\e.width | 1.0) / 2.0 else 0.0)
+         z := (\e.z | e["z1"]) + (if e.plane === 3 then 0.0 else (\e.width | 1.0) / 2.0)
+         if p := before(r.land, x, z, if e.plane === 3 then 0 else sign(x - (r.land.house[1] + r.land.house[3]) / 2.0),
+                        if e.plane === 3 then sign(z - (r.land.house[2] + r.land.house[4]) / 2.0) else 0) then {
+            p.name := "Janssen Engineering Building"
+            return p
+            }
+         }
+   end
+
+   method sign(v)
+      return if v < 0 then -1 else 1
+   end
+
+   #
+   # to_building(b) - some meters before its door, or as many as there are.  If
+   # that is against another building, it is before another wall.
+   #
+   method to_building(b)
+      local p, w, W, L
+      L := looks.land
+      if p := to_wall(b, L.walls(b.pts, \b.door)) then return p
+      W := []
+      every w := L.walls(b.pts) do put(W, [-L.length_of(w), w])
+      every w := (!sortf(W, 1))[2] do if p := to_wall(b, w) then return p
+   end
+
+   method to_wall(b, w)
+      local k, p, L, x, z, dx, dz
+      L := looks.land
+      k := L.length_of(w)
+      if k = 0 then fail
+      x := (w[1] + w[3]) / 2.0; z := (w[2] + w[4]) / 2.0
+      dx := (w[4] - w[2]) / k; dz := (w[1] - w[3]) / k
+      if L.in_block(b, x + dx, z + dz, 0.0) then { dx := -dx; dz := -dz }
+      p := before(L, x, z, dx, dz) | fail
+      p.name := \b.name | L.place(p.x, p.z)
+      return p
+   end
+
+   # before(L, x, z, dx, dz) - as far from the door at x, z as one can be,
+   # with nothing in between, and looking at it
+   method before(L, x, z, dx, dz)
+      local far, p, q, best, road
+      far := 2.0
+      while (far +:= 1.0) <= 15.0 do {
+         p := x + far * dx; q := z + far * dz
+         if not L.has(p, q) | L.building_at(p, q) then break
+         if L.blocked(p, q, ROOMY) then next
+         if L.off(L.streets, p, q) < 0.3 then road := far else best := far
+         }
+      # not on the street, if there is a place from where one sees the door
+      if /best | (best < 6 & \road > best) then best := \road | fail
+      p := x + best * dx; q := z + best * dz
+      return spot(p, L.height(p, q), q, direction(-dx, -dz))
+   end
+
+   #
+   # to_street(s) - on a street or path that s names, or lane l itself, where it
+   # is nearest.
+   #
+   method to_street(s)
+      local L, p, a, q
+      L := looks.land
+      a := world.cam.avatar | &null
+      p := L.street(s, (\a).X | 0.0, (\a).Z | 0.0) | fail
+      q := near(L.room, p[1], p[2]) | fail
+      q.name := p[3]
+      q.angle := direction(p[4], p[5])
+      return q
+   end
+
+   #
+   # to_place(x, z) - the ground at x, z, for a click on a map; if a building
+   # is there, before its door.
+   #
+   method to_place(x, z)
+      local L, b, p
+      L := looks.land
+      if L.house[1] < x < L.house[3] & L.house[2] < z < L.house[4] then return front()
+      if (b := L.building_at(x, z)) & (p := to_building(b)) then return p
+      p := near(L.room, x, z) | fail
+      p.name := L.place(p.x, p.z)
+      p.angle := \(\world.cam.avatar).angle | 0.0
+      return p
+   end
+
+   # to_floor(x, z, y) - the same in the building, at the height y
+   method to_floor(x, z, y)
+      local r, p
+      every r := rooms() do
+         if abs(r.y - y) < 1.3 & r.isinside(x, z) then {
+            p := near(r, x, z, r.y) | fail
+            p.name := name(r)
+            p.angle := \(\world.cam.avatar).angle | 0.0
+            return p
+            }
+   end
+
+   # which way dx, dz is, as the angle of an avatar
+   method direction(dx, dz)
+      if dx = 0 & dz = 0 then return 0.0
+      return (atan(dx, dz) + 2 * &pi) % (2 * &pi)
+   end
+
+   # near(r, x, z, y) - the place in room r that is nearest to x, z and free
+   method near(r, x, z, y)
+      local far, i, p, q
+      every far := 0.0 to 14.0 by 0.5 do
+         every i := 0 to (if far = 0 then 0 else 11) do {
+            p := x + far * sin(i * &pi / 6); q := z + far * cos(i * &pi / 6)
+            if free(r, p, q, y) then return spot(p, (\r.land).height(p, q) | y, q, 0.0)
+            }
+   end
+
+   method free(r, x, z, y)
+      local o, a
+      if \r.land then { if r.land.blocked(x, z, ROOMY) | not r.land.has(x, z) then fail }
+      else {
+         if /r.minx then r.calc_boundbox()
+         if not (r.minx + ROOMY <= x <= r.maxx - ROOMY & r.minz + ROOMY <= z <= r.maxz - ROOMY) then fail
+         # the height is that of the eyes
+         every o := !r.obstacles do if o.disallows(x, y + 1.5, z) then fail
+         # where two rooms are, one is in none; see World.setPos()
+         every o := !world.Rooms do if o ~=== r & o.isinside(x, z, y + 1.5) then fail
+         }
+      every a := people() do
+         if abs(a.X - x) + abs(a.Z - z) < 0.8 & abs(a.Y - (\y | a.Y)) < 1.5 then fail
+      return
+   end
+
+   method room_at(x, y, z)
+      local r
+      every r := !world.Rooms do if r.isinside(x, z, y) then return r
+   end
+
+   #
+   # go(p) - be at spot p.
+   #
+   method go(p)
+      local c, a, old, here
+      c := world.cam
+      old := world.curr_room
+      a := \c.avatar | fail
+      here := spot(a.X, a.Y, a.Z, a.angle, "where you were")
+      if not world.setPos(p.x, p.y + 1.5, p.z) then fail
+      back := here
+      if \old & old ~=== world.curr_room then old.changeroom(world.curr_room)
+      c.lx := sin(p.angle); c.lz := -cos(p.angle)
+      a.move(p.x, p.y, p.z, p.angle)
+      # the others are to see it now, not with the next step
+      a.flushnet()
+      c.eye()
+      mynsh.set_label()
+      world.write_chat("Teleported to " || p.name)
+      world.NeedsRefresh()
+      return p
+   end
+end
