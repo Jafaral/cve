@@ -1,0 +1,33 @@
+#
+# finish.icn - put a page made by "unicon -web" into its frame.
+#
+#    finish page.html result.html head.html body.html
+#
+# head.html goes to the end of the page's head, where it changes the look,
+# and body.html to the end of its body, before the program begins.
+#
+procedure main(args)
+   local fin, fout, line, head, body
+
+   if *args ~= 4 then stop("usage: finish page.html result.html head.html body.html")
+   fin := open(args[1], "ru") | stop("finish: no ", args[1])
+   head := contents(args[3])
+   body := contents(args[4])
+   fout := open(args[2], "wu") | stop("finish: cannot write ", args[2])
+   while line := read(fin) do {
+      if line == "</head>" then { writes(fout, head); head := &null }
+      if line == "</body>" then { writes(fout, body); body := &null }
+      write(fout, line)
+      }
+   if \head | \body then stop("finish: ", args[1], " is not a page of unicon -web")
+   close(fout)
+end
+
+procedure contents(name)
+   local f, s
+   f := open(name, "ru") | stop("finish: no ", name)
+   s := ""
+   while s ||:= reads(f, 65536)
+   close(f)
+   return s
+end

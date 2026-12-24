@@ -17,6 +17,8 @@ global vmem, WcveBuilder
 # The main() procedure launches a splash screen, creates the world,
 # and turns over control to it.
 #
+global page_size          # of a web page: width,height
+
 procedure main( args )
    local  rc, plink, cwd, tex, w2, dw, dh, fin, modfilename
 
@@ -33,7 +35,8 @@ procedure main( args )
 	       image(WDAT),", sorry")
       }
    else {
-      WDAT := "dat"
+      # what a page writes there stays in the browser
+      WDAT := (in_page() & getenv("UNICON_APPDATA")) | "dat"
       }
    CONFIG := "dat" || PS || "config.cve"
    if fin := datopen(CONFIG) then {
@@ -83,7 +86,14 @@ procedure main( args )
 #   else write("didn't see where I was to chdir to; staying put in ", cwd)
 
    # open up a splash screen
-   if &window := open("CVE", "g", "image=" || "dat" ||PS|| "images" ||PS||
+   if in_page() then {
+      # as large as the page, whatever is asked for; so is the window after it
+      &window := open("CVE", "g", "size=1000,700", "bg=1500,2300,4700",
+                      "fg=55000,58000,63000", "font=sans,18") |
+         stop("no window")
+      page_size := WAttrib("width") || "," || WAttrib("height")
+      }
+   else if &window := open("CVE", "g", "image=" || "dat" ||PS|| "images" ||PS||
 		      "splash.gif", "canvas=hidden") then {
       dw := WAttrib("displaywidth")
       dh := WAttrib("displayheight")
@@ -121,7 +131,7 @@ $endif
    GotoRC(&window,9,1)
    write(&window, "  creating virtual world...")
 
-   if not (vmem := vgamem()) then TexSmall := 1
+   if not (in_page() | (vmem := vgamem())) then TexSmall := 1
 
    SH := World()
 

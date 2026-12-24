@@ -749,7 +749,9 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    #check for net connection and send message to server
    if not (session.isUp()) then {
-      write_to_chat_win( "Not connected to server")
+      # in a page only the people of the building are there to hear it
+      if not (in_page() & usercmd == ("say" | "tell")) then
+         write_to_chat_win( "Not connected to server")
       reset_input_bufs()
       return
       }
@@ -1766,6 +1768,7 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    #
    method set_full(on)
       local save
+      if in_page() then return page_full(on)
       if \on & \full | (/on & /full) then return
       if \on & not (VCSC_tab.get_which_one().label === MODEL_NAME) then fail
       (\looks).menu.close()
@@ -1782,7 +1785,18 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
    end
 
    method toggle_full()
+      if in_page() then
+         return page_full(if WAttrib(win, "fullscreen") == "on" then &null else 1)
       return set_full(if /full then 1 else &null)
+   end
+
+   #
+   # page_full(on) - the 3D view always fills a web page; the page fills the
+   # screen or not.
+   #
+   method page_full(on)
+      WAttrib(win, "fullscreen=" || (if \on then "on" else "off"))
+      return
    end
 
    method resize_3DView()
@@ -2965,7 +2979,8 @@ $endif
 
   method setup()
     local View_3D_overlay_item, border_14, class_browser_tab_item, users_tab_item, view_3d
-    self.set_attribs("size=950,700", "resize=on", "label=CVE", "bg=very light whitish gray")
+    self.set_attribs("size=" || (\page_size | "950,700"), "resize=on", "label=CVE",
+                     "bg=" || (if in_page() then "1500,2300,4700" else "very light whitish gray"))
     self.set_min_size(700, 515)
     chatarea := Border()
     chatarea.set_pos("23%", "75%")
@@ -3661,6 +3676,7 @@ $endif
 initially
    self.Dialog.initially()
    user_me := "guest"
+   if in_page() then full := 1
    cmds := Commands()
    uide:=IDE(view_3d)
    #CProjEditor   :=CProjEditor()

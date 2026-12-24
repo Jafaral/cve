@@ -91,6 +91,12 @@ nsh.cmd: $(UFILES) $(MODEL) $(IDE) $(SHARED)
 	$(UC) -Z -G -o nsh.cmd  $(UFILES) $(MODEL) $(IDE) $(SHARED) ../npc/quest.u
 	$(COPY) nsh.cmd ../../bin
 
+# the same as a web page; ../web/makefile puts its data there before
+page: nsh.cmd
+	cd ../web && $(UC) -web -Z -G -o cve.html -name CVE -opus 32k \
+	   $(sort $(patsubst ../client/../%, ../%, $(addprefix ../client/, \
+	   $(UFILES) $(MODEL) $(IDE) $(SHARED) ../npc/quest.u))) dat
+
 cve: cve.u logindlg.u amaker.u ../common/commands.u ../common/utilities.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u version.u datopen.u
 	$(UC) -G cve.u logindlg.u amaker.u ../common/commands.u ../common/utilities.u ../common/logger.u ../common/fileTransfer.u ../common/portHandler.u session.u version.u datopen.u
 	-$(COPY) cve$(EXE) ../../bin

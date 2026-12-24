@@ -32,6 +32,10 @@ subdirs:
 	cd src/client && make
 	cd src/server && make
 
+# CVE as a web page, src/web/index.html
+web: subdirs
+	cd src/web && make
+
 makedefs:
 	./configure
 
