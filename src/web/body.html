@@ -3,11 +3,31 @@
 <div id="credit">Map &copy; <a href="https://www.openstreetmap.org/copyright"
 target="_blank" rel="noopener">OpenStreetMap contributors</a> &middot;
 <button type="button" id="more">Keys and credits</button></div>
+<!-- for fingers: what a keyboard and a mouse reach otherwise -->
+<div id="acts">
+<button type="button" id="whole" aria-label="Full screen">&#x26F6;&#xFE0E;</button>
+<button type="button" id="menu">Menu</button>
+<button type="button" id="map">Map</button>
+<button type="button" id="talk">Talk</button>
+</div>
+<form id="say" hidden>
+<input id="words" aria-label="Say to the people near you" autocomplete="off"
+placeholder="Say to the people near you" enterkeyhint="send">
+<button>Say</button>
+</form>
 <dialog id="about">
 <h2>Finding your way</h2>
-<table>
+<table class="keys" hidden>
+<tr><td>Left thumb</td><td>up and down walk, left and right turn</td></tr>
+<tr><td>Right thumb</td><td>look around</td></tr>
+<tr><td>Tap</td><td>a door opens, a person has a menu</td></tr>
+<tr><td>Menu</td><td>places, people, the weather, the time of day, a guided
+tour</td></tr>
+<tr><td>Talk</td><td>to the people near you</td></tr>
+</table>
+<table class="keys">
 <tr><td>Arrow keys</td><td>walk and turn</td></tr>
-<tr><td>Right click</td><td>a menu: places, people, the weather, the time of
+<tr><td>Right click, or Menu</td><td>a menu: places, people, the weather, the time of
 day, a guided tour</td></tr>
 <tr><td>F5</td><td>a map of the campus; click where you want to be</td></tr>
 <tr><td>Ctrl+V</td><td>over the shoulder, or through your own eyes</td></tr>
@@ -42,7 +62,93 @@ if (asked.has("licenses")) {
    document.body.classList.add("licenses");
    document.getElementById("loading").remove();
    document.getElementById("credit").remove();
+   document.getElementById("acts").remove();
    }
+/*
+ * The whole page goes to the full screen, not the program's window alone:
+ * what lies over the window has to stay there.
+ */
+const root = document.documentElement;
+const whole = () => root.requestFullscreen?.({ navigationUI: "hide" })
+   .catch(() => {});
+if (root.requestFullscreen)
+   canvas.requestFullscreen = whole;
+else
+   document.getElementById("whole").remove();
+
+/* keys and clicks that no keyboard and no mouse made */
+function key(key, code, text) {
+   const it = { key, code, bubbles: true, cancelable: true };
+   window.dispatchEvent(new KeyboardEvent("keydown", it));
+   if (text) {
+      const e = new KeyboardEvent("keypress", it);
+      Object.defineProperty(e, "charCode", { value: text.codePointAt(0) });
+      window.dispatchEvent(e);
+      }
+   window.dispatchEvent(new KeyboardEvent("keyup", it));
+   }
+function click_right(x, y) {
+   for (const [type, button, buttons] of [["pointermove", -1, 0],
+         ["pointerdown", 2, 2], ["pointerup", 2, 0]])
+      canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y,
+         button, buttons, pointerType: "mouse", bubbles: true,
+         cancelable: true }));
+   }
+
+/* a right click is for the program; the browser has a menu for links */
+window.addEventListener("contextmenu", (e) => {
+   if (!e.target.closest("a, input, dialog"))
+      e.preventDefault();
+   });
+
+/* a phone or tablet */
+const fingers = matchMedia("(pointer: coarse)").matches;
+document.querySelector("meta[name=viewport]").content =
+   "width=device-width, initial-scale=1, user-scalable=no, " +
+   "viewport-fit=cover, interactive-widget=overlays-content";
+if (fingers) {
+   Module.preRun = ((was) => () => {
+      was();
+      Module.ENV.CVE_FINGERS = "1";
+      })(Module.preRun);
+   document.body.classList.add("fingers");
+   for (const it of document.querySelectorAll("#about .keys"))
+      it.hidden = !it.hidden;
+   }
+window.addEventListener("touchend", () => {
+   if (!document.fullscreenElement && Math.min(innerWidth, innerHeight) < 600)
+      whole();
+   }, { once: true });
+
+const say = document.getElementById("say");
+const words = document.getElementById("words");
+const on = (id, f) => document.getElementById(id)
+   ?.addEventListener("click", f);
+on("whole", () => document.fullscreenElement ? document.exitFullscreen()
+   : whole());
+on("menu", () => click_right(8, 66));
+on("map", () => key("F5", "F5"));
+on("talk", () => {
+   say.hidden = !say.hidden;
+   if (!say.hidden) words.focus();
+   });
+say.onsubmit = async (e) => {
+   const text = words.value;
+   e.preventDefault();
+   words.value = "";
+   words.blur();
+   say.hidden = true;
+   for (const c of text) {
+      key(c, "KeyA", c);
+      /* the program takes one letter at a time */
+      await new Promise((done) => setTimeout(done, 20));
+      }
+   if (text) key("Enter", "Enter");
+   };
+/* what is typed there is not for the program yet */
+for (const type of ["keydown", "keypress", "keyup"])
+   words.addEventListener(type, (e) => e.stopPropagation());
+
 /* what the program writes is for the console, unless it stops */
 Module.onExit = ((was) => (status) => {
    was(status);
@@ -52,5 +158,9 @@ for (const what of ["error", "unhandledrejection"])
    window.addEventListener(what, () => document.body.classList.add("stopped"));
 if (!("Suspending" in WebAssembly))
    document.body.classList.add("stopped");
+if (!document.createElement("canvas").getContext("webgl2"))
+   document.querySelector("#loading p").textContent = "This browser has no " +
+      "WebGL 2 here, which the campus is drawn with.  Its settings may " +
+      "have switched off graphics acceleration.";
 }
 </script>

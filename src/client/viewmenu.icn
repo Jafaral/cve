@@ -15,8 +15,6 @@ $include "../common/defaults.icn"
 $include "guih.icn"
 
 $define EDGE 8             # around the lines of a menu, in pixels
-$define LINE 20            # the height of a line
-$define MOST 210           # the widest column
 $define POOL 40            # texts are made so many at a time
 
 # a line: what a click on it does, with what; x, y is where it is
@@ -31,6 +29,8 @@ class ViewMenu(looks, win, ink,
    title, before,       # its title, and the lists that led here
    page, all, first,    # a long list is shown in parts
    pressed,             # where the button went down, if it is down still
+   line, most, face,    # the height of a line, the widest column, the font
+   top,                 # as much is left free above
    chart, sheet,        # the map: its section and rectangle
    dot, scale,          # oneself on it, and pixels in a meter
    mapped,              # set if the map is what is shown
@@ -39,6 +39,14 @@ class ViewMenu(looks, win, ink,
 
    method is_open()
       return \entries
+   end
+
+   # enlarge() - lines for a thumb; this is called before the first menu
+   method enlarge()
+      if \section then fail
+      line := 40; most := 300; face := "sans,16"
+      top := 60            # the buttons of the page are there
+      return
    end
 
    method close()
@@ -359,12 +367,15 @@ class ViewMenu(looks, win, ink,
       now := mapped := &null
       (\chart).skip := 1
       w := WAttrib(win, "width"); h := WAttrib(win, "height")
-      Font(ink, "sans,12")
+      Font(ink, face)
+      # keys are for those who have them
+      if top > 0 then
+         every e := !L do e.label := trim(e.label ? tab(find(" (F" | " (Ctrl") | 0))
       wide := 90
       every e := !L do wide <:= TextWidth(ink, e.label) + 22
-      wide >:= min(MOST, w - 2 * EDGE)
+      wide >:= min(most, w - 2 * EDGE)
       head := if *name > 0 | *before > 0 then 1 else 0
-      rows := max(3, (h - 4 * EDGE) / LINE - head)
+      rows := max(3, (h - top - 4 * EDGE) / line - head)
       cols := max(1, (w - 4 * EDGE) / wide)
       shown := L[first:0]
       if *shown > rows * cols | first > 1 then {
@@ -377,23 +388,23 @@ class ViewMenu(looks, win, ink,
       # columns that are about as long as they are wide
       if cols > 1 then rows := (*shown + cols - 1) / cols
       else rows := *shown
-      high := (rows + head) * LINE + 2 * EDGE
+      high := (rows + head) * line + 2 * EDGE
       k := cols * wide
       wide := k + 2 * EDGE
-      x := max(0, min(px, w - wide)); y := max(0, min(py, h - high))
+      x := max(0, min(px, w - wide)); y := max(top, min(py, h - high))
       if head = 1 then
          put(entries, entry(if *before > 0 then "< " || name else name, "back", , x + EDGE, y + EDGE, k))
       every i := 1 to *shown do {
          e := copy(shown[i])
          j := i - 1
          e.x := x + EDGE + j / rows * (k / cols); e.wide := k / cols
-         e.y := y + EDGE + (j % rows + head) * LINE
+         e.y := y + EDGE + (j % rows + head) * line
          put(entries, e)
          }
       box(x, y, wide, high)
       every i := 1 to *entries do {
          e := entries[i]
-         write_at(i, fit(e.label, e.wide - 14), e.x + (if /e.act then 4 else 10), e.y + 15, if /e.act then 1 else &null)
+         write_at(i, fit(e.label, e.wide - 14), e.x + (if /e.act then 4 else 10), e.y + line / 2 + 5, if /e.act then 1 else &null)
          }
       hide_from(*entries + 1)
       every (!heads).skip := 0
@@ -422,7 +433,7 @@ class ViewMenu(looks, win, ink,
       local e
       if \mapped then return name_place()
       every e := !entries do
-         if \e.act & e.x <= &x < e.x + e.wide & e.y <= &y < e.y + LINE then return point_at(e)
+         if \e.act & e.x <= &x < e.x + e.wide & e.y <= &y < e.y + line then return point_at(e)
       return point_at()
    end
 
@@ -430,7 +441,7 @@ class ViewMenu(looks, win, ink,
       if e === now then return
       now := e
       if /e then { bar.x := -10; bar.width := 1 }
-      else { bar.x := e.x; bar.y := e.y; bar.width := e.wide; bar.height := LINE }
+      else { bar.x := e.x; bar.y := e.y; bar.width := e.wide; bar.height := line }
       world.NeedsRefresh()
       return
    end
@@ -511,12 +522,12 @@ class ViewMenu(looks, win, ink,
       now := &null
       mapped := 1
       # all of it, as large as there is room
-      s := min((w - 4.0 * EDGE) / pw, (h - 4.0 * EDGE - LINE) / ph)
-      wide := integer(s * pw) + 2 * EDGE; high := integer(s * ph) + LINE + 2 * EDGE
-      x := (w - wide) / 2; y := (h - high) / 2
+      s := min((w - 4.0 * EDGE) / pw, (h - top - 4.0 * EDGE - line) / ph)
+      wide := integer(s * pw) + 2 * EDGE; high := integer(s * ph) + line + 2 * EDGE
+      x := (w - wide) / 2; y := top + (h - top - high) / 2
       box(x, y, wide, high)
-      sheet.x := x + EDGE; sheet.y := y + EDGE + LINE
-      sheet.width := wide - 2 * EDGE; sheet.height := high - 2 * EDGE - LINE
+      sheet.x := x + EDGE; sheet.y := y + EDGE + line
+      sheet.width := wide - 2 * EDGE; sheet.height := high - 2 * EDGE - line
       scale := s / looks.land.chart[6]
       if a := \world.cam.avatar then {
          dot.x := max(sheet.x, min(sheet.x + sheet.width, sheet.x + (a.X - looks.land.chart[1]) * scale))
@@ -524,8 +535,8 @@ class ViewMenu(looks, win, ink,
          }
       chart.skip := 0
       hide_from(1)
-      Font(ink, "sans,12")
-      write_at(1, "Click where you want to go", x + EDGE + 2, y + EDGE + 13)
+      Font(ink, face)
+      write_at(1, "Click where you want to go", x + EDGE + 2, y + EDGE + line / 2 + 3)
       every (!heads).skip := 0
       world.NeedsRefresh()
       return
@@ -614,6 +625,7 @@ initially(l)
    win := looks.win
    ink := looks.plan.another() | &null
    texts := []; heads := []; before := []
+   line := 20; most := 210; face := "sans,12"; top := 0
 end
 
 #

@@ -1,0 +1,185 @@
+#
+# fingers.icn - walking and looking around on a phone or tablet, where a page
+# or an app is touched.  The left thumb has a stick, which is where it comes
+# down: up and down walk, left and right turn.  The right thumb looks around,
+# as far as one likes.  A tap opens a door or talks to somebody, and a finger
+# that stays where it is opens the menu.
+#
+import gui
+
+$include "../common/defaults.icn"
+
+$define FAR   64.0         # pixels from the middle of the stick to its edge
+$define STILL 9            # a finger that moved less has not moved
+$define LONG  0.55         # seconds until a finger opens the menu
+$define PACE  3.4          # meters in a second with the stick at its edge
+$define SPIN  1.7          # and radians
+$define SWING 0.0065       # radians for each pixel of the right thumb
+$define NOD   0.012
+
+record finger(kind, x0, y0, x, y, since, picked, moved)
+
+class Fingers(looks, win, ink,
+   down,                   # the fingers that are down, by their numbers
+   used,                   # non-null once there was one
+   section, base, knob,    # how the stick is drawn
+   ran,                    # how long the stick has been at its edge
+   nod                     # how far one looks up or down
+   )
+
+   #
+   # handle(ev) - an event of the 3D view; fails if it is none of a finger's,
+   # or one for the menu or the plan.
+   #
+   method handle(ev)
+      local n, f
+      if not (ev === (&lpress | &ldrag | &lrelease)) then fail
+      if (n := keyword("finger")) = 0 then fail
+      if /used then first()
+      if ev === &lpress then {
+         if \looks.menu.entries | looks.menu.on_plan() then fail
+         world.nsh_dialog.clear_focus(ev)
+         f := finger("look", &x, &y, &x, &y, looks.now(), \&pick | "")
+         if &x < 0.45 * WAttrib(win, "width") & not ((!down).kind == "walk") then
+            f.kind := "walk"
+         down[n] := f
+         return
+         }
+      if /(f := down[n]) then {
+         # it came down on the menu
+         if \looks.menu.entries then fail
+         return
+         }
+      if ev === &lrelease then {
+         delete(down, n)
+         if f.kind == "walk" then hide()
+         if /f.moved & f.kind ~== "done" then tap(f)
+         return
+         }
+      if abs(&x - f.x0) + abs(&y - f.y0) > STILL then f.moved := 1
+      if f.kind == "look" & \f.moved then look(&x - f.x, &y - f.y)
+      f.x := &x; f.y := &y
+      return
+   end
+
+   # the first finger: this is no desktop
+   method first()
+      local w
+      used := 1
+      # on a small screen the plan is there when it is asked for
+      (\page_size | "1000,700") ? {
+         w := integer(tab(many(&digits))); move(1)
+         if w < 600 | integer(tab(0)) < 500 then looks.plan.hidden := 1
+         }
+      looks.menu.enlarge()
+      return
+   end
+
+   method look(dx, dy)
+      if dx ~= 0 then gui::dispatcher.turn_by(-SWING * dx)
+      dy := max(-1.6 - nod, min(1.6 - nod, -NOD * dy))
+      nod +:= dy
+      world.cam.looky +:= dy
+      world.cam.eye(1)
+      return
+   end
+
+   # tap(f) - on a door, on somebody, or on nothing
+   method tap(f)
+      local d
+      f.picked ? if tab(find("door") + 4) then
+         if d := \world.DoorsTable[integer(tab(many(&digits)))] then
+            return gui::dispatcher.moveDoor(d)
+      if looks.menu.at_mouse(f.x, f.y) then return looks.menu.open(f.x, f.y)
+      return
+   end
+
+   #
+   # step(t) - t seconds of what the fingers that are down do; fails if that
+   # is nothing.
+   #
+   method step(t)
+      local f, x, y, far, went
+      every f := !down do {
+         if /f.moved & f.kind ~== "done" & looks.now() - f.since > LONG then {
+            f.kind := "done"
+            hide()
+            looks.menu.open(f.x, f.y)
+            went := 1
+            next
+            }
+         if f.kind ~== "walk" then next
+         x := (f.x - f.x0) / FAR; y := (f.y0 - f.y) / FAR
+         far := sqrt(x * x + y * y)
+         if far > 1.0 then { x /:= far; y /:= far }
+         show(f, x, y)
+         ran := if y > 0.9 then ran + t else 0.0
+         # straight on, unless one means to turn
+         x := beyond(x, 0.25); y := beyond(y, 0.15)
+         if y ~= 0 then
+            gui::dispatcher.step_by(t * PACE * y * (if \(\world.curr_room).land then
+               1.0 + 2.0 * max(0.0, min(1.0, (ran - 1.5) / 1.5)) else 1.0))
+         if x ~= 0 then gui::dispatcher.turn_by(-t * SPIN * x)
+         if x ~= 0 | y ~= 0 then went := 1
+         }
+      return \went
+   end
+
+   # what of a, which is -1 to 1, is beyond d
+   method beyond(a, d)
+      if abs(a) <= d then return 0.0
+      return (if a > 0 then a - d else a + d) / (1.0 - d)
+   end
+
+   #
+   # The stick, drawn where the thumb is.
+   #
+   method show(f, x, y)
+      if /ink then return
+      if /section then make()
+      section.skip := 0
+      base.x := f.x0; base.y := f.y0
+      knob.x := f.x0 + 0.6 * FAR * x; knob.y := f.y0 - 0.6 * FAR * y
+      world.NeedsRefresh()
+      return
+   end
+
+   method hide()
+      if /section then return
+      section.skip := 1
+      world.NeedsRefresh()
+      return
+   end
+
+   method make()
+      WAttrib(ink, "layer=2")
+      section := WSection(ink, "stick")
+      PushMatrix(ink)
+      base := Translate(ink, 0, 0, 0)
+      Fg(ink, "65000,65000,65000,16000")
+      FillCircle(ink, 0, 0, FAR)
+      PopMatrix(ink)
+      PushMatrix(ink)
+      knob := Translate(ink, 0, 0, 0)
+      Fg(ink, "65000,65000,65000,36000")
+      FillCircle(ink, 0, 0, 0.42 * FAR)
+      PopMatrix(ink)
+      WSection(ink)
+      return
+   end
+
+initially(l)
+   local save
+   looks := l
+   win := looks.win
+   down := table()
+   ran := nod := 0.0
+   save := &error
+   &error := -1
+   # an older Unicon tells of the first finger only, as a mouse
+   WAttrib(win, "inputmask=mckt")
+   &error := save
+   if in_page() then ink := looks.plan.another() | &null
+   # the page knows a phone before it is touched
+   if \getenv("CVE_FINGERS") then first()
+end
