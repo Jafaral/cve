@@ -1652,18 +1652,40 @@ class Looks(
          }
    end
 
+   # does somebody other than avatar a stand at x, z?
+   method stands(a, x, z)
+      local b
+      every b := everybody() do
+         if b ~=== a & abs(b.X - x) < 0.45 & abs(b.Z - z) < 0.45 & abs(b.Y - a.Y) < 1.0 then return
+   end
+
+   #
+   # orbit(dx, dy) - the picture is pulled that many pixels: the eye that looks
+   # over the shoulder goes around the figure, to its face and back.  Fails if
+   # one looks through one's own eyes.
+   #
+   method orbit(dx, dy)
+      if world.cam.view_mode ~= 2 | /behind then fail
+      behind["round"] +:= 0.008 * dx
+      behind["tilt"] := max(-0.35, min(1.1, behind["tilt"] + 0.006 * dy))
+      behind["held"] := now()
+      world.NeedsRefresh()
+      return
+   end
+
    #
    # follow(a) - the view over the shoulder of avatar a: behind it, a little
    # to the right and above, and nearer where a wall is in the way.  The eye
    # follows smoothly.
    #
    method follow(a)
-      local c, r, t, k, dt, turn, at, x, y, z, f, tall
+      local c, r, t, k, dt, turn, at, x, y, z, f, tall, side, tilt
       c := world.cam
       t := now()
-      if /behind | t - behind["time"] > 1.0 | abs(a.X - behind["x"]) + abs(a.Z - behind["z"]) > 4 then
+      if /behind | abs(a.X - behind["x"]) + abs(a.Z - behind["z"]) > 4 then
          behind := table()
-      /behind["time"] := t - 1.0
+      # after a pause the eye goes on from where it was
+      if /behind["time"] | t - behind["time"] > 1.0 then behind["time"] := t - 1.0
       dt := t - behind["time"]
       if dt <= 0 then return
       behind["time"] := t
@@ -1673,26 +1695,39 @@ class Looks(
       while turn > &pi do turn -:= 2 * &pi
       while turn < -&pi do turn +:= 2 * &pi
       behind["angle"] +:= turn * k
+      /behind["round"] := /behind["tilt"] := /behind["held"] := 0.0
+      # who walks on has the eye behind again by and by
+      if abs(a.X - \behind["x"]) + abs(a.Z - behind["z"]) > 0.002 & t - behind["held"] > 0.6 then {
+         behind["round"] -:= behind["round"] * k * 0.35
+         behind["tilt"] -:= behind["tilt"] * k * 0.35
+         }
+      while behind["round"] > &pi do behind["round"] -:= 2 * &pi
+      while behind["round"] < -&pi do behind["round"] +:= 2 * &pi
       behind["x"] := a.X; behind["z"] := a.Z
-      at := behind["angle"]
+      at := behind["angle"] + behind["round"]
+      tilt := 0.26 + sin(behind["tilt"])
+      side := 0.24 * max(0.0, cos(behind["round"]))
       # the feet may climb steps; the eye does not feel each one
       /behind["y"] := a.Y
       behind["y"] +:= (a.Y - behind["y"]) * k
-      x := -sin(at) - 0.24 * cos(at)
-      z := -cos(at) + 0.24 * sin(at)
+      x := -sin(at) * cos(behind["tilt"]) - side * cos(at)
+      z := -cos(at) * cos(behind["tilt"]) + side * sin(at)
       r := \world.curr_room
       f := 0.4
       tall := \(\a.figure)["tall"] | 1.6
       while f < 3.2 & (/r | goes_on(r, a.X + x * (f + 0.1), a.Z + z * (f + 0.1),
-                                    behind["y"] + 0.84 * tall + 0.26 * f)) do
+                                    behind["y"] + 0.84 * tall + tilt * f)) do {
+         # nor is somebody between the eye and the face
+         if abs(behind["round"]) > 0.5 & f > 0.7 & stands(a, a.X + x * (f + 0.3), a.Z + z * (f + 0.3)) then break
          f +:= 0.1
+         }
       /behind["far"] := f
       # come nearer at once, and go back slowly
       if f < behind["far"] then behind["far"] := f
       else behind["far"] +:= (f - behind["far"]) * k * 0.4
       f := behind["far"]
       # a little over the head, or where the head of the old figure is
-      y := behind["y"] + 0.84 * tall + 0.26 * f
+      y := max(behind["y"] + 0.3, behind["y"] + 0.84 * tall + tilt * f)
       if /(\r).land then y >:= r.y + r.h - 0.3
       c.x := a.X + x * f; c.y := y; c.z := a.Z + z * f
       c.lookx := a.X + 1.5 * sin(at); c.lookz := a.Z + 1.5 * cos(at)
