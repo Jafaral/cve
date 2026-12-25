@@ -11,6 +11,7 @@ $define ROWS 10            # on so many lines, with the one that is typed
 $define LASTS 20.0         # seconds that a message is there
 $define LINE 18            # the height of a line, in pixels
 $define EDGE 8
+$define BUTTONS 56         # how high the buttons of a page are, for thumbs
 
 record message(text, since)
 
@@ -40,7 +41,7 @@ class FullView(looks, win, ink,
          t := looks.now()
          w := WAttrib(win, "width"); h := WAttrib(win, "height")
          every m := !said do
-            if t - m.since < LASTS then every put(L, wrap(m.text, w / 2))
+            if t - m.since < LASTS then every put(L, wrap(m.text, if h > w then w - 4 * EDGE else w / 2))
          s := world.nsh_dialog.chat_input.get_contents() | ""
          if *s > 0 then {
             # the end of a long line is what one types
@@ -64,8 +65,11 @@ class FullView(looks, win, ink,
       local i, wide, y
       wide := 0
       every wide <:= TextWidth(ink, !L)
-      # at the top where thumbs are at the bottom
-      y := if \looks.fingers.used then 2 * EDGE else h - 2 * EDGE - *L * LINE
+      # at the top where thumbs are at the bottom; the buttons of the page are
+      # beside it, or over it if the screen is upright
+      y := if \looks.fingers.used then
+              (if h > WAttrib(win, "width") then BUTTONS else 0) + 2 * EDGE
+           else h - 2 * EDGE - *L * LINE
       shade.x := EDGE; shade.y := y - EDGE
       shade.width := wide + 2 * EDGE; shade.height := *L * LINE + 2 * EDGE
       every i := 1 to ROWS do {

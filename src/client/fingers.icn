@@ -1,10 +1,11 @@
 #
 # fingers.icn - walking and looking around on a phone or tablet, where a page
-# or an app is touched.  The left thumb has a stick, which is where it comes
-# down: up and down walk, left and right turn.  The right thumb looks around,
-# as far as one likes: what is seen goes where the thumb pulls it.  A tap opens
-# a door or talks to somebody, and a finger that stays where it is opens the
-# menu.
+# or an app is touched.  One thumb has a stick, which is where it comes down on
+# the left, or in the lower part of a screen that is held upright: up and down
+# walk, left and right turn.  Elsewhere, and with another thumb, one looks
+# around, as far as one likes: what is seen goes where the thumb pulls it.  A
+# tap opens a door or talks to somebody, and a finger that stays where it is
+# opens the menu.
 #
 import gui
 
@@ -24,6 +25,7 @@ class Fingers(looks, win, ink,
    down,                   # the fingers that are down, by their numbers
    used,                   # non-null once there was one
    section, base, knob,    # how the stick is drawn
+   resting,                # where it is when nobody walks, or null
    ran,                    # how long the stick has been at its edge
    nod                     # how far one looks up or down
    )
@@ -41,7 +43,7 @@ class Fingers(looks, win, ink,
          if \looks.menu.entries | looks.menu.on_plan() then fail
          world.nsh_dialog.clear_focus(ev)
          f := finger("look", &x, &y, &x, &y, looks.now(), \&pick | "")
-         if &x < 0.45 * WAttrib(win, "width") & not ((!down).kind == "walk") then
+         if for_the_stick(&x, &y) & not ((!down).kind == "walk") then
             f.kind := "walk"
          down[n] := f
          return
@@ -53,7 +55,6 @@ class Fingers(looks, win, ink,
          }
       if ev === &lrelease then {
          delete(down, n)
-         if f.kind == "walk" then hide()
          if /f.moved & f.kind ~== "done" then tap(f)
          return
          }
@@ -61,6 +62,13 @@ class Fingers(looks, win, ink,
       if f.kind == "look" & \f.moved then look(&x - f.x, &y - f.y)
       f.x := &x; f.y := &y
       return
+   end
+
+   # is this where the stick is?
+   method for_the_stick(x, y)
+      local w, h
+      w := WAttrib(win, "width"); h := WAttrib(win, "height")
+      return if h > w then y > 0.55 * h else x < 0.45 * w
    end
 
    # the first finger: this is no desktop
@@ -102,10 +110,10 @@ class Fingers(looks, win, ink,
    #
    method step(t)
       local f, x, y, far, went
+      if \used & not ((!down).kind == "walk") then rest()
       every f := !down do {
          if /f.moved & f.kind ~== "done" & looks.now() - f.since > LONG then {
             f.kind := "done"
-            hide()
             looks.menu.open(f.x, f.y)
             went := 1
             next
@@ -140,15 +148,26 @@ class Fingers(looks, win, ink,
       if /ink then return
       if /section then make()
       section.skip := 0
+      resting := &null
       base.x := f.x0; base.y := f.y0
       knob.x := f.x0 + 0.6 * FAR * x; knob.y := f.y0 - 0.6 * FAR * y
       world.NeedsRefresh()
       return
    end
 
-   method hide()
-      if /section then return
-      section.skip := 1
+   # rest() - nobody walks: the stick shows where to; there is none in a tour
+   # or under a menu
+   method rest()
+      local w, h, at
+      if /ink then return
+      if /section then make()
+      w := WAttrib(win, "width"); h := WAttrib(win, "height")
+      at := if \looks.menu.entries | \looks.tour.at then "" else w || "," || h
+      if at === \resting then return
+      resting := at
+      section.skip := if at == "" then 1 else 0
+      base.x := knob.x := if h > w then w / 2 else 2 * FAR
+      base.y := knob.y := h - 2 * FAR
       world.NeedsRefresh()
       return
    end
@@ -158,12 +177,15 @@ class Fingers(looks, win, ink,
       section := WSection(ink, "stick")
       PushMatrix(ink)
       base := Translate(ink, 0, 0, 0)
-      Fg(ink, "65000,65000,65000,16000")
+      # to be seen on a white wall and at night
+      Fg(ink, "7000,14000,26000,20000")
       FillCircle(ink, 0, 0, FAR)
+      Fg(ink, "65000,65000,65000,12000")
+      FillCircle(ink, 0, 0, FAR - 3)
       PopMatrix(ink)
       PushMatrix(ink)
       knob := Translate(ink, 0, 0, 0)
-      Fg(ink, "65000,65000,65000,36000")
+      Fg(ink, "65000,65000,65000,46000")
       FillCircle(ink, 0, 0, 0.42 * FAR)
       PopMatrix(ink)
       WSection(ink)
