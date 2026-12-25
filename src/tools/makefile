@@ -3,7 +3,7 @@ include ../../makedefs
 # several commands write the same files: unicon compiles what is out of date
 .NOTPARALLEL:
 
-all: gencity delta svnutil retouch mksound narrate mixsound mksyntax mkland
+all: gencity delta svnutil retouch mksound narrate mixsound mksyntax mkland people
 
 gencity: gencity.icn svnutil.u
 	$(UC) gencity svnutil.u
@@ -38,3 +38,6 @@ mksyntax: mksyntax.icn
 
 mkland: mkland.icn
 	$(UC) mkland
+
+people: people.icn
+	$(UC) people

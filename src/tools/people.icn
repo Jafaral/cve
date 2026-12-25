@@ -1,0 +1,1277 @@
+#
+# people.icn - puts together the people of the campus: animated models with
+# one picture for skin and clothes and one for the hair, small enough for a
+# web page.
+#
+#    people SOURCES PEOPLE.TXT OUTDIR [NAME...]
+#
+# The directory SOURCES has the parts, all of them in the public domain (CC0):
+#
+#    mpfb/   MPFB, the MakeHuman extension for Blender: from its data the base
+#            mesh, the targets that shape it, and the bones and their weights
+#    sys/    makehuman_system_assets: low bodies, skins, eyes, brows, hair,
+#            clothes and shoes (static.makehumancommunity.org/assets)
+#    ual/, ual2/   the Universal Animation Library 1 and 2 of Quaternius
+#            (opengameart.org), for the movements
+#
+# PEOPLE.TXT says what each person is like; see people.txt.  Pictures are drawn
+# in a hidden 3D window with bake.glsl.
+#
+import json
+
+$define FRAMES 12             # keys in a second
+$define SHEET  1024           # the picture of skin and clothes
+$define LOCKS  512            # that of the hair
+$define NEARLY 0.00002
+
+global SRC, win, code, parents, order, ual1, ual2
+
+procedure main(a)
+   local f, s, spec, only
+   SRC := get(a) || "/"
+   s := get(a); f := open(s) | stop("cannot open ", s)
+   s := get(a) | "."
+   only := if *a > 0 then set(a) else &null
+   skeleton()
+   ual1 := Clips(find_glb("ual", "AnimationLibrary_Godot_Standard.glb"))
+   ual2 := Clips(find_glb("ual2", "UAL2_Standard.glb"))
+   while spec := read_spec(f) do
+      if /only | member(only, spec["name"]) then make(spec, s || "/" || spec["name"] || ".glb")
+end
+
+procedure find_glb(dir, name)
+   local p, n
+   p := open("find '" || SRC || dir || "' -name '" || name || "'", "p")
+   n := read(p) | stop("no ", name, " in ", SRC, dir)
+   close(p)
+   return n
+end
+
+# "name: words" and lines that begin with a blank, "key words"
+procedure read_spec(f)
+   local t, line, k
+   static held
+   while line := \held | read(f) do {
+      held := &null
+      if line[1] == "#" | trim(line) == "" then next
+      if not any(' \t', line) then {
+         if \t then { held := line; return t }
+         t := table()
+         t["name"] := (line ? tab(upto(':') | 0))
+         t["details"] := []; t["dye"] := []
+         }
+      else line ? {
+         tab(many(' \t'))
+         k := tab(upto(' \t'))
+         tab(many(' \t'))
+         case k of {
+            "shape": while line := tab(upto('=')) do {
+               ="="
+               t[line] := real(tab(upto(' ') | 0)); tab(many(' '))
+               }
+            "detail": { line := tab(upto(' ')); tab(many(' ')); put(t["details"], [line, real(tab(0))]) }
+            "dye": put(t["dye"], tab(0))
+            default: t[k] := trim(tab(0))
+            }
+         }
+      }
+   return \t
+end
+
+#
+# Vectors, and turns as [x, y, z, w].
+#
+procedure add(a, b); return [a[1] + b[1], a[2] + b[2], a[3] + b[3]]; end
+procedure sub(a, b); return [a[1] - b[1], a[2] - b[2], a[3] - b[3]]; end
+procedure mul(a, k); return [a[1] * k, a[2] * k, a[3] * k]; end
+procedure dot(a, b); return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; end
+procedure cross(a, b)
+   return [a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1]]
+end
+procedure unit(a)
+   local n
+   n := sqrt(dot(a, a))
+   return if n < 1e-12 then [0.0, 1.0, 0.0] else mul(a, 1.0 / n)
+end
+
+procedure qmul(a, b)
+   return [a[4] * b[1] + a[1] * b[4] + a[2] * b[3] - a[3] * b[2],
+           a[4] * b[2] - a[1] * b[3] + a[2] * b[4] + a[3] * b[1],
+           a[4] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[4],
+           a[4] * b[4] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3]]
+end
+procedure inv(q); return [-q[1], -q[2], -q[3], q[4]]; end
+procedure normal(q)
+   local n
+   n := sqrt(q[1] ^ 2 + q[2] ^ 2 + q[3] ^ 2 + q[4] ^ 2)
+   return [q[1] / n, q[2] / n, q[3] / n, q[4] / n]
+end
+procedure turn(q, v)
+   local p
+   p := qmul(qmul(q, [v[1], v[2], v[3], 0.0]), inv(q))
+   return [p[1], p[2], p[3]]
+end
+# the shortest turn that brings a to b
+procedure from_to(a, b)
+   local c
+   a := unit(a); b := unit(b)
+   c := cross(a, b)
+   return normal([c[1], c[2], c[3], 1.0 + dot(a, b) + 1e-9])
+end
+procedure axis(v, angle)
+   v := mul(unit(v), sin(angle / 2))
+   return [v[1], v[2], v[3], cos(angle / 2)]
+end
+# the turn that brings dir a with the side p to dir b with the side q
+procedure frame(a, p, b, q)
+   local t, x
+   t := from_to(a, b)
+   x := turn(t, p)
+   b := unit(b)
+   x := unit(sub(x, mul(b, dot(x, b))))
+   q := unit(sub(q, mul(b, dot(q, b))))
+   return normal(qmul(axis(b, atan(dot(cross(x, q), b), dot(x, q))), t))
+end
+procedure blend(a, b, k)
+   local i, s, q
+   s := if a[1] * b[1] + a[2] * b[2] + a[3] * b[3] + a[4] * b[4] < 0 then -1 else 1
+   q := []
+   every i := 1 to 4 do put(q, a[i] * (1 - k) + s * b[i] * k)
+   return normal(q)
+end
+procedure ease(t, a, b)
+   t := (t - a) / (b - a)
+   return if t <= 0 then 0.0 else if t >= 1 then 1.0 else t * t * (3 - 2 * t)
+end
+
+#
+# Files.
+#
+procedure whole(name)
+   local f, s
+   f := open(name, "ru") | stop("cannot open ", name)
+   s := reads(f, stat(name).size); close(f)
+   return s
+end
+
+procedure numbers(s)          # those in a line
+   local L
+   L := []
+   s ? while tab(upto('-+.0123456789')) do
+      put(L, real(tab(many('-+.0123456789eE'))))
+   return L
+end
+
+record mesh(v, vt, faces, groups, vn)   # a face: [v, vt, v, vt, ...], from 1
+
+procedure read_obj(name)
+   local f, m, line, g, q, k
+   m := mesh([], [], [], [])
+   f := open(name) | stop("cannot open ", name)
+   g := ""
+   while line := read(f) do line ? {
+      if ="v " then put(m.v, numbers(tab(0)))
+      else if ="vt " then put(m.vt, numbers(tab(0)))
+      else if ="g " then g := tab(0)
+      else if ="f " then {
+         q := []
+         while tab(upto(&digits)) do {
+            put(q, integer(tab(many(&digits))))
+            put(q, if ="/" then integer(tab(many(&digits))) | 0 else 0)
+            if ="/" then tab(many(&digits))
+            }
+         put(m.faces, q); put(m.groups, g)
+         }
+      }
+   close(f)
+   return m
+end
+
+#
+# The bones: those of the game engine rig of MPFB, parents first.
+#
+record bone(name, parent, cubes, weights, at, dir, side, child)
+global bones
+
+procedure skeleton()
+   local j, k, left, n, s, b, L
+   j := json::jtouf(SRC || "mpfb/data/rigs/standard/rig.game_engine.json") | stop("no rig")
+   bones := table(); order := []
+   left := set()
+   every k := key(j) do if k ~== "Root" then insert(left, k)
+   while *left > 0 do
+      every k := !sort(left) do {
+         n := j[k]["parent"]
+         if n == "Root" | \bones[n] then {
+            bones[k] := bone(k, if n == "Root" then &null else n,
+               [j[k]["head"]["cube_name"], j[k]["tail"]["cube_name"]], [])
+            put(order, k); delete(left, k)
+            }
+         }
+   s := whole(SRC || "mpfb/data/rigs/standard/weights.game_engine.json")
+   s ? {
+      tab(find("\"weights\"") + 9)
+      while tab(upto('"') + 1) do {
+         n := tab(upto('"')); tab(find("[") + 1)
+         L := (\bones[n]).weights | []
+         repeat {
+            tab(upto('[]'))
+            if ="]" then break
+            tab(upto(&digits)); k := integer(tab(many(&digits)))
+            tab(upto(&digits)); put(L, k + 1, real(tab(upto(', \n\t]'))))
+            tab(find("]") + 1)
+            }
+         }
+      }
+end
+
+#
+# A body: the base mesh of MakeHuman in the shape of one person.
+#
+class Body(spec, m, first, at, floor, w)
+   method target(name, k)
+      local f, L
+      if abs(k) < 0.0001 then return
+      f := open(SRC || "mpfb/data/targets/" || name || ".target.gz", "z") | stop("no target ", name)
+      while L := numbers(sharp(read(f))) do
+         if *L = 4 then {
+            f_add(m.v[integer(L[1]) + 1], L, k)
+            }
+      close(f)
+      return
+   end
+   method sharp(s)
+      return if s[1] == "#" then "" else s
+   end
+   method f_add(v, L, k)
+      v[1] +:= k * L[2]; v[2] +:= k * L[3]; v[3] +:= k * L[4]
+   end
+
+   # the two ends of a measure, and how much of each: name, share, ...
+   method ends(v, low, mid, high)
+      return [low, max(0.0, 1 - 2 * v), mid, 1 - abs(2 * v - 1), high, max(0.0, 2 * v - 1)]
+   end
+
+   method shape()
+      local s, a, r, u, g, i, j, k, n, x, mus, wei, h, p, d, sex, age
+      g := spec["gender"]
+      sex := ["female", 1 - g, "male", g]
+      a := spec["age"]
+      age := if a < 0.1875 then ["child", 1.0]
+             else if a < 0.5 then ["child", 1 - (a - 0.1875) / 0.3125, "young", (a - 0.1875) / 0.3125]
+             else ["young", 1 - (a - 0.5) / 0.5, "old", (a - 0.5) / 0.5]
+      mus := ends(\spec["muscle"] | 0.5, "minmuscle", "averagemuscle", "maxmuscle")
+      wei := ends(\spec["weight"] | 0.5, "minweight", "averageweight", "maxweight")
+      h := \spec["height"] | 0.5; p := \spec["proportions"] | 0.7
+      every i := 1 to *sex by 2 do every j := 1 to *age by 2 do {
+         k := sex[i + 1] * age[j + 1]
+         if k < 0.0001 then next
+         every r := "caucasian" | "african" | "asian" do
+            target("macrodetails/" || r || "-" || sex[i] || "-" || age[j], k * (\spec[r] | 0.0))
+         every u := 1 to 5 by 2 do every x := 1 to 5 by 2 do {
+            d := k * mus[u + 1] * wei[x + 1]
+            if d < 0.0001 then next
+            n := sex[i] || "-" || age[j] || "-" || mus[u] || "-" || wei[x]
+            target("macrodetails/universal-" || n, d)
+            target("macrodetails/height/" || n || (if h > 0.5 then "-max" else "-min") || "height",
+                   d * abs(2 * h - 1))
+            target("macrodetails/proportions/" || n ||
+                   (if p > 0.5 then "-ideal" else "-uncommon") || "proportions", d * abs(2 * p - 1))
+            }
+         }
+      # nobody frowns
+   target("eyebrows/eyebrows-trans-up", 0.4)
+   target("eyebrows/eyebrows-angle-up", 0.3)
+   every d := !spec["details"] do
+         if i := find("*", d[1]) then
+            every s := "l" | "r" do target(d[1][1:i] || s || d[1][i + 1:0], d[2])
+         else target(d[1], d[2])
+      return
+   end
+
+   # an asset on this body: its corners are held by three of the body's
+   method fit(name)
+      local f, line, obj, h, s, on, L, a, k, i, dead, v, x, y, out, wt, b, c
+      f := open(name) | stop("cannot open ", name)
+      h := []; s := [1.0, 1.0, 1.0]; dead := set(); on := 0
+      while line := read(f) do line ? {
+         if ="#" then next
+         if ="obj_file " then { tab(many(" ")); obj := trim(tab(0)) }
+         else if (a := tab(any('xyz'))) & ="_scale " then {
+            L := numbers(tab(0)); k := find(a, "xyz")
+            s[k] := abs(m.v[integer(L[1]) + 1][k] - m.v[integer(L[2]) + 1][k]) / L[3]
+            }
+         else if ="verts" & (pos(0) | any(' ')) then on := 1
+         else if ="delete_verts" then on := 2
+         else if on = 1 then {
+            if any(&letters) then next      # another setting among them
+            L := numbers(line)
+            if *L = 1 then put(h, [L[1], L[1], L[1], 1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+            else if *L >= 9 then put(h, L)
+            else if *L > 0 then on := 0
+            }
+         else if on = 2 then {
+            # 12 15 - 20 31 ...
+            while { tab(many(' \t')); not pos(0) } do {
+               a := integer(tab(many(&digits))) | { on := 0; break }
+               b := a
+               if tab(many(' ')) & ="-" & tab(many(' ')) then b := integer(tab(many(&digits)))
+               every insert(dead, (a to b) + 1)
+               }
+            }
+         }
+      close(f)
+      name ? { if tab(last_slash(name) + 1) then line := name[1:&pos] }
+      out := read_obj(line || obj)
+      if *out.v ~= *h then stop(name, ": ", *h, " corners held, but ", *out.v, " there")
+      wt := []
+      every i := 1 to *h do {
+         L := h[i]
+         every k := 1 to 3 do L[k] := integer(L[k]) + 1
+         v := m.v
+         every k := 1 to 3 do
+            out.v[i][k] := v[L[1]][k] * L[4] + v[L[2]][k] * L[5] + v[L[3]][k] * L[6] + s[k] * L[6 + k]
+         }
+      return [out, h, dead]
+   end
+
+   method last_slash(s)
+      local i
+      every i := find("/", s)
+      return i
+   end
+
+   # what of the corner held as L tells follows each bone: four at most
+   method follows(L)
+      local t, i, b, k, sum, R
+      t := table(0.0)
+      every i := 1 to 3 do if L[3 + i] ~= 0 then
+         every k := 1 to *w[L[i]] by 2 do t[w[L[i]][k]] +:= L[3 + i] * w[L[i]][k + 1]
+      R := sort(t, 2)
+      every !R do if &null then next
+      R := reverse(R)
+      R := R[1:5] | R
+      sum := 0.0
+      every b := !R do { if b[2] < 0.01 then b[2] := 0.0; sum +:= b[2] }
+      if sum <= 0 then return [["pelvis", 1.0]]
+      every b := !R do b[2] /:= sum
+      return R
+   end
+
+   method joint(name)
+      local i, q, k, c, n, seen
+      c := [0.0, 0.0, 0.0]; n := 0; seen := set()
+      every i := 1 to *m.faces do if m.groups[i] == name then {
+         q := m.faces[i]
+         every k := 1 to *q by 2 do if not member(seen, q[k]) then {
+            insert(seen, q[k])
+            c := add(c, m.v[q[k]]); n +:= 1
+            }
+         }
+      if n = 0 then stop("no joint ", name)
+      return mul(c, 1.0 / n)
+   end
+
+   method hang()
+      local b, i, L, tails, c
+      w := list(*m.v)
+      every i := 1 to *w do w[i] := []
+      every b := !bones do {
+         L := b.weights
+         every i := 1 to *L by 2 do put(w[L[i]], b.name, L[i + 1])
+         b.at := joint(b.cubes[1])
+         b.dir := sub(joint(b.cubes[2]), b.at)
+         }
+      # from the hand to the middle finger, not to a cube beside it
+      every i := "_l" | "_r" do bones["hand" || i].dir := sub(bones["middle_01" || i].at, bones["hand" || i].at)
+      return
+   end
+initially
+   local i, q, k
+   m := read_obj(SRC || "mpfb/data/3dobjs/base.obj")
+   shape()
+   first := table()
+   hang()
+   # where the skin has each corner
+   every i := 1 to *m.faces do if m.groups[i] == "body" then {
+      q := m.faces[i]
+      every k := 1 to *q by 2 do /first[q[k]] := q[k + 1]
+      }
+end
+
+#
+# The movements of a file, as turns of its bones since their rest.
+#
+class Clips(name, j, bin, nodes, up, at, todo, rest, acts, memo)
+   method accessor(k)
+      local a, b, p, n, wide, i, c, L, V
+      if V := \memo[k] then return V
+      a := j["accessors"][k + 1]; b := j["bufferViews"][a["bufferView"] + 1]
+      if a["componentType"] ~= 5126 then stop(name, ": not floats")
+      wide := case a["type"] of { "SCALAR": 1; "VEC3": 3; "VEC4": 4 }
+      p := (\b["byteOffset"] | 0) + (\a["byteOffset"] | 0) + 1
+      V := []
+      bin ? {
+         tab(p)
+         every 1 to a["count"] do {
+            L := []
+            every 1 to wide do put(L, f32in(move(4)))
+            put(V, if wide = 1 then L[1] else L)
+            }
+         }
+      return memo[k] := V
+   end
+
+   # where the bones are when some have moved: node -> [place, turn]
+   method world(moved)
+      local W, i, n, t, q, p, x
+      W := table()
+      every i := !todo do {
+         n := nodes[i]
+         x := \moved[i] | []
+         t := \x[1] | \n["translation"] | [0.0, 0.0, 0.0]
+         q := \x[2] | \n["rotation"] | [0.0, 0.0, 0.0, 1.0]
+         if p := \W[up[i]] then W[i] := [add(p[1], turn(p[2], t)), qmul(p[2], q)]
+         else W[i] := [t, q]
+         }
+      return W
+   end
+
+   method clip(what)
+      local a
+      every a := !j["animations"] do if a["name"] == what then return a
+      stop(name, " has no ", what)
+   end
+
+   method length(a)
+      local s, t, V
+      t := 0.0
+      every s := !a["samplers"] do { V := accessor(s["input"]); t <:= V[-1] }
+      return t
+   end
+
+   method pose(a, t)          # name of a bone -> [place, turn since the rest, place at rest]
+      local c, moved, s, T, V, i, k, x, W, out, n, u
+      moved := table()
+      every c := !a["channels"] do {
+         n := c["target"]["node"] + 1
+         i := case c["target"]["path"] of { "translation": 1; "rotation": 2; default: next }
+         s := a["samplers"][c["sampler"] + 1]
+         T := accessor(s["input"]); V := accessor(s["output"])
+         k := place(T, t)
+         u := if k = *T then 0.0 else max(0.0, min(1.0, (t - T[k]) / (T[k + 1] - T[k])))
+         x := V[k]
+         if u > 0 then
+            x := if i = 2 then blend(x, V[k + 1], u) else add(mul(x, 1 - u), mul(V[k + 1], u))
+         /moved[n] := [&null, &null]
+         moved[n][i] := x
+         }
+      W := world(moved)
+      out := table()
+      every i := key(W) do
+         out[mine(nodes[i]["name"])] := [W[i][1], normal(qmul(W[i][2], inv(rest[i][2]))), rest[i][1]]
+      return out
+   end
+
+   method place(T, t)
+      local lo, hi, k
+      lo := 1; hi := *T
+      while lo < hi do {
+         k := (lo + hi + 1) / 2
+         if T[k] <= t then lo := k else hi := k - 1
+         }
+      return lo
+   end
+
+   # what this program calls a bone of the file
+   method mine(s)
+      local side
+      s ? if ="DEF-" then {
+         s := tab(0)
+         side := if s[-2:0] == ".L" then "_l" else if s[-2:0] == ".R" then "_r" else ""
+         if *side > 0 then s := s[1:-2]
+         s ? return case s of {
+            "hips": "pelvis"; "neck": "neck_01"; "head": "head"
+            "shoulder": "clavicle"; "upper_arm": "upperarm"; "forearm": "lowerarm"; "hand": "hand"
+            "thigh": "thigh"; "shin": "calf"; "foot": "foot"; "toe": "ball"
+            "spine.001": "spine_01"; "spine.002": "spine_02"; "spine.003": "spine_03"
+            default: (="f_" | "") & tab(upto('.')) || "_" || (move(1), tab(0))
+            } || side
+         }
+      return if s == "Head" then "head" else s
+   end
+
+initially
+   local s, n, i, k
+   s := whole(name)
+   n := int4(s[13:17])
+   j := json::jtou(s[21:21 + n]) | stop("cannot read ", name)
+   bin := s[21 + n + 8:0]
+   nodes := j["nodes"]
+   memo := table()
+   up := table()
+   every i := 1 to *nodes do every k := !\nodes[i]["children"] do up[k + 1] := i
+   todo := []
+   every i := 1 to *nodes do if /up[i] then put(todo, i)
+   k := 0
+   while (k +:= 1) <= *todo do every put(todo, !\nodes[todo[k]]["children"] + 1)
+   rest := world(table())
+   at := table()
+   every i := 1 to *nodes do at[mine(nodes[i]["name"])] := i
+end
+
+procedure int4(s)
+   return ord(s[1]) + 256 * (ord(s[2]) + 256 * (ord(s[3]) + 256 * ord(s[4])))
+end
+
+procedure f32in(s)
+   local n, e, m
+   n := int4(s)
+   if n = 0 then return 0.0
+   e := iand(ishift(n, -23), 255); m := iand(n, 16r7FFFFF)
+   if e = 0 then return 0.0
+   m := (1.0 + m / 8388608.0) * 2.0 ^ (e - 127)
+   return if n >= 16r80000000 then -m else m
+end
+
+procedure i4(n)
+   if n < 0 then n +:= 4294967296
+   return char(n % 256) || char(n / 256 % 256) || char(n / 65536 % 256) || char(n / 16777216)
+end
+procedure i2(n)
+   if n < 0 then n +:= 65536
+   return char(n % 256) || char(n / 256)
+end
+procedure f32(x)
+   local e, s, m
+   if x = 0 then return "\0\0\0\0"
+   s := if x < 0 then 16r80000000 else 0
+   x := abs(real(x)); e := 127
+   if x < 1e-30 then return "\0\0\0\0"
+   while x >= 2 do { x /:= 2; e +:= 1 }
+   while x < 1 do { x *:= 2; e -:= 1 }
+   m := integer((x - 1) * 8388608 + 0.5)
+   if m >= 8388608 then { m := 0; e +:= 1 }
+   return i4(s + e * 8388608 + m)
+end
+procedure byte(x)             # -1 to 1
+   x := integer(x * 127 + (if x < 0 then -0.5 else 0.5))
+   return char(if x < 0 then x + 256 else x)
+end
+
+#
+# Retargeting.  A bone of the person turns as the bone of the clip does since
+# its rest; where the two rest in other directions, an arm down beside an arm
+# held out, the first turn makes up for it.
+#
+procedure settle(clips)       # bone -> the first turn
+   local A, b, d, c, n, s, W
+   A := table()
+   every n := !order do {
+      A[n] := [0.0, 0.0, 0.0, 1.0]
+      n ? if ="upperarm" | ="lowerarm" | ="hand" | ="thigh" | ="calf" |
+             ="index" | ="middle" | ="ring" | ="pinky" | ="thumb" then {
+         s := n[-2:0]
+         c := case n[1:-2] of {
+            "upperarm": "lowerarm"; "lowerarm": "hand"; "hand": "middle_01"
+            "thigh": "calf"; "calf": "foot"
+            default: if n[-3] == ("1" | "2") then n[1:-3] || (n[-3] + 1) else &null
+            }
+         if \c then {
+            W := clips.rest
+            d := sub(W[clips.at[c || s]][1], W[clips.at[n]][1])
+            b := sub(bones[c || s].at, bones[n].at)
+            A[n] := from_to(b, d)
+            }
+         else A[n] := A[bones[n].parent]
+         }
+      }
+   return A
+end
+
+record act(name, times, turns, hips)
+
+procedure retarget(clips, what, name, first, last)
+   local a, len, n, t, T, P, turns, hips, A, k, b, q, leg, i, d
+   static As
+   a := clips.clip(what)
+   A := settle(clips)
+   len := clips.length(a)
+   /first := 0.0; /last := len
+   n := max(1, integer((last - first) * FRAMES + 0.5))
+   turns := table(); every turns[!order] := []
+   hips := []; T := []
+   leg := (bones["pelvis"].at[2] - bones["foot_l"].at[2]) /
+          (clips.rest[clips.at["pelvis"]][1][2] - clips.rest[clips.at["foot_l"]][1][2])
+   every i := 0 to n do {
+      t := first + (last - first) * i / n
+      put(T, t - first)
+      P := clips.pose(a, t)
+      every b := !order do {
+         q := (\P[b])[2] | [0.0, 0.0, 0.0, 1.0]
+         put(turns[b], normal(qmul(q, A[b])))
+         }
+      d := mul(sub(P["pelvis"][1], P["pelvis"][3]), leg)
+      put(hips, d)
+      }
+   return act(name, T, turns, hips)
+end
+
+#
+# The clips were made for games: who waits there is ready to fight.  Here they
+# stand with their feet nearer together, straight, and with open hands.
+#
+procedure at_ease(r, clips, k)
+   local A, i, b, d, q, n, low, up, s, y, hand
+   A := settle(clips)
+   every i := 1 to *r.times do {
+      every b := !order do {
+         q := r.turns[b][i]
+         hand := "hand" || b[-2:0]
+         r.turns[b][i] := (b ? {
+            if ="thigh" | ="calf" then blend(q, A[b], 0.80 * k)
+            else if ="foot" | ="ball" then blend(q, axis([0.0, 1.0, 0.0], if b[-1] == "l" then 0.14 else -0.14), 0.80 * k)
+            else if ="pelvis" | ="spine" then blend(q, [0.0, 0.0, 0.0, 1.0], 0.6 * k)
+            else if ="upperarm" | ="lowerarm" | ="hand" then {
+               d := [if b[-1] == "l" then 0.13 else -0.13, -1.0, if b[1] == "u" then 0.0 else 0.18]
+               blend(q, qmul(from_to([d[1] * 100.0, 0.0, 0.0], d), A[b]), 0.55 * k)
+               }
+            else if ="index" | ="middle" | ="ring" | ="pinky" | ="thumb" then
+               blend(q, r.turns[hand][i], 0.55)
+            else q
+            })
+         }
+      if k > 0 then {
+         r.hips[i] := mul(r.hips[i], 0.25)
+         low := 1e9
+         every s := "_l" | "_r" do {
+            y := 0.0; up := "pelvis"
+            every n := ("thigh" | "calf" | "foot") || s do {
+               y +:= turn(r.turns[up][i], sub(bones[n].at, bones[up].at))[2]; up := n
+               }
+            low >:= y
+            }
+         # the lower foot is on the floor
+         r.hips[i][2] := bones["foot_l"].at[2] - bones["pelvis"].at[2] - low
+         }
+      }
+   return r
+end
+
+# one after the other
+procedure join(name, L[])
+   local r, a, t, b
+   r := get(L); r.name := name
+   every a := !L do {
+      t := r.times[-1] + 1.0 / FRAMES
+      every put(r.times, t + !a.times)
+      every put(r.hips, !a.hips)
+      every b := !order do every put(r.turns[b], !a.turns[b])
+      }
+   return r
+end
+
+# the arms and the head of r, on the legs of who stands at ease
+procedure legs_of(idle, r)
+   local b, i, k
+   every i := 1 to *r.times do {
+      k := (i - 1) % (*idle.times - 1) + 1
+      every b := !order do
+         if b ? (="thigh" | ="calf" | ="foot" | ="ball" | ="pelvis") then r.turns[b][i] := idle.turns[b][k]
+         else if match("spine", b) then r.turns[b][i] := blend(r.turns[b][i], idle.turns[b][k], 0.5)
+      r.hips[i] := idle.hips[k]
+      }
+   return r
+end
+
+# a copy of a clip with the right arm in another pose
+procedure with_arm(r, name, len, upper, fore, palm, curl, sway)
+   local n, i, b, k, q, t, turns, hips, T, s, f, side, d, thumb, p, x, up, out, w
+   side := unit(cross(bones["middle_01_r"].dir, sub(bones["index_01_r"].at, bones["pinky_01_r"].at)))
+   # the palm looks down at rest
+   if side[2] > 0 then side := mul(side, -1)
+   n := integer(len * FRAMES)
+   turns := table(); every turns[!order] := []; hips := []; T := []
+   every i := 0 to n do {
+      t := real(i) / FRAMES
+      put(T, t)
+      k := i % (*r.times - 1) + 1
+      every b := !order do put(turns[b], r.turns[b][k])
+      put(hips, r.hips[k])
+      w := ease(t, 0, 0.45) * (1 - ease(t, len - 0.5, len - 0.05))
+      f := unit(add(fore, mul([sway, 0.0, 0.0], sin(t * 9.5) * ease(t, 0.3, 0.6))))
+      s := table()
+      s["upperarm_r"] := qmul(from_to(bones["upperarm_r"].dir, upper), [0.0, 0.0, 0.0, 1.0])
+      s["lowerarm_r"] := frame(bones["lowerarm_r"].dir, side, f, palm)
+      s["hand_r"] := frame(bones["hand_r"].dir, side, f, palm)
+      x := cross(f, palm)
+      every b := "index" | "middle" | "ring" | "pinky" do
+         every k := 1 to 3 do
+            s[b || "_0" || k || "_r"] := qmul(axis(x, curl * k), s["hand_r"])
+      every k := 1 to 3 do
+         s["thumb_0" || k || "_r"] := if curl > 0.5 then
+            from_to(bones["thumb_0" || k || "_r"].dir, [0.0, 1.0, 0.1]) else s["hand_r"]
+      every b := key(s) do turns[b][-1] := blend(turns[b][-1], s[b], w)
+      }
+   return act(name, T, turns, hips)
+end
+
+procedure movements(spec)
+   local L, idle, m
+   m := spec["gender"] > 0.5
+   idle := at_ease(retarget(ual1, "Idle_Loop", "Idle"), ual1, 1.0)
+   L := [idle,
+         at_ease(retarget(ual1, if spec["walk"] === "formal" then "Walk_Formal_Loop" else "Walk_Loop", "Walk"), ual1, 0.0),
+         at_ease(retarget(ual1, "Jog_Fwd_Loop", "Run"), ual1, 0.0),
+         legs_of(idle, at_ease(retarget(ual1, "Idle_Talking_Loop", "Talk"), ual1, 0.0)),
+         legs_of(idle, at_ease(retarget(ual2, "Yes", "Yes"), ual2, 0.0)),
+         legs_of(idle, at_ease(retarget(ual2, "Idle_No_Loop", "No"), ual2, 0.0)),
+         retarget(ual1, "Dance_Loop", "Dance"),
+         retarget(ual1, "Sitting_Idle_Loop", "Sitting"),
+         join("Jump", retarget(ual1, "Jump_Start", "Jump"), retarget(ual1, "Jump_Land", "Jump")),
+         with_arm(idle, "ThumbsUp", 2.2, [-0.30, -0.90, 0.30], [0.10, 0.35, 0.92], [1.0, 0.0, 0.0], 1.25, 0.0),
+         with_arm(idle, "Wave", 2.4, [-0.80, -0.35, 0.35], [-0.12, 0.96, 0.22], [0.0, -0.1, 1.0], 0.06, 0.42)]
+   if spec["idle"] === "phone" then put(L, legs_of(idle, retarget(ual2, "Idle_TalkingPhone_Loop", "Rest")))
+   if spec["idle"] === "arms" then put(L, legs_of(idle, retarget(ual2, "Idle_FoldArms_Loop", "Rest")))
+   return L
+end
+
+#
+# Pictures.  A region is where in the sheet a part of a picture of the parts
+# goes: [u0, v0, u1, v1] of the part, v down, and x, y, wide, high in the sheet.
+#
+record region(u0, v0, u1, v1, x, y, w, h)
+
+procedure window(size)
+   local f
+   win := open("people", "gl", "size=" || size || "," || size, "canvas=hidden",
+               "eyepos=0,0,0", "eyedir=0,0,-1", "bg=black") | stop("no 3D window: ", &errortext)
+   WAttrib(win, "fovangle=90", "texmode=on")
+   Fg(win, "white")
+   depth := &null
+   /code := whole("bake.glsl")
+end
+
+procedure ink(kind, dye, level, contrast, grade)
+   local u
+   u := table()
+   u["dye"] := \dye | [-1.0, 0.0, 0.0]
+   u["level"] := [real(\level | 0.5), real(\contrast | 1.0)]
+   u["grade"] := \grade | [1.0, 1.0, 1.0, 1.0]
+   Shading(win, code, kind, , u) | stop("shader: ", &errortext)
+end
+
+global depth
+# corners: x, y in the sheet and u, v of the picture, v down
+procedure patch(size, file, L)
+   local P, T, i, s
+   s := size / 2.0
+   depth := (\depth | 3.0) - 0.002
+   P := [win]; T := [win]
+   every i := 1 to *L by 4 do {
+      put(P, (L[i] / s - 1.0) * depth, (1.0 - L[i + 1] / s) * depth, -depth)
+      put(T, L[i + 2], 1.0 - L[i + 3])
+      }
+   WAttrib(win, "texture=" || file) | stop("no picture ", file)
+   Texcoord ! T
+   FillPolygon ! P
+end
+
+procedure box(size, file, r, u0, v0, u1, v1, du, dv)
+   local x0, y0, x1, y1
+   u0 <:= r.u0; v0 <:= r.v0; u1 >:= r.u1; v1 >:= r.v1
+   x0 := r.x + (u0 - r.u0) / (r.u1 - r.u0) * r.w; x1 := r.x + (u1 - r.u0) / (r.u1 - r.u0) * r.w
+   y0 := r.y + (v0 - r.v0) / (r.v1 - r.v0) * r.h; y1 := r.y + (v1 - r.v0) / (r.v1 - r.v0) * r.h
+   /du := 0.0; /dv := 0.0
+   patch(size, file, [x0, y0, u0 + du, v0 + dv, x0, y1, u0 + du, v1 + dv,
+                      x1, y1, u1 + du, v1 + dv, x1, y0, u1 + du, v0 + dv])
+end
+
+procedure rgb(s)
+   local L
+   s := ColorValue(win, s) | stop("what color is ", s)
+   L := []
+   s ? every 1 to 3 do { put(L, integer(tab(many(&digits))) / 65535.0); move(1) }
+   return L
+end
+
+# areas of the pictures of clothes: u0 v0 u1 v1, how bright, what to look at
+# instead (for the badge of MakeHuman on a shirt)
+procedure areas(what)
+   static T
+   initial {
+      T := table()
+      T["female_casualsuit01 shirt"] := [[0.0, 0.0, 1.0, 0.425, 0.33], [0.72, 0.60, 1.0, 0.87, 0.33], [0.76, 0.55, 1.0, 0.60, 0.33],
+                                         [0.68, 0.14, 0.87, 0.32, 0.33, -0.49, 0.0]]
+      T["female_casualsuit02 shirt"] := T["female_casualsuit01 shirt"]
+      T["female_sportsuit01 shirt"] := [[0.0, 0.0, 1.0, 0.43, 0.33], [0.72, 0.60, 1.0, 0.87, 0.33], [0.76, 0.55, 1.0, 0.60, 0.33]]
+      T["female_sportsuit01 legs"] := [[0.0, 0.43, 0.76, 1.0, 0.20]]
+      T["male_casualsuit02 shirt"] := [[0.0, 0.0, 1.0, 0.415, 0.33], [0.735, 0.55, 1.0, 1.0, 0.33],
+                                       [0.485, 0.095, 0.62, 0.235, 0.33, -0.40, 0.0]]
+      T["male_casualsuit04 shirt"] := [[0.0, 0.0, 1.0, 0.41, 0.33],
+                                       [0.485, 0.095, 0.62, 0.235, 0.33, -0.4075, 0.0]]
+      T["male_casualsuit06 shirt"] := [[0.0, 0.0, 1.0, 0.42, 0.82], [0.19, 0.09, 0.31, 0.19, 0.82, 0.0, 0.13],
+                                       [0.42, 0.08, 0.68, 0.22, 0.82, 0.0, 0.15], [0.7, 0.1, 0.8, 0.2, 0.82, 0.0, 0.15]]
+      T["male_casualsuit03 shirt"] := [[0.0, 0.0, 1.0, 1.0, -0.25]]
+      T["male_casualsuit05 jacket"] := [[0.0, 0.0, 0.57, 0.56, 0.30], [0.71, 0.0, 0.81, 0.33, 0.30],
+                                        [0.83, 0.13, 1.0, 0.25, 0.30], [0.60, 0.65, 1.0, 1.0, 0.30], [0.81, 0.56, 1.0, 0.65, 0.30]]
+      T["female_elegantsuit01 shirt"] := [[0.77, 0.0, 1.0, 0.56, 0.25], [0.0, 0.52, 1.0, 1.0, 0.25]]
+      T["female_elegantsuit01 legs"] := [[0.0, 0.0, 0.77, 0.505, 0.28], [0.13, 0.505, 0.77, 0.56, 0.28]]
+      T["male_worksuit01 shirt"] := [[0.32, 0.0, 0.70, 0.36, 1.0]]
+      T["male_worksuit01 legs"] := [[0.0, 0.0, 0.32, 1.0, 0.55], [0.0, 0.36, 1.0, 1.0, 0.55]]
+      T["legs"] := [[0.0, 0.425, 0.76, 1.0, 0.45]]
+      }
+   return \T[what] | \T[what[find(" ", what) + 1:0]]
+end
+
+# "#rrggbb", or "gain" as "0.9 0.8 0.7 1" for red, green, blue and color left
+procedure graded(s)
+   local L
+   if /s then return [1.0, 1.0, 1.0, 1.0]
+   L := numbers(s)
+   while *L < 4 do put(L, 1.0)
+   return L
+end
+
+procedure pictures(spec, regions, brow)
+   local s, L, f, a, r, c, k, q, size, tone
+   window(SHEET); size := SHEET
+   tone := graded(spec["tone"])
+   f := the_picture("skins/" || spec["skin"])
+   ink(1, , , , tone)
+   every r := regions["head"] | regions["skin"] do box(size, f, r, 0, 0, 1, 1)
+   ink(1)
+   f := the_picture("eyes/materials/" || (\spec["eyes"] | "brown_eye"))
+   box(size, f, regions["eyes"], 0, 0, 1, 1)
+   f := the_picture("clothes/" || spec["shoes"])
+   ink(1, , , , graded(spec["shoetone"]))
+   box(size, f, regions["shoes"], 0, 0, 1, 1)
+   ink(1, , , , graded(spec["clothtone"]))
+   f := the_picture("clothes/" || spec["clothes"])
+   box(size, f, regions["clothes"], 0, 0, 1, 1)
+   # dye AREA COLOR [CONTRAST]
+   every s := !spec["dye"] do s ? {
+      a := tab(upto(' ')); tab(many(' ')); c := tab(upto(' ') | 0); tab(many(' '))
+      k := numeric(tab(0)) | 1.0
+      L := areas(spec["clothes"] || " " || a) | stop(spec["name"], ": no area ", a, " in ", spec["clothes"])
+      every q := !L do {
+         ink(1, rgb(c), q[5], k)
+         box(size, f, regions["clothes"], q[1], q[2], q[3], q[4], if *q > 5 then q[6] else 0.0,
+             if *q > 6 then q[7] else 0.0)
+         }
+      }
+   # the brows lie on the skin
+   f := the_picture("eyebrows/" || (\spec["brows"] | "eyebrow010"))
+   ink(3, , , , hair_grade(spec))
+   every patch(size, f, !brow)
+   Refresh(win)
+   WriteImage(win, "sheet.jpg", 0, 0, size, size) | stop("cannot write the sheet")
+   close(win)
+   return
+end
+
+procedure hair_grade(spec)
+   return graded(\spec["browtone"] | "1 1 1 1")
+end
+
+procedure the_picture(name)
+   local p, s
+   name := SRC || "sys/" || name
+   if stat(name || ".png") then return name || ".png"
+   p := open("ls '" || name || "/' | grep '_diffuse.*png$\\|brow.*png$'", "p")
+   s := read(p) | stop("no picture in ", name)
+   close(p)
+   return name || "/" || s
+end
+
+#
+# The picture of the hair: 63 shades of one color and "nothing", as a PNG with
+# a palette, which is small and has clear edges.
+#
+procedure locks(spec)
+   local f, a, x, y, c, l, L, A, raw, line, dark, light, P, i, n, t, sum, s
+   f := the_picture("hair/" || spec["hair"])
+   L := []; A := []
+   every i := 1 | 2 do {
+      window(LOCKS)
+      ink(i)
+      patch(LOCKS, f, [0, 0, 0.0, 0.0, 0, LOCKS, 0.0, 1.0, LOCKS, LOCKS, 1.0, 1.0, LOCKS, 0, 1.0, 0.0])
+      Refresh(win)
+      a := if i = 1 then L else A
+      # one row at a time
+      every y := 0 to LOCKS - 1 do every put(a, !Pixels(y))
+      close(win)
+      }
+   # from the darkest to the lightest that count
+   t := list(256, 0); n := 0
+   every i := 1 to *L do if A[i] > 128 then { t[L[i] + 1] +:= 1; n +:= 1 }
+   sum := 0; dark := 0; light := 255
+   every i := 1 to 256 do { sum +:= t[i]; if sum < n / 50 then dark := i; if sum < n * 49 / 50 then light := i }
+   light <:= dark + 20
+   raw := ""
+   every y := 0 to LOCKS - 1 do {
+      line := "\0"
+      every x := 1 to LOCKS do {
+         i := y * LOCKS + x
+         line ||:= if A[i] < 110 then "\0" else
+            char(1 + integer(max(0.0, min(1.0, real(L[i] - dark) / (light - dark))) * 30 + 0.5))
+         }
+      raw ||:= line
+      }
+   s := \spec["haircolor"] | "#1a1512 #5a4536"
+   s ? { a := tab(upto(' ')); tab(many(' ')); c := tab(0) }
+   window(8); a := rgb(a); c := rgb(c); close(win)
+   P := ch(c, 0.45, a)
+   every i := 0 to 30 do P ||:= ch(a, i / 30.0, c)
+   return "\x89PNG\r\n\x1a\n" || chunk("IHDR", be4(LOCKS) || be4(LOCKS) || "\x08\x03\0\0\0") ||
+          chunk("PLTE", P) || chunk("tRNS", "\0") || chunk("IDAT", zlib(raw)) || chunk("IEND", "")
+end
+
+procedure Pixels(y)
+   local L, s
+   L := []
+   every s := Pixel(win, 0, y, LOCKS, 1) do
+      s ? put(L, integer(tab(many(&digits))) / 257)
+   return L
+end
+
+procedure ch(a, k, b)
+   local s, i
+   s := ""
+   every i := 1 to 3 do s ||:= char(integer(255 * (a[i] * (1 - k) + b[i] * k) + 0.5))
+   return s
+end
+
+procedure be4(n)
+   return reverse(i4(n))
+end
+
+procedure chunk(name, s)
+   return be4(*s) || name || s || be4(crc(name || s))
+end
+
+procedure crc(s)
+   local c, i, k
+   static T
+   initial {
+      T := []
+      every i := 0 to 255 do {
+         c := i
+         every 1 to 8 do c := if iand(c, 1) = 1 then ixor(16rEDB88320, ishift(c, -1)) else ishift(c, -1)
+         put(T, c)
+         }
+      }
+   c := 16rFFFFFFFF
+   every i := ord(!s) do c := ixor(T[iand(ixor(c, i), 255) + 1], ishift(c, -8))
+   return ixor(c, 16rFFFFFFFF)
+end
+
+# a .gz file has the same data between other ends
+procedure zlib(s)
+   local f, z, a, b, i, n
+   f := open("hair.gz", "wz"); writes(f, s); close(f)
+   z := whole("hair.gz")
+   remove("hair.gz")
+   a := 1; b := 0
+   every i := ord(!s) do { a := (a + i) % 65521; b := (b + a) % 65521 }
+   return "\x78\x9c" || z[11:-8] || be4(b * 65536 + a)
+end
+
+#
+# Putting a person together.
+#
+record part(v, n, t, j, w, count, index, seen)
+
+procedure smooth(m)           # the normal of each corner
+   local q, i, n, a, b, c, k
+   m.vn := list(*m.v)
+   every i := 1 to *m.v do m.vn[i] := [0.0, 0.0, 0.0]
+   every q := !m.faces do {
+      a := m.v[q[1]]; b := m.v[q[3]]; c := m.v[q[5]]
+      n := cross(sub(b, a), sub(c, a))
+      if *q > 6 then n := add(n, cross(sub(c, a), sub(m.v[q[7]], a)))
+      every k := 1 to *q by 2 do {
+         c := m.vn[q[k]]
+         c[1] +:= n[1]; c[2] +:= n[2]; c[3] +:= n[3]
+         }
+      }
+   every i := 1 to *m.vn do m.vn[i] := unit(m.vn[i])
+end
+
+# put the faces of an asset into a part of the model
+procedure lay(p, body, A, where, dead, regions)
+   local m, h, q, i, k, r, key, u, v, x, W, s, t, n, all, U, V, hidden
+   m := A[1]; h := A[2]
+   smooth(m)
+   if \dead then {
+      # what is under clothes is gone, or a little smaller where they end
+      hidden := []
+      every k := !h do {
+         x := 0.0
+         every i := 1 to 3 do if member(dead, k[i]) then x +:= k[3 + i]
+         put(hidden, x)
+         }
+      if where === "head or skin" then every i := 1 to *h do
+         m.v[i] := sub(m.v[i], mul(m.vn[i], 0.10 * max(0.0, min(1.0, hidden[i]))))
+      }
+   every i := 1 to *m.faces do {
+      q := m.faces[i]
+      if \dead then {
+         all := 1
+         every k := 1 to *q by 2 do if hidden[q[k]] < 0.5 then all := &null
+         if \all then next
+         }
+      r := where
+      if type(where) == "string" then r := regions[where]
+      if where === "head or skin" then {
+         r := regions["head"]
+         every k := 2 to *q by 2 do {
+            U := m.vt[q[k]][1]; V := 1 - m.vt[q[k]][2]
+            # the end of an arm lies beside the head
+            if not (r.u0 <= U <= r.u1 & r.v0 <= V <= r.v1) | (U < 0.78 & V < 0.225) then { r := regions["skin"]; break }
+            }
+         }
+      n := []
+      every k := 1 to *q by 2 do {
+         s := where || " " || r.x || " " || q[k] || " " || q[k + 1] | stop("?")
+         if /p.seen[s] then {
+            p.seen[s] := p.count; p.count +:= 1
+            v := m.v[q[k]]; x := m.vn[q[k]]
+            put(p.v, v)
+            put(p.n, byte(x[1]) || byte(x[2]) || byte(x[3]) || "\0")
+            U := m.vt[q[k + 1]][1]; V := 1 - m.vt[q[k + 1]][2]
+            U := (r.x + (U - r.u0) / (r.u1 - r.u0) * r.w) / regions["size"]
+            V := (r.y + (V - r.v0) / (r.v1 - r.v0) * r.h) / regions["size"]
+            put(p.t, i2(integer(max(0.0, min(1.0, U)) * 65535 + 0.5)) || i2(integer(max(0.0, min(1.0, V)) * 65535 + 0.5)))
+            W := body.follows(h[q[k]])
+            s := ""; t := ""; x := 255
+            every u := 1 to 4 do {
+               if key := W[u] then {
+                  s ||:= char(find_bone(key[1]))
+                  key := if u = *W then x else min(x, integer(key[2] * 255 + 0.5))
+                  t ||:= char(key); x -:= key
+                  }
+               else { s ||:= "\0"; t ||:= "\0" }
+               }
+            if x > 0 then t[1] := char(min(255, ord(t[1]) + x))
+            put(p.j, s); put(p.w, t)
+            }
+         put(n, p.seen[where || " " || r.x || " " || q[k] || " " || q[k + 1]])
+         }
+      put(p.index, n[1], n[2], n[3])
+      if *n > 3 then put(p.index, n[1], n[3], n[4])
+      }
+end
+
+procedure find_bone(n)
+   local i
+   static T
+   initial { T := table(); every i := 1 to *order do T[order[i]] := i - 1 }
+   return T[n]
+end
+
+procedure make(spec, out)
+   local body, skin, clothes, shoes, hair, eyes, brow, dead, regions, sheet, hairs, low, k, h, L, q, R, i, B, f, png, jpg
+   write(spec["name"])
+   body := Body(spec)
+   skin := body.fit(SRC || "sys/proxymeshes/" ||
+      (if spec["gender"] > 0.5 then "male1591/male1591.proxy" else "female1605/female1605.proxy"))
+   clothes := body.fit(asset("clothes", spec["clothes"]))
+   shoes := body.fit(asset("clothes", spec["shoes"]))
+   hair := body.fit(asset("hair", spec["hair"]))
+   eyes := body.fit(SRC || "sys/eyes/low-poly/low-poly.mhclo")
+   brow := body.fit(asset("eyebrows", \spec["brows"] | "eyebrow010"))
+   dead := clothes[3] ++ shoes[3] ++ hair[3]
+
+   regions := table()
+   regions["size"] := SHEET
+   regions["head"] := region(0.635, 0.17, 1.0, 0.86, 0, 0, 384, 704)
+   regions["skin"] := region(0.0, 0.0, 1.0, 1.0, 0, 704, 320, 320)
+   regions["clothes"] := region(0.0, 0.0, 1.0, 1.0, 384, 0, 560, 560)
+   regions["shoes"] := region(0.0, 0.0, 1.0, 1.0, 320, 704, 256, 256)
+   regions["eyes"] := region(0.0, 0.0, 1.0, 1.0, 640, 704, 160, 160)
+   regions["hair"] := region(0.0, 0.0, 1.0, 1.0, 0, 0, SHEET, SHEET)
+
+   sheet := part([], [], [], [], [], 0, [], table())
+   lay(sheet, body, skin, "head or skin", dead, regions)
+   lay(sheet, body, eyes, "eyes", , regions)
+   # what the shoes hide of the clothes, and the other way round
+   lay(sheet, body, clothes, "clothes", , regions)
+   lay(sheet, body, shoes, "shoes", clothes[3], regions)
+   hairs := part([], [], [], [], [], 0, [], table())
+   lay(hairs, body, hair, "hair", , regions)
+
+   # the brows, where they lie on the picture of the skin
+   B := []
+   R := regions["head"]
+   every q := !brow[1].faces do {
+      L := []
+      every k := 1 to *q by 2 do {
+         h := brow[2][q[k]]
+         f := [0.0, 0.0]
+         every i := 1 to 3 do {
+            low := body.m.vt[\body.first[h[i]] | break break break]
+            f[1] +:= h[3 + i] * low[1]; f[2] +:= h[3 + i] * low[2]
+            }
+         put(L, R.x + (f[1] - R.u0) / (R.u1 - R.u0) * R.w, R.y + (1 - f[2] - R.v0) / (R.v1 - R.v0) * R.h,
+             brow[1].vt[q[k + 1]][1], 1 - brow[1].vt[q[k + 1]][2])
+         }
+      if *L >= 12 then put(B, L)
+      }
+   pictures(spec, regions, B)
+   png := locks(spec)
+   jpg := whole("sheet.jpg")
+   glb(out, spec, sheet, hairs, jpg, png, movements(spec))
+   write("   ", sheet.count + hairs.count, " corners, ", (*sheet.index + *hairs.index) / 3, " triangles, ",
+         *jpg, " + ", *png, " of pictures, ", stat(out).size, " bytes")
+end
+
+procedure asset(kind, name)
+   return SRC || "sys/" || kind || "/" || name || "/" || name || ".mhclo"
+end
+
+#
+# The glTF file.
+#
+class Store(bytes, views, accs)
+   method view(s, target)
+      while *bytes % 4 ~= 0 do bytes ||:= "\0"
+      put(views, "{\"buffer\":0,\"byteOffset\":" || *bytes || ",\"byteLength\":" || *s ||
+                 (",\"target\":" || \target | "") || "}")
+      bytes ||:= s
+      return *views - 1
+   end
+   method acc(s, kind, count, what, target, more)
+      put(accs, "{\"bufferView\":" || view(s, target) || ",\"componentType\":" || kind || ",\"count\":" || count ||
+                ",\"type\":\"" || what || "\"" || (\more | "") || "}")
+      return *accs - 1
+   end
+initially
+   bytes := ""; views := []; accs := []
+end
+
+procedure cat(L)
+   local s
+   s := ""
+   every s ||:= !L
+   return s
+end
+procedure commas(L)
+   local s, x
+   s := ""
+   every x := !L do s ||:= (if *s > 0 then "," else "") || x
+   return s
+end
+
+procedure vec(a)
+   return "[" || r5(a[1]) || "," || r5(a[2]) || "," || r5(a[3]) || "]"
+end
+procedure r5(x)
+   x := integer(x * 100000 + (if x < 0 then -0.5 else 0.5))
+   return string(x / 100000.0)
+end
+
+procedure glb(out, spec, sheet, hairs, jpg, png, acts)
+   local st, prims, p, i, s, low, a, b, nodes, k, inverse, floor, at, lo, hi, v, anims, ch, sm, t, K, qs, q, same, j, f, par, kids, mats, last, x
+   st := Store()
+   floor := 1e9
+   every floor >:= (!sheet.v)[2]
+   prims := []
+   every p := sheet | hairs do {
+      s := ""; lo := [1e9, 1e9, 1e9]; hi := [-1e9, -1e9, -1e9]
+      every v := !p.v do {
+         every i := 1 to 3 do {
+            x := (v[i] - (if i = 2 then floor else 0)) * 0.1
+            lo[i] >:= x; hi[i] <:= x
+            s ||:= f32(x)
+            }
+         }
+      a := "{\"attributes\":{\"POSITION\":" ||
+           st.acc(s, 5126, p.count, "VEC3", 34962, ",\"min\":" || vec(lo) || ",\"max\":" || vec(hi)) ||
+           ",\"NORMAL\":" || st.acc(cat(p.n), 5120, p.count, "VEC3", 34962, ",\"normalized\":true") ||
+           ",\"TEXCOORD_0\":" || st.acc(cat(p.t), 5123, p.count, "VEC2", 34962, ",\"normalized\":true") ||
+           ",\"JOINTS_0\":" || st.acc(cat(p.j), 5121, p.count, "VEC4", 34962) ||
+           ",\"WEIGHTS_0\":" || st.acc(cat(p.w), 5121, p.count, "VEC4", 34962, ",\"normalized\":true") || "}"
+      s := ""
+      every s ||:= i2(!p.index)
+      put(prims, a || ",\"indices\":" || st.acc(s, 5123, *p.index, "SCALAR", 34963) || ",\"material\":" || *prims || "}")
+      }
+   # the stride of the normals has to be told
+   every i := 2 | 8 do st.views[i][-1] := ",\"byteStride\":4}"
+
+   # bones
+   nodes := []; inverse := ""
+   at := table()
+   every b := bones[!order] do {
+      at[b.name] := mul([b.at[1], b.at[2] - floor, b.at[3]], 0.1)
+      kids := []
+      every k := !order do if bones[k].parent === b.name then put(kids, find_bone(k))
+      v := if \b.parent then sub(at[b.name], at[b.parent]) else at[b.name]
+      put(nodes, "{\"name\":\"" || b.name || "\",\"translation\":" || vec(v) ||
+                 (if *kids > 0 then ",\"children\":[" || commas(kids) || "]" else "") || "}")
+      every inverse ||:= f32(1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | -at[b.name][1 to 3] | 1)
+      }
+   put(nodes, "{\"name\":\"" || spec["name"] || "\",\"mesh\":0,\"skin\":0}")
+   k := st.acc(inverse, 5126, *order, "MAT4")
+
+   # movements: what stands still has one key
+   anims := []
+   every a := !acts do {
+      ch := []; sm := []
+      s := ""; every s ||:= f32(!a.times)
+      t := st.acc(s, 5126, *a.times, "SCALAR", , ",\"min\":[" || r5(a.times[1]) || "],\"max\":[" || r5(a.times[-1]) || "]")
+      K := &null
+      every b := bones[!order] do {
+         qs := []; same := 1; last := &null
+         every i := 1 to *a.times do {
+            q := a.turns[b.name][i]
+            if \b.parent then q := normal(qmul(inv(a.turns[b.parent][i]), q))
+            if \last & last[1] * q[1] + last[2] * q[2] + last[3] * q[3] + last[4] * q[4] < 0 then
+               q := [-q[1], -q[2], -q[3], -q[4]]
+            last := q
+            put(qs, q)
+            if 1 - abs(qs[1][1] * q[1] + qs[1][2] * q[2] + qs[1][3] * q[3] + qs[1][4] * q[4]) >
+               (if b.name ? (="index" | ="middle" | ="ring" | ="pinky" | ="thumb") then 25 else 1) * NEARLY then same := &null
+            }
+         if \same then {
+            qs := [qs[1]]
+            /K := st.acc(f32(0.0), 5126, 1, "SCALAR", , ",\"min\":[0.0],\"max\":[0.0]")
+            }
+         s := ""
+         every q := !qs do every s ||:= i2(integer(!q * 32767))
+         put(ch, "{\"sampler\":" || *sm || ",\"target\":{\"node\":" || find_bone(b.name) || ",\"path\":\"rotation\"}}")
+         put(sm, "{\"input\":" || (if \same then K else t) || ",\"output\":" ||
+                 st.acc(s, 5122, *qs, "VEC4", , ",\"normalized\":true") || "}")
+         }
+      s := ""
+      every q := !a.hips do {
+         v := add(at["pelvis"], mul(q, 0.1))
+         every s ||:= f32(!v)
+         }
+      put(ch, "{\"sampler\":" || *sm || ",\"target\":{\"node\":0,\"path\":\"translation\"}}")
+      put(sm, "{\"input\":" || t || ",\"output\":" || st.acc(s, 5126, *a.hips, "VEC3") || "}")
+      put(anims, "{\"name\":\"" || a.name || "\",\"channels\":[" || commas(ch) || "],\"samplers\":[" || commas(sm) || "]}")
+      }
+   i := st.view(jpg); j := st.view(png)
+   s := ""
+   every b := 0 to *order - 1 do s ||:= (if *s > 0 then "," else "") || b
+   s := "{\"asset\":{\"version\":\"2.0\",\"generator\":\"people.icn\",\"copyright\":\"CC0: MakeHuman, Quaternius\"}," ||
+        "\"extensionsUsed\":[\"KHR_mesh_quantization\"],\"extensionsRequired\":[\"KHR_mesh_quantization\"]," ||
+        "\"scene\":0,\"scenes\":[{\"nodes\":[" || find_bone("pelvis") || "," || *order || "]}]," ||
+        "\"nodes\":[" || commas(nodes) || "]," ||
+        "\"meshes\":[{\"primitives\":[" || commas(prims) || "]}]," ||
+        "\"skins\":[{\"inverseBindMatrices\":" || k || ",\"joints\":[" || s || "]}]," ||
+        "\"materials\":[{\"name\":\"Person\",\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0},\"metallicFactor\":0,\"roughnessFactor\":0.7}}," ||
+        "{\"name\":\"Hair\",\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5,\"doubleSided\":true,\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":1},\"metallicFactor\":0,\"roughnessFactor\":0.6}}]," ||
+        "\"textures\":[{\"source\":0},{\"source\":1}]," ||
+        "\"images\":[{\"bufferView\":" || i || ",\"mimeType\":\"image/jpeg\"},{\"bufferView\":" || j || ",\"mimeType\":\"image/png\"}]," ||
+        "\"animations\":[" || commas(anims) || "]," ||
+        "\"accessors\":[" || commas(st.accs) || "],\"bufferViews\":[" || commas(st.views) || "]," ||
+        "\"buffers\":[{\"byteLength\":"
+   while *st.bytes % 4 ~= 0 do st.bytes ||:= "\0"
+   s ||:= *st.bytes || "}]}"
+   while *s % 4 ~= 0 do s ||:= " "
+   f := open(out, "wu") | stop("cannot write ", out)
+   writes(f, "glTF", i4(2), i4(12 + 8 + *s + 8 + *st.bytes), i4(*s), "JSON", s, i4(*st.bytes), "BIN\0", st.bytes)
+   close(f)
+end
