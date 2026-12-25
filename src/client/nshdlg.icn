@@ -65,6 +65,8 @@ class NSHDialog : Dialog(get_lock_btn, exit_session_btn, end_session_btn, ide_se
 
    method handle_resize(e)
       local s := (\ (world.curr_room)).name | "nowhere", c
+      # the menu was laid out for the old size
+      (\(\looks).menu).close()
       self.Dialog.handle_resize(e)
       # the panes of the chat go on at its end
       every c := \(chat_output | user_chat_output) do
@@ -2981,7 +2983,8 @@ $endif
     local View_3D_overlay_item, border_14, class_browser_tab_item, users_tab_item, view_3d
     self.set_attribs("size=" || (\page_size | "950,700"), "resize=on", "label=CVE",
                      "bg=" || (if in_page() then "1500,2300,4700" else "very light whitish gray"))
-    self.set_min_size(700, 515)
+    # a page is as large as the browser has it
+    if not in_page() then self.set_min_size(700, 515)
     chatarea := Border()
     chatarea.set_pos("23%", "75%")
     chatarea.set_size("77%-2", "25%-4")
