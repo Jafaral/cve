@@ -133,18 +133,19 @@ class Sounds(looks, win, Play, Attrib, Stop,
             }
          }
       h := looks.the_hour()
-      # from the first light on, most in the morning
-      day := if h < 5 | h > 20 then 0.0
-             else if h < 7 then (h - 5) / 2.0
+      # from the first light on, most in the morning; they sleep when the
+      # sun is down
+      day := if h < 5.5 | h > 18 then 0.0
+             else if h < 6.5 then h - 5.5
              else if h < 10 then 1.0
              else if h < 17 then 0.7
-             else 0.7 * (20 - h) / 3.0
+             else 0.7 * (18 - h)
       night := if 6 < h < 18.5 then 0.0
                else if h >= 18.5 then (h - 18.5) / 1.5
                else if h > 5 then 6 - h else 1.0
       night >:= 1.0
-      # birds and crickets are quiet when it rains or snows
-      dry := 1.0 - looks.weather.falls
+      # birds and crickets are quiet when it rains or snows, and before
+      dry := 1.0 - looks.weather.foul()
       want("birds", 0.38 * out * day * dry)
       want("crickets", 0.26 * out * night * dry)
       want("wind", (0.18 + 0.10 * looks.weather.cover) * out)
