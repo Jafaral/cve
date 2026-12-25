@@ -15,11 +15,14 @@ TEXTURES=$(addprefix dat/uidaho/textures/, 126.gif 128.gif 211.gif \
 	auditorium.gif celing.gif clock.gif exit.gif jeb025floor.gif \
 	jeb025wall.gif printer_room_shredder.gif set.gif whiteboard2.gif \
 	texture_coord.info)
+# the people
+FIGURES=$(addprefix dat/3dmodels/, $(notdir $(wildcard ../../dat/3dmodels/*.glb)))
 DATA=dat/config.cve dat/commands.info dat/uidaho/model.dat \
 	dat/uidaho/roomdat dat/uidaho/edgedat $(TEXTURES) \
 	dat/looks/colors.dat dat/looks/surface.glsl dat/looks/sky.glsl \
 	dat/looks/wind.glsl dat/looks/frame.glsl \
-	dat/looks/sounds dat/looks/uidaho \
+	dat/looks/sounds dat/looks/uidaho dat/looks/figures.dat \
+	$(FIGURES) \
 	dat/3dmodels/robot.x dat/textures/smily.gif dat/textures/one.gif \
 	dat/textures/two.gif \
 	dat/users/guest/guest.avt dat/users/guest/guest.gif

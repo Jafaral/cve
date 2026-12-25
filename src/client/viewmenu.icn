@@ -147,12 +147,14 @@ class ViewMenu(looks, win, ink,
       if world.travel.people() then put(L, entry("People >", "people"))
       put(L, entry(if \looks.land then "The front door" else "Where I began", "travel", "home"))
       if \world.travel.back then put(L, entry("Back to where I was", "travel", "back"))
+      if *looks.quests.all > 0 then put(L, entry("Quests >", "quests"))
       put(L, entry("View"),
           entry(if world.cam.view_mode = 3 then "Over the shoulder (Ctrl+V)" else "My own eyes (Ctrl+V)",
                 "view", "toggle"),
           entry((if \looks.plan.hidden then "Show" else "Hide") || " the plan (F2)", "view", "plan"),
           entry(if /world.nsh_dialog.full | (in_page() & WAttrib(world.nsh_dialog.win, "fullscreen") ~== "on") then
                 "Full screen (F11)" else "Leave full screen (F11)", "view", "full"),
+          entry("What I look like >", "figures"),
           entry("Time of day >", "hours"), entry("Weather >", "weather"),
           entry("Wider (F4)", "view", "wider"), entry("Narrower (F3)", "view", "narrower"))
       if stat(place_file("tour.dat")) then put(L, entry("Guided tour", "view", "tour"))
@@ -192,6 +194,22 @@ class ViewMenu(looks, win, ink,
       every s := "Dawn" | "Morning" | "Noon" | "Afternoon" | "Sunset" | "Evening" | "Night" do
          put(L, entry(s || (if \looks.hour = looks.hours()[map(s)] then " *" else ""), "hour", looks.hours()[map(s)]))
       return next_list("Time of day", L)
+   end
+
+   method quests()
+      local L, q
+      L := []
+      every q := !looks.quests.list() do put(L, entry(q[1], q[2], q[3]))
+      return next_list("Quests", L)
+   end
+
+   method figures()
+      local L, f, now_
+      now_ := \looks_figure | ""
+      L := [entry("A robot" || (if now_ == "robot.x" then " *" else ""), "figure", "robot.x")]
+      every f := !looks.figures() do
+         put(L, entry("Like " || f[3] || (if now_ == f[1] then " *" else ""), "figure", f[1]))
+      return next_list("What I look like", L)
    end
 
    method weathers()
@@ -295,6 +313,12 @@ class ViewMenu(looks, win, ink,
          "people": return people()
          "hours": return hours()
          "weather": return weathers()
+         "figures": return figures()
+         "quests": return quests()
+         "quest go": { close(); return looks.quests.travel() }
+         "quest stop": { close(); return looks.quests.stop_it() }
+         "quest see": { close(); return looks.quests.see(e.arg) }
+         "figure": { looks.look_like(e.arg); return close() }
          "hour": { looks.hour := e.arg; return close() }
          "sky": { looks.weather.set(e.arg); return close() }
          "rooms": return rooms()
@@ -373,7 +397,7 @@ class ViewMenu(looks, win, ink,
       # keys are for those who have them
       if top > 0 then
          every e := !L do e.label := trim(e.label ? tab(find(" (F" | " (Ctrl") | 0))
-      wide := 90
+      wide := max(90, TextWidth(ink, "< " || name) + 22)
       every e := !L do wide <:= TextWidth(ink, e.label) + 22
       wide >:= min(most, w - 2 * EDGE)
       head := if *name > 0 | *before > 0 then 1 else 0

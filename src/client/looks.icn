@@ -16,11 +16,13 @@ $include "materials.icn"
 
 $define FAR_AWAY 1.0e6
 $define TALL 1.6           # a person is no taller, in meters,
+$define REAL 0.95          # a person in meters is drawn so much smaller
 $define WIDE 0.85          # and no wider, from hand to hand
 
 global looks            # the one object of class Looks, or null
 global looks_missing    # why the world, or a part of it, is without shaders
 global looks_quality    # what to start with: high, medium, low or classic
+global looks_figure     # the model that the user has chosen to be
 
 class Looks(
    win,                 # the 3D window
@@ -52,7 +54,8 @@ class Looks(
    sounds,              # what is heard
    plan,                # where one is: the plan in a corner
    menu,                # the one of a right click
-   weather,
+   weather,             # rain, snow and clouds
+   quests,              # what the people ask one to do
    fingers,             # those that touch the view
    full,                # the chat over a full screen
    windowed,            # what watch_speed() had chosen before that
@@ -1268,6 +1271,7 @@ class Looks(
       show_sky(S)
       weather.update(here, S)
       crowd.update()
+      quests.update()
       move_people(here, S)
       level := here.y
       if type(!here.obstacles)[1:5] == "Ramp" then level := &null
@@ -1297,15 +1301,17 @@ class Looks(
 
    #
    # People.  Each avatar is an animated model that stands, walks and waves:
-   # the robot, unless its .avt file names another of dat/3dmodels.  Its
-   # "3d model" may be girl.x, warrior.x or robot.x, for example.
+   # one of those in dat/looks/figures.dat, unless its .avt file names another
+   # of dat/3dmodels.  Its "3d model" may be maya.glb, girl.x or robot.x, for
+   # example.
    #
    method person(a)
       local f, t
       # the name comes from the file of somebody else: it is to be only a name
       f := string(\a.model3d_filename) | ""
-      if not (f ? (tab(many(&letters ++ &digits ++ '_-')) & =".x" & pos(0))) then f := ""
-      if f == ("" | "warrior.x") & not \a.isNPC then f := "robot.x"
+      if not (f ? (tab(many(&letters ++ &digits ++ '_-')) & =(".x" | ".glb") & pos(0))) then f := ""
+      if a.uid == \world.userId then f := \looks_figure
+      if f == ("" | "warrior.x") & not \a.isNPC then f := usual_figure(a)
       f := exists(world.avatar_path || a.uid || PS || f) |
            exists(MODEL3D_PATH || (f | "robot.x"))
       t := table()
@@ -1319,6 +1325,52 @@ class Looks(
       if stat(name) then return name
    end
 
+   #
+   # figures() - who there is to look like: [file, "man" or "woman", name] each.
+   #
+   method figures()
+      local f, L, s
+      static all
+      if /all then {
+         all := []
+         if f := open("dat" || PS || "looks" || PS || "figures.dat") then {
+            while s := read(f) do if s[1] ~== "#" then {
+               L := []
+               s ? while tab(many(' \t')) | not pos(0) do put(L, tab(upto(' \t') | 0))
+               if *L = 3 & exists(MODEL3D_PATH || L[1]) then put(all, L)
+               }
+            close(f)
+            }
+         }
+      return all
+   end
+
+   # one that goes with the name, the same one for all who see it
+   method usual_figure(a)
+      local L, f, n
+      L := []
+      n := if map(\a.sex)[1] == ("w" | "f") then "woman" else "man"
+      every f := !figures() do if f[2] == n then put(L, f[1])
+      if *L = 0 then return "robot.x"
+      n := 0
+      every n := (n * 31 + ord(!a.a_name)) % 9973
+      return L[n % *L + 1]
+   end
+
+   #
+   # look_like(file) - the user wants to look like that, now and the next time.
+   #
+   method look_like(file)
+      local a
+      a := \world.cam.avatar | fail
+      looks_figure := file
+      save_looks_quality(\looks_quality | quality)
+      a.derender()
+      a.figure := person(a)
+      a.render()
+      return gesture(a, "wave", 2.4)
+   end
+
    # which animation of the model means what
    method acts(m)
       local t, k, a
@@ -1328,7 +1380,10 @@ class Looks(
          case a of {
             "walk" | "walking": t["walk"] := k
             "idle" | "loiter": t["stand"] := k
-            "wave" | "spell": t["talk"] := k
+            "wave" | "spell": t["wave"] := k
+            "talk": t["talk"] := k
+            "run" | "running": t["run"] := k
+            "rest": t["rest"] := k
             "yes": t["yes"] := k
             "no": t["no"] := k
             "dance": t["dance"] := k
@@ -1337,6 +1392,7 @@ class Looks(
             "jump": t["jump"] := k
             }
          }
+      /t["talk"] := t["wave"]
       return t
    end
 
@@ -1346,7 +1402,8 @@ class Looks(
       every s := "xsize" | "ysize" | "zsize" do
          if not (0.1 <= numeric(a[s]) <= 10) then a[s] := 1.0
       r := \world.curr_room | !world.Rooms
-      a.figure["material"] := Shade(win, SURFACE(), PERSON, , room(r)["set"])
+      a.figure["material"] := Shade(win, SURFACE(),
+         if a.figure["file"][-4:0] == ".glb" then SOMEBODY else PERSON, , room(r)["set"])
    end
 
    #
@@ -1368,7 +1425,9 @@ class Looks(
       t["model"] := m
       t["acts"] := acts(m)
       size := max(0.01, b[5] - b[2])
-      size := min(TALL / size, WIDE / max(0.01, b[4] - b[1]))
+      # the people of .glb files are as tall as they are, more or less
+      size := if t["file"][-4:0] == ".glb" then REAL
+              else min(TALL / size, WIDE / max(0.01, b[4] - b[1]))
       t["tall"] := size * (b[5] - b[2])
       # a model that lies on its back in its file is taken as it is
       m.y := -b[2]
@@ -1377,7 +1436,7 @@ class Looks(
       grow.x := grow.y := grow.z := size
       t["size"] := size
       t["at"] := [a.X, a.Y, a.Z]
-      t["moved"] := 0.0
+      t["moved"] := t["pace"] := 0.0
       m.fade := 0.25
       m.animation := \t["acts"]["stand"]
       every s := key(m.parts) do
@@ -1546,7 +1605,7 @@ class Looks(
       map(said) ? while tab(upto(&lcase)) do insert(words, tab(many(&lcase)))
       act := if member(words, "dance" | "party" | "yay" | "haha" | "lol" | "woohoo") then "dance"
              else if member(words, "hello" | "hi" | "hey" | "bye" | "goodbye" |
-                            "welcome" | "morning" | "salam") then "talk"
+                            "welcome" | "morning" | "salam") then "wave"
              else if member(words, "thanks" | "thank" | "great" | "cool" | "awesome" |
                             "nice" | "perfect" | "agreed") then "thumbsup"
              else if member(words, "wow" | "jump" | "amazing") then "jump"
@@ -1669,6 +1728,10 @@ class Looks(
          m := \t["model"] | next
          at := t["at"]
          d := sqrt((a.X - at[1]) ^ 2 + (a.Z - at[3]) ^ 2)
+         # how fast, in meters a second
+         if \t["seen"] < clock then
+            t["pace"] := 0.8 * t["pace"] + 0.2 * min(12.0, d / (clock - t["seen"]))
+         t["seen"] := clock
          if d > 0.0005 | /t["room"] then {
             if d > 0.0005 then t["moved"] := clock
             at[1] := a.X; at[2] := a.Y; at[3] := a.Z
@@ -1679,10 +1742,18 @@ class Looks(
                   break
                   }
             }
-         act := if clock - t["moved"] < 0.35 then "walk" else "stand"
+         act := if clock - t["moved"] > 0.35 then "stand"
+                else if t["pace"] > 2.7 & \t["acts"]["run"] then "run" else "walk"
          if act == "stand" & \t["until"] > clock then m.animation := t["act"]
+         # who waits for long folds the arms, or has a look at a phone
+         else if act == "stand" & clock - t["moved"] > 8 & (clock + t["size"] * 90) % 31 > 14 then
+            m.animation := \t["acts"]["rest" | act]
          else m.animation := \t["acts"][act]
-         m.speed := 1.0
+         # the feet do not slide
+         m.speed := if /t["acts"]["run"] then 1.0
+                    else if act == "walk" then max(0.7, min(2.2, t["pace"]))
+                    else if act == "run" then max(0.6, min(1.5, t["pace"] / 4.8))
+                    else 1.0
          m.clock := \clock
          every (\t["turn" | "bubble turn"]).angle :=
             rtod(atan(eye[1] - a.X, eye[3] - a.Z) - a.angle)
@@ -1947,6 +2018,7 @@ initially(w)
    menu := ViewMenu(self)
    fingers := Fingers(self)
    weather := Weather(self)
+   quests := Quests(self)
    fg := "white"
    frames := slow := 0
    part := 1.0
@@ -2145,11 +2217,14 @@ end
 #
 procedure load_looks_quality()
    local f
-   looks_quality := getenv("CVE_LOOKS") | &null
-   if /looks_quality & f := open(looks_file()) then {
+   looks_quality := looks_figure := &null
+   if f := open(looks_file()) then {
       looks_quality := read(f) | &null
+      looks_figure := read(f) | &null
       close(f)
       }
+   looks_quality := getenv("CVE_LOOKS")
+   looks_figure := getenv("CVE_FIGURE")
    if not (\looks_quality == ("high" | "medium" | "low" | "classic")) then
       looks_quality := &null
 end
@@ -2159,12 +2234,19 @@ procedure save_looks_quality(q)
    looks_quality := q
    if f := open(looks_file(), "w") then {
       write(f, q)
+      write(f, \looks_figure)
       close(f)
       }
 end
 
 procedure looks_file()
-   return (\WDAT | "dat") || PS || "looks.cfg"
+   return own_file("looks.cfg")
+end
+
+# own_file(name) - a file that is kept for this user; a web page has a
+# directory for such files, which the browser keeps
+procedure own_file(name)
+   return (getenv("UNICON_APPDATA") | \WDAT | "dat") || PS || name
 end
 
 procedure shader_file(name)

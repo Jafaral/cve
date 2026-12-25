@@ -78,14 +78,21 @@ class FullView(looks, win, ink,
          }
    end
 
-   # wrap(s, room_) - the lines of s, each at most room_ pixels wide
-   method wrap(s, room_)
+   # below() - where the lines at the top end, if there are some now
+   method below()
+      return if \looks.fingers.used & (\section).skip = 0 then shade.y + shade.height else 0
+   end
+
+   # wrap(s, room_, on) - the lines of s, each at most room_ pixels wide in
+   # the font of window on
+   method wrap(s, room_, on)
       local line, w
+      /on := ink
       line := ""
       s ? while not pos(0) do {
          w := tab(many(' ')) | ""
          w ||:= tab(upto(' ') | 0)
-         if *line > 0 & TextWidth(ink, line || w) > room_ then {
+         if *line > 0 & TextWidth(on, line || w) > room_ then {
             suspend line
             w := trim(w, ' ', -1)
             line := "  "

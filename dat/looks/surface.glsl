@@ -240,7 +240,7 @@ vec4 surface(vec4 color)
       N = -N;
    }
 
-   dim = kind == 16 ? 0.2 : 0.007;
+   dim = kind == 16 || kind == 31 ? 0.2 : 0.007;
    vec3 base = pow(max(albedo.rgb, 0.0), vec3(2.2));
    if (kind == 16) base *= 0.55;
    float rough = 0.45, F0 = 0.04, metal = 0.0, gloss = 1.0;
@@ -386,6 +386,10 @@ vec4 surface(vec4 color)
    }
    else if (kind == 8) { metal = 1.0; rough = 0.24; }
    else if (kind == 0 || kind == 16) { rough = 0.36; }
+   else if (kind == 31) {      // people: light goes a little into skin and cloth
+      rough = 0.72; F0 = 0.03;
+      glow += base * 0.05 * pow(1.0 - max(dot(N, V), 0.0), 2.0);
+   }
    else if (kind == 4) { rough = 0.30; }
    else if (kind == 11) { rough = 0.9; F0 = 0.02; }
    else if (kind == 18 || kind == 19) {  // leaves and blades of grass
@@ -434,7 +438,7 @@ vec4 surface(vec4 color)
    if (outdoors > 0.5 && lo.y < -500.0) {     // under the open sky
       float W = wet(), S = white();
       bool leaf = kind == 18 || kind == 19 || kind == 28;
-      if (kind == 16) W = S = 0.0;
+      if (kind == 16 || kind == 31) W = S = 0.0;
       float hard = kind == 24 ? 1.0 - smoothstep(-0.03, 0.03, min(trail, street - 0.16)) :
                    kind == 29 ? 1.0 : 0.0;
       float top = smoothstep(0.55, 0.92, N.y);

@@ -1,0 +1,130 @@
+# The quests that the people of dat/looks/uidaho/people.dat give; see
+# src/client/quests.icn.  They are new forms of the old ones in
+# dat/users/*/quests: bits and bytes, files and directories, the debugger.
+#
+#    quest NAME PERSON TITLE   a quest, and who gives it
+#    skill WORDS               what one gets better at
+#    offer WORDS               how it is offered
+#    say WORDS                 then, step by step: that person says something
+#    go PLACE : WORDS          be at a place, whose name \teleport knows
+#    ask WORDS                 a question, and what one can answer:
+#      right ANSWER | WORDS       the right one, and what is said to it
+#      wrong ANSWER | WORDS       another one, and a hint
+#    lamps SUM : WORDS         turn on the lamps of a byte that make the sum
+#    walk PLACE : WORDS        step on plates, one after another:
+#      plate WORDS                what is shown there; | begins a new line
+#      board WORDS                what is on the board before the first
+#    sort N N ... : WORDS      put books in order by standing between two
+#    at X Y Z  DX DZ           where the last lamps, plates or books begin, and
+#                              the way to the next one, in meters
+#    done WORDS                the end
+#
+quest byte Maya A byte of light
+skill Bits and bytes
+offer A computer counts with nothing but lamps, on or off. Shall I show you how?
+say One lamp is a bit: off or on, 0 or 1. Eight of them are a byte.
+ask How many different things can one bit say?
+   right 2 | Yes. Off and on, 0 and 1.
+   wrong 1 | Count them: there is off, and there is on.
+   wrong 8 | That is how many bits a byte has. One bit is one lamp.
+go FLOOR3COR : Eight lamps wait in the corridor on the 3rd floor.
+lamps 5 : Step on the plates. Each lamp counts twice as much as the one to its right. Make 5.
+   at 26 16.4 20.3  2 0
+lamps 42 : Well done! Now make 42.
+   at 26 16.4 20.3  2 0
+say In Unicon you can write that number as the lamps show it: 2r00101010 is 42.
+ask All eight lamps are on. What number is that?
+   right 255 | 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 is 255. With 0 a byte has 256 values.
+   wrong 256 | Almost! That is how many values there are, but one of them is 0.
+   wrong 128 | That is the first lamp alone.
+ask Can one byte hold any day of a month? And any day of a year?
+   right A month yes, a year no | A month has 31 days at most, but a year has 365 or 366, and a byte ends at 255.
+   wrong Both | A year has 365 days or 366. Where does a byte end?
+   wrong Neither | A month has 31 days at most. That fits.
+done Now you can read a byte. Every file, picture and song is made of them.
+
+quest files Sam The building is a tree
+skill Files and directories
+offer I keep the lab running, and most of it is Unix. Will you walk along a path with me?
+say A directory holds files and other directories. Say this building is /jeb, its floors are /jeb/1, /jeb/2 and /jeb/3, and a room is one more step.
+go JEB 230 : You are the shell. Go where this leads: cd /jeb/2/230
+ask You are in /jeb/2/230. Where does cd .. take you?
+   right To /jeb/2, the 2nd floor | Yes. Two dots are the directory above this one.
+   wrong To /jeb, the whole building | That is two steps up: cd ../..
+   wrong Nowhere, it lists the files | ls lists files. cd goes somewhere.
+go FLOOR2COR : Go there: cd ..
+ask What lists the files here, and in all the directories below?
+   right ls -R | R is for recursive: it goes down into every directory.
+   wrong ls -l | That is the long list, with permissions, owner and size.
+   wrong ls -t | That sorts the files by time, the newest first.
+ask You type: cat mouse. What happens?
+   right The text of the file mouse appears | cat is short for concatenate: it writes files out, one after another.
+   wrong The cat eats the mouse | Only in cartoons! mouse is the name of a file.
+   wrong mouse is added to a file named cat | That would be: cat mouse >> cat
+done Good walk! Whoever knows cd and ls is never lost in a computer.
+
+quest debug Grace Walk through a program
+skill Debugging
+offer I have a program with a bug in it. Will you walk through it, one step at a time?
+say It is to add up the numbers from 1 to 5, and that is 15. But it writes 10. Each plate in the basement is one step of it.
+walk basement_corridor : Walk over the plates, one after another, and watch i and sum.
+   at 26 0 17.3  2.4 0
+   board sum := 0 | every i := 1 to 4 do sum +:= i | write(sum)
+   plate sum := 0 | sum is 0
+   plate i is 1 | sum is 1
+   plate i is 2 | sum is 3
+   plate i is 3 | sum is 6
+   plate i is 4 | sum is 10
+   plate write(sum) | It writes 10
+ask Where is the bug?
+   right The loop ends too early | Yes! It has to be: every i := 1 to 5 do sum +:= i
+   wrong It begins with a wrong sum | 0 is right. Nothing has been added yet.
+   wrong It adds the wrong number | Each step added i, as it should. Which i was the last one?
+ask You stopped at every step, as in a debugger. What is a place where a program is made to stop?
+   right A breakpoint | In gdb, break 12 stops the program just before line 12.
+   wrong An exception | That is something that goes wrong while a program runs.
+   wrong A comment | The computer does not even look at those.
+ask The program stands at a breakpoint in gdb. What runs just one more line?
+   right step | And continue runs on to the next breakpoint.
+   wrong run | That starts the program from its beginning.
+   wrong quit | That leaves the debugger.
+done You found it! Unicon has a debugger too. Its name is udb.
+
+quest sort Ada Books in order
+skill Algorithms
+offer Five books came back, and they stand in the wrong order. Would you help a librarian?
+sort 4 2 5 1 3 : Stand on a mat between two books, and they change places. Put them in order, 1 on the left.
+   at 38 8 34.2  1.7 0
+ask Going along a row again and again, and swapping neighbors that are in the wrong order, has a name. Which one?
+   right Bubble sort | Yes. The large numbers rise to the end like bubbles.
+   wrong Binary search | That one finds a book, in a row that is in order already.
+   wrong Quicksort | That one picks a book, and puts the smaller ones to its left and the larger ones to its right.
+ask A shelf has 1000 books in order. You always open the one in the middle, and go on in the half where yours must be. How many do you open at most?
+   right 10 | Each look halves what is left, and 2 to the 10th is 1024.
+   wrong 500 | That is about what it takes from one end to the other, on average.
+   wrong 1000 | That would be every single one. Each look halves what is left!
+done Thank you! Order is what makes things easy to find.
+
+quest campus Tom What holds the campus up
+skill Maps and buildings
+offer I study civil engineering. Shall we look at three things that engineers made here?
+ask First the map in the corner. North is up on it. You look east, and turn right. Which way do you look now?
+   right South | Yes. North, east, south, west: turning right goes around like a clock.
+   wrong North | That is a turn to the left.
+   wrong West | That is all the way around, to what was behind you.
+go Kibbie Dome : Find the Kibbie Dome, west of here.
+ask The roof of this stadium spans 400 feet, 120 meters, without a post inside. What is it made of?
+   right Wood | Engineered wood, in arches. It won an award of the American Society of Civil Engineers in 1976.
+   wrong Concrete | It would be far too heavy for that.
+   wrong Air, like a balloon | Some stadiums do have that! This one has arches.
+go Steam Plant : Now to the steam plant, which heats the campus.
+ask What does it burn, most of the time?
+   right Wood chips | It is wood that sawmills and others have left over.
+   wrong Coal | Not here. Think of what grows in Idaho.
+   wrong Oil | Not here. Think of what grows in Idaho.
+go Administration Building : The last one: the Administration Building, with its tower.
+ask Its first part opened in 1909. Why was it built?
+   right The one before it had burned down | In 1906. This one is of brick and sandstone.
+   wrong For a world's fair | No. It had to take the place of another one.
+   wrong The river had moved | No. It had to take the place of another one.
+done Wood, steam and stone. Now you know what holds this place up!

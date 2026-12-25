@@ -1,0 +1,900 @@
+#
+# quests.icn - what the people of the place ask one to do, to learn something:
+# questions, walks, and a few things to work with, like the lamps of a byte.
+#
+# The file dat/looks/MODEL/quests.dat tells the quests, step by step; the one of
+# the University of Idaho says how to write them.  Everything happens in this
+# program, so that quests work without a server, and in a web page.
+#
+# What was done is kept in dat/quests.cfg.
+#
+$include "../common/defaults.icn"
+$include "materials.icn"
+
+$define EDGE 8             # around the lines of the panel, in pixels
+$define ROWS 14            # lines of text it can have
+$define PLATE 0.55         # who is as near to the middle of a plate stands on it
+$define BACK 1.7          # signs are so far behind the plates
+$define THERE 3.0          # as near to a place one has arrived
+$define NEAR 3.1           # as near to somebody one gets a quest
+
+record quest(id, giver, title, skill, offer, steps, done)
+record task(kind, text, arg, answers, at, plates, board)
+record answer(right, text, words)
+record placard(section, place, turn, lines, x, y, z)
+record plate(x, y, z, on, off, label)
+
+class Quests(looks, win, ink,
+   all,                 # the quests, in the order of the file
+   finished,            # the names of those that are done
+   now, step,           # the quest one is on, and the number of its step
+   ready,               # set once the file was read
+   marks,               # a sign over the head of each who has a quest: name -> sign
+   goal,                # where to go: [x, y, z, room, block], or null
+   arrow,               # what shows that place
+   things, stage,       # what a task has built, and how far it is
+   under,               # the number of the plate that one stands on
+   refused,             # quest id -> until when not to offer it again
+   quiet,               # until when nobody offers one
+   talk,                # what the panel asks: words, and answers to choose from
+   shown,               # what is on the panel now
+   section, shade, bars, texts, title,
+   pressed,             # set while a press on the panel lasts
+   spots,               # where the answers are: [x, y, wide, high, number]
+   looked               # when the way was looked up last
+   )
+
+   #
+   # load(name) - read the quests.
+   #
+   method load(name)
+      local f, s, q, t, w, n, p, r
+      f := open(name) | fail
+      n := 0
+      while s := trim(read(f)) do {
+         n +:= 1
+         s ? {
+            tab(many(' \t'))
+            if pos(0) | ="#" then next
+            w := tab(upto(' \t') | 0); tab(many(' \t')); s := tab(0)
+            }
+         if w == "quest" then {
+            s ? {
+               q := quest(word(), word(), tab(0), "", "", [], "")
+               }
+            put(all, q); t := &null
+            next
+            }
+         if /q then { bad(name, n, s); next }
+         case w of {
+            "skill": q.skill := s
+            "offer": q.offer := s
+            "done": q.done := s
+            "say" | "ask": put(q.steps, t := task(w, s, , [], , []))
+            "go" | "lamps" | "walk" | "sort": {
+               p := []
+               s ? (put(p, trim(tab(upto(':')))), move(1), tab(many(' ')), put(p, tab(0)))
+               put(q.steps, t := task(w, p[2], p[1], [], , [])) | bad(name, n, s)
+               }
+            "right" | "wrong": {
+               p := parted(s, "|")
+               put((\t).answers, answer(if w == "right" then 1 else &null, p[1], p[2])) | bad(name, n, s)
+               }
+            "plate": put((\t).plates, parted(s, "|")) | bad(name, n, s)
+            "board": (\t).board := parted(s, "|")
+            "at": {
+               r := []
+               s ? every 1 to 5 do put(r, real(word()))
+               if *r = 5 then (\t).at := r else bad(name, n, s)
+               }
+            default: bad(name, n, s)
+            }
+         }
+      close(f)
+      return *all > 0
+   end
+
+   method bad(name, n, s)
+      write(&errout, name, ", line ", n, ": not understood: ", s)
+   end
+
+   method word()
+      local s
+      s := tab(upto(' \t') | 0)
+      tab(many(' \t'))
+      return s
+   end
+
+   # the parts of s between the marks c
+   method parted(s, c)
+      local L
+      L := []
+      s ? while not pos(0) do {
+         put(L, trim(trim(tab(upto(c) | 0), ' \t', 0)))
+         move(1)
+         }
+      return L
+   end
+
+   #
+   # What was done, from one time to the next.
+   #
+   method file_name()
+      return own_file("quests.cfg")
+   end
+
+   method recall()
+      local f, s
+      if f := open(file_name()) then {
+         while s := trim(read(f)) do insert(finished, s)
+         close(f)
+         }
+   end
+
+   method keep()
+      local f
+      if f := open(file_name(), "w") then {
+         every write(f, !sort(finished))
+         close(f)
+         }
+   end
+
+   #
+   # update() - called before each redraw.
+   #
+   method update()
+      local me, q, p, t
+      if /ink | \looks.tour.at then { show(); return }
+      if /ready then {
+         # the people come first
+         if /looks.crowd.ready then return
+         ready := 1
+         recall()
+         load(place_file("quests.dat"))
+         }
+      if *all = 0 then return
+      me := \world.cam.avatar | fail
+      t := looks.now()
+      mark_givers(t)
+      if /now & (/talk) then offer(me, t)
+      else if \now & /talk then work(me, t)
+      else if \talk & talk[4] == "offer" & far_from(talk[1].giver, me) then talk := &null
+      show()
+      return
+   end
+
+   method person(name)
+      local p
+      every p := !looks.crowd.all do if p.name == name & \p.avatar then return p
+   end
+
+   # who has a quest that is not done has a mark over the head
+   method mark_givers(t)
+      local q, p, m
+      every q := !all do {
+         p := person(q.giver) | next
+         m := marks[q.giver]
+         if member(finished, q.id) | \now then { (\m).section.skip := 1; next }
+         if /m then {
+            # one at a time, so that nobody has to wait
+            marks[q.giver] := make_sign(0, 0, 0, ["!"], "#c8641a", 0.0024)
+            return
+            }
+         m.section.skip := if \p.avatar.figure["body"] & p.avatar.figure["body"].skip = 0 &
+                              not (\p.avatar.figure["said until"] > t) then 0 else 1
+         move_sign(m, p.avatar.X, p.avatar.Y + (\p.avatar.figure["tall"] | 1.6) + 0.62 + 0.05 * sin(3 * t), p.avatar.Z)
+         }
+      return
+   end
+
+   method near(p, me)
+      return abs(me.Y - p.avatar.Y) < 1.2 & looks.crowd.together(p.avatar, me) &
+             sqrt((me.X - p.avatar.X) ^ 2 + (me.Z - p.avatar.Z) ^ 2) < NEAR
+   end
+
+   # one went away, or somebody else did
+   method far_from(name, me)
+      local p
+      p := person(name) | return
+      return abs(me.Y - p.avatar.Y) > 1.5 | sqrt((me.X - p.avatar.X) ^ 2 + (me.Z - p.avatar.Z) ^ 2) > 2 * NEAR
+   end
+
+   # somebody near has something to do
+   method offer(me, t)
+      local q, p
+      if t < \quiet | looks.menu.is_open() | /looks.crowd.stood | t - looks.crowd.stood < 0.8 then return
+      every q := !all do
+         if not member(finished, q.id) & t > refused[q.id] & p := person(q.giver) & near(p, me) then return propose(q)
+   end
+
+   method propose(q)
+      local p
+      if p := person(q.giver) then p.greeted := looks.now()
+      ask(q, q.offer, [answer(1, "Yes, let's go", ""), answer(, "Not now", "")], "offer")
+      return
+   end
+
+   # ask(q, s, answers, what) - q's person says s, and one can choose
+   method ask(q, s, L, what)
+      talk := [q, s, L, what, table()]
+      says(q, s)
+      return
+   end
+
+   method says(q, s)
+      local p
+      if p := person(q.giver) then {
+         p.held := looks.now() + 12
+         if near(p, \world.cam.avatar) then looks.gesture(p.avatar, "talk", 2.6)
+         # one hears it also from far away
+         looks.sounds.say(if near(p, world.cam.avatar) then p.avatar else &null, s, looks.sounds.voice_of(p.avatar))
+         }
+      return
+   end
+
+   #
+   # begin(q) - go on q; next_step() - the next thing to do in it.
+   #
+   method begin(q)
+      stop_it()
+      now := q; step := 0
+      return next_step()
+   end
+
+   method next_step()
+      local t
+      clear()
+      step +:= 1
+      if step > *now.steps then return finish()
+      t := now.steps[step]
+      case t.kind of {
+         "say": ask(now, t.text, [answer(1, "Go on", "")], "say")
+         "ask": ask(now, t.text, mixed(t.answers), "ask")
+         "go": { goal := find_place(t.arg) | { write(&errout, "quests: no place ", t.arg); return next_step() } }
+         "lamps" | "walk" | "sort": goal := [t.at[1] + 1.5 * t.at[4], t.at[2], t.at[3] + 1.5 * t.at[5]]
+         }
+      looked := &null
+      return
+   end
+
+   # the right answer is not always the first
+   method mixed(L)
+      local i
+      L := copy(L)
+      every i := *L to 2 by -1 do L[i] :=: L[?i]
+      return L
+   end
+
+   method finish()
+      local q, p, n
+      q := now
+      insert(finished, q.id)
+      keep()
+      n := 0
+      every if member(finished, (!all).id) then n +:= 1
+      stop_it()
+      looks.sounds.play("chime", 0.7)
+      if p := person(q.giver) then looks.gesture(p.avatar, "thumbsup", 2.2)
+      looks.gesture(world.cam.avatar, "dance", 5.0)
+      ask(q, q.done, [answer(1, "Thanks, " || q.giver || "!", "")], "done")
+      world.write_chat("Quest done: " || q.title || ". You know more about " || map(q.skill[1]) || q.skill[2:0] ||
+                       " now. " || n || " of " || *all || " quests done.")
+      return
+   end
+
+   method stop_it()
+      clear()
+      now := talk := &null
+      return
+   end
+
+   # away with what the last task has built
+   method clear()
+      (\things)["section"].skip := 1
+      every (!(\things)["signs"]).section.skip := 1
+      every (!!\(\things)["lamps"]).skip := 1
+      things := under := goal := &null
+      stage := 0
+      (\arrow).section.skip := 1
+      return
+   end
+
+   #
+   # choose(i) - answer i was chosen.
+   #
+   method choose(i)
+      local L, a, q
+      L := \talk | fail
+      a := L[3][i] | fail
+      q := L[1]
+      case L[4] of {
+         "offer": {
+            talk := &null
+            if \a.right then begin(q)
+            else { refused[q.id] := looks.now() + 60; looks.sounds.hush() }
+            }
+         "say" | "heard": { talk := &null; next_step() }
+         "done": { talk := &null; quiet := looks.now() + 7 }
+         "ask": {
+            if \a.right then {
+               looks.sounds.play("chime", 0.4)
+               ask(q, a.words, [answer(1, "Go on", "")], "heard")
+               looks.gesture(world.cam.avatar, "yes", 1.6)
+               }
+            else if /L[5][i] then {
+               # what is wrong stays there, with a hint
+               L[5][i] := 1
+               L[2] := now.steps[step].text || "\n" || a.words
+               says(q, a.words)
+               }
+            }
+         "way": travel()
+         }
+      world.NeedsRefresh()
+      return
+   end
+
+   #
+   # Places.
+   #
+   # find_place(s) - [x, y, z, room, block] of what s names, to go there on foot
+   method find_place(s)
+      local r, p, b
+      if r := !world.Rooms & map(r.name) == map(s) then {
+         p := world.travel.to_room(r) | fail
+         return [p.x, p.y, p.z, r]
+         }
+      if r := world.travel.room(s) then {
+         p := world.travel.to_room(r) | fail
+         return [p.x, p.y, p.z, r]
+         }
+      b := (\looks.land).building(map(s)) | fail
+      p := world.travel.to_building(b) | fail
+      return [p.x, p.y, p.z, , b]
+   end
+
+   # whether one is where the goal is
+   method arrived(me)
+      local b
+      if \goal[4] then return world.curr_room === goal[4]
+      if b := \goal[5] then
+         return \world.curr_room.land &
+                (sqrt((goal[1] - me.X) ^ 2 + (goal[3] - me.Z) ^ 2) < 12 |
+                 (b.x1 - 14 < me.X < b.x2 + 14 & b.z1 - 14 < me.Z < b.z2 + 14))
+      return abs(goal[2] - me.Y) < 1.5 & sqrt((goal[1] - me.X) ^ 2 + (goal[3] - me.Z) ^ 2) < THERE
+   end
+
+   # travel() - be there at once
+   method travel()
+      local r, p
+      if /goal then fail
+      if r := \goal[4] then p := world.travel.to_room(r)
+      else if \goal[5] then p := world.travel.to_building(goal[5])
+      else {
+         r := world.travel.room_at(goal[1], goal[2] + 0.5, goal[3]) | &null
+         if \(\r).land then p := world.travel.to_place(goal[1], goal[3] + 1.5)
+         else p := world.travel.near(\r, now.steps[step].at[1] - 1.4, goal[3] + 0.3, r.y)
+         # facing it; in the building, from where the plates begin
+         (\p).angle := if \(\r).land then &pi else 0.7 * &pi; (\p).name := now.steps[step].arg
+         if now.steps[step].kind == "lamps" then p.name := "the lamps"
+         if now.steps[step].kind == "sort" then p.name := "the books"
+         }
+      world.travel.go(\p)
+      looked := &null
+      return
+   end
+
+   # the way there, in words
+   method way(me)
+      local d, up, s, x, z
+      x := goal[1] - me.X; z := goal[3] - me.Z
+      d := sqrt(x ^ 2 + z ^ 2)
+      up := integer((abs(goal[2] - me.Y) + 1.6) / 4.1)
+      if \world.curr_room.land then {
+         up := 0
+         if /goal[5] & (\goal[4] | not looks.land.has(goal[1], goal[3])) then
+            return "In the Janssen building, floor " || max(0, integer((goal[2] - 8.2) / 4.1 + 1.5)) || "."
+         }
+      else if \goal[5] | looks.land.has(goal[1], goal[3]) then
+         return "Outside: the front door is on the 1st floor."
+      s := if up = 0 then "" else (if up = 1 then "One floor " else up || " floors ") ||
+           (if goal[2] > me.Y then "up, " else "down, ")
+      s ||:= (if d < 8 then integer(d + 0.5) else integer(d / 10.0 + 0.5) * 10) || " meters to the " ||
+             looks.plan.way(atan(x, z)) || "."
+      return s
+   end
+
+   #
+   # work(me, t) - what the present task does while one moves.
+   #
+   method work(me, t)
+      local k, i
+      k := now.steps[step] | fail
+      point_there(t)
+      if k.kind == "go" then { if arrived(me) then next_step(); return }
+      # things are built when one is near
+      if /things then {
+         if abs(goal[2] - me.Y) > 3 | abs(goal[1] - me.X) + abs(goal[3] - me.Z) > 40 then return
+         build(k)
+         # to stand there already is no step
+         under := plate_at(me) | &null
+         }
+      if i := plate_at(me) then { if i ~=== under then { under := i; stepped(k, i) } }
+      else under := &null
+      return
+   end
+
+   method plate_at(me)
+      local i, p
+      every i := 1 to *things["plates"] do {
+         p := things["plates"][i]
+         if abs(me.Y - p.y) < 1.5 & sqrt((me.X - p.x) ^ 2 + (me.Z - p.z) ^ 2) < PLATE then return i
+         }
+   end
+
+   method height(x, y, z)
+      local r
+      if r := world.travel.room_at(x, y + 0.5, z) then return if \r.land then r.land.height(x, z) else r.y
+      return y
+   end
+
+   #
+   # build(k) - the plates of task k, with what belongs to them.
+   #
+   method build(k)
+      local n, i, x, y, z, s, a, L, b
+      a := k.at
+      n := case k.kind of { "lamps": 8; "walk": *k.plates; "sort": (L := numbers(k.arg)) & *L - 1 }
+      things := table()
+      # signs are drawn elsewhere, each in a section of its own
+      things["plates"] := []; things["signs"] := []
+      things["section"] := begin_section()
+      every i := 1 to n do {
+         x := a[1] + (i - 1) * a[4]; z := a[3] + (i - 1) * a[5]; y := height(x, a[2], z)
+         b := plate(x, y, z)
+         b.off := disc(x, y + 0.02, z, "#7d8894"); b.on := disc(x, y + 0.025, z, "#ffc857")
+         b.on.skip := 1
+         put(things["plates"], b)
+         }
+      WSection(win)
+      case k.kind of {
+         "lamps": {
+            stage := 0
+            things["lamps"] := []
+            every i := 1 to 8 do {
+               b := things["plates"][i]
+               put(things["lamps"], [ball(b.x, b.y + 1.55, b.z - BACK, "#4c5661"), ball(b.x, b.y + 1.55, b.z - BACK, "#ffd76a")])
+               things["lamps"][i][2].skip := 1
+               b.label := make_sign(b.x, b.y + 1.25, b.z - BACK, [string(2 ^ (8 - i))], "#3f6ea5", 0.0016)
+               put(things["signs"], b.label)
+               }
+            b := things["plates"][4]
+            things["board"] := make_sign(b.x + a[4] / 2.0, b.y + 2.3, b.z - BACK, ["00000000 is 0", "Make " || k.arg], "#1d3a5f", 0.0024)
+            put(things["signs"], things["board"])
+            }
+         "walk": {
+            every i := 1 to n do {
+               b := things["plates"][i]
+               b.label := make_sign(b.x, b.y + 1.55, b.z - BACK, [string(i), " "], "#3f6ea5", 0.0017)
+               put(things["signs"], b.label)
+               }
+            things["note"] := ""
+            every things["note"] ||:= !\k.board || "\n"
+            if \k.board then
+               put(things["signs"], make_sign(a[1] - 2.2, height(a[1], a[2], a[3]) + 1.7, a[3] - BACK, k.board, "#1d3a5f", 0.0017))
+            }
+         "sort": {
+            things["order"] := L
+            things["books"] := []
+            every i := 1 to *L do {
+               x := a[1] + (i - 1.5) * a[4]; z := a[3] - BACK
+               put(things["books"], make_sign(x, height(x, a[2], z) + 1.0, z, [string(L[i])], BOOKS(i), 0.0042))
+               put(things["signs"], things["books"][i])
+               }
+            i := (*L + 1) / 2
+            x := a[1] + (i - 1.5) * a[4]
+            things["board"] := make_sign(x, height(x, a[2], a[3] - BACK) + 2.1, a[3] - BACK, ["0 swaps"], "#1d3a5f", 0.0022)
+            put(things["signs"], things["board"])
+            }
+         }
+      return
+   end
+
+   method BOOKS(i)
+      return ["#a02a28", "#1f7f45", "#64389c", "#b88a10", "#157c88"][(i - 1) % 5 + 1]
+   end
+
+   method numbers(s)
+      local L
+      L := []
+      s ? while tab(upto(&digits)) do put(L, integer(tab(many(&digits))))
+      return L
+   end
+
+   #
+   # stepped(k, i) - somebody has come to stand on plate i.
+   #
+   method stepped(k, i)
+      local b, s, j, L, on
+      b := things["plates"][i]
+      case k.kind of {
+         "lamps": {
+            stage := ixor(stage, 2 ^ (8 - i))
+            on := if iand(stage, 2 ^ (8 - i)) > 0 then 1 else 0
+            things["lamps"][i][2].skip := b.on.skip := 1 - on
+            things["lamps"][i][1].skip := on
+            looks.sounds.play("chime", 0.25)
+            s := ""
+            every j := 7 to 0 by -1 do s ||:= iand(ishift(stage, -j), 1)
+            write_sign(things["board"], [s || " is " || stage, "Make " || k.arg])
+            things["note"] := s || " is " || stage || "."
+            if stage = integer(k.arg) then won()
+            }
+         "walk": {
+            if i <= stage then return
+            if i > stage + 1 then { write_sign(things["plates"][stage + 1].label, [string(stage + 1), "Here first"]); return }
+            stage := i
+            b.on.skip := 0
+            write_sign(b.label, k.plates[i])
+            looks.sounds.play("chime", 0.25)
+            if i = *k.plates then won()
+            }
+         "sort": {
+            L := things["order"]
+            L[i] :=: L[i + 1]
+            stage +:= 1
+            # the books themselves change places
+            things["books"][i] :=: things["books"][i + 1]
+            every j := i | i + 1 do {
+               s := things["books"][j]
+               move_sign(s, k.at[1] + (j - 1.5) * k.at[4], s.y, s.z)
+               }
+            looks.sounds.play("chime", 0.25)
+            s := stage || (if stage = 1 then " swap" else " swaps")
+            write_sign(things["board"], [s])
+            things["note"] := s || "."
+            every j := 1 to *L - 1 do if L[j] > L[j + 1] then return
+            won(s || ". " || (if stage <= least(numbers(k.arg)) then "Nobody can do it in fewer!"
+                              else "It can be done in " || least(numbers(k.arg)) || "."))
+            }
+         }
+      world.NeedsRefresh()
+      return
+   end
+
+   # how many swaps of neighbors put L in order
+   method least(L)
+      local i, j, n
+      n := 0
+      every i := 1 to *L - 1 & j := i + 1 to *L do if L[i] > L[j] then n +:= 1
+      return n
+   end
+
+   method won(s)
+      looks.sounds.play("chime", 0.7)
+      looks.gesture(world.cam.avatar, "thumbsup", 2.2)
+      ask(now, \s | "That's it!", [answer(1, "Go on", "")], "heard")
+      return
+   end
+
+   #
+   # What is drawn in the world.
+   #
+   method begin_section()
+      local s
+      # as people are, it is drawn into the 3D view between two redraws
+      s := WSection(win, "quest")
+      looks.made_of(FLAT, !world.Rooms)
+      looks.attrib_set("texmode=off")
+      return s
+   end
+
+   method disc(x, y, z, color)
+      local s, L, i, a
+      s := WSection(win, "plate")
+      Fg(win, color)
+      L := [win]
+      every i := 23 to 0 by -1 do {
+         a := i * &pi / 12
+         put(L, x + 0.45 * cos(a), y, z + 0.45 * sin(a))
+         }
+      FillPolygon ! L
+      WSection(win)
+      return s
+   end
+
+   method ball(x, y, z, color)
+      local s, save
+      begin_section()
+      s := WSection(win, "ball")
+      Fg(win, color)
+      save := WAttrib(win, "slices") || "," || WAttrib(win, "rings")
+      WAttrib(win, "slices=24", "rings=16")
+      DrawSphere(win, x, y, z, 0.15)
+      save ? WAttrib(win, "slices=" || tab(upto(',')), "rings=" || (move(1), tab(0)))
+      WSection(win)
+      WSection(win)
+      return s
+   end
+
+   # make_sign(x, y, z, L, color, size) - a panel with the lines L around that
+   # place, which turns to who looks at it
+   method make_sign(x, y, z, L, color, size)
+      local g, i, w, h, n
+      g := placard(, , , [], x, y, z)
+      w := 0.0
+      every w <:= looks.garden.wide_as(!L) * size
+      # a line can become longer later
+      if L[2] === " " then w := looks.garden.wide_as("sum is 10  ") * size * 1.6
+      h := 130 * size
+      g.section := begin_section()
+      PushMatrix(win)
+      g.place := Translate(win, x, y, z)
+      g.turn := Rotate(win, 0, 0, 1, 0)
+      Fg(win, color)
+      PushMatrix(win)
+      Translate(win, 0, 0, -0.006)
+      Scale(win, w + 110 * size, *L * h + 60 * size, 1)
+      looks.rounded(0.5)
+      PopMatrix(win)
+      Fg(win, "white")
+      every i := 1 to *L do {
+         PushMatrix(win)
+         n := Translate(win, -0.5 * looks.garden.wide_as(L[i]) * size,
+                        (*L / 2.0 - i + 0.5) * h - 36 * size, 0)
+         Scale(win, size, size, size)
+         Font(win, "sans,100,bold,polygon")
+         put(g.lines, [n, DrawString(win, 0, 0, 0, L[i]), size])
+         PopMatrix(win)
+         }
+      PopMatrix(win)
+      WSection(win)
+      return g
+   end
+
+   method write_sign(g, L)
+      local i
+      every i := 1 to *g.lines do {
+         g.lines[i][2].str := L[i] | " "
+         g.lines[i][1].x := -0.5 * looks.garden.wide_as(L[i] | " ") * g.lines[i][3]
+         }
+      return
+   end
+
+   method move_sign(g, x, y, z)
+      g.x := g.place.x := x; g.y := g.place.y := y; g.z := g.place.z := z
+      return
+   end
+
+   # signs look at the eye
+   method turn_signs()
+      local g
+      every g := !marks | !(\things)["signs"] | \arrow do
+         (\g.turn).angle := rtod(atan(looks.eye[1] - g.x, looks.eye[3] - g.z))
+      return
+   end
+
+   # an arrow over the place where to go
+   method point_there(t)
+      local s, y
+      turn_signs()
+      if /goal then return
+      if /arrow then {
+         s := begin_section()
+         PushMatrix(win)
+         arrow := placard(s, Translate(win, 0, 0, 0), Rotate(win, 0, 0, 1, 0), [], 0, 0, 0)
+         Fg(win, "#ffc857")
+         FillPolygon(win, -0.22, 0.35, 0, 0, 0, 0, 0.22, 0.35, 0)
+         FillPolygon(win, -0.09, 0.35, 0, 0.09, 0.35, 0, 0.09, 0.75, 0, -0.09, 0.75, 0)
+         PopMatrix(win)
+         WSection(win)
+         }
+      # there is no need for it once one is at work
+      arrow.section.skip := if \things then 1 else 0
+      if /things then move_sign(arrow, goal[1], goal[2] + 1.9 + 0.12 * sin(3.5 * t), goal[3])
+      return
+   end
+
+   #
+   # The panel: what somebody asks, or else what there is to do.
+   #
+   method show()
+      local L, k, t, s, i, me, room_, big
+      if /ink then return
+      turn_signs()
+      L := []                    # pairs: kind, text
+      if \looks.tour.at then &null
+      else if \talk then {
+         put(L, "title", (talk[1].giver) || (if talk[4] == ("offer" | "done") then ": " || talk[1].title else ""))
+         every put(L, "text", split(talk[2]))
+         every i := 1 to *talk[3] do
+            put(L, if \talk[5][i] then "wrong" else "answer", talk[3][i].text)
+         }
+      else if \now & me := \world.cam.avatar then {
+         k := now.steps[step] | return
+         put(L, "title", now.title)
+         every put(L, "text", split(k.text))
+         every put(L, "text", split(\(\things)["note"]))
+         if /things & \goal then {
+            t := looks.now()
+            if /looked | t - looked[1] > 0.7 then looked := [t, way(me)]
+            put(L, "text", looked[2])
+            put(L, "answer", "Take me there")
+            }
+         }
+      s := WAttrib(win, "width") || " " || WAttrib(win, "height") || " " ||
+           (if \talk then 1 else looks.full.below())
+      every s ||:= "\n" || !L
+      if s == \shown then return
+      shown := s
+      if /section then { if *L = 0 then return; make() }
+      section.skip := if *L = 0 then 1 else 0
+      spots := []
+      if *L > 0 then draw(L)
+      world.NeedsRefresh()
+      return
+   end
+
+   # as much of s as there is room for
+   method fit(s, room_)
+      if TextWidth(ink, s) <= room_ then return s
+      while *s > 1 & TextWidth(ink, s || "...") > room_ do s := s[1:-1]
+      return trim(s) || "..."
+   end
+
+   method split(s)
+      local L
+      L := []
+      s ? while not pos(0) do { put(L, tab(upto('\n') | 0)); move(1) }
+      suspend !L
+   end
+
+   method draw(L)
+      local w, h, wide, high, x, y, line, tall, i, k, s, rows, n, thumbs
+      w := WAttrib(win, "width"); h := WAttrib(win, "height")
+      thumbs := if \looks.fingers.used then 1
+      Font(ink, if \thumbs then "sans,15" else "sans,13")
+      line := if \thumbs then 21 else 19
+      tall := if \thumbs then 40 else 27
+      wide := if \talk then min(520, w - 2 * EDGE) else min(300, if h > w then w - 2 * EDGE else 2 * w / 5)
+      # rows: kind, words, number of the answer
+      rows := []; n := 0; high := 2 * EDGE
+      while k := get(L) do {
+         s := get(L)
+         if k == ("answer" | "wrong") then {
+            n +:= 1
+            put(rows, [k, fit(s, wide - 5 * EDGE), n]); high +:= tall + 4
+            }
+         else every put(rows, [k, trim(looks.full.wrap(s, wide - 2 * EDGE, ink), ' ', 0), &null]) do high +:= line
+         }
+      if \talk then {
+         x := (w - wide) / 2
+         y := h - high - (if \thumbs then EDGE else if \world.nsh_dialog.full then min(130, h / 5) else EDGE)
+         }
+      else { x := EDGE; y := max(looks.menu.top, looks.full.below()) + EDGE }
+      y <:= 0
+      shade.x := x; shade.y := y; shade.width := wide; shade.height := high
+      every (!bars).x := -2000
+      every (!texts)[1 to 2].str := " "
+      title.str := " "
+      y +:= EDGE; i := 0
+      every k := !rows do {
+         if k[1] == "title" then {
+            title.x := x + EDGE; title.y := y + line - 5; title.str := k[2]
+            y +:= line; next
+            }
+         i +:= 1
+         if i > ROWS then break
+         if \k[3] then {
+            s := bars[k[3]] | break
+            s.x := x + EDGE; s.y := y + 2; s.width := wide - 2 * EDGE; s.height := tall
+            put_text(i, k[2], x + 2 * EDGE, y + 2 + tall / 2 + 5, if k[1] == "wrong" then 2 else 1)
+            if k[1] == "answer" then put(spots, [s.x, s.y, s.width, s.height, k[3]])
+            y +:= tall + 4
+            }
+         else { put_text(i, k[2], x + EDGE, y + line - 5, 1); y +:= line }
+         }
+      return
+   end
+
+   method put_text(i, s, x, y, dim)
+      local t
+      t := texts[i][dim]
+      t.x := x; t.y := y; t.str := s
+      return
+   end
+
+   method make()
+      local i
+      WAttrib(ink, "layer=2")
+      section := WSection(ink, "quest")
+      Fg(ink, "2500,3800,7000,57000")
+      shade := FillRectangle(ink, -10, -10, 1, 1)
+      Fg(ink, "#2f5f9f")
+      bars := []
+      every 1 to 4 do put(bars, FillRectangle(ink, -2000, -10, 1, 1))
+      texts := []
+      Fg(ink, "white")
+      Font(ink, if \looks.fingers.used then "sans,15" else "sans,13")
+      every 1 to ROWS do put(texts, [DrawString(ink, -100, -100, " ")])
+      Fg(ink, "#8fa3bd")
+      every put(!texts, DrawString(ink, -100, -100, " "))
+      Fg(ink, "#ffc857")
+      title := DrawString(ink, -100, -100, " ")
+      WSection(ink)
+      return
+   end
+
+   #
+   # over(x, y) - the number of the answer that is there, if there is one.
+   #
+   method over(x, y)
+      local s
+      if (\section).skip ~= 0 then fail
+      every s := !\spots do
+         if s[1] <= x < s[1] + s[3] & s[2] <= y < s[2] + s[4] then return s[5]
+   end
+
+   # covers(x, y) - whether the panel is there
+   method covers(x, y)
+      return (\section).skip = 0 & 0 <= x - shade.x < shade.width & 0 <= y - shade.y < shade.height
+   end
+
+   #
+   # handle(ev) - an event of the 3D view; fails if it is none for the panel.
+   #
+   method handle(ev)
+      local i, s
+      if \pressed & ev === (&ldrag | &lrelease) then {
+         if ev === &lrelease then pressed := &null
+         return
+         }
+      if (\section).skip ~= 0 | /section | \looks.menu.is_open() then fail
+      if ev === &lpress & covers(&x, &y) then {
+         pressed := 1
+         if i := over(&x, &y) then { if /talk then travel() else choose(i) }
+         return
+         }
+      # a digit chooses too, unless somebody is writing
+      if \talk & type(ev) == "string" & *world.nsh_dialog.chat_input.get_contents() = 0 then {
+         if ev === ("\r" | "\n" | " ") & *talk[3] = 1 then return choose(1)
+         if any('1234', ev) & /talk[5][integer(ev)] & integer(ev) <= *talk[3] then return choose(integer(ev))
+         }
+      fail
+   end
+
+   #
+   # What the menu of the 3D view says about them.
+   #
+   method list()                # [words, what a click does with which] each
+      local L, q
+      L := []
+      if \now then {
+         if \goal then put(L, ["Take me there", "quest go", now])
+         put(L, ["Stop: " || now.title, "quest stop", now])
+         }
+      every q := !all do if q ~=== now then
+         put(L, [q.title || (if member(finished, q.id) then " (done)" else " (" || q.giver || ")"), "quest see", q])
+      return L
+   end
+
+   method see(q)
+      local p, s
+      p := person(q.giver) | fail
+      if \now then stop_it()
+      quiet := &null
+      delete(finished, q.id)
+      if s := world.travel.to_person(p.avatar) then world.travel.go(s)
+      return propose(q)
+   end
+
+initially(l)
+   looks := l
+   win := looks.win
+   ink := looks.plan.another() | &null
+   all := []
+   finished := set()
+   refused := table(0)
+   marks := table()
+   stage := 0
+end
