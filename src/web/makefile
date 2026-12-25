@@ -33,7 +33,7 @@ $(PAGE): cve.html finish head.html body.html
 	./finish cve.html $(PAGE) head.html body.html
 
 # unicon packs files by the names that the program opens, so dat is here
-cve.html: ../client/nsh.cmd makefile
+cve.html: ../client/nsh.cmd makefile $(addprefix ../../, $(DATA))
 	-rm -rf dat
 	(cd ../.. && tar cf - $(DATA)) | tar xf -
 	cd ../client && make page
