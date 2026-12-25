@@ -101,6 +101,37 @@ function click_right(x, y) {
          cancelable: true }));
    }
 
+/*
+ * A key that comes up while the system takes a picture of the screen, or shows
+ * its other windows, comes up unheard.  The next click or key tells which of
+ * these are down, and Cmd keeps other keys from telling that they came up.
+ */
+const held = new Map();
+function let_go(which) {
+   for (const [code, key] of held)
+      if (which(key)) {
+         held.delete(code);
+         window.dispatchEvent(new KeyboardEvent("keyup", { key, code,
+            bubbles: true }));
+         }
+   }
+function check_held(e) {
+   if (!e.isTrusted) return;
+   const down = { Shift: e.shiftKey, Control: e.ctrlKey, Alt: e.altKey,
+      Meta: e.metaKey };
+   let_go((key) => down[key] === false && !(e.type == "keydown" && e.key == key));
+   }
+window.addEventListener("keydown", (e) => {
+   check_held(e);
+   if (e.isTrusted) held.set(e.code, e.key);
+   }, true);
+window.addEventListener("keyup", (e) => {
+   held.delete(e.code);
+   if (e.isTrusted && e.key == "Meta") let_go(() => true);
+   }, true);
+for (const type of ["pointerdown", "pointermove"])
+   window.addEventListener(type, check_held, true);
+
 /* a right click is for the program; the browser has a menu for links */
 window.addEventListener("contextmenu", (e) => {
    if (!e.target.closest("a, input, dialog"))
