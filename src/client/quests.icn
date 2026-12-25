@@ -15,6 +15,8 @@ $define EDGE 8             # around the lines of the panel, in pixels
 $define ROWS 14            # lines of text it can have
 $define PLATE 0.55         # who is as near to the middle of a plate stands on it
 $define BACK 1.7          # signs are so far behind the plates
+$define BUTTONS 40        # as high are those of a web page, at the top
+$define LATER 300         # who was turned down asks again after so many seconds
 $define THERE 3.0          # as near to a place one has arrived
 $define NEAR 3.1           # as near to somebody one gets a quest
 
@@ -39,6 +41,7 @@ class Quests(looks, win, ink,
    talk,                # what the panel asks: words, and answers to choose from
    shown,               # what is on the panel now
    section, shade, bars, texts, title,
+   out, leave,          # the button beside the title, and its word
    pressed,             # set while a press on the panel lasts
    spots,               # where the answers are: [x, y, wide, high, number]
    looked               # when the way was looked up last
@@ -288,6 +291,20 @@ class Quests(looks, win, ink,
       return
    end
 
+   # quit() - no more of what the panel shows
+   method quit()
+      local q
+      if (\talk)[4] == "offer" then return choose(2)
+      if (\talk)[4] == "done" then return choose(1)
+      q := \now | fail
+      stop_it()
+      refused[q.id] := looks.now() + LATER
+      looks.sounds.hush()
+      world.write_chat("You left \"" || q.title || "\". " || q.giver || " still has it, and so has Quests in the menu.")
+      world.NeedsRefresh()
+      return
+   end
+
    # away with what the last task has built
    method clear()
       (\things)["section"].skip := 1
@@ -311,7 +328,7 @@ class Quests(looks, win, ink,
          "offer": {
             talk := &null
             if \a.right then begin(q)
-            else { refused[q.id] := looks.now() + 60; looks.sounds.hush() }
+            else { refused[q.id] := looks.now() + LATER; looks.sounds.hush() }
             }
          "say" | "heard": { talk := &null; next_step() }
          "done": { talk := &null; quiet := looks.now() + 7 }
@@ -771,7 +788,7 @@ class Quests(looks, win, ink,
          x := (w - wide) / 2
          y := h - high - (if \thumbs then EDGE else if \world.nsh_dialog.full then min(130, h / 5) else EDGE)
          }
-      else { x := EDGE; y := max(looks.menu.top, looks.full.below()) + EDGE }
+      else { x := EDGE; y := max(looks.menu.top, looks.full.below(), if in_page() then BUTTONS else 0) + EDGE }
       y <:= 0
       shade.x := x; shade.y := y; shade.width := wide; shade.height := high
       every (!bars).x := -2000
@@ -780,7 +797,14 @@ class Quests(looks, win, ink,
       y +:= EDGE; i := 0
       every k := !rows do {
          if k[1] == "title" then {
-            title.x := x + EDGE; title.y := y + line - 5; title.str := k[2]
+            # beside it the way out
+            s := if \now & not (\talk & talk[4] == "done") then "Quit" else "X"
+            out.width := TextWidth(ink, s) + 2 * EDGE; out.height := line
+            out.x := x + wide - out.width - 3; out.y := y - EDGE + 3
+            leave.x := out.x + EDGE; leave.y := out.y + line - 5; leave.str := s
+            put(spots, [out.x - EDGE, y - EDGE, out.width + EDGE + 3, line + EDGE, 0])
+            title.x := x + EDGE; title.y := y + line - 5
+            title.str := fit(k[2], wide - out.width - 3 * EDGE)
             y +:= line; next
             }
          i +:= 1
@@ -813,10 +837,12 @@ class Quests(looks, win, ink,
       Fg(ink, "#2f5f9f")
       bars := []
       every 1 to 4 do put(bars, FillRectangle(ink, -2000, -10, 1, 1))
+      out := FillRectangle(ink, -2000, -10, 1, 1)
       texts := []
       Fg(ink, "white")
       Font(ink, if \looks.fingers.used then "sans,15" else "sans,13")
       every 1 to ROWS do put(texts, [DrawString(ink, -100, -100, " ")])
+      leave := DrawString(ink, -100, -100, " ")
       Fg(ink, "#8fa3bd")
       every put(!texts, DrawString(ink, -100, -100, " "))
       Fg(ink, "#ffc857")
@@ -826,7 +852,8 @@ class Quests(looks, win, ink,
    end
 
    #
-   # over(x, y) - the number of the answer that is there, if there is one.
+   # over(x, y) - the number of the answer that is there, if there is one; 0
+   # for the way out.
    #
    method over(x, y)
       local s
@@ -852,9 +879,10 @@ class Quests(looks, win, ink,
       if (\section).skip ~= 0 | /section | \looks.menu.is_open() then fail
       if ev === &lpress & covers(&x, &y) then {
          pressed := 1
-         if i := over(&x, &y) then { if /talk then travel() else choose(i) }
+         if i := over(&x, &y) then { if i = 0 then quit() else if /talk then travel() else choose(i) }
          return
          }
+      if ev === "\e" & \talk then return quit()
       # a digit chooses too, unless somebody is writing
       if \talk & type(ev) == "string" & *world.nsh_dialog.chat_input.get_contents() = 0 then {
          if ev === ("\r" | "\n" | " ") & *talk[3] = 1 then return choose(1)
@@ -871,7 +899,7 @@ class Quests(looks, win, ink,
       L := []
       if \now then {
          if \goal then put(L, ["Take me there", "quest go", now])
-         put(L, ["Stop: " || now.title, "quest stop", now])
+         put(L, ["Quit: " || now.title, "quest stop", now])
          }
       every q := !all do if q ~=== now then
          put(L, [q.title || (if member(finished, q.id) then " (done)" else " (" || q.giver || ")"), "quest see", q])
