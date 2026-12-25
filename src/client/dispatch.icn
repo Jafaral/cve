@@ -21,6 +21,8 @@ global openedprojfileTable,  #stores opened files associated with their projects
 # What a key moves: way is 1, -1 or 0 at rest, first the step of a press, slow
 # and fast are speeds for each second, and it takes ramp seconds from one to
 # the other.  The rest are times, but repeats, which is set if the key repeats.
+$define BACKWARD 0.45       # how fast one walks backward, next to forward
+
 record motion(way, first, slow, fast, ramp, since, last, heard, up, repeats)
 
 class N3Dispatcher : Dispatcher(ptys,
@@ -1883,8 +1885,9 @@ end
    end
 
    # hurry() - on open land, whoever keeps the key down for more than two seconds
-   # begins to run, up to three times as fast
+   # begins to run, up to three times as fast; backward nobody runs
    method hurry()
+      if walk.way < 0 then return BACKWARD
       if /(\world.curr_room).land then return 1.0
       return 1.0 + 2.0 * max(0.0, min(1.0, (walk.last - walk.since - 2.0) / 2.0))
    end

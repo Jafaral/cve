@@ -202,7 +202,8 @@ class Crowd(looks, all, people, last, still, stood, answers, ready)
          w := p.way[p.at]
          dx := w[1] - a.X; dz := w[3] - a.Z
          d := sqrt(dx * dx + dz * dz)
-         go := SPEED * dt
+         # who has to turn around does so first
+         go := SPEED * dt * max(0.0, min(1.0, 1.4 * cos(atan(dx, dz) - a.angle)))
          # a place where the user stands is reached beside them
          if d <= go | (d < ROUND & near < ROUND + 0.05) then {
             if near >= ROUND then a.move(w[1], floor(w[1], a.Y, w[3], w[2]), w[3], a.angle)
@@ -222,6 +223,10 @@ class Crowd(looks, all, people, last, still, stood, answers, ready)
                   x := me.X + (dx + 0.15 * dz) / d * ROUND
                   z := me.Z + (dz - 0.15 * dx) / d * ROUND
                   }
+               # not pushed by who comes near
+               dx := x - a.X; dz := z - a.Z
+               d := sqrt(dx * dx + dz * dz)
+               if d > go then { x := a.X + dx * go / d; z := a.Z + dz * go / d }
                }
             a.move(x, floor(x, a.Y, z, w[2]), z, a.angle)
             }
