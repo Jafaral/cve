@@ -386,9 +386,30 @@ vec4 surface(vec4 color)
    }
    else if (kind == 8) { metal = 1.0; rough = 0.24; }
    else if (kind == 0 || kind == 16) { rough = 0.36; }
-   else if (kind == 31) {      // people: light goes a little into skin and cloth
-      rough = 0.72; F0 = 0.03;
-      glow += base * 0.05 * pow(1.0 - max(dot(N, V), 0.0), 2.0);
+   else if (kind == 31) {      // people; see src/tools/people.icn for the picture
+      vec2 q = vec2(texcoord.x, 1.0 - texcoord.y) * 1024.0;   // from the top
+      float edge = 1.0 - max(dot(N, V), 0.0);
+      if (texcoord.x >= 1.0) { // hair: strands, and little that shines
+         base *= 0.75 + 0.5 * vnoise(vec2(q.x * 0.9, q.y * 0.06));
+         rough = 0.62; F0 = 0.03; gloss = 0.35;
+      }
+      else if (q.x < (q.y < 704.0 ? 384.0 : 320.0)) {      // skin
+         float s = seen(0.004);
+         float a = vnoise(q * 1.9), b = vnoise(q * 0.35), c = vnoise(q * 0.9 + 5.0);
+         base *= mix(1.0, 0.94 + 0.12 * a, s);
+         base *= mix(vec3(1), vec3(1.03, 0.97, 0.96), b);
+         bump = 0.20 * s * (vec3(a, c, vnoise(q * 1.9 + 11.0)) - 0.5);
+         rough = 0.60; F0 = 0.026; gloss = 0.35 + 0.5 * c;
+      }
+      else if (q.y > 704.0 && q.x < 576.0) { rough = 0.5; gloss = 0.7; }   // shoes
+      else if (q.y > 704.0) { rough = 0.12; F0 = 0.03; }    // eyes
+      else {                   // cloth: threads, and no shine at all
+         float s = seen(0.0025);
+         base *= mix(1.0, 0.80 + 0.25 * vnoise(q * vec2(2.3, 0.6)) + 0.15 * vnoise(q * vec2(0.6, 2.3) + 7.0), s);
+         base *= 0.90 + 0.20 * vnoise(q * 0.11);
+         rough = 1.0; F0 = 0.0; gloss = 0.0;
+         glow += base * 0.04 * edge * edge * edge;
+      }
    }
    else if (kind == 4) { rough = 0.30; }
    else if (kind == 11) { rough = 0.9; F0 = 0.02; }
@@ -619,6 +640,7 @@ vec4 surface(vec4 color)
    }
 
    float fres = F0 + (1.0 - F0) * pow(1.0 - NV, 5.0) * (1.0 - rough) * (1.0 - rough);
+   if (kind == 31) fres *= gloss;
    vec3 refl = mix(vec3(fres), base * 1.1, metal);
    vec3 c = base * light * (1.0 - 0.85 * metal) + shine * refl + glow;
 

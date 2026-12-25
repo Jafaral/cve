@@ -85,6 +85,7 @@ procedure add(a, b); return [a[1] + b[1], a[2] + b[2], a[3] + b[3]]; end
 procedure sub(a, b); return [a[1] - b[1], a[2] - b[2], a[3] - b[3]]; end
 procedure mul(a, k); return [a[1] * k, a[2] * k, a[3] * k]; end
 procedure dot(a, b); return a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; end
+procedure len(a); return sqrt(dot(a, a)); end
 procedure cross(a, b)
    return [a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1]]
 end
@@ -752,12 +753,13 @@ procedure window(size)
    /code := whole("bake.glsl")
 end
 
-procedure ink(kind, dye, level, contrast, grade)
+procedure ink(kind, dye, level, contrast, grade, other)
    local u
    u := table()
    u["dye"] := \dye | [-1.0, 0.0, 0.0]
    u["level"] := [real(\level | 0.5), real(\contrast | 1.0)]
    u["grade"] := \grade | [1.0, 1.0, 1.0, 1.0]
+   if \other then u["other"] := Texture(win, other)
    Shading(win, code, kind, , u) | stop("shader: ", &errortext)
 end
 
@@ -812,16 +814,132 @@ procedure areas(what)
                                        [0.485, 0.095, 0.62, 0.235, 0.33, -0.4075, 0.0]]
       T["male_casualsuit06 shirt"] := [[0.0, 0.0, 1.0, 0.42, 0.82], [0.19, 0.09, 0.31, 0.19, 0.82, 0.0, 0.13],
                                        [0.42, 0.08, 0.68, 0.22, 0.82, 0.0, 0.15], [0.7, 0.1, 0.8, 0.2, 0.82, 0.0, 0.15]]
-      T["male_casualsuit03 shirt"] := [[0.0, 0.0, 1.0, 1.0, -0.25]]
+      T["male_casualsuit03 shirt"] := [[0.0, 0.592, 1.0, 1.0, -0.25], [0.795, 0.18, 1.0, 0.592, -0.25], [0.0, 0.53, 0.15, 0.592, -0.25],
+                                       [0.03, 0.25, 0.125, 0.53, -0.25], [0.435, 0.285, 0.475, 0.57, -0.25]]
       T["male_casualsuit05 jacket"] := [[0.0, 0.0, 0.57, 0.56, 0.30], [0.71, 0.0, 0.81, 0.33, 0.30],
-                                        [0.83, 0.13, 1.0, 0.25, 0.30], [0.60, 0.65, 1.0, 1.0, 0.30], [0.81, 0.56, 1.0, 0.65, 0.30]]
+                                        [0.83, 0.13, 1.0, 0.25, 0.30], [0.60, 0.65, 1.0, 1.0, 0.30], [0.81, 0.56, 1.0, 0.65, 0.30],
+                                        [0.655, 0.34, 0.945, 0.62, 0.30]]
       T["female_elegantsuit01 shirt"] := [[0.77, 0.0, 1.0, 0.56, 0.25], [0.0, 0.52, 1.0, 1.0, 0.25]]
       T["female_elegantsuit01 legs"] := [[0.0, 0.0, 0.77, 0.505, 0.28], [0.13, 0.505, 0.77, 0.56, 0.28]]
       T["male_worksuit01 shirt"] := [[0.32, 0.0, 0.70, 0.36, 1.0]]
-      T["male_worksuit01 legs"] := [[0.0, 0.0, 0.32, 1.0, 0.55], [0.0, 0.36, 1.0, 1.0, 0.55]]
+      T["male_worksuit01 legs"] := [[0.0, 0.0, 0.32, 1.0, 0.55], [0.0, 0.36, 1.0, 1.0, 0.55],
+                                     [0.69, 0.0, 1.0, 0.36, 0.80], [0.595, 0.33, 0.69, 0.36, 0.55]]
       T["legs"] := [[0.0, 0.425, 0.76, 1.0, 0.45]]
       }
    return \T[what] | \T[what[find(" ", what) + 1:0]]
+end
+
+#
+# Shade.  Where little of the light from above gets to, such as under a chin or
+# a collar, things are darker.  shades() finds out how much of it gets to each
+# corner, by looking around from there among all that is within reach.
+#
+$define CELL 0.22             # the space is looked at in such cubes, in tenths of a meter
+$define FAR 3.4               # what is farther away takes no light
+
+procedure cell(x, y, z)
+   return (integer(x / CELL + 200) * 1000 + integer(y / CELL + 200)) * 1000 + integer(z / CELL + 200)
+end
+
+procedure shades(parts[])
+   local full, p, i, k, a, b, c, n, u, v, out, w, ways, got, all, t, x, far, d, step, m
+   full := set()
+   every p := !parts do every i := 1 to *p.index by 3 do {
+      a := p.v[p.index[i] + 1]; b := p.v[p.index[i + 1] + 1]; c := p.v[p.index[i + 2] + 1]
+      n := integer(max(len(sub(b, a)), len(sub(c, a)), len(sub(c, b))) / CELL * 1.5) + 1
+      every u := 0 to n do every v := 0 to n - u do {
+         x := add(a, add(mul(sub(b, a), real(u) / n), mul(sub(c, a), real(v) / n)))
+         insert(full, cell(x[1], x[2], x[3]))
+         }
+      }
+   # ways to look, evenly around
+   ways := []
+   every k := 0 to 25 do {
+      d := 1 - (k + 0.5) / 13; t := k * 2.39996
+      put(ways, [sqrt(1 - d * d) * cos(t), d, sqrt(1 - d * d) * sin(t)])
+      }
+   p := parts[1]; out := []
+   every i := 1 to *p.v do {
+      n := p.vn[i]; x := add(p.v[i], mul(n, 1.6 * CELL))
+      got := all := 0.0
+      every w := !ways do {
+         d := dot(n, w)
+         if d < 0.08 then next
+         m := d * (1.0 + 0.7 * w[2]); all +:= m
+         far := 0.0; step := 0.9 * CELL
+         while (far +:= step) < FAR do
+            if member(full, cell(x[1] + far * w[1], x[2] + far * w[2], x[3] + far * w[3])) then break
+         got +:= m * min(1.0, far / FAR) ^ 0.7
+         }
+      put(out, got / max(all, 0.001))
+      }
+   # nothing is as open as a point in the air: the lightest are white
+   return out
+end
+
+# upward(p) - for each corner, how much a step to the right, and one up, in
+# the picture goes up in the world
+procedure upward(p)
+   local out, i, k, q, a, b, u, e1, e2, d, tu, tv
+   out := []
+   every i := 1 to *p.v do put(out, [0.0, 0.0])
+   every i := 1 to *p.index by 3 do {
+      q := [p.index[i] + 1, p.index[i + 1] + 1, p.index[i + 2] + 1]
+      e1 := sub(p.v[q[2]], p.v[q[1]]); e2 := sub(p.v[q[3]], p.v[q[1]])
+      a := p.uv[q[1]]; b := p.uv[q[2]]; u := p.uv[q[3]]
+      a := [b[1] - a[1], a[2] - b[2], u[1] - a[1], a[2] - u[2]]
+      d := a[1] * a[4] - a[2] * a[3]
+      if abs(d) < 0.001 then next
+      tu := unit(mul(sub(mul(e1, a[4]), mul(e2, a[2])), 1.0 / d))
+      tv := unit(mul(sub(mul(e2, a[1]), mul(e1, a[3])), 1.0 / d))
+      every k := !q do { out[k][1] +:= abs(d) * tu[2]; out[k][2] +:= abs(d) * tv[2] }
+      }
+   every q := !out do {
+      d := sqrt(q[1] ^ 2 + q[2] ^ 2)
+      if d > 1.0 then { q[1] /:= d; q[2] /:= d }
+      }
+   return out
+end
+
+# triangles(p, L, grow) - the triangles of p where they are in the sheet, with
+# the pairs of L for texture coordinates; only those in region r, if there is
+# one, and those that are lighter than least
+procedure triangles(p, L, grow, r, least)
+   local i, k, q, s, P, T, x, y, a
+   s := SHEET / 2.0
+   depth := (\depth | 3.0) - 0.002
+   every i := 1 to *p.index by 3 do {
+      q := [p.index[i] + 1, p.index[i + 1] + 1, p.index[i + 2] + 1]
+      a := p.uv[q[1]]
+      if \r & not (r.x <= a[1] <= r.x + r.w & r.y <= a[2] <= r.y + r.h) then next
+      if L[q[1]][1] + L[q[2]][1] + L[q[3]][1] < 3 * \least then next
+      x := (p.uv[q[1]][1] + p.uv[q[2]][1] + p.uv[q[3]][1]) / 3.0
+      y := (p.uv[q[1]][2] + p.uv[q[2]][2] + p.uv[q[3]][2]) / 3.0
+      P := [win]; T := [win]
+      every k := !q do {
+         a := p.uv[k]
+         put(P, ((x + (a[1] - x) * grow) / s - 1.0) * depth, (1.0 - (y + (a[2] - y) * grow) / s) * depth, -depth)
+         put(T, L[k][1], L[k][2])
+         }
+      Texcoord ! T
+      FillPolygon ! P
+      }
+end
+
+# spread(p, shade, name) - write the shade as a picture, a little beyond the edges
+procedure spread(p, shade, name)
+   local L, x
+   window(SHEET)
+   L := []
+   every x := !shade do put(L, [x, 0.0])
+   WAttrib(win, "texmode=on")
+   ink(7)
+   triangles(p, L, 1.5); triangles(p, L, 1.15); triangles(p, L, 1.0)
+   # some lie over others: what is light counts
+   triangles(p, L, 1.0, , 0.75)
+   Refresh(win)
+   WriteImage(win, name, 0, 0, SHEET, SHEET) | stop("cannot write the shade")
+   close(win)
 end
 
 # "#rrggbb", or "gain" as "0.9 0.8 0.7 1" for red, green, blue and color left
@@ -833,16 +951,16 @@ procedure graded(s)
    return L
 end
 
-procedure pictures(spec, regions, brow)
-   local s, L, f, a, r, c, k, q, size, tone
-   window(SHEET); size := SHEET
+procedure pictures(spec, regions, brow, sheet, hairs)
+   local s, L, f, a, r, c, k, q, size, tone, shade, rises, n
+   size := SHEET
+   shade := shades(sheet, hairs)
+   spread(sheet, shade, "shade-" || spec["name"] || ".png")
+   window(SHEET)
    tone := graded(spec["tone"])
    f := the_picture("skins/" || spec["skin"])
-   ink(1, , , , tone)
+   ink(4, , , , tone, f)
    every r := regions["head"] | regions["skin"] do box(size, f, r, 0, 0, 1, 1)
-   ink(1)
-   f := the_picture("eyes/materials/" || (\spec["eyes"] | "brown_eye"))
-   box(size, f, regions["eyes"], 0, 0, 1, 1)
    f := the_picture("clothes/" || spec["shoes"])
    ink(1, , , , graded(spec["shoetone"]))
    box(size, f, regions["shoes"], 0, 0, 1, 1)
@@ -860,6 +978,18 @@ procedure pictures(spec, regions, brow)
              if *q > 6 then q[7] else 0.0)
          }
       }
+   # the folds of the clothes, as the light from above shows them
+   rises := upward(sheet)
+   r := regions["clothes"]
+   n := SRC || "sys/clothes/" || spec["clothes"] || "/" || spec["clothes"] || "_normal.png"
+   ink(5, , numeric(\spec["folds"]) | 1.0, , [r.x, r.y, r.w, r.h], n)
+   triangles(sheet, rises, 1.0, r)
+   # and what little light gets to
+   ink(6, , , , [size * 0.375, 0.0, 0.0, 0.0])
+   box(size, "shade-" || spec["name"] || ".png", region(0.0, 0.0, 1.0, 1.0, 0, 0, size, size), 0, 0, 1, 1)
+   ink(1, , , , [0.85, 0.90, 0.95, 0.65])
+   f := the_picture("eyes/materials/" || (\spec["eyes"] | "brown_eye"))
+   box(size, f, regions["eyes"], 0, 0, 1, 1)
    # the brows lie on the skin
    f := the_picture("eyebrows/" || (\spec["brows"] | "eyebrow010"))
    ink(3, , , , hair_grade(spec))
@@ -980,7 +1110,9 @@ end
 #
 # Putting a person together.
 #
-record part(v, n, t, j, w, count, index, seen)
+# v: places, uv: x, y in the sheet, vn: normals; the others are what the file
+# has of them
+record part(v, n, t, j, w, count, index, seen, uv, vn)
 
 procedure smooth(m)           # the normal of each corner
    local q, i, n, a, b, c, k
@@ -1042,7 +1174,10 @@ procedure lay(p, body, A, where, dead, regions)
             U := m.vt[q[k + 1]][1]; V := 1 - m.vt[q[k + 1]][2]
             U := (r.x + (U - r.u0) / (r.u1 - r.u0) * r.w) / regions["size"]
             V := (r.y + (V - r.v0) / (r.v1 - r.v0) * r.h) / regions["size"]
-            put(p.t, i2(integer(max(0.0, min(1.0, U)) * 65535 + 0.5)) || i2(integer(max(0.0, min(1.0, V)) * 65535 + 0.5)))
+            put(p.uv, [U * regions["size"], V * regions["size"]]); put(p.vn, x)
+            # hair is one picture further right, which tells it from the rest
+            put(p.t, if where === "hair" then f32(U + 1.0) || f32(V)
+                     else i2(integer(max(0.0, min(1.0, U)) * 65535 + 0.5)) || i2(integer(max(0.0, min(1.0, V)) * 65535 + 0.5)))
             W := body.follows(h[q[k]])
             s := ""; t := ""; x := 255
             every u := 1 to 4 do {
@@ -1092,13 +1227,13 @@ procedure make(spec, out)
    regions["eyes"] := region(0.0, 0.0, 1.0, 1.0, 640, 704, 160, 160)
    regions["hair"] := region(0.0, 0.0, 1.0, 1.0, 0, 0, SHEET, SHEET)
 
-   sheet := part([], [], [], [], [], 0, [], table())
+   sheet := part([], [], [], [], [], 0, [], table(), [], [])
    lay(sheet, body, skin, "head or skin", dead, regions)
    lay(sheet, body, eyes, "eyes", , regions)
    # what the shoes hide of the clothes, and the other way round
    lay(sheet, body, clothes, "clothes", , regions)
    lay(sheet, body, shoes, "shoes", clothes[3], regions)
-   hairs := part([], [], [], [], [], 0, [], table())
+   hairs := part([], [], [], [], [], 0, [], table(), [], [])
    lay(hairs, body, hair, "hair", , regions)
 
    # the brows, where they lie on the picture of the skin
@@ -1118,7 +1253,7 @@ procedure make(spec, out)
          }
       if *L >= 12 then put(B, L)
       }
-   pictures(spec, regions, B)
+   pictures(spec, regions, B, sheet, hairs)
    png := locks(spec)
    jpg := whole("sheet.jpg")
    glb(out, spec, sheet, hairs, jpg, png, movements(spec))
@@ -1189,7 +1324,8 @@ procedure glb(out, spec, sheet, hairs, jpg, png, acts)
       a := "{\"attributes\":{\"POSITION\":" ||
            st.acc(s, 5126, p.count, "VEC3", 34962, ",\"min\":" || vec(lo) || ",\"max\":" || vec(hi)) ||
            ",\"NORMAL\":" || st.acc(cat(p.n), 5120, p.count, "VEC3", 34962, ",\"normalized\":true") ||
-           ",\"TEXCOORD_0\":" || st.acc(cat(p.t), 5123, p.count, "VEC2", 34962, ",\"normalized\":true") ||
+           ",\"TEXCOORD_0\":" || (if p === hairs then st.acc(cat(p.t), 5126, p.count, "VEC2", 34962)
+            else st.acc(cat(p.t), 5123, p.count, "VEC2", 34962, ",\"normalized\":true")) ||
            ",\"JOINTS_0\":" || st.acc(cat(p.j), 5121, p.count, "VEC4", 34962) ||
            ",\"WEIGHTS_0\":" || st.acc(cat(p.w), 5121, p.count, "VEC4", 34962, ",\"normalized\":true") || "}"
       s := ""
